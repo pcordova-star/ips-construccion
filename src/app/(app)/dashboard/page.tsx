@@ -50,9 +50,9 @@ export default function Dashboard() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">$45,231.89</div>
+            <div className="text-2xl font-bold">$35.850.231</div>
             <p className="text-xs text-muted-foreground">
-              +20.1% desde el mes pasado
+              +5.2% desde el mes pasado
             </p>
           </CardContent>
         </Card>

@@ -96,7 +96,7 @@ const initialNonConformities: NonConformity[] = [
     detectedBy: "Jefe de Calidad",
     status: "En Tratamiento",
     disposition: "Reparación con mortero epóxico",
-    cost: 500,
+    cost: 350000,
   },
   {
     id: "PNC-002",
@@ -237,7 +237,7 @@ export default function ProductoNoConformePage() {
                                 </Select>
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="cost">Costo Estimado (USD)</Label>
+                                <Label htmlFor="cost">Costo Estimado (CLP)</Label>
                                 <Input id="cost" name="cost" type="number" defaultValue="0" required/>
                             </div>
                             <div className="space-y-2">
