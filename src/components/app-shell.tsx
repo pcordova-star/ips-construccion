@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -99,11 +100,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <SidebarMenuSub>
                           {item.subItems.map(subItem => (
                             <SidebarMenuSubItem key={subItem.href}>
-                              <Link href={subItem.href} passHref legacyBehavior>
-                                  <SidebarMenuSubButton asChild isActive={pathname === subItem.href}>
-                                      <a>{subItem.label}</a>
-                                  </SidebarMenuSubButton>
-                              </Link>
+                                <SidebarMenuSubButton asChild isActive={pathname === subItem.href}>
+                                  <Link href={subItem.href}>{subItem.label}</Link>
+                                </SidebarMenuSubButton>
                             </SidebarMenuSubItem>
                           ))}
                         </SidebarMenuSub>
