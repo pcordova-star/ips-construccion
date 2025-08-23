@@ -344,10 +344,8 @@ function DatePicker({ name }: { name: string }) {
           initialFocus
           locale={es}
         />
-        <input type="hidden" name={name} value={date?.toISOString()} />
+        <input type="hidden" name={name} value={date?.toISOString() || ""} />
       </PopoverContent>
     </Popover>
   );
 }
-
-    
