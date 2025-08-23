@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import {
   GanttChartSquare,
   LayoutDashboard,
-  FileText,
   ShieldAlert,
   Package,
   Wrench,
@@ -14,6 +13,8 @@ import {
   Building,
   LogOut,
   Menu,
+  BadgeCheck,
+  ChevronDown,
 } from "lucide-react";
 import {
   SidebarProvider,
@@ -25,6 +26,9 @@ import {
   SidebarMenuButton,
   SidebarFooter,
   SidebarInset,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
 } from "@/components/ui/sidebar";
 import { Icons } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -38,11 +42,26 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import React from "react";
+import { cn } from "@/lib/utils";
 
 const menuItems = [
   { href: "/dashboard", label: "Panel de Control", icon: LayoutDashboard },
   { href: "/programacion", label: "Programación", icon: GanttChartSquare },
-  { href: "/documentos", label: "Documentos", icon: FileText },
+  { 
+    label: "Calidad", 
+    icon: BadgeCheck,
+    href: "/calidad",
+    subItems: [
+        { href: "/calidad/planos", label: "Planos" },
+        { href: "/calidad/fichas", label: "Fichas" },
+        { href: "/calidad/eett", label: "EETT" },
+        { href: "/calidad/rdi", label: "RDI" },
+        { href: "/calidad/no-conforme", label: "No Conforme" },
+        { href: "/calidad/otros", label: "Otros Documentos" },
+    ]
+  },
   { href: "/riesgos", label: "Riesgos", icon: ShieldAlert },
   { href: "/inventario", label: "Inventario", icon: Package },
   { href: "/equipos", label: "Equipos", icon: Wrench },
@@ -65,18 +84,45 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <SidebarContent>
         <SidebarMenu>
           {menuItems.map((item) => (
-            <SidebarMenuItem key={item.href}>
-              <SidebarMenuButton
-                asChild
-                isActive={pathname.startsWith(item.href)}
-                tooltip={{ children: item.label }}
-              >
-                <Link href={item.href}>
-                  <item.icon />
-                  <span>{item.label}</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+             item.subItems ? (
+                 <Collapsible key={item.label} className="w-full" defaultOpen={pathname.startsWith(item.href)}>
+                    <CollapsibleTrigger asChild>
+                        <SidebarMenuButton className="justify-between w-full" isActive={pathname.startsWith(item.href)}>
+                            <div className="flex items-center gap-2">
+                                <item.icon />
+                                <span>{item.label}</span>
+                            </div>
+                            <ChevronDown className="h-4 w-4 data-[state=open]:rotate-180 transition-transform" />
+                        </SidebarMenuButton>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                        <SidebarMenuSub>
+                          {item.subItems.map(subItem => (
+                            <SidebarMenuSubItem key={subItem.href}>
+                              <Link href={subItem.href} passHref legacyBehavior>
+                                  <SidebarMenuSubButton asChild isActive={pathname === subItem.href}>
+                                      <a>{subItem.label}</a>
+                                  </SidebarMenuSubButton>
+                              </Link>
+                            </SidebarMenuSubItem>
+                          ))}
+                        </SidebarMenuSub>
+                    </CollapsibleContent>
+                </Collapsible>
+            ) : (
+                <SidebarMenuItem key={item.href}>
+                <SidebarMenuButton
+                    asChild
+                    isActive={pathname === item.href}
+                    tooltip={{ children: item.label }}
+                >
+                    <Link href={item.href}>
+                    <item.icon />
+                    <span>{item.label}</span>
+                    </Link>
+                </SidebarMenuButton>
+                </SidebarMenuItem>
+            )
           ))}
         </SidebarMenu>
       </SidebarContent>
