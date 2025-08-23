@@ -1,0 +1,150 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  GanttChartSquare,
+  LayoutDashboard,
+  FileText,
+  ShieldAlert,
+  Package,
+  Wrench,
+  GraduationCap,
+  Users,
+  Building,
+  LogOut,
+  Menu,
+} from "lucide-react";
+import {
+  SidebarProvider,
+  Sidebar,
+  SidebarHeader,
+  SidebarContent,
+  SidebarMenu,
+  SidebarMenuItem,
+  SidebarMenuButton,
+  SidebarFooter,
+  SidebarInset,
+} from "@/components/ui/sidebar";
+import { Icons } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+
+const menuItems = [
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/programa", label: "Programa", icon: GanttChartSquare },
+  { href: "/documentos", label: "Documentos", icon: FileText },
+  { href: "/riesgos", label: "Riesgos", icon: ShieldAlert },
+  { href: "/inventario", label: "Inventario", icon: Package },
+  { href: "/equipos", label: "Equipos", icon: Wrench },
+  { href: "/capacitacion", label: "Capacitación", icon: GraduationCap },
+];
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+
+  const sidebarContent = (
+    <>
+      <SidebarHeader>
+        <Link href="/dashboard" className="flex items-center gap-2">
+          <Icons.logo className="w-8 h-8 text-primary" />
+          <span className="text-xl font-bold font-headline text-primary-foreground group-data-[collapsible=icon]:hidden">
+            Constructo IPS
+          </span>
+        </Link>
+      </SidebarHeader>
+      <SidebarContent>
+        <SidebarMenu>
+          {menuItems.map((item) => (
+            <SidebarMenuItem key={item.href}>
+              <SidebarMenuButton
+                asChild
+                isActive={pathname.startsWith(item.href)}
+                tooltip={{ children: item.label }}
+              >
+                <Link href={item.href}>
+                  <item.icon />
+                  <span>{item.label}</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          ))}
+        </SidebarMenu>
+      </SidebarContent>
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <SidebarMenuButton>
+                  <Avatar className="h-8 w-8">
+                    <AvatarImage src="https://placehold.co/40x40.png" alt="@pm" />
+                    <AvatarFallback>PM</AvatarFallback>
+                  </Avatar>
+                  <div className="flex flex-col items-start text-left">
+                    <span className="font-medium">Project Manager</span>
+                    <span className="text-xs text-muted-foreground">pm@ips.com</span>
+                  </div>
+                </SidebarMenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="mb-2 w-56" side="top" align="start">
+                <DropdownMenuLabel>My Account</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem>Profile</DropdownMenuItem>
+                <DropdownMenuItem>Settings</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link href="/">
+                    <LogOut className="mr-2 h-4 w-4" />
+                    <span>Log out</span>
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+    </>
+  );
+
+  return (
+    <SidebarProvider>
+      <div className="md:flex">
+        <Sidebar variant="sidebar" collapsible="icon">
+          {sidebarContent}
+        </Sidebar>
+        <div className="flex-1 flex flex-col">
+          <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6 md:hidden">
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button size="icon" variant="outline" className="md:hidden">
+                  <Menu className="h-5 w-5" />
+                  <span className="sr-only">Toggle Menu</span>
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="p-0 w-[280px] flex">
+                 <Sidebar variant="sidebar" className="!flex border-0">
+                    {sidebarContent}
+                  </Sidebar>
+              </SheetContent>
+            </Sheet>
+            <Link href="/dashboard" className="flex items-center gap-2 md:hidden">
+              <Icons.logo className="w-6 h-6 text-primary" />
+              <span className="font-bold font-headline">Constructo IPS</span>
+            </Link>
+          </header>
+          <SidebarInset>{children}</SidebarInset>
+        </div>
+      </div>
+    </SidebarProvider>
+  );
+}
