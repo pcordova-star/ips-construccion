@@ -8,7 +8,7 @@ export default function CalidadPage() {
     { title: "Fichas de Instrucción a Terreno", href: "/calidad/fichas", icon: ClipboardList, description: "Instrucciones específicas para el personal en obra." },
     { title: "EETT", href: "/calidad/eett", icon: BookText, description: "Especificaciones Técnicas del proyecto." },
     { title: "RDI", href: "/calidad/rdi", icon: MessageSquare, description: "Solicitudes de Información y respuestas." },
-    { title: "Otros", href: "#", icon: Archive, description: "Otros documentos relevantes." },
+    { title: "Otros Documentos", href: "/calidad/otros", icon: Archive, description: "Procedimientos, registros y otros documentos de calidad." },
   ]
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
