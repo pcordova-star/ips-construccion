@@ -355,7 +355,7 @@ export default function InventarioPage() {
                                     <Badge variant={mov.type === 'Entrada' ? 'default' : 'secondary'}>{mov.type}</Badge>
                                 </TableCell>
                                 <TableCell>{mov.type === 'Entrada' ? '+' : '-'}{mov.quantity} {mov.unit}</TableCell>
-                                <TableCell>{format(new Date(mov.date), "PPP p", { locale: es })}</TableCell>
+                                <TableCell>{format(new Date(mov.date), "PPP", { locale: es })}</TableCell>
                             </TableRow>
                         ))}
                     </TableBody>
