@@ -41,7 +41,7 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
 const menuItems = [
   { href: "/dashboard", label: "Panel de Control", icon: LayoutDashboard },
-  { href: "/programa", label: "Programa", icon: GanttChartSquare },
+  { href: "/programacion", label: "Programación", icon: GanttChartSquare },
   { href: "/documentos", label: "Documentos", icon: FileText },
   { href: "/riesgos", label: "Riesgos", icon: ShieldAlert },
   { href: "/inventario", label: "Inventario", icon: Package },
