@@ -58,7 +58,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Link href="/dashboard" className="flex items-center gap-2">
           <Icons.logo className="w-8 h-8 text-primary" />
           <span className="text-xl font-bold font-headline text-primary-foreground group-data-[collapsible=icon]:hidden">
-            Constructo IPS
+            IPS Constructora
           </span>
         </Link>
       </SidebarHeader>
@@ -139,7 +139,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Sheet>
             <Link href="/dashboard" className="flex items-center gap-2 md:hidden">
               <Icons.logo className="w-6 h-6 text-primary" />
-              <span className="font-bold font-headline">Constructo IPS</span>
+              <span className="font-bold font-headline">IPS Constructora</span>
             </Link>
           </header>
           <SidebarInset>{children}</SidebarInset>

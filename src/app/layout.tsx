@@ -16,7 +16,7 @@ const fontHeadline = Space_Grotesk({
 
 
 export const metadata: Metadata = {
-  title: "Constructo IPS",
+  title: "IPS Constructora",
   description: "ERP para la constructora IPS",
 };
 
