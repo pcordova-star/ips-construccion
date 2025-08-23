@@ -45,7 +45,7 @@ const initialPlanos = [
   {
     id: "PL-EST-005",
     name: "PL-EST-005 - Fundaciones",
-    specialty: "Estructural",
+    specialty: "Cálculo",
     revision: "C",
     date: "2024-07-12",
     status: "Vigente",
@@ -61,7 +61,7 @@ const initialPlanos = [
   {
     id: "PL-ELE-003",
     name: "PL-ELE-003 - Diagrama Unilineal",
-    specialty: "Eléctrico",
+    specialty: "Corrientes Débiles",
     revision: "A",
     date: "2024-07-10",
     status: "Vigente",
@@ -69,7 +69,7 @@ const initialPlanos = [
   {
     id: "PL-SAN-001",
     name: "PL-SAN-001 - Red de Agua Potable",
-    specialty: "Sanitario",
+    specialty: "Agua Potable",
     revision: "B",
     date: "2024-07-05",
     status: "Vigente",
@@ -85,16 +85,22 @@ const statusVariant: { [key: string]: "default" | "secondary" | "destructive" } 
 export default function PlanosPage() {
   const [planos, setPlanos] = React.useState(initialPlanos);
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
+  const [selectedSpecialty, setSelectedSpecialty] = React.useState("");
 
   const handleAddPlano = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
     const name = formData.get("name") as string;
-    const specialty = formData.get("specialty") as string;
+    let specialty = formData.get("specialty") as string;
+    const otherSpecialty = formData.get("otherSpecialty") as string;
     const revision = formData.get("revision") as string;
     const dateString = formData.get("date") as string;
     
+    if (specialty === "Otros" && otherSpecialty) {
+      specialty = otherSpecialty;
+    }
+
     if(!name || !specialty || !revision || !dateString) return;
 
     const newPlano = {
@@ -108,6 +114,7 @@ export default function PlanosPage() {
 
     setPlanos([...planos, newPlano]);
     setIsDialogOpen(false);
+    setSelectedSpecialty("");
     form.reset();
   };
 
@@ -127,7 +134,10 @@ export default function PlanosPage() {
             <Upload className="mr-2 h-4 w-4" />
             Subir Listado
           </Button>
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <Dialog open={isDialogOpen} onOpenChange={(isOpen) => {
+            setIsDialogOpen(isOpen);
+            if (!isOpen) setSelectedSpecialty("");
+          }}>
             <DialogTrigger asChild>
               <Button>
                 <PlusCircle className="mr-2 h-4 w-4" />
@@ -153,19 +163,38 @@ export default function PlanosPage() {
                     <Label htmlFor="specialty" className="text-right">
                       Especialidad
                     </Label>
-                    <Select name="specialty">
+                    <Select name="specialty" onValueChange={setSelectedSpecialty}>
                       <SelectTrigger className="col-span-3">
                         <SelectValue placeholder="Selecciona especialidad" />
                       </SelectTrigger>
                       <SelectContent>
+                        <SelectItem value="Cálculo">Cálculo</SelectItem>
                         <SelectItem value="Arquitectura">Arquitectura</SelectItem>
-                        <SelectItem value="Estructural">Estructural</SelectItem>
-                        <SelectItem value="Eléctrico">Eléctrico</SelectItem>
-                        <SelectItem value="Sanitario">Sanitario</SelectItem>
-                        <SelectItem value="Clima">Clima</SelectItem>
+                        <SelectItem value="Aguas Lluvias">Aguas Lluvias</SelectItem>
+                        <SelectItem value="Alcantarillado">Alcantarillado</SelectItem>
+                        <SelectItem value="Corrientes Débiles">Corrientes Débiles</SelectItem>
+                        <SelectItem value="Datos">Datos</SelectItem>
+                        <SelectItem value="Agua Potable">Agua Potable</SelectItem>
+                        <SelectItem value="Mecánica de Suelos">Mecánica de Suelos</SelectItem>
+                        <SelectItem value="Paisajismo">Paisajismo</SelectItem>
+                        <SelectItem value="Otros">Otros</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
+                  {selectedSpecialty === 'Otros' && (
+                    <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="otherSpecialty" className="text-right">
+                            Otra
+                        </Label>
+                        <Input
+                            id="otherSpecialty"
+                            name="otherSpecialty"
+                            className="col-span-3"
+                            required
+                            placeholder="Especifica la especialidad"
+                        />
+                    </div>
+                  )}
                    <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="revision" className="text-right">
                       Revisión
@@ -300,5 +329,3 @@ function DatePicker({ name }: { name: string }) {
     </Popover>
   );
 }
-
-    
