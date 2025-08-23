@@ -28,6 +28,7 @@ import {
   XCircle,
   CalendarIcon,
   Archive,
+  Upload,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -66,9 +67,12 @@ type RDI = {
   correlative: number;
   subject: string;
   requester: string;
+  recipient: string;
   requestDate: string;
+  responseDeadline: string;
   status: RDIStatus;
   responseDate?: string;
+  description: string;
 };
 
 const initialRDIs: RDI[] = [
@@ -77,26 +81,35 @@ const initialRDIs: RDI[] = [
     correlative: 1,
     subject: "Consulta sobre especificación de acero en vigas",
     requester: "Jefe de Terreno",
+    recipient: "Calculista",
     requestDate: "2024-07-20",
+    responseDeadline: "2024-07-25",
     status: "Respondido",
     responseDate: "2024-07-22",
+    description: "Se solicita aclarar la especificación del acero a utilizar en las vigas principales del segundo nivel, según plano E-05."
   },
   {
     id: "RDI-002",
     correlative: 2,
     subject: "Duda sobre trazado de cañerías en planta 2",
     requester: "Jefe de Instalaciones",
+    recipient: "Arquitecto",
     requestDate: "2024-07-21",
+    responseDeadline: "2024-07-26",
     status: "Abierto",
+    description: "Existe una interferencia entre el trazado de aguas servidas y las fundaciones de tabiques en el sector B de la segunda planta."
   },
   {
     id: "RDI-003",
     correlative: 3,
     subject: "Confirmación de color de pintura para fachada",
     requester: "Jefe de Obra",
+    recipient: "Arquitecto",
     requestDate: "2024-07-18",
+    responseDeadline: "2024-07-22",
     status: "Cerrado",
     responseDate: "2024-07-19",
+    description: "Se necesita confirmación final para el código de color de la pintura exterior de la fachada norte."
   },
 ];
 
@@ -116,9 +129,11 @@ export default function RDIPage() {
     const formData = new FormData(form);
     const subject = formData.get("subject") as string;
     const requester = formData.get("requester") as string;
+    const recipient = formData.get("recipient") as string;
+    const responseDeadline = formData.get("responseDeadline") as string;
     const description = formData.get("description") as string;
 
-    if (!subject || !requester || !description) return;
+    if (!subject || !requester || !description || !recipient || !responseDeadline) return;
 
     const nextCorrelative = rdis.length > 0 ? Math.max(...rdis.map(r => r.correlative)) + 1 : 1;
 
@@ -127,8 +142,11 @@ export default function RDIPage() {
       correlative: nextCorrelative,
       subject,
       requester,
+      recipient,
       requestDate: format(new Date(), "yyyy-MM-dd"),
+      responseDeadline: format(new Date(responseDeadline), "yyyy-MM-dd"),
       status: "Abierto",
+      description,
     };
 
     setRdis((prevRDIs) =>
@@ -138,7 +156,7 @@ export default function RDIPage() {
     form.reset();
 
     // Placeholder for email sending logic
-    alert(`RDI "${subject}" creado y enviado (simulación).`);
+    alert(`RDI "${subject}" creado y listo para ser enviado (simulación).`);
   };
 
   return (
@@ -160,50 +178,41 @@ export default function RDIPage() {
                 Crear RDI
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-2xl">
+            <DialogContent className="sm:max-w-3xl">
               <DialogHeader>
                 <DialogTitle>Nuevo Requerimiento de Información</DialogTitle>
                 <DialogDescription>
-                  Completa el formulario para generar y enviar un nuevo RDI.
+                  Completa el formulario para generar un nuevo RDI. La generación de PDF y el envío por correo se implementarán a futuro.
                 </DialogDescription>
               </DialogHeader>
               <form onSubmit={handleAddRDI}>
-                <div className="grid gap-4 py-4">
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="subject" className="text-right">
-                      Asunto
-                    </Label>
-                    <Input
-                      id="subject"
-                      name="subject"
-                      className="col-span-3"
-                      required
-                      placeholder="Ej: Consulta sobre materialidad de tabiques"
-                    />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
+                  <div className="md:col-span-2">
+                      <Label htmlFor="subject">Asunto</Label>
+                      <Input id="subject" name="subject" required placeholder="Ej: Consulta sobre materialidad de tabiques" />
                   </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="requester" className="text-right">
-                      Solicitante
-                    </Label>
-                    <Input
-                      id="requester"
-                      name="requester"
-                      className="col-span-3"
-                      required
-                      placeholder="Tu nombre/cargo"
-                    />
+                  <div>
+                      <Label htmlFor="requester">Solicitante</Label>
+                      <Input id="requester" name="requester" required placeholder="Tu nombre/cargo"/>
                   </div>
-                  <div className="grid grid-cols-4 items-start gap-4">
-                    <Label htmlFor="description" className="text-right pt-2">
-                      Descripción
-                    </Label>
-                    <Textarea
-                      id="description"
-                      name="description"
-                      className="col-span-3 min-h-32"
-                      required
-                      placeholder="Detalla tu consulta aquí. Adjunta planos o documentos si es necesario (funcionalidad futura)."
-                    />
+                  <div>
+                      <Label htmlFor="recipient">Destinatario</Label>
+                      <Input id="recipient" name="recipient" required placeholder="Nombre/cargo del destinatario"/>
+                  </div>
+                   <div className="md:col-span-2">
+                      <Label htmlFor="description">Descripción del Problema y Contexto</Label>
+                      <Textarea id="description" name="description" className="min-h-32" required placeholder="Describe claramente tu consulta, el contexto y la información que necesitas."/>
+                  </div>
+                  <div>
+                      <Label htmlFor="responseDeadline">Plazo de Respuesta</Label>
+                      <DatePicker name="responseDeadline"/>
+                  </div>
+                   <div>
+                      <Label>Documentación de Respaldo</Label>
+                       <Button type="button" variant="outline" className="w-full justify-start text-left font-normal">
+                          <Upload className="mr-2 h-4 w-4" />
+                          Adjuntar Archivos (próximamente)
+                       </Button>
                   </div>
                 </div>
                 <DialogFooter>
@@ -212,7 +221,7 @@ export default function RDIPage() {
                   </Button>
                   <Button type="submit">
                     <Send className="mr-2 h-4 w-4" />
-                    Guardar y Enviar RDI
+                    Guardar RDI
                   </Button>
                 </DialogFooter>
               </form>
@@ -231,11 +240,12 @@ export default function RDIPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Correlativo</TableHead>
+                <TableHead>N°</TableHead>
                 <TableHead>Asunto</TableHead>
                 <TableHead>Solicitante</TableHead>
+                <TableHead>Destinatario</TableHead>
                 <TableHead>Fecha Solicitud</TableHead>
-                <TableHead>Fecha Respuesta</TableHead>
+                <TableHead>Plazo Respuesta</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
@@ -252,8 +262,9 @@ export default function RDIPage() {
                       </TableCell>
                       <TableCell>{rdi.subject}</TableCell>
                       <TableCell>{rdi.requester}</TableCell>
+                      <TableCell>{rdi.recipient}</TableCell>
                       <TableCell>{rdi.requestDate}</TableCell>
-                      <TableCell>{rdi.responseDate || "---"}</TableCell>
+                      <TableCell>{rdi.responseDeadline}</TableCell>
                       <TableCell>
                         <Badge variant={statusInfo.variant}>
                             <statusInfo.icon className="mr-1 h-3 w-3" />
@@ -320,7 +331,7 @@ function DatePicker({ name }: { name: string }) {
         <Button
           variant={"outline"}
           className={cn(
-            "col-span-3 justify-start text-left font-normal",
+            "w-full justify-start text-left font-normal",
             !date && "text-muted-foreground"
           )}
         >
