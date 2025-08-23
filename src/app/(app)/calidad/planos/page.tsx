@@ -33,7 +33,16 @@ import { cn } from "@/lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 
-const initialPlanos = [
+type Plano = {
+  id: string;
+  name: string;
+  specialty: string;
+  revision: string;
+  date: string;
+  status: "Vigente" | "Reemplazado" | "Obsoleto";
+};
+
+const initialPlanos: Plano[] = [
   {
     id: "PL-ARQ-001",
     name: "PL-ARQ-001 - Plantas Generales",
@@ -91,8 +100,10 @@ const statusVariant: { [key: string]: "default" | "secondary" | "destructive" } 
 }
 
 export default function PlanosPage() {
-  const [planos, setPlanos] = React.useState(initialPlanos);
-  const [isDialogOpen, setIsDialogOpen] = React.useState(false);
+  const [planos, setPlanos] = React.useState<Plano[]>(initialPlanos);
+  const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
+  const [isVersionDialogOpen, setIsVersionDialogOpen] = React.useState(false);
+  const [selectedPlano, setSelectedPlano] = React.useState<Plano | null>(null);
   const [selectedSpecialty, setSelectedSpecialty] = React.useState("");
 
   const handleAddPlano = (event: React.FormEvent<HTMLFormElement>) => {
@@ -111,7 +122,7 @@ export default function PlanosPage() {
 
     if(!name || !specialty || !revision || !dateString) return;
 
-    const newPlano = {
+    const newPlano: Plano = {
       id: `PL-${specialty.substring(0,3).toUpperCase()}-${(Math.random() * 1000).toFixed(0).padStart(3, '0')}`,
       name,
       specialty,
@@ -121,33 +132,47 @@ export default function PlanosPage() {
     };
 
     setPlanos(prevPlanos => [...prevPlanos, newPlano].sort((a, b) => b.date.localeCompare(a.date)));
-    setIsDialogOpen(false);
+    setIsAddDialogOpen(false);
     setSelectedSpecialty("");
     form.reset();
   };
 
-  const handleNewVersion = (planoId: string) => {
+  const handleNewVersionSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedPlano) return;
+
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const revision = formData.get("revision") as string;
+    const dateString = formData.get("date") as string;
+    
+    if(!revision || !dateString) return;
+    
     setPlanos(prevPlanos => {
-      const planoToUpdate = prevPlanos.find(p => p.id === planoId);
-      if (!planoToUpdate) return prevPlanos;
-
-      const updatedPlanos = prevPlanos.map(p => 
-        p.id === planoId ? { ...p, status: 'Reemplazado' } : p
+       const updatedPlanos = prevPlanos.map(p => 
+        p.id === selectedPlano.id ? { ...p, status: 'Reemplazado' as const } : p
       );
-
-      const nextRevision = String.fromCharCode(planoToUpdate.revision.charCodeAt(0) + 1);
-
-      const newVersion = {
-        ...planoToUpdate,
-        id: `${planoToUpdate.id.split('-').slice(0,3).join('-')}-${nextRevision}`,
-        revision: nextRevision,
-        status: 'Vigente',
-        date: format(new Date(), 'yyyy-MM-dd'),
+      
+      const newVersion: Plano = {
+        ...selectedPlano,
+        id: `${selectedPlano.id}-v${revision}`,
+        revision,
+        status: 'Vigente' as const,
+        date: format(new Date(dateString), 'yyyy-MM-dd'),
       };
-
+      
       return [...updatedPlanos, newVersion].sort((a, b) => b.date.localeCompare(a.date));
     });
+
+    setIsVersionDialogOpen(false);
+    setSelectedPlano(null);
+  };
+  
+  const openVersionDialog = (plano: Plano) => {
+    setSelectedPlano(plano);
+    setIsVersionDialogOpen(true);
   }
+
 
   React.useEffect(() => {
     setPlanos(prev => [...prev].sort((a,b) => b.date.localeCompare(a.date)));
@@ -169,8 +194,8 @@ export default function PlanosPage() {
             <Upload className="mr-2 h-4 w-4" />
             Subir Listado
           </Button>
-          <Dialog open={isDialogOpen} onOpenChange={(isOpen) => {
-            setIsDialogOpen(isOpen);
+          <Dialog open={isAddDialogOpen} onOpenChange={(isOpen) => {
+            setIsAddDialogOpen(isOpen);
             if (!isOpen) setSelectedSpecialty("");
           }}>
             <DialogTrigger asChild>
@@ -303,7 +328,7 @@ export default function PlanosPage() {
                           <Download className="mr-2 h-4 w-4" />
                           <span>Descargar</span>
                         </DropdownMenuItem>
-                         <DropdownMenuItem onSelect={() => handleNewVersion(plano.id)} disabled={plano.status !== 'Vigente'}>
+                         <DropdownMenuItem onSelect={() => openVersionDialog(plano)} disabled={plano.status !== 'Vigente'}>
                           <Copy className="mr-2 h-4 w-4" />
                           <span>Nueva Versión</span>
                         </DropdownMenuItem>
@@ -320,12 +345,49 @@ export default function PlanosPage() {
           </Table>
         </CardContent>
       </Card>
+
+      <Dialog open={isVersionDialogOpen} onOpenChange={setIsVersionDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Crear Nueva Versión</DialogTitle>
+            <DialogDescription>
+              Plano: {selectedPlano?.name}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleNewVersionSubmit}>
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="version-revision" className="text-right">
+                  Nueva Revisión
+                </Label>
+                <Input 
+                  id="version-revision" 
+                  name="revision" 
+                  className="col-span-3" 
+                  required 
+                  defaultValue={selectedPlano ? String.fromCharCode(selectedPlano.revision.charCodeAt(0) + 1) : ''}
+                />
+              </div>
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="version-date" className="text-right">
+                  Fecha
+                </Label>
+                <DatePicker name="date" />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsVersionDialogOpen(false)}>Cancelar</Button>
+              <Button type="submit">Guardar Versión</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
 function DatePicker({ name }: { name: string }) {
-  const [date, setDate] = React.useState<Date>();
+  const [date, setDate] = React.useState<Date | undefined>(new Date());
   const [isOpen, setIsOpen] = React.useState(false);
 
   const handleSelect = (selectedDate: Date | undefined) => {
@@ -359,7 +421,7 @@ function DatePicker({ name }: { name: string }) {
           initialFocus
           locale={es}
         />
-        <input type="hidden" name={name} value={date ? date.toISOString() : ""} />
+        <input type="hidden" name={name} value={date?.toISOString() || ""} />
       </PopoverContent>
     </Popover>
   );
