@@ -1,10 +1,11 @@
 "use client";
 
+import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { PlusCircle, Upload, MoreVertical, Eye, Download, FileClock, Copy } from "lucide-react";
+import { PlusCircle, Upload, MoreVertical, Eye, Download, FileClock, Copy, CalendarIcon } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,8 +14,26 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
+import { cn } from "@/lib/utils";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-const planos = [
+
+const initialPlanos = [
   {
     id: "PL-ARQ-001",
     name: "PL-ARQ-001 - Plantas Generales",
@@ -64,6 +83,34 @@ const statusVariant: { [key: string]: "default" | "secondary" | "destructive" } 
 }
 
 export default function PlanosPage() {
+  const [planos, setPlanos] = React.useState(initialPlanos);
+  const [isDialogOpen, setIsDialogOpen] = React.useState(false);
+
+  const handleAddPlano = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const name = formData.get("name") as string;
+    const specialty = formData.get("specialty") as string;
+    const revision = formData.get("revision") as string;
+    const dateString = formData.get("date") as string;
+    
+    if(!name || !specialty || !revision || !dateString) return;
+
+    const newPlano = {
+      id: `PL-${specialty.substring(0,3).toUpperCase()}-${(Math.random() * 1000).toFixed(0).padStart(3, '0')}`,
+      name,
+      specialty,
+      revision,
+      date: format(new Date(dateString), "yyyy-MM-dd"),
+      status: "Vigente",
+    };
+
+    setPlanos([...planos, newPlano]);
+    setIsDialogOpen(false);
+    form.reset();
+  };
+
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
       <div className="flex items-center justify-between space-y-2">
@@ -80,10 +127,64 @@ export default function PlanosPage() {
             <Upload className="mr-2 h-4 w-4" />
             Subir Listado
           </Button>
-          <Button>
-            <PlusCircle className="mr-2 h-4 w-4" />
-            Agregar Plano
-          </Button>
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Agregar Plano
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[425px]">
+              <DialogHeader>
+                <DialogTitle>Agregar Nuevo Plano</DialogTitle>
+                <DialogDescription>
+                  Completa los detalles para agregar un nuevo plano al listado maestro.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleAddPlano}>
+                <div className="grid gap-4 py-4">
+                  <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="name" className="text-right">
+                      Nombre
+                    </Label>
+                    <Input id="name" name="name" className="col-span-3" required placeholder="Ej: PL-ARQ-003 - Cortes"/>
+                  </div>
+                  <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="specialty" className="text-right">
+                      Especialidad
+                    </Label>
+                    <Select name="specialty">
+                      <SelectTrigger className="col-span-3">
+                        <SelectValue placeholder="Selecciona especialidad" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Arquitectura">Arquitectura</SelectItem>
+                        <SelectItem value="Estructural">Estructural</SelectItem>
+                        <SelectItem value="Eléctrico">Eléctrico</SelectItem>
+                        <SelectItem value="Sanitario">Sanitario</SelectItem>
+                        <SelectItem value="Clima">Clima</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                   <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="revision" className="text-right">
+                      Revisión
+                    </Label>
+                    <Input id="revision" name="revision" className="col-span-3" required placeholder="Ej: A, B, C..."/>
+                  </div>
+                  <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="date" className="text-right">
+                      Fecha
+                    </Label>
+                    <DatePicker name="date" />
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button type="submit">Guardar Plano</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
       <Card>
@@ -158,3 +259,46 @@ export default function PlanosPage() {
     </div>
   );
 }
+
+function DatePicker({ name }: { name: string }) {
+  const [date, setDate] = React.useState<Date>();
+  const [isOpen, setIsOpen] = React.useState(false);
+
+  const handleSelect = (selectedDate: Date | undefined) => {
+    setDate(selectedDate);
+    setIsOpen(false);
+  }
+
+  return (
+    <Popover open={isOpen} onOpenChange={setIsOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant={"outline"}
+          className={cn(
+            "col-span-3 justify-start text-left font-normal",
+            !date && "text-muted-foreground"
+          )}
+        >
+          <CalendarIcon className="mr-2 h-4 w-4" />
+          {date ? (
+            format(date, "PPP", { locale: es })
+          ) : (
+            <span>Selecciona una fecha</span>
+          )}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0">
+        <Calendar
+          mode="single"
+          selected={date}
+          onSelect={handleSelect}
+          initialFocus
+          locale={es}
+        />
+        <input type="hidden" name={name} value={date ? date.toISOString() : ""} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+    
