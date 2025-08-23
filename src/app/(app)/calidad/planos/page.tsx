@@ -7,40 +7,47 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
 const planos = [
   {
-    name: "PL-ARQ-001",
+    id: "PL-ARQ-001",
+    name: "PL-ARQ-001 - Plantas Generales",
     specialty: "Arquitectura",
     revision: "B",
     date: "2024-07-15",
     status: "Vigente",
   },
   {
-    name: "PL-EST-005",
+    id: "PL-EST-005",
+    name: "PL-EST-005 - Fundaciones",
     specialty: "Estructural",
     revision: "C",
     date: "2024-07-12",
     status: "Vigente",
   },
   {
-    name: "PL-ARQ-002",
+    id: "PL-ARQ-002",
+    name: "PL-ARQ-002 - Elevaciones",
     specialty: "Arquitectura",
     revision: "A",
     date: "2024-06-30",
     status: "Reemplazado",
   },
   {
-    name: "PL-ELE-003",
+    id: "PL-ELE-003",
+    name: "PL-ELE-003 - Diagrama Unilineal",
     specialty: "Eléctrico",
     revision: "A",
     date: "2024-07-10",
     status: "Vigente",
   },
   {
-    name: "PL-SAN-001",
+    id: "PL-SAN-001",
+    name: "PL-SAN-001 - Red de Agua Potable",
     specialty: "Sanitario",
     revision: "B",
     date: "2024-07-05",
@@ -98,7 +105,7 @@ export default function PlanosPage() {
             </TableHeader>
             <TableBody>
               {planos.map((plano) => (
-                <TableRow key={plano.name}>
+                <TableRow key={plano.id}>
                   <TableCell className="font-medium">{plano.name}</TableCell>
                   <TableCell>{plano.specialty}</TableCell>
                   <TableCell>
@@ -119,19 +126,21 @@ export default function PlanosPage() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem>
+                        <DropdownMenuLabel>Acciones</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={() => alert(`Viendo detalles de ${plano.name}`)}>
                           <Eye className="mr-2 h-4 w-4" />
                           <span>Ver Detalles</span>
                         </DropdownMenuItem>
-                        <DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => alert(`Descargando ${plano.name}`)}>
                           <Download className="mr-2 h-4 w-4" />
                           <span>Descargar</span>
                         </DropdownMenuItem>
-                         <DropdownMenuItem>
+                         <DropdownMenuItem onSelect={() => alert(`Creando nueva versión de ${plano.name}`)}>
                           <Copy className="mr-2 h-4 w-4" />
                           <span>Nueva Versión</span>
                         </DropdownMenuItem>
-                        <DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => alert(`Viendo historial de ${plano.name}`)}>
                           <FileClock className="mr-2 h-4 w-4" />
                           <span>Historial</span>
                         </DropdownMenuItem>
