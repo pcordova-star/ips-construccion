@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -113,11 +112,13 @@ export function GanttChart() {
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
   
   const timelineStart = React.useMemo(() => {
+      if (tasks.length === 0) return startOfWeek(new Date(), { locale: es });
       const allDates = tasks.map(t => t.start);
       return startOfWeek(new Date(Math.min(...allDates.map(d => d.getTime()))), { locale: es });
   }, [tasks]);
 
   const timelineEnd = React.useMemo(() => {
+      if (tasks.length === 0) return endOfWeek(new Date(), { locale: es });
       const allDates = tasks.map(t => t.end);
       return endOfWeek(new Date(Math.max(...allDates.map(d => d.getTime()))), { locale: es });
   }, [tasks]);
@@ -317,9 +318,15 @@ export function GanttChart() {
 
 function DatePicker({ name }: { name: string }) {
   const [date, setDate] = React.useState<Date>();
+  const [isOpen, setIsOpen] = React.useState(false);
+
+  const handleSelect = (selectedDate: Date | undefined) => {
+    setDate(selectedDate);
+    setIsOpen(false);
+  }
 
   return (
-    <Popover>
+    <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
         <Button
           variant={"outline"}
@@ -340,7 +347,7 @@ function DatePicker({ name }: { name: string }) {
         <Calendar
           mode="single"
           selected={date}
-          onSelect={setDate}
+          onSelect={handleSelect}
           initialFocus
           locale={es}
         />
