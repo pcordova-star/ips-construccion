@@ -1,5 +1,5 @@
-import { AppShell } from "@/components/app-shell";
+import { SidebarInset } from "@/components/ui/sidebar";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  return <AppShell>{children}</AppShell>;
+  return <SidebarInset>{children}</SidebarInset>;
 }

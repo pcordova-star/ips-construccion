@@ -30,6 +30,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { Icons } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -75,13 +76,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const sidebarContent = (
     <>
-      <SidebarHeader>
+      <SidebarHeader className="flex items-center justify-between">
         <Link href="/dashboard" className="flex items-center gap-2">
           <Icons.logo className="w-8 h-8 text-primary" />
           <span className="text-xl font-bold font-headline text-primary-foreground group-data-[collapsible=icon]:hidden">
             IPS Constructora
           </span>
         </Link>
+         <div className="group-data-[collapsible=icon]:hidden">
+           <SidebarTrigger/>
+         </div>
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu>
@@ -94,7 +98,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                 <item.icon />
                                 <span>{item.label}</span>
                             </div>
-                            <ChevronDown className="h-4 w-4 data-[state=open]:rotate-180 transition-transform" />
+                            <ChevronDown className="h-4 w-4 data-[state=open]:rotate-180 transition-transform group-data-[collapsible=icon]:hidden" />
                         </SidebarMenuButton>
                     </CollapsibleTrigger>
                     <CollapsibleContent>
@@ -136,7 +140,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <AvatarImage src="https://placehold.co/40x40.png" alt="@pm" />
                     <AvatarFallback>PM</AvatarFallback>
                   </Avatar>
-                  <div className="flex flex-col items-start text-left">
+                  <div className="flex flex-col items-start text-left group-data-[collapsible=icon]:hidden">
                     <span className="font-medium">Jefe de Proyecto</span>
                     <span className="text-xs text-muted-foreground">pm@ips.com</span>
                   </div>
@@ -165,7 +169,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <SidebarProvider>
       <div className="md:flex">
-        <Sidebar variant="sidebar" collapsible="icon">
+        <Sidebar variant="sidebar" collapsible="icon" className="group-data-[state=expanded]:border-r">
           {sidebarContent}
         </Sidebar>
         <div className="flex-1 flex flex-col">
@@ -188,7 +192,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="font-bold font-headline">IPS Constructora</span>
             </Link>
           </header>
-          <SidebarInset>{children}</SidebarInset>
+          <main>
+             <div className="hidden md:block pl-4 pt-4">
+               <SidebarTrigger/>
+             </div>
+            {children}
+          </main>
         </div>
       </div>
     </SidebarProvider>
