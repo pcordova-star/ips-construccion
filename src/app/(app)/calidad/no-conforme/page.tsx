@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -83,6 +84,8 @@ type NonConformity = {
   status: NonConformityStatus;
   disposition: string;
   cost: number;
+  cause?: string;
+  treatmentNotes?: string;
 };
 
 const initialNonConformities: NonConformity[] = [
@@ -97,6 +100,8 @@ const initialNonConformities: NonConformity[] = [
     status: "En Tratamiento",
     disposition: "Reparación con mortero epóxico",
     cost: 350000,
+    cause: "Vibrado deficiente del hormigón",
+    treatmentNotes: "Se aplicó mortero epóxico de alta resistencia según especificación del proveedor."
   },
   {
     id: "PNC-002",
@@ -121,6 +126,8 @@ const initialNonConformities: NonConformity[] = [
     status: "Cerrada",
     disposition: "Rechazado y devuelto al proveedor",
     cost: 0,
+    cause: "Error en orden de compra.",
+    treatmentNotes: "Se devolvió el lote completo al proveedor y se gestionó una nueva orden de compra con el código correcto."
   },
 ];
 
@@ -133,42 +140,86 @@ const statusVariant: { [key in NonConformityStatus]: { variant: "destructive" | 
 
 export default function ProductoNoConformePage() {
     const [nonConformities, setNonConformities] = React.useState<NonConformity[]>(initialNonConformities);
-    const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
+    const [isAddEditDialogOpen, setIsAddEditDialogOpen] = React.useState(false);
+    const [isTreatmentDialogOpen, setIsTreatmentDialogOpen] = React.useState(false);
+    const [selectedNC, setSelectedNC] = React.useState<NonConformity | null>(null);
 
-    const handleAddNonConformity = (event: React.FormEvent<HTMLFormElement>) => {
+    const handleFormSubmit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         const form = event.currentTarget;
         const formData = new FormData(form);
 
-        const description = formData.get("description") as string;
-        const element = formData.get("element") as string;
-        const location = formData.get("location") as string;
-        const detectedBy = formData.get("detectedBy") as string;
-        const disposition = formData.get("disposition") as string;
-        const cost = Number(formData.get("cost") as string);
-        
-        if (!description || !element || !location || !detectedBy || !disposition) return;
-
-        const nextCorrelative = nonConformities.length > 0 ? Math.max(...nonConformities.map(nc => nc.correlative)) + 1 : 1;
-
-        const newNonConformity: NonConformity = {
-            id: `PNC-${nextCorrelative.toString().padStart(3, '0')}`,
-            correlative: nextCorrelative,
-            detectionDate: new Date().toISOString().split('T')[0],
-            description,
-            element,
-            location,
-            detectedBy,
-            status: "Abierta",
-            disposition,
-            cost,
+        const data = Object.fromEntries(formData.entries()) as {
+            description: string;
+            element: string;
+            location: string;
+            detectedBy: string;
+            disposition: string;
+            cost: string;
+            cause?: string;
         };
+        
+        if (!data.description || !data.element || !data.location || !data.detectedBy || !data.disposition) return;
 
-        setNonConformities(prev => [...prev, newNonConformity].sort((a,b) => b.correlative - a.correlative));
-        setIsAddDialogOpen(false);
+        if (selectedNC) {
+            // Editing existing NC
+            const updatedNC: NonConformity = {
+                ...selectedNC,
+                ...data,
+                cost: Number(data.cost),
+            };
+            setNonConformities(prev => prev.map(nc => nc.id === selectedNC.id ? updatedNC : nc));
+        } else {
+            // Adding new NC
+            const nextCorrelative = nonConformities.length > 0 ? Math.max(...nonConformities.map(nc => nc.correlative)) + 1 : 1;
+            const newNonConformity: NonConformity = {
+                id: `PNC-${nextCorrelative.toString().padStart(3, '0')}`,
+                correlative: nextCorrelative,
+                detectionDate: new Date().toISOString().split('T')[0],
+                description: data.description,
+                element: data.element,
+                location: data.location,
+                detectedBy: data.detectedBy,
+                status: "Abierta",
+                disposition: data.disposition,
+                cost: Number(data.cost),
+                cause: data.cause || '',
+            };
+            setNonConformities(prev => [...prev, newNonConformity].sort((a,b) => b.correlative - a.correlative));
+        }
+        
+        setIsAddEditDialogOpen(false);
+        setSelectedNC(null);
         form.reset();
     };
+
+    const handleTreatmentSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      if (!selectedNC) return;
+
+      const form = event.currentTarget;
+      const formData = new FormData(form);
+      const status = formData.get("status") as NonConformityStatus;
+      const treatmentNotes = formData.get("treatmentNotes") as string;
+
+      const updatedNC: NonConformity = { ...selectedNC, status, treatmentNotes };
+
+      setNonConformities(prev => prev.map(nc => nc.id === selectedNC.id ? updatedNC : nc));
+      
+      setIsTreatmentDialogOpen(false);
+      setSelectedNC(null);
+    }
     
+    const openAddEditDialog = (nc: NonConformity | null = null) => {
+        setSelectedNC(nc);
+        setIsAddEditDialogOpen(true);
+    };
+    
+    const openTreatmentDialog = (nc: NonConformity) => {
+        setSelectedNC(nc);
+        setIsTreatmentDialogOpen(true);
+    }
+
     const openNonConformities = React.useMemo(() => nonConformities.filter(nc => nc.status === 'Abierta').length, [nonConformities]);
     const totalCost = React.useMemo(() => nonConformities.reduce((acc, nc) => acc + nc.cost, 0), [nonConformities]);
 
@@ -183,79 +234,10 @@ export default function ProductoNoConformePage() {
                     Detección, control y seguimiento de no conformidades según ISO 9001.
                 </p>
             </div>
-            <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-                <DialogTrigger asChild>
-                <Button>
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Registrar No Conformidad
-                </Button>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-4xl">
-                    <DialogHeader>
-                        <DialogTitle>Registrar Producto No Conforme</DialogTitle>
-                        <DialogDescription>
-                         Complete el formulario para documentar una nueva no conformidad.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <form onSubmit={handleAddNonConformity}>
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 py-4">
-                            <div className="lg:col-span-3 space-y-2">
-                                <Label htmlFor="description">Descripción detallada de la No Conformidad</Label>
-                                <Textarea id="description" name="description" required className="min-h-24" placeholder="Ej: Las dimensiones de las vigas en el eje C no corresponden a las especificadas en el plano E-02..."/>
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="element">Elemento/Partida Afectada</Label>
-                                <Input id="element" name="element" required placeholder="Ej: Vigas, Losa, Tabiques"/>
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="location">Ubicación / Sector</Label>
-                                <Input id="location" name="location" required placeholder="Ej: Eje C, Nivel 2"/>
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="detectedBy">Detectado Por</Label>
-                                <Input id="detectedBy" name="detectedBy" required placeholder="Nombre y Cargo"/>
-                            </div>
-
-                             <div className="lg:col-span-3 space-y-2">
-                                <Label htmlFor="cause">Análisis de Causa Raíz (si se conoce)</Label>
-                                <Textarea id="cause" name="cause" placeholder="Ej: Error en la interpretación de planos por parte del contratista..."/>
-                            </div>
-                            
-                            <div className="space-y-2">
-                                <Label htmlFor="disposition">Disposición Inicial Propuesta</Label>
-                                <Select name="disposition" required>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Seleccione una disposición" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="Reparar">Reparar</SelectItem>
-                                        <SelectItem value="Rehacer">Rehacer (Rework)</SelectItem>
-                                        <SelectItem value="Rechazar">Rechazar / Desechar (Scrap)</SelectItem>
-                                        <SelectItem value="Usar tal cual">Usar tal cual (Concesión)</SelectItem>
-                                        <SelectItem value="Pendiente">Pendiente de definición</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="cost">Costo Estimado (CLP)</Label>
-                                <Input id="cost" name="cost" type="number" defaultValue="0" required/>
-                            </div>
-                            <div className="space-y-2">
-                               <Label>Evidencia</Label>
-                               <Button type="button" variant="outline" className="w-full justify-start text-left font-normal">
-                                  <FilePlus className="mr-2 h-4 w-4" />
-                                  Adjuntar Fotos/Documentos
-                               </Button>
-                            </div>
-
-                        </div>
-                        <DialogFooter>
-                            <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>Cancelar</Button>
-                            <Button type="submit">Guardar No Conformidad</Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
+            <Button onClick={() => openAddEditDialog()}>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Registrar No Conformidad
+            </Button>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -305,7 +287,7 @@ export default function ProductoNoConformePage() {
                             return (
                             <TableRow key={nc.id}>
                                 <TableCell className="font-medium">{nc.correlative.toString().padStart(3, '0')}</TableCell>
-                                <TableCell>{format(new Date(`${nc.detectionDate}T00:00:00`), "dd-MM-yyyy")}</TableCell>
+                                <TableCell>{format(new Date(`${nc.detectionDate}T00:00:00`), "dd-MM-yyyy", { locale: es })}</TableCell>
                                 <TableCell>{nc.description}</TableCell>
                                 <TableCell>{nc.element}</TableCell>
                                 <TableCell>{nc.location}</TableCell>
@@ -325,9 +307,9 @@ export default function ProductoNoConformePage() {
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="end">
                                             <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                                            <DropdownMenuItem><Eye className="mr-2 h-4 w-4"/>Ver Ficha Completa</DropdownMenuItem>
-                                            <DropdownMenuItem><Edit className="mr-2 h-4 w-4"/>Editar</DropdownMenuItem>
-                                            <DropdownMenuItem><CheckSquare className="mr-2 h-4 w-4"/>Actualizar Tratamiento</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => alert(`Viendo detalles de ${nc.description}`)}><Eye className="mr-2 h-4 w-4"/>Ver Ficha Completa</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => openAddEditDialog(nc)}><Edit className="mr-2 h-4 w-4"/>Editar</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => openTreatmentDialog(nc)}><CheckSquare className="mr-2 h-4 w-4"/>Actualizar Tratamiento</DropdownMenuItem>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                 </TableCell>
@@ -337,6 +319,118 @@ export default function ProductoNoConformePage() {
                 </Table>
             </CardContent>
         </Card>
+
+        {/* Add/Edit Dialog */}
+        <Dialog open={isAddEditDialogOpen} onOpenChange={(isOpen) => {
+            setIsAddEditDialogOpen(isOpen);
+            if (!isOpen) setSelectedNC(null);
+        }}>
+            <DialogContent className="sm:max-w-4xl">
+                <DialogHeader>
+                    <DialogTitle>{selectedNC ? 'Editar' : 'Registrar'} Producto No Conforme</DialogTitle>
+                    <DialogDescription>
+                        Complete el formulario para documentar una nueva no conformidad.
+                    </DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleFormSubmit}>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 py-4">
+                        <div className="lg:col-span-3 space-y-2">
+                            <Label htmlFor="description">Descripción detallada de la No Conformidad</Label>
+                            <Textarea id="description" name="description" required className="min-h-24" placeholder="Ej: Las dimensiones de las vigas en el eje C no corresponden a las especificadas en el plano E-02..." defaultValue={selectedNC?.description} />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="element">Elemento/Partida Afectada</Label>
+                            <Input id="element" name="element" required placeholder="Ej: Vigas, Losa, Tabiques" defaultValue={selectedNC?.element}/>
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="location">Ubicación / Sector</Label>
+                            <Input id="location" name="location" required placeholder="Ej: Eje C, Nivel 2" defaultValue={selectedNC?.location}/>
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="detectedBy">Detectado Por</Label>
+                            <Input id="detectedBy" name="detectedBy" required placeholder="Nombre y Cargo" defaultValue={selectedNC?.detectedBy}/>
+                        </div>
+
+                         <div className="lg:col-span-3 space-y-2">
+                            <Label htmlFor="cause">Análisis de Causa Raíz (si se conoce)</Label>
+                            <Textarea id="cause" name="cause" placeholder="Ej: Error en la interpretación de planos por parte del contratista..." defaultValue={selectedNC?.cause}/>
+                        </div>
+                        
+                        <div className="space-y-2">
+                            <Label htmlFor="disposition">Disposición Inicial Propuesta</Label>
+                            <Select name="disposition" required defaultValue={selectedNC?.disposition}>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Seleccione una disposición" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Reparar">Reparar</SelectItem>
+                                    <SelectItem value="Rehacer">Rehacer (Rework)</SelectItem>
+                                    <SelectItem value="Rechazar">Rechazar / Desechar (Scrap)</SelectItem>
+                                    <SelectItem value="Usar tal cual">Usar tal cual (Concesión)</SelectItem>
+                                    <SelectItem value="Pendiente de definición">Pendiente de definición</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="cost">Costo Estimado (CLP)</Label>
+                            <Input id="cost" name="cost" type="number" defaultValue={selectedNC?.cost || 0} required/>
+                        </div>
+                        <div className="space-y-2">
+                           <Label>Evidencia</Label>
+                           <Button type="button" variant="outline" className="w-full justify-start text-left font-normal">
+                              <FilePlus className="mr-2 h-4 w-4" />
+                              Adjuntar Fotos/Documentos
+                           </Button>
+                        </div>
+
+                    </div>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setIsAddEditDialogOpen(false)}>Cancelar</Button>
+                        <Button type="submit">Guardar</Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+        
+        {/* Treatment Dialog */}
+        <Dialog open={isTreatmentDialogOpen} onOpenChange={(isOpen) => {
+            setIsTreatmentDialogOpen(isOpen);
+            if (!isOpen) setSelectedNC(null);
+        }}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Actualizar Tratamiento de No Conformidad</DialogTitle>
+                    <DialogDescription>
+                        NC N°: {selectedNC?.correlative.toString().padStart(3, '0')} - {selectedNC?.element}
+                    </DialogDescription>
+                </DialogHeader>
+                 <form onSubmit={handleTreatmentSubmit}>
+                    <div className="space-y-6 py-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="status">Actualizar Estado</Label>
+                            <Select name="status" required defaultValue={selectedNC?.status}>
+                                <SelectTrigger id="status">
+                                    <SelectValue placeholder="Seleccione un nuevo estado" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {Object.keys(statusVariant).map((status) => (
+                                    <SelectItem key={status} value={status}>{status}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="treatmentNotes">Notas del Tratamiento / Cierre</Label>
+                            <Textarea id="treatmentNotes" name="treatmentNotes" className="min-h-24" placeholder="Describe las acciones realizadas, la fecha y el responsable del cierre." defaultValue={selectedNC?.treatmentNotes}/>
+                        </div>
+                    </div>
+                     <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setIsTreatmentDialogOpen(false)}>Cancelar</Button>
+                        <Button type="submit">Actualizar Tratamiento</Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+
     </div>
     )
-}
