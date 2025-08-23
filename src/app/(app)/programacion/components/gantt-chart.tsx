@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PlusCircle, DollarSign, CheckCircle } from "lucide-react";
+import { PlusCircle, DollarSign, CheckCircle, Edit } from "lucide-react";
 import {
   Popover,
   PopoverContent,
@@ -126,6 +126,7 @@ const statusConfig: Record<TaskStatus, { label: string; color: string; badgeVari
 export function GanttChart() {
   const [tasks, setTasks] = React.useState<Task[]>(initialTasks);
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
+  const [editingTask, setEditingTask] = React.useState<Task | null>(null);
   
   const timelineStart = React.useMemo(() => {
       if (tasks.length === 0) return startOfWeek(new Date(), { locale: es });
@@ -147,8 +148,13 @@ export function GanttChart() {
     const spentBudget = tasks.filter(t => t.status === 'completed').reduce((sum, task) => sum + task.cost, 0);
     return { totalBudget, spentBudget };
   }, [tasks]);
+  
+  const openDialog = (task: Task | null = null) => {
+    setEditingTask(task);
+    setIsDialogOpen(true);
+  }
 
-  const handleAddTask = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleFormSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
@@ -162,23 +168,42 @@ export function GanttChart() {
 
     const start = new Date(startString);
     const end = new Date(endString);
-    
-    const newTaskData: Omit<Task, 'status'> = {
-      id: (tasks.length + 1).toString(),
-      name,
-      start,
-      end,
-      progress,
-      cost,
-    };
 
-    const newTask: Task = {
-        ...newTaskData,
-        status: getTaskStatus(newTaskData)
+    if (editingTask) {
+       const updatedTaskData: Omit<Task, 'status'> = {
+         ...editingTask,
+         name,
+         start,
+         end,
+         progress,
+         cost,
+       };
+       const updatedTask : Task = {
+         ...updatedTaskData,
+         status: getTaskStatus(updatedTaskData)
+       }
+       setTasks(tasks.map(t => t.id === editingTask.id ? updatedTask : t));
+
+    } else {
+        const newTaskData: Omit<Task, 'status'> = {
+          id: (tasks.length + 1).toString(),
+          name,
+          start,
+          end,
+          progress,
+          cost,
+        };
+
+        const newTask: Task = {
+            ...newTaskData,
+            status: getTaskStatus(newTaskData)
+        }
+
+        setTasks([...tasks, newTask]);
     }
 
-    setTasks([...tasks, newTask]);
     setIsDialogOpen(false);
+    setEditingTask(null);
     form.reset();
   };
 
@@ -220,40 +245,42 @@ export function GanttChart() {
                 ))}
             </div>
         </div>
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <Dialog open={isDialogOpen} onOpenChange={(isOpen) => {
+            setIsDialogOpen(isOpen);
+            if (!isOpen) setEditingTask(null);
+        }}>
           <DialogTrigger asChild>
-            <Button>
+            <Button onClick={() => openDialog()}>
               <PlusCircle className="mr-2 h-4 w-4" />
               Agregar Tarea
             </Button>
           </DialogTrigger>
           <DialogContent className="sm:max-w-[425px]">
             <DialogHeader>
-              <DialogTitle>Agregar Nueva Tarea</DialogTitle>
+              <DialogTitle>{editingTask ? "Editar Tarea" : "Agregar Nueva Tarea"}</DialogTitle>
               <DialogDescription>
-                Completa los detalles de la nueva tarea para agregarla al
-                cronograma.
+                {editingTask ? "Modifica los detalles de la tarea." : "Completa los detalles de la nueva tarea para agregarla al cronograma."}
               </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleAddTask}>
+            <form onSubmit={handleFormSubmit}>
               <div className="grid gap-4 py-4">
                 <div className="grid grid-cols-4 items-center gap-4">
                   <Label htmlFor="name" className="text-right">
                     Nombre
                   </Label>
-                  <Input id="name" name="name" className="col-span-3" required />
+                  <Input id="name" name="name" className="col-span-3" required defaultValue={editingTask?.name}/>
                 </div>
                 <div className="grid grid-cols-4 items-center gap-4">
                   <Label htmlFor="start" className="text-right">
                     Inicio
                   </Label>
-                  <DatePicker name="start" />
+                  <DatePicker name="start" defaultDate={editingTask?.start} />
                 </div>
                 <div className="grid grid-cols-4 items-center gap-4">
                   <Label htmlFor="end" className="text-right">
                     Fin
                   </Label>
-                  <DatePicker name="end" />
+                  <DatePicker name="end" defaultDate={editingTask?.end} />
                 </div>
                 <div className="grid grid-cols-4 items-center gap-4">
                   <Label htmlFor="progress" className="text-right">
@@ -265,7 +292,7 @@ export function GanttChart() {
                     type="number"
                     min="0"
                     max="100"
-                    defaultValue="0"
+                    defaultValue={editingTask?.progress || 0}
                     className="col-span-3"
                     required
                   />
@@ -279,7 +306,7 @@ export function GanttChart() {
                     name="cost"
                     type="number"
                     min="0"
-                    defaultValue="0"
+                    defaultValue={editingTask?.cost || 0}
                     className="col-span-3"
                     required
                   />
@@ -385,6 +412,7 @@ export function GanttChart() {
                 <TableHead>Progreso</TableHead>
                 <TableHead>Costo (CLP)</TableHead>
                 <TableHead>Estado</TableHead>
+                <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -406,6 +434,12 @@ export function GanttChart() {
                       {statusConfig[task.status].label}
                     </Badge>
                   </TableCell>
+                  <TableCell className="text-right">
+                    <Button variant="ghost" size="icon" onClick={() => openDialog(task)}>
+                        <Edit className="h-4 w-4" />
+                        <span className="sr-only">Editar Tarea</span>
+                    </Button>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -416,9 +450,14 @@ export function GanttChart() {
   );
 }
 
-function DatePicker({ name }: { name: string }) {
-  const [date, setDate] = React.useState<Date>();
+function DatePicker({ name, defaultDate }: { name: string, defaultDate?: Date }) {
+  const [date, setDate] = React.useState<Date | undefined>(defaultDate);
   const [isOpen, setIsOpen] = React.useState(false);
+  
+  React.useEffect(() => {
+    setDate(defaultDate);
+  }, [defaultDate]);
+
 
   const handleSelect = (selectedDate: Date | undefined) => {
     setDate(selectedDate);
