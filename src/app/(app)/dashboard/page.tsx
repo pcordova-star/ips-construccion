@@ -68,46 +68,33 @@ export default function Dashboard() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <Link href="/programacion">
-          <Card className="hover:shadow-md transition-shadow cursor-pointer">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium invisible">Programación</CardTitle>
-              <ClipboardList className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">Programación</div>
-              <p className="text-xs text-muted-foreground">
-                Planificación y seguimiento de obras.
-              </p>
-            </CardContent>
+        <Link href="/programacion" className="block">
+          <Card className="h-full hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+             <ClipboardList className="h-8 w-8 mb-3 text-primary" />
+            <div className="text-xl font-bold">Programación</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Planificación y seguimiento de obras.
+            </p>
           </Card>
         </Link>
-        <Link href="/calidad">
-          <Card className="hover:shadow-md transition-shadow cursor-pointer">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium invisible">Calidad</CardTitle>
-              <BadgeCheck className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">Calidad</div>
-              <p className="text-xs text-muted-foreground">
-                Gestión de no conformidades y mejoras.
-              </p>
-            </CardContent>
+        <Link href="/calidad" className="block">
+           <Card className="h-full hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+             <BadgeCheck className="h-8 w-8 mb-3 text-primary" />
+            <div className="text-xl font-bold">Calidad</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Gestión de no conformidades y mejoras.
+            </p>
           </Card>
         </Link>
-        <Card className="hover:shadow-md transition-shadow cursor-pointer">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium invisible">Prevención de Riesgos</CardTitle>
-            <ShieldCheck className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">Prevención de Riesgos</div>
-            <p className="text-xs text-muted-foreground">
+        <Link href="/riesgos" className="block">
+          <Card className="h-full hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+            <ShieldCheck className="h-8 w-8 mb-3 text-primary" />
+            <div className="text-xl font-bold">Prevención de Riesgos</div>
+            <p className="text-xs text-muted-foreground mt-1">
               Identificación y mitigación de riesgos.
             </p>
-          </CardContent>
-        </Card>
+          </Card>
+        </Link>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
