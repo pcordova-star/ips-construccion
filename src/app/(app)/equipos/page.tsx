@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -14,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -27,6 +27,7 @@ import {
   CheckCircle,
   AlertCircle,
   Settings2,
+  CalendarIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -36,6 +37,21 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
+import { cn } from "@/lib/utils";
 
 type EquipmentStatus = "Operativo" | "En Mantenimiento" | "Requiere Calibración" | "Fuera de Servicio";
 
@@ -113,6 +129,7 @@ const statusVariant: { [key in EquipmentStatus]: { variant: "default" | "seconda
 
 export default function EquiposPage() {
   const [equipos, setEquipos] = React.useState<Equipment[]>(initialEquipment);
+  const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
 
   const statusCounts = React.useMemo(() => {
     return equipos.reduce((acc, eq) => {
@@ -120,6 +137,36 @@ export default function EquiposPage() {
         return acc;
     }, {} as Record<EquipmentStatus, number>);
   }, [equipos]);
+
+  const handleAddEquipo = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const name = formData.get("name") as string;
+    const category = formData.get("category") as string;
+    const serialNumber = formData.get("serialNumber") as string;
+    const location = formData.get("location") as string;
+    const lastMaintenance = formData.get("lastMaintenance") as string;
+    const nextMaintenance = formData.get("nextMaintenance") as string;
+
+    if (!name || !category || !serialNumber || !location || !lastMaintenance || !nextMaintenance) return;
+
+    const newEquipo: Equipment = {
+      id: `EQ-${(Math.random() * 1000).toFixed(0).padStart(3, '0')}`,
+      name,
+      category,
+      serialNumber,
+      location,
+      status: "Operativo",
+      lastMaintenance: format(new Date(lastMaintenance), "yyyy-MM-dd"),
+      nextMaintenance: format(new Date(nextMaintenance), "yyyy-MM-dd"),
+    };
+
+    setEquipos(prev => [newEquipo, ...prev]);
+    setIsAddDialogOpen(false);
+    form.reset();
+  };
+
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -187,6 +234,7 @@ export default function EquiposPage() {
         <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
                  <CardTitle>Listado Maestro de Equipos</CardTitle>
+                 <CardDescription>Registro y estado de todos los equipos del proyecto.</CardDescription>
             </div>
             <div className="flex flex-col md:flex-row md:items-center gap-2">
                 <div className="relative">
@@ -197,10 +245,53 @@ export default function EquiposPage() {
                     <Settings2 className="mr-2 h-4 w-4" />
                     Registrar Mantenimiento
                 </Button>
-                <Button>
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Agregar Equipo
-                </Button>
+                <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+                    <DialogTrigger asChild>
+                        <Button>
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Agregar Equipo
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[480px]">
+                        <DialogHeader>
+                            <DialogTitle>Agregar Nuevo Equipo</DialogTitle>
+                            <DialogDescription>
+                                Completa los detalles para registrar un nuevo equipo.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <form onSubmit={handleAddEquipo}>
+                            <div className="grid gap-4 py-4">
+                                <div className="grid grid-cols-4 items-center gap-4">
+                                    <Label htmlFor="name" className="text-right">Nombre</Label>
+                                    <Input id="name" name="name" className="col-span-3" required />
+                                </div>
+                                <div className="grid grid-cols-4 items-center gap-4">
+                                    <Label htmlFor="category" className="text-right">Categoría</Label>
+                                    <Input id="category" name="category" className="col-span-3" required />
+                                </div>
+                                <div className="grid grid-cols-4 items-center gap-4">
+                                    <Label htmlFor="serialNumber" className="text-right">N° Serie</Label>
+                                    <Input id="serialNumber" name="serialNumber" className="col-span-3" required />
+                                </div>
+                                <div className="grid grid-cols-4 items-center gap-4">
+                                    <Label htmlFor="location" className="text-right">Ubicación</Label>
+                                    <Input id="location" name="location" className="col-span-3" required />
+                                </div>
+                                <div className="grid grid-cols-4 items-center gap-4">
+                                    <Label htmlFor="lastMaintenance" className="text-right">Último Mant.</Label>
+                                    <DatePicker name="lastMaintenance" />
+                                </div>
+                                <div className="grid grid-cols-4 items-center gap-4">
+                                    <Label htmlFor="nextMaintenance" className="text-right">Próximo Mant.</Label>
+                                    <DatePicker name="nextMaintenance" />
+                                </div>
+                            </div>
+                            <DialogFooter>
+                                <Button type="submit">Guardar Equipo</Button>
+                            </DialogFooter>
+                        </form>
+                    </DialogContent>
+                </Dialog>
             </div>
         </CardHeader>
         <CardContent>
@@ -258,5 +349,46 @@ export default function EquiposPage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+function DatePicker({ name }: { name: string }) {
+  const [date, setDate] = React.useState<Date | undefined>(new Date());
+  const [isOpen, setIsOpen] = React.useState(false);
+
+  const handleSelect = (selectedDate: Date | undefined) => {
+    setDate(selectedDate);
+    setIsOpen(false);
+  }
+
+  return (
+    <Popover open={isOpen} onOpenChange={setIsOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant={"outline"}
+          className={cn(
+            "col-span-3 justify-start text-left font-normal",
+            !date && "text-muted-foreground"
+          )}
+        >
+          <CalendarIcon className="mr-2 h-4 w-4" />
+          {date ? (
+            format(date, "PPP", { locale: es })
+          ) : (
+            <span>Selecciona una fecha</span>
+          )}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0">
+        <Calendar
+          mode="single"
+          selected={date}
+          onSelect={handleSelect}
+          initialFocus
+          locale={es}
+        />
+        <input type="hidden" name={name} value={date?.toISOString() || ""} />
+      </PopoverContent>
+    </Popover>
   );
 }
