@@ -1,5 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { FileText, ClipboardList, BookText, MessageSquare, Archive } from "lucide-react";
+import { FileText, ClipboardList, BookText, MessageSquare, Archive, XCircle } from "lucide-react";
 import Link from "next/link";
 
 export default function CalidadPage() {
@@ -8,6 +8,7 @@ export default function CalidadPage() {
     { title: "Fichas de Instrucción a Terreno", href: "/calidad/fichas", icon: ClipboardList, description: "Instrucciones específicas para el personal en obra." },
     { title: "EETT", href: "/calidad/eett", icon: BookText, description: "Especificaciones Técnicas del proyecto." },
     { title: "RDI", href: "/calidad/rdi", icon: MessageSquare, description: "Solicitudes de Información y respuestas." },
+    { title: "Producto no Conforme", href: "/calidad/no-conforme", icon: XCircle, description: "Gestión de productos o servicios no conformes." },
     { title: "Otros Documentos", href: "/calidad/otros", icon: Archive, description: "Procedimientos, registros y otros documentos de calidad." },
   ]
   return (
