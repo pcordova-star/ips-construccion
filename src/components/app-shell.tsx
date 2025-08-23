@@ -40,7 +40,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
 const menuItems = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/dashboard", label: "Panel de Control", icon: LayoutDashboard },
   { href: "/programa", label: "Programa", icon: GanttChartSquare },
   { href: "/documentos", label: "Documentos", icon: FileText },
   { href: "/riesgos", label: "Riesgos", icon: ShieldAlert },
@@ -91,21 +91,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <AvatarFallback>PM</AvatarFallback>
                   </Avatar>
                   <div className="flex flex-col items-start text-left">
-                    <span className="font-medium">Project Manager</span>
+                    <span className="font-medium">Jefe de Proyecto</span>
                     <span className="text-xs text-muted-foreground">pm@ips.com</span>
                   </div>
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="mb-2 w-56" side="top" align="start">
-                <DropdownMenuLabel>My Account</DropdownMenuLabel>
+                <DropdownMenuLabel>Mi Cuenta</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem>Profile</DropdownMenuItem>
-                <DropdownMenuItem>Settings</DropdownMenuItem>
+                <DropdownMenuItem>Perfil</DropdownMenuItem>
+                <DropdownMenuItem>Configuración</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
                   <Link href="/">
                     <LogOut className="mr-2 h-4 w-4" />
-                    <span>Log out</span>
+                    <span>Cerrar Sesión</span>
                   </Link>
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -128,7 +128,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <SheetTrigger asChild>
                 <Button size="icon" variant="outline" className="md:hidden">
                   <Menu className="h-5 w-5" />
-                  <span className="sr-only">Toggle Menu</span>
+                  <span className="sr-only">Alternar Menú</span>
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="p-0 w-[280px] flex">

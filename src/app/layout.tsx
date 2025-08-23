@@ -17,7 +17,7 @@ const fontHeadline = Space_Grotesk({
 
 export const metadata: Metadata = {
   title: "Constructo IPS",
-  description: "ERP para constructora IPS",
+  description: "ERP para la constructora IPS",
 };
 
 export default function RootLayout({
@@ -26,7 +26,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="es" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

@@ -25,10 +25,10 @@ function SubmitButton() {
       {pending ? (
         <>
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          Generating...
+          Generando...
         </>
       ) : (
-        "Suggest Mitigations"
+        "Sugerir Mitigaciones"
       )}
     </Button>
   );
@@ -53,23 +53,23 @@ export function RiskMitigationForm() {
     <div className="grid gap-8 md:grid-cols-2">
       <Card>
         <CardHeader>
-          <CardTitle>Risk Details</CardTitle>
+          <CardTitle>Detalles del Riesgo</CardTitle>
           <CardDescription>
-            Provide the details of the risk to get mitigation suggestions.
+            Proporciona los detalles del riesgo para obtener sugerencias de mitigación.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form action={formAction} className="space-y-6">
             <div className="space-y-2">
-              <Label htmlFor="riskType">Risk Type</Label>
+              <Label htmlFor="riskType">Tipo de Riesgo</Label>
               <Select name="riskType">
                 <SelectTrigger id="riskType">
-                  <SelectValue placeholder="Select a risk type" />
+                  <SelectValue placeholder="Selecciona un tipo de riesgo" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="IPER">IPER</SelectItem>
                   <SelectItem value="NoConformidad">No Conformidad</SelectItem>
-                  <SelectItem value="Incident">Incident</SelectItem>
+                  <SelectItem value="Incident">Incidente</SelectItem>
                 </SelectContent>
               </Select>
               {state.errors?.riskType && (
@@ -80,11 +80,11 @@ export function RiskMitigationForm() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
+              <Label htmlFor="description">Descripción</Label>
               <Textarea
                 id="description"
                 name="description"
-                placeholder="e.g., Frequent oil spills in the machinery area..."
+                placeholder="Ej: Derrames frecuentes de aceite en el área de maquinaria..."
                 className="min-h-[100px]"
               />
               {state.errors?.description && (
@@ -96,15 +96,15 @@ export function RiskMitigationForm() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="severity">Severity</Label>
+                <Label htmlFor="severity">Severidad</Label>
                 <Select name="severity">
                   <SelectTrigger id="severity">
-                    <SelectValue placeholder="Select severity" />
+                    <SelectValue placeholder="Selecciona la severidad" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="High">High</SelectItem>
-                    <SelectItem value="Medium">Medium</SelectItem>
-                    <SelectItem value="Low">Low</SelectItem>
+                    <SelectItem value="High">Alta</SelectItem>
+                    <SelectItem value="Medium">Media</SelectItem>
+                    <SelectItem value="Low">Baja</SelectItem>
                   </SelectContent>
                 </Select>
                 {state.errors?.severity && (
@@ -114,15 +114,15 @@ export function RiskMitigationForm() {
                 )}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="probability">Probability</Label>
+                <Label htmlFor="probability">Probabilidad</Label>
                 <Select name="probability">
                   <SelectTrigger id="probability">
-                    <SelectValue placeholder="Select probability" />
+                    <SelectValue placeholder="Selecciona la probabilidad" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="Likely">Likely</SelectItem>
-                    <SelectItem value="Possible">Possible</SelectItem>
-                    <SelectItem value="Unlikely">Unlikely</SelectItem>
+                    <SelectItem value="Likely">Probable</SelectItem>
+                    <SelectItem value="Possible">Posible</SelectItem>
+                    <SelectItem value="Unlikely">Improbable</SelectItem>
                   </SelectContent>
                 </Select>
                 {state.errors?.probability && (
@@ -140,9 +140,9 @@ export function RiskMitigationForm() {
       
       <Card>
         <CardHeader>
-          <CardTitle>AI Suggestions</CardTitle>
+          <CardTitle>Sugerencias de la IA</CardTitle>
           <CardDescription>
-            Recommended actions to mitigate the identified risk will appear here.
+            Las acciones recomendadas para mitigar el riesgo identificado aparecerán aquí.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -176,8 +176,8 @@ function SuggestionsDisplay({ suggestions }: { suggestions?: string[] }) {
         return (
             <div className="flex flex-col items-center justify-center text-center text-muted-foreground h-48 rounded-lg border border-dashed">
                 <Lightbulb className="h-8 w-8 mb-2" />
-                <p>No suggestions generated yet.</p>
-                <p className="text-sm">Fill out the form to get started.</p>
+                <p>Aún no se han generado sugerencias.</p>
+                <p className="text-sm">Completa el formulario para comenzar.</p>
             </div>
         )
     }

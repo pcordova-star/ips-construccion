@@ -13,23 +13,23 @@ import {z} from 'genkit';
 const SuggestRiskMitigationInputSchema = z.object({
   riskType: z
     .string()
-    .describe('The type of risk (e.g., IPER, NoConformidad, Incident).'),
-  description: z.string().describe('A detailed description of the risk or incident.'),
+    .describe('El tipo de riesgo (ej. IPER, NoConformidad, Incidente).'),
+  description: z.string().describe('Una descripción detallada del riesgo o incidente.'),
   severity: z
     .string()
     .describe(
-      'The severity level of the risk (e.g., High, Medium, Low).'
+      'El nivel de severidad del riesgo (ej. Alta, Media, Baja).'
     ),
   probability: z
     .string()
-    .describe('The probability of the risk occurring (e.g., Likely, Possible, Unlikely).'),
+    .describe('La probabilidad de que ocurra el riesgo (ej. Probable, Posible, Improbable).'),
 });
 export type SuggestRiskMitigationInput = z.infer<typeof SuggestRiskMitigationInputSchema>;
 
 const SuggestRiskMitigationOutputSchema = z.object({
   suggestions: z
     .array(z.string())
-    .describe('A list of suggested actions to mitigate the identified risk.'),
+    .describe('Una lista de acciones sugeridas para mitigar el riesgo identificado.'),
 });
 export type SuggestRiskMitigationOutput = z.infer<typeof SuggestRiskMitigationOutputSchema>;
 
@@ -43,17 +43,17 @@ const prompt = ai.definePrompt({
   name: 'suggestRiskMitigationPrompt',
   input: {schema: SuggestRiskMitigationInputSchema},
   output: {schema: SuggestRiskMitigationOutputSchema},
-  prompt: `You are an AI assistant specializing in risk management and safety protocols.
+  prompt: `Eres un asistente de IA especializado en gestión de riesgos y protocolos de seguridad.
 
-  Based on the provided risk information, suggest concrete actions IPS can take to mitigate the risk.
-  Provide at least three distinct and actionable suggestions.
+  Basado en la información de riesgo proporcionada, sugiere acciones concretas que IPS puede tomar para mitigar el riesgo.
+  Proporciona al menos tres sugerencias distintas y accionables.
 
-  Risk Type: {{{riskType}}}
-  Description: {{{description}}}
-  Severity: {{{severity}}}
-  Probability: {{{probability}}}
+  Tipo de Riesgo: {{{riskType}}}
+  Descripción: {{{description}}}
+  Severidad: {{{severity}}}
+  Probabilidad: {{{probability}}}
 
-  Mitigation Suggestions:
+  Sugerencias de Mitigación:
   `,
 });
 

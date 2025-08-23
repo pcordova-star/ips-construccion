@@ -4,12 +4,12 @@ import { z } from "zod";
 import { suggestRiskMitigation } from "@/ai/flows/suggest-risk-mitigation";
 
 const schema = z.object({
-  riskType: z.string().min(1, "Risk type is required"),
+  riskType: z.string().min(1, "El tipo de riesgo es obligatorio"),
   description: z
     .string()
-    .min(10, "Description must be at least 10 characters"),
-  severity: z.string().min(1, "Severity is required"),
-  probability: z.string().min(1, "Probability is required"),
+    .min(10, "La descripción debe tener al menos 10 caracteres"),
+  severity: z.string().min(1, "La severidad es obligatoria"),
+  probability: z.string().min(1, "La probabilidad es obligatoria"),
 });
 
 export type FormState = {
@@ -45,7 +45,7 @@ export async function getSuggestions(
   } catch (error) {
     console.error(error);
     return {
-      errors: { _form: ["An unexpected error occurred. Please try again."] },
+      errors: { _form: ["Ocurrió un error inesperado. Por favor, inténtalo de nuevo."] },
     };
   }
 }
