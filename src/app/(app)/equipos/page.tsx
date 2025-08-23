@@ -52,6 +52,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { cn } from "@/lib/utils";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type EquipmentStatus = "Operativo" | "En Mantenimiento" | "Requiere Calibración" | "Fuera de Servicio";
 
@@ -267,7 +268,17 @@ export default function EquiposPage() {
                                 </div>
                                 <div className="grid grid-cols-4 items-center gap-4">
                                     <Label htmlFor="category" className="text-right">Categoría</Label>
-                                    <Input id="category" name="category" className="col-span-3" required />
+                                    <Select name="category">
+                                      <SelectTrigger className="col-span-3">
+                                        <SelectValue placeholder="Selecciona una categoría" />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        <SelectItem value="Maquinaria">Maquinaria</SelectItem>
+                                        <SelectItem value="Equipo">Equipo</SelectItem>
+                                        <SelectItem value="Herramienta">Herramienta</SelectItem>
+                                        <SelectItem value="Vehículo">Vehículo</SelectItem>
+                                      </SelectContent>
+                                    </Select>
                                 </div>
                                 <div className="grid grid-cols-4 items-center gap-4">
                                     <Label htmlFor="serialNumber" className="text-right">N° Serie</Label>
