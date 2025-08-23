@@ -1,6 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DollarSign, Package, GanttChartSquare, AlertTriangle, ClipboardList, BadgeCheck, ShieldCheck } from 'lucide-react';
 import Link from "next/link";
+import { OverviewChart } from "./components/overview-chart";
+import { RecentActivity } from "./components/recent-activity";
 
 export default function Dashboard() {
   return (
@@ -109,12 +111,10 @@ export default function Dashboard() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
         <Card className="col-span-4">
           <CardHeader>
-            <CardTitle>Visión General</CardTitle>
+            <CardTitle>Visión General del Progreso</CardTitle>
           </CardHeader>
           <CardContent className="pl-2">
-            <div className="w-full h-[300px] bg-muted rounded-lg flex items-center justify-center">
-              <p className="text-muted-foreground">Espacio para gráfico</p>
-            </div>
+            <OverviewChart />
           </CardContent>
         </Card>
         <Card className="col-span-3">
@@ -122,9 +122,7 @@ export default function Dashboard() {
             <CardTitle>Actividad Reciente</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="w-full h-[300px] bg-muted rounded-lg flex items-center justify-center">
-              <p className="text-muted-foreground">Espacio para feed de actividad</p>
-            </div>
+            <RecentActivity />
           </CardContent>
         </Card>
       </div>
