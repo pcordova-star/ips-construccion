@@ -305,7 +305,7 @@ export default function ProductoNoConformePage() {
                             return (
                             <TableRow key={nc.id}>
                                 <TableCell className="font-medium">{nc.correlative.toString().padStart(3, '0')}</TableCell>
-                                <TableCell>{format(new Date(nc.detectionDate), "dd-MM-yyyy")}</TableCell>
+                                <TableCell>{format(new Date(`${nc.detectionDate}T00:00:00`), "dd-MM-yyyy")}</TableCell>
                                 <TableCell>{nc.description}</TableCell>
                                 <TableCell>{nc.element}</TableCell>
                                 <TableCell>{nc.location}</TableCell>
