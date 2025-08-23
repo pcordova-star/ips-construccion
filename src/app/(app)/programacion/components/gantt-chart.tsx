@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PlusCircle } from "lucide-react";
+import { PlusCircle, DollarSign, CheckCircle } from "lucide-react";
 import {
   Popover,
   PopoverContent,
@@ -34,7 +34,7 @@ import { es } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Progress } from "@/components/ui/progress";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
 type TaskStatus = "completed" | "on-track" | "at-risk" | "delayed" | "upcoming";
@@ -46,6 +46,7 @@ type Task = {
   end: Date;
   progress: number;
   status: TaskStatus;
+  cost: number;
 };
 
 const getTaskStatus = (task: Omit<Task, 'status'>): TaskStatus => {
@@ -66,13 +67,14 @@ const getTaskStatus = (task: Omit<Task, 'status'>): TaskStatus => {
   return "on-track";
 };
 
-const initialTasksData: Omit<Task, 'status'>[] = [
+const initialTasksData: Omit<Task, 'status' | 'cost'> & { cost: number }[] = [
   {
     id: "1",
     name: "Planificación y Diseño Inicial",
     start: new Date(2024, 5, 1),
     end: new Date(2024, 5, 15),
     progress: 100,
+    cost: 1500000,
   },
   {
     id: "2",
@@ -80,6 +82,7 @@ const initialTasksData: Omit<Task, 'status'>[] = [
     start: new Date(2024, 5, 16),
     end: new Date(2024, 6, 10),
     progress: 80,
+    cost: 800000,
   },
   {
     id: "3",
@@ -87,6 +90,7 @@ const initialTasksData: Omit<Task, 'status'>[] = [
     start: new Date(2024, 6, 11),
     end: new Date(2024, 6, 30),
     progress: 50,
+    cost: 5000000,
   },
   {
     id: "4",
@@ -94,6 +98,7 @@ const initialTasksData: Omit<Task, 'status'>[] = [
     start: new Date(2024, 7, 1),
     end: new Date(2024, 7, 20),
     progress: 25,
+    cost: 7500000,
   },
   {
     id: "5",
@@ -101,6 +106,7 @@ const initialTasksData: Omit<Task, 'status'>[] = [
     start: new Date(2024, 7, 21),
     end: new Date(2024, 8, 15),
     progress: 0,
+    cost: 12000000,
   },
 ];
 
@@ -136,6 +142,12 @@ export function GanttChart() {
   const timelineDuration = differenceInDays(timelineEnd, timelineStart) + 1;
   const todayPosition = differenceInDays(new Date(), timelineStart);
 
+  const { totalBudget, spentBudget } = React.useMemo(() => {
+    const totalBudget = tasks.reduce((sum, task) => sum + task.cost, 0);
+    const spentBudget = tasks.filter(t => t.status === 'completed').reduce((sum, task) => sum + task.cost, 0);
+    return { totalBudget, spentBudget };
+  }, [tasks]);
+
   const handleAddTask = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -144,8 +156,9 @@ export function GanttChart() {
     const startString = formData.get("start") as string;
     const endString = formData.get("end") as string;
     const progress = Number(formData.get("progress") as string);
+    const cost = Number(formData.get("cost") as string);
 
-    if(!name || !startString || !endString) return;
+    if(!name || !startString || !endString || !cost) return;
 
     const start = new Date(startString);
     const end = new Date(endString);
@@ -156,6 +169,7 @@ export function GanttChart() {
       start,
       end,
       progress,
+      cost,
     };
 
     const newTask: Task = {
@@ -172,6 +186,28 @@ export function GanttChart() {
   
   return (
     <div className="space-y-4">
+       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Presupuesto Total</CardTitle>
+                <DollarSign className="h-4 w-4 text-muted-foreground"/>
+            </CardHeader>
+            <CardContent>
+                <div className="text-2xl font-bold">${totalBudget.toLocaleString('es-CL')}</div>
+                <p className="text-xs text-muted-foreground">Suma de costos de todas las partidas.</p>
+            </CardContent>
+        </Card>
+        <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Costo Ejecutado</CardTitle>
+                <CheckCircle className="h-4 w-4 text-muted-foreground"/>
+            </CardHeader>
+            <CardContent>
+                <div className="text-2xl font-bold">${spentBudget.toLocaleString('es-CL')}</div>
+                <p className="text-xs text-muted-foreground">Costo de partidas 100% completadas.</p>
+            </CardContent>
+        </Card>
+      </div>
       <div className="flex justify-between items-center">
         <div className="flex items-center gap-4">
             <h3 className="text-lg font-medium">Simbología:</h3>
@@ -229,6 +265,20 @@ export function GanttChart() {
                     type="number"
                     min="0"
                     max="100"
+                    defaultValue="0"
+                    className="col-span-3"
+                    required
+                  />
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="cost" className="text-right">
+                    Costo (CLP)
+                  </Label>
+                  <Input
+                    id="cost"
+                    name="cost"
+                    type="number"
+                    min="0"
                     defaultValue="0"
                     className="col-span-3"
                     required
@@ -304,6 +354,7 @@ export function GanttChart() {
                           <p className="font-bold">{task.name}</p>
                           <p>Del {format(task.start, "PPP", { locale: es })} al {format(task.end, "PPP", { locale: es })}</p>
                           <p>Progreso: {task.progress}%</p>
+                          <p>Costo: ${task.cost.toLocaleString('es-CL')}</p>
                            <div className="flex items-center gap-2 mt-2">
                              <span className={cn("w-3 h-3 rounded-full", getStatusColor(task.status))}></span>
                              <span className="capitalize">{statusConfig[task.status].label}</span>
@@ -322,6 +373,7 @@ export function GanttChart() {
        <Card>
         <CardHeader>
           <CardTitle>Planilla de Control de Actividades</CardTitle>
+           <CardDescription>Seguimiento detallado del avance físico y financiero del proyecto.</CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
@@ -331,6 +383,7 @@ export function GanttChart() {
                 <TableHead>Fecha de Inicio</TableHead>
                 <TableHead>Fecha de Fin</TableHead>
                 <TableHead>Progreso</TableHead>
+                <TableHead>Costo (CLP)</TableHead>
                 <TableHead>Estado</TableHead>
               </TableRow>
             </TableHeader>
@@ -346,9 +399,10 @@ export function GanttChart() {
                       <span>{task.progress}%</span>
                     </div>
                   </TableCell>
+                  <TableCell>${task.cost.toLocaleString('es-CL')}</TableCell>
                   <TableCell>
                      <Badge variant={statusConfig[task.status].badgeVariant} className="capitalize">
-                      <Dot className={cn("mr-1 h-4 w-4", getStatusColor(task.status))} />
+                      <div className={cn("mr-1 h-2 w-2 rounded-full", getStatusColor(task.status))} />
                       {statusConfig[task.status].label}
                     </Badge>
                   </TableCell>
