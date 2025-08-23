@@ -66,6 +66,7 @@ const menuItems = [
   { href: "/riesgos", label: "Riesgos", icon: ShieldAlert },
   { href: "/inventario", label: "Inventario", icon: Package },
   { href: "/equipos", label: "Equipos", icon: Wrench },
+  { href: "/personal", label: "Control de Personal", icon: Users },
   { href: "/capacitacion", label: "Capacitación", icon: GraduationCap },
 ];
 

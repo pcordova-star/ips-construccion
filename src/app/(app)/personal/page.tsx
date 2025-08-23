@@ -1,0 +1,295 @@
+
+"use client";
+
+import * as React from "react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  PlusCircle,
+  MoreVertical,
+  Filter,
+  UserCheck,
+  Building,
+  Briefcase,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+type PersonStatus = "Activo" | "Inactivo";
+
+type Person = {
+  id: string;
+  name: string;
+  rut: string;
+  company: string;
+  position: string;
+  contact: string;
+  status: PersonStatus;
+};
+
+const initialPersonnel: Person[] = [
+  {
+    id: "PER-001",
+    name: "Juan Pérez González",
+    rut: "12.345.678-9",
+    company: "Constructora IPS",
+    position: "Jefe de Obra",
+    contact: "+56912345678",
+    status: "Activo",
+  },
+  {
+    id: "PER-002",
+    name: "María Rodríguez López",
+    rut: "15.789.456-K",
+    company: "Subcontrato Eléctrico",
+    position: "Electricista",
+    contact: "+56987654321",
+    status: "Activo",
+  },
+  {
+    id: "PER-003",
+    name: "Carlos Soto Muñoz",
+    rut: "10.987.654-3",
+    company: "Constructora IPS",
+    position: "Bodeguero",
+    contact: "+56955554444",
+    status: "Inactivo",
+  },
+];
+
+const statusVariant: { [key in PersonStatus]: { variant: "default" | "secondary", label: string } } = {
+  "Activo": { variant: "default", label: "Activo" },
+  "Inactivo": { variant: "secondary", label: "Inactivo" },
+};
+
+export default function PersonalPage() {
+  const [personnel, setPersonnel] = React.useState<Person[]>(initialPersonnel);
+  const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
+
+  const activePersonnelCount = React.useMemo(() => {
+    return personnel.filter(p => p.status === 'Activo').length;
+  }, [personnel]);
+  
+  const subcontractorCompanies = React.useMemo(() => {
+      const companies = personnel
+        .filter(p => p.company !== 'Constructora IPS')
+        .map(p => p.company);
+      return new Set(companies).size;
+  }, [personnel]);
+
+  const handleAddPerson = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const name = formData.get("name") as string;
+    const rut = formData.get("rut") as string;
+    const company = formData.get("company") as string;
+    const position = formData.get("position") as string;
+    const contact = formData.get("contact") as string;
+
+    if (!name || !rut || !company || !position || !contact ) return;
+
+    const newPerson: Person = {
+      id: `PER-${(Math.random() * 1000).toFixed(0).padStart(3, '0')}`,
+      name,
+      rut,
+      company,
+      position,
+      contact,
+      status: "Activo",
+    };
+
+    setPersonnel(prev => [newPerson, ...prev]);
+    setIsAddDialogOpen(false);
+    form.reset();
+  };
+
+
+  return (
+    <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
+      <div className="flex flex-col space-y-2">
+        <h2 className="text-3xl font-bold tracking-tight font-headline">
+          Gestión de Personal
+        </h2>
+        <p className="text-muted-foreground">
+          Administra el personal propio y de subcontratos acreditado en la obra.
+        </p>
+      </div>
+      
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Personal Activo</CardTitle>
+            <UserCheck className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{activePersonnelCount}</div>
+            <p className="text-xs text-muted-foreground">
+              Total de trabajadores en faena.
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Empresas Subcontratistas</CardTitle>
+            <Building className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{subcontractorCompanies}</div>
+             <p className="text-xs text-muted-foreground">
+              Empresas externas con personal en obra.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+       <Card>
+        <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+                 <CardTitle>Listado Maestro de Personal</CardTitle>
+                 <CardDescription>Registro de todo el personal con acceso a la obra.</CardDescription>
+            </div>
+            <div className="flex flex-col md:flex-row md:items-center gap-2">
+                <div className="relative">
+                    <Filter className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input placeholder="Filtrar por nombre, RUT o empresa..." className="pl-8 w-full md:w-64"/>
+                </div>
+                <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+                    <DialogTrigger asChild>
+                        <Button>
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Agregar Personal
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-2xl">
+                        <DialogHeader>
+                            <DialogTitle>Agregar Nuevo Personal</DialogTitle>
+                            <DialogDescription>
+                                Completa los detalles para registrar a una nueva persona.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <form onSubmit={handleAddPerson}>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="name">Nombre Completo</Label>
+                                    <Input id="name" name="name" required />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="rut">RUT</Label>
+                                    <Input id="rut" name="rut" required />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="company">Empresa</Label>
+                                    <Input id="company" name="company" required placeholder="Ej: Constructora IPS"/>
+                                </div>
+                                 <div className="space-y-2">
+                                    <Label htmlFor="position">Cargo</Label>
+                                    <Input id="position" name="position" required placeholder="Ej: Carpintero, Eléctrico, Supervisor..."/>
+                                </div>
+                                 <div className="space-y-2">
+                                    <Label htmlFor="contact">Teléfono de Contacto</Label>
+                                    <Input id="contact" name="contact" type="tel" required />
+                                </div>
+                                <div className="space-y-2">
+                                  <Label>Documentación</Label>
+                                  <Button type="button" variant="outline" className="w-full justify-start font-normal">
+                                      <PlusCircle className="mr-2 h-4 w-4"/>
+                                      Adjuntar Contrato, ODI, etc.
+                                  </Button>
+                                </div>
+                            </div>
+                            <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>Cancelar</Button>
+                                <Button type="submit">Guardar</Button>
+                            </DialogFooter>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+            </div>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Nombre</TableHead>
+                <TableHead>RUT</TableHead>
+                <TableHead>Empresa</TableHead>
+                <TableHead>Cargo</TableHead>
+                <TableHead>Contacto</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead className="text-right">Acciones</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {personnel.map((person) => {
+                const statusInfo = statusVariant[person.status];
+                return (
+                    <TableRow key={person.id}>
+                        <TableCell className="font-medium">{person.name}</TableCell>
+                        <TableCell>{person.rut}</TableCell>
+                        <TableCell>{person.company}</TableCell>
+                        <TableCell>{person.position}</TableCell>
+                        <TableCell>{person.contact}</TableCell>
+                        <TableCell>
+                         <Badge variant={statusInfo.variant}>
+                            {statusInfo.label}
+                        </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="h-8 w-8 p-0">
+                                <span className="sr-only">Abrir menú</span>
+                                <MoreVertical className="h-4 w-4" />
+                            </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                            <DropdownMenuItem>Ver Ficha</DropdownMenuItem>
+                            <DropdownMenuItem>Editar</DropdownMenuItem>
+                            <DropdownMenuItem>Cambiar Estado</DropdownMenuItem>
+                            <DropdownMenuItem>Ver Documentación</DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                        </TableCell>
+                    </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
