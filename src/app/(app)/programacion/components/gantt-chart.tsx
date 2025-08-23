@@ -28,12 +28,14 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon } from "lucide-react";
+import { CalendarIcon, Dot } from "lucide-react";
 import { format, differenceInDays, addDays, startOfWeek, endOfWeek } from "date-fns";
 import { es } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Progress } from "@/components/ui/progress";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 
 type TaskStatus = "completed" | "on-track" | "at-risk" | "delayed" | "upcoming";
 
@@ -107,6 +109,14 @@ const initialTasks: Task[] = initialTasksData.map(task => ({
   status: getTaskStatus(task),
 }));
 
+const statusConfig: Record<TaskStatus, { label: string; color: string; badgeVariant: "default" | "secondary" | "destructive" | "outline" }> = {
+    completed: { label: "Completada", color: "bg-green-500", badgeVariant: "default" },
+    "on-track": { label: "En Progreso", color: "bg-primary", badgeVariant: "secondary" },
+    "at-risk": { label: "En Riesgo", color: "bg-orange-400", badgeVariant: "outline" },
+    delayed: { label: "Retrasada", color: "bg-destructive", badgeVariant: "destructive" },
+    upcoming: { label: "Próxima", color: "bg-muted-foreground/50", badgeVariant: "secondary" },
+};
+
 export function GanttChart() {
   const [tasks, setTasks] = React.useState<Task[]>(initialTasks);
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
@@ -158,26 +168,22 @@ export function GanttChart() {
     form.reset();
   };
 
-  const getStatusColor = (status: TaskStatus) => {
-    switch (status) {
-      case "completed":
-        return "bg-green-500";
-      case "on-track":
-        return "bg-primary";
-      case "at-risk":
-        return "bg-orange-400";
-      case "delayed":
-        return "bg-destructive";
-      case "upcoming":
-        return "bg-muted-foreground/50";
-      default:
-        return "bg-muted-foreground/50";
-    }
-  };
-
+  const getStatusColor = (status: TaskStatus) => statusConfig[status]?.color || "bg-muted-foreground/50";
+  
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex justify-between items-center">
+        <div className="flex items-center gap-4">
+            <h3 className="text-lg font-medium">Simbología:</h3>
+            <div className="flex items-center gap-4 text-sm">
+                {Object.entries(statusConfig).map(([key, {label, color}]) => (
+                    <div key={key} className="flex items-center gap-2">
+                        <div className={cn("w-4 h-4 rounded-full", color)}></div>
+                        <span>{label}</span>
+                    </div>
+                ))}
+            </div>
+        </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
             <Button>
@@ -300,7 +306,7 @@ export function GanttChart() {
                           <p>Progreso: {task.progress}%</p>
                            <div className="flex items-center gap-2 mt-2">
                              <span className={cn("w-3 h-3 rounded-full", getStatusColor(task.status))}></span>
-                             <span className="capitalize">{task.status.replace('-', ' ')}</span>
+                             <span className="capitalize">{statusConfig[task.status].label}</span>
                            </div>
                         </TooltipContent>
                       </Tooltip>
@@ -312,6 +318,46 @@ export function GanttChart() {
           </div>
         </div>
       </div>
+
+       <Card>
+        <CardHeader>
+          <CardTitle>Planilla de Control de Actividades</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Actividad</TableHead>
+                <TableHead>Fecha de Inicio</TableHead>
+                <TableHead>Fecha de Fin</TableHead>
+                <TableHead>Progreso</TableHead>
+                <TableHead>Estado</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {tasks.map((task) => (
+                <TableRow key={task.id}>
+                  <TableCell className="font-medium">{task.name}</TableCell>
+                  <TableCell>{format(task.start, "PPP", { locale: es })}</TableCell>
+                  <TableCell>{format(task.end, "PPP", { locale: es })}</TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <Progress value={task.progress} className="w-24"/>
+                      <span>{task.progress}%</span>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                     <Badge variant={statusConfig[task.status].badgeVariant} className="capitalize">
+                      <Dot className={cn("mr-1 h-4 w-4", getStatusColor(task.status))} />
+                      {statusConfig[task.status].label}
+                    </Badge>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
     </div>
   );
 }
