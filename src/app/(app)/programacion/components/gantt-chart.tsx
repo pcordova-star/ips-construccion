@@ -145,7 +145,7 @@ export function GanttChart() {
 
   const { totalBudget, spentBudget } = React.useMemo(() => {
     const totalBudget = tasks.reduce((sum, task) => sum + task.cost, 0);
-    const spentBudget = tasks.filter(t => t.status === 'completed').reduce((sum, task) => sum + task.cost, 0);
+    const spentBudget = tasks.reduce((sum, task) => sum + (task.cost * (task.progress / 100)), 0);
     return { totalBudget, spentBudget };
   }, [tasks]);
   
@@ -229,7 +229,7 @@ export function GanttChart() {
             </CardHeader>
             <CardContent>
                 <div className="text-2xl font-bold">${spentBudget.toLocaleString('es-CL')}</div>
-                <p className="text-xs text-muted-foreground">Costo de partidas 100% completadas.</p>
+                <p className="text-xs text-muted-foreground">Suma del % de avance por costo de partida.</p>
             </CardContent>
         </Card>
       </div>
