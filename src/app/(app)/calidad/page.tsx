@@ -7,7 +7,7 @@ export default function CalidadPage() {
     { title: "Planos", href: "/calidad/planos", icon: FileText, description: "Planos arquitectónicos y estructurales." },
     { title: "Fichas de Instrucción a Terreno", href: "/calidad/fichas", icon: ClipboardList, description: "Instrucciones específicas para el personal en obra." },
     { title: "EETT", href: "/calidad/eett", icon: BookText, description: "Especificaciones Técnicas del proyecto." },
-    { title: "RDI", href: "#", icon: MessageSquare, description: "Solicitudes de Información y respuestas." },
+    { title: "RDI", href: "/calidad/rdi", icon: MessageSquare, description: "Solicitudes de Información y respuestas." },
     { title: "Otros", href: "#", icon: Archive, description: "Otros documentos relevantes." },
   ]
   return (
