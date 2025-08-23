@@ -10,6 +10,37 @@ export default function Dashboard() {
       <div className="flex items-center justify-between space-y-2">
         <h2 className="text-3xl font-bold tracking-tight font-headline">Panel de Control</h2>
       </div>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <Link href="/programacion" className="block">
+          <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+             <ClipboardList className="h-8 w-8 mb-3 text-primary" />
+            <div className="text-xl font-bold">Programación</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Planificación y seguimiento de obras.
+            </p>
+          </Card>
+        </Link>
+        <Link href="/calidad" className="block">
+           <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+             <BadgeCheck className="h-8 w-8 mb-3 text-primary" />
+            <div className="text-xl font-bold">Calidad</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Gestión de no conformidades y mejoras.
+            </p>
+          </Card>
+        </Link>
+        <Link href="/riesgos" className="block">
+          <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+            <ShieldCheck className="h-8 w-8 mb-3 text-primary" />
+            <div className="text-xl font-bold">Prevención de Riesgos</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Identificación y mitigación de riesgos.
+            </p>
+          </Card>
+        </Link>
+      </div>
+
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -65,36 +96,6 @@ export default function Dashboard() {
             </p>
           </CardContent>
         </Card>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-3">
-        <Link href="/programacion" className="block">
-          <Card className="h-full hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
-             <ClipboardList className="h-8 w-8 mb-3 text-primary" />
-            <div className="text-xl font-bold">Programación</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Planificación y seguimiento de obras.
-            </p>
-          </Card>
-        </Link>
-        <Link href="/calidad" className="block">
-           <Card className="h-full hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
-             <BadgeCheck className="h-8 w-8 mb-3 text-primary" />
-            <div className="text-xl font-bold">Calidad</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Gestión de no conformidades y mejoras.
-            </p>
-          </Card>
-        </Link>
-        <Link href="/riesgos" className="block">
-          <Card className="h-full hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
-            <ShieldCheck className="h-8 w-8 mb-3 text-primary" />
-            <div className="text-xl font-bold">Prevención de Riesgos</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Identificación y mitigación de riesgos.
-            </p>
-          </Card>
-        </Link>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
