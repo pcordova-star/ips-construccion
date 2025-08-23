@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -21,10 +20,10 @@ import {
 import { Badge } from "@/components/ui/badge";
 import {
   PlusCircle,
-  MinusCircle,
   MoreVertical,
   Droplets,
   History,
+  ArrowRightLeft,
 } from "lucide-react";
 import {
   Dialog,
@@ -46,6 +45,7 @@ import {
 } from "@/components/ui/select";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 type Material = {
   id: string;
@@ -61,8 +61,11 @@ type Movement = {
   materialName: string;
   type: "Entrada" | "Salida";
   quantity: number;
+  unit: string;
   date: string;
   user: string;
+  sector?: string;
+  etapa?: string;
   balance: number;
 };
 
@@ -91,31 +94,32 @@ const initialMaterials: Material[] = [
 ];
 
 const initialMovements: Movement[] = [
-    { id: "MOV-001", materialId: "MAT-001", materialName: "Petróleo", type: "Entrada", quantity: 500, date: new Date().toISOString(), user: "Jefe de Bodega", balance: 1500 },
-    { id: "MOV-002", materialId: "MAT-001", materialName: "Petróleo", type: "Salida", quantity: 100, date: new Date(2024, 6, 22).toISOString(), user: "Operador Grúa", balance: 1000 },
-    { id: "MOV-003", materialId: "MAT-002", materialName: "Cemento", type: "Entrada", quantity: 100, date: new Date(2024, 6, 20).toISOString(), user: "Jefe de Bodega", balance: 200 },
+    { id: "MOV-001", materialId: "MAT-001", materialName: "Petróleo", type: "Entrada", quantity: 500, unit: "Litros", date: new Date().toISOString(), user: "Jefe de Bodega", balance: 1500 },
+    { id: "MOV-002", materialId: "MAT-001", materialName: "Petróleo", type: "Salida", quantity: 100, unit: "Litros", date: new Date(2024, 6, 22).toISOString(), user: "Operador Grúa", balance: 1000 },
+    { id: "MOV-003", materialId: "MAT-002", materialName: "Cemento", type: "Entrada", quantity: 100, unit: "Sacos", date: new Date(2024, 6, 20).toISOString(), user: "Jefe de Bodega", balance: 200 },
 ];
 
 
 export default function InventarioPage() {
   const [materials, setMaterials] = React.useState<Material[]>(initialMaterials);
   const [movements, setMovements] = React.useState<Movement[]>(initialMovements);
-  const [isEntryDialogOpen, setIsEntryDialogOpen] = React.useState(false);
-  const [isExitDialogOpen, setIsExitDialogOpen] = React.useState(false);
+  const [isMovementDialogOpen, setIsMovementDialogOpen] = React.useState(false);
 
-  const handleMovement = (
-    type: "Entrada" | "Salida",
-    event: React.FormEvent<HTMLFormElement>
-  ) => {
+  const handleMovement = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
-
+    
+    const type = formData.get("type") as "Entrada" | "Salida";
     const materialId = formData.get("materialId") as string;
     const quantity = Number(formData.get("quantity") as string);
+    const unit = formData.get("unit") as string;
     const user = formData.get("user") as string;
+    const sector = formData.get("sector") as string | undefined;
+    const etapa = formData.get("etapa") as string | undefined;
 
-    if (!materialId || !quantity || !user) return;
+
+    if (!type || !materialId || !quantity || !user || !unit) return;
 
     const material = materials.find((m) => m.id === materialId);
     if (!material) return;
@@ -143,16 +147,15 @@ export default function InventarioPage() {
         type,
         quantity,
         user,
+        unit,
+        sector,
+        etapa,
         date: new Date().toISOString(),
         balance: newStock
     }
     setMovements(prev => [newMovement, ...prev]);
 
-    if (type === "Entrada") {
-      setIsEntryDialogOpen(false);
-    } else {
-      setIsExitDialogOpen(false);
-    }
+    setIsMovementDialogOpen(false);
     form.reset();
   };
   
@@ -198,23 +201,38 @@ export default function InventarioPage() {
       </div>
 
       <div className="flex items-center justify-end space-x-2">
-        <Dialog open={isEntryDialogOpen} onOpenChange={setIsEntryDialogOpen}>
+        <Dialog open={isMovementDialogOpen} onOpenChange={setIsMovementDialogOpen}>
           <DialogTrigger asChild>
             <Button>
-              <PlusCircle className="mr-2 h-4 w-4" />
-              Registrar Entrada
+              <ArrowRightLeft className="mr-2 h-4 w-4" />
+              Registrar Movimiento
             </Button>
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent className="sm:max-w-2xl">
             <DialogHeader>
-              <DialogTitle>Registrar Entrada de Material</DialogTitle>
+              <DialogTitle>Registrar Movimiento de Material</DialogTitle>
+              <DialogDescription>Completa el formulario para registrar una entrada o salida de material.</DialogDescription>
             </DialogHeader>
-            <form onSubmit={(e) => handleMovement("Entrada", e)}>
-              <div className="grid gap-4 py-4">
-                <div className="grid grid-cols-4 items-center gap-4">
-                  <Label htmlFor="entry-material" className="text-right">Material</Label>
+            <form onSubmit={handleMovement}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
+                <div className="space-y-4">
+                  <Label>Tipo de Movimiento</Label>
+                   <RadioGroup defaultValue="Entrada" name="type" className="flex gap-4">
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="Entrada" id="type-entrada" />
+                        <Label htmlFor="type-entrada">Entrada</Label>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="Salida" id="type-salida" />
+                        <Label htmlFor="type-salida">Salida</Label>
+                      </div>
+                    </RadioGroup>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="materialId">Material</Label>
                   <Select name="materialId" required>
-                    <SelectTrigger id="entry-material" className="col-span-3">
+                    <SelectTrigger id="materialId">
                       <SelectValue placeholder="Selecciona un material" />
                     </SelectTrigger>
                     <SelectContent>
@@ -222,56 +240,58 @@ export default function InventarioPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                  <Label htmlFor="entry-quantity" className="text-right">Cantidad</Label>
-                  <Input id="entry-quantity" name="quantity" type="number" required className="col-span-3"/>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="quantity">Cantidad</Label>
+                  <Input id="quantity" name="quantity" type="number" required placeholder="0"/>
                 </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                  <Label htmlFor="entry-user" className="text-right">Responsable</Label>
-                  <Input id="entry-user" name="user" required className="col-span-3" defaultValue="Jefe de Bodega" />
-                </div>
-              </div>
-              <DialogFooter>
-                <Button type="submit">Guardar Entrada</Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
-        <Dialog open={isExitDialogOpen} onOpenChange={setIsExitDialogOpen}>
-          <DialogTrigger asChild>
-            <Button variant="outline">
-              <MinusCircle className="mr-2 h-4 w-4" />
-              Registrar Salida
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Registrar Salida de Material</DialogTitle>
-            </DialogHeader>
-             <form onSubmit={(e) => handleMovement("Salida", e)}>
-              <div className="grid gap-4 py-4">
-                <div className="grid grid-cols-4 items-center gap-4">
-                  <Label htmlFor="exit-material" className="text-right">Material</Label>
-                   <Select name="materialId" required>
-                    <SelectTrigger id="exit-material" className="col-span-3">
-                      <SelectValue placeholder="Selecciona un material" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {materials.map(m => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}
-                    </SelectContent>
+
+                <div className="space-y-2">
+                  <Label htmlFor="unit">Unidad de Medida</Label>
+                  <Select name="unit" required>
+                      <SelectTrigger id="unit">
+                          <SelectValue placeholder="Selecciona una unidad"/>
+                      </SelectTrigger>
+                      <SelectContent>
+                          <SelectItem value="Litro">Litro</SelectItem>
+                          <SelectItem value="Saco">Saco</SelectItem>
+                          <SelectItem value="kg">Kg</SelectItem>
+                          <SelectItem value="Caja">Caja</SelectItem>
+                          <SelectItem value="Unidad">Unidad</SelectItem>
+                          <SelectItem value="Otro">Otro</SelectItem>
+                      </SelectContent>
                   </Select>
                 </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                  <Label htmlFor="exit-quantity" className="text-right">Cantidad</Label>
-                  <Input id="exit-quantity" name="quantity" type="number" required className="col-span-3" />
+
+                <div className="space-y-2">
+                    <Label htmlFor="user">Responsable</Label>
+                    <Input id="user" name="user" required placeholder="Nombre del responsable"/>
                 </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                  <Label htmlFor="exit-user" className="text-right">Retirado por</Label>
-                  <Input id="exit-user" name="user" required className="col-span-3" placeholder="Ej: Operador Grúa" />
+
+                <div className="space-y-2">
+                    <Label htmlFor="sector">Sector</Label>
+                    <Input id="sector" name="sector" placeholder="Ej: Bodega Central, Frente A..."/>
+                </div>
+
+                <div className="space-y-2 md:col-span-2">
+                    <Label htmlFor="etapa">Etapa</Label>
+                    <Select name="etapa">
+                        <SelectTrigger id="etapa">
+                            <SelectValue placeholder="Asigna una etapa del proyecto (opcional)"/>
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="excavaciones">Excavaciones</SelectItem>
+                            <SelectItem value="trazados">Trazados</SelectItem>
+                            <SelectItem value="obra gruesa">Obra Gruesa</SelectItem>
+                            <SelectItem value="terminaciones">Terminaciones</SelectItem>
+                            <SelectItem value="instalaciones">Instalaciones</SelectItem>
+                        </SelectContent>
+                    </Select>
                 </div>
               </div>
               <DialogFooter>
-                <Button type="submit">Guardar Salida</Button>
+                 <Button type="button" variant="outline" onClick={() => setIsMovementDialogOpen(false)}>Cancelar</Button>
+                <Button type="submit">Guardar Movimiento</Button>
               </DialogFooter>
             </form>
           </DialogContent>
@@ -334,7 +354,7 @@ export default function InventarioPage() {
                                 <TableCell>
                                     <Badge variant={mov.type === 'Entrada' ? 'default' : 'secondary'}>{mov.type}</Badge>
                                 </TableCell>
-                                <TableCell>{mov.type === 'Entrada' ? '+' : '-'}{mov.quantity}</TableCell>
+                                <TableCell>{mov.type === 'Entrada' ? '+' : '-'}{mov.quantity} {mov.unit}</TableCell>
                                 <TableCell>{format(new Date(mov.date), "PPP p", { locale: es })}</TableCell>
                             </TableRow>
                         ))}
