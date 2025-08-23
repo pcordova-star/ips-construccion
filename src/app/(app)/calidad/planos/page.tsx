@@ -51,12 +51,20 @@ const initialPlanos = [
     status: "Vigente",
   },
   {
-    id: "PL-ARQ-002",
+    id: "PL-ARQ-002-A",
     name: "PL-ARQ-002 - Elevaciones",
     specialty: "Arquitectura",
     revision: "A",
     date: "2024-06-30",
     status: "Reemplazado",
+  },
+   {
+    id: "PL-ARQ-002-B",
+    name: "PL-ARQ-002 - Elevaciones",
+    specialty: "Arquitectura",
+    revision: "B",
+    date: "2024-07-18",
+    status: "Vigente",
   },
   {
     id: "PL-ELE-003",
@@ -112,11 +120,38 @@ export default function PlanosPage() {
       status: "Vigente",
     };
 
-    setPlanos([...planos, newPlano]);
+    setPlanos(prevPlanos => [...prevPlanos, newPlano].sort((a, b) => b.date.localeCompare(a.date)));
     setIsDialogOpen(false);
     setSelectedSpecialty("");
     form.reset();
   };
+
+  const handleNewVersion = (planoId: string) => {
+    setPlanos(prevPlanos => {
+      const planoToUpdate = prevPlanos.find(p => p.id === planoId);
+      if (!planoToUpdate) return prevPlanos;
+
+      const updatedPlanos = prevPlanos.map(p => 
+        p.id === planoId ? { ...p, status: 'Reemplazado' } : p
+      );
+
+      const nextRevision = String.fromCharCode(planoToUpdate.revision.charCodeAt(0) + 1);
+
+      const newVersion = {
+        ...planoToUpdate,
+        id: `${planoToUpdate.id.split('-').slice(0,3).join('-')}-${nextRevision}`,
+        revision: nextRevision,
+        status: 'Vigente',
+        date: format(new Date(), 'yyyy-MM-dd'),
+      };
+
+      return [...updatedPlanos, newVersion].sort((a, b) => b.date.localeCompare(a.date));
+    });
+  }
+
+  React.useEffect(() => {
+    setPlanos(prev => [...prev].sort((a,b) => b.date.localeCompare(a.date)));
+  }, []);
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -268,7 +303,7 @@ export default function PlanosPage() {
                           <Download className="mr-2 h-4 w-4" />
                           <span>Descargar</span>
                         </DropdownMenuItem>
-                         <DropdownMenuItem onSelect={() => alert(`Creando nueva versión de ${plano.name}`)}>
+                         <DropdownMenuItem onSelect={() => handleNewVersion(plano.id)} disabled={plano.status !== 'Vigente'}>
                           <Copy className="mr-2 h-4 w-4" />
                           <span>Nueva Versión</span>
                         </DropdownMenuItem>
