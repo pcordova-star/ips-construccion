@@ -66,6 +66,7 @@ type InventoryItem = {
   machineType?: string;
   stock: number;
   unit: string;
+  unitCost: number;
   lastMaintenance?: Timestamp;
   nextMaintenance?: Timestamp;
 };
@@ -122,10 +123,11 @@ export default function InventarioPage() {
     const machineType = formData.get("machineType") as string | undefined;
     const initialStock = Number(formData.get("stock") as string);
     const unit = formData.get("unit") as string;
+    const unitCost = Number(formData.get("unitCost") as string);
     const lastMaintenanceString = formData.get("lastMaintenance") as string;
     const nextMaintenanceString = formData.get("nextMaintenance") as string;
     
-    if (!category || !detail || isNaN(initialStock) || !unit) {
+    if (!category || !detail || isNaN(initialStock) || !unit || isNaN(unitCost)) {
         alert("Por favor, completa todos los campos requeridos.");
         return;
     }
@@ -135,6 +137,7 @@ export default function InventarioPage() {
         detail,
         stock: initialStock,
         unit,
+        unitCost,
         createdAt: Timestamp.now(),
     };
     
@@ -207,7 +210,7 @@ export default function InventarioPage() {
 
       <div className="flex items-center justify-end space-x-2">
          <Button variant="outline" asChild>
-            <Link href="/inventario/movimientos">Registrar Movimiento</Link>
+            <Link href="/inventario/movimientos">Asignar Recursos a Obra</Link>
          </Button>
          <Dialog open={isItemDialogOpen} onOpenChange={(isOpen) => {
             if(!isOpen) setSelectedCategory("");
@@ -309,6 +312,11 @@ export default function InventarioPage() {
                             <Label htmlFor="unit">Unidad de Medida</Label>
                             <Input id="unit" name="unit" required placeholder="Ej: Un, Kg, Litro, Caja..."/>
                         </div>
+                        
+                         <div className="space-y-2 md:col-span-2">
+                            <Label htmlFor="unitCost">Costo Unitario (CLP)</Label>
+                            <Input id="unitCost" name="unitCost" type="number" required placeholder="Ej: 15000" min="0"/>
+                        </div>
 
                     </div>
                     <DialogFooter>
@@ -336,6 +344,7 @@ export default function InventarioPage() {
                   <TableHead>Detalle</TableHead>
                   <TableHead>Especificaciones</TableHead>
                   <TableHead>Unidad</TableHead>
+                  <TableHead>Costo Unit.</TableHead>
                   <TableHead className="text-right">Stock Actual</TableHead>
                 </TableRow>
               </TableHeader>
@@ -352,6 +361,7 @@ export default function InventarioPage() {
                         {(item.category === 'Equipos' || item.category === 'Vehículos') && item.nextMaintenance && ` / Próx. Mant: ${format(item.nextMaintenance.toDate(), 'dd-MM-yyyy')}`}
                     </TableCell>
                     <TableCell>{item.unit}</TableCell>
+                    <TableCell>${item.unitCost?.toLocaleString('es-CL')}</TableCell>
                     <TableCell className="text-right font-bold">{item.stock.toLocaleString('es-CL')}</TableCell>
                   </TableRow>
                 ))}

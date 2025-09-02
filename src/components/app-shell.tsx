@@ -72,7 +72,7 @@ const menuItems = [
     href: "/inventario",
     subItems: [
         { href: "/inventario", label: "Maestro de Items" },
-        { href: "/inventario/movimientos", label: "Movimientos" },
+        { href: "/inventario/movimientos", label: "Asignación a Obra" },
     ]
   },
   { href: "/equipos", label: "Equipos", icon: Wrench },
