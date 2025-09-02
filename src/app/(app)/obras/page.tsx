@@ -64,6 +64,10 @@ export default function ObrasPage() {
   const [isFormDialogOpen, setIsFormDialogOpen] = React.useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [selectedObra, setSelectedObra] = React.useState<Obra | null>(null);
+  
+  // State for form dates
+  const [startDate, setStartDate] = React.useState<Date | undefined>();
+  const [endDate, setEndDate] = React.useState<Date | undefined>();
 
   const fetchObras = React.useCallback(async () => {
     try {
@@ -92,17 +96,24 @@ export default function ObrasPage() {
     const name = formData.get("name") as string;
     const description = formData.get("description") as string;
     const amount = Number(formData.get("amount") as string);
-    const startDateString = formData.get("startDate") as string;
-    const endDateString = formData.get("endDate") as string;
+    
+    if (!name || !description || isNaN(amount) || !startDate || !endDate) {
+        alert("Por favor complete todos los campos requeridos, incluyendo las fechas.");
+        return;
+    };
+    
+    if (endDate < startDate) {
+      alert("La fecha de fin no puede ser anterior a la fecha de inicio.");
+      return;
+    }
 
-    if (!name || !description || isNaN(amount) || !startDateString || !endDateString) return;
 
     const obraData = {
       name,
       description,
       amount,
-      startDate: Timestamp.fromDate(new Date(startDateString)),
-      endDate: Timestamp.fromDate(new Date(endDateString)),
+      startDate: Timestamp.fromDate(startDate),
+      endDate: Timestamp.fromDate(endDate),
     };
     
     try {
@@ -138,6 +149,8 @@ export default function ObrasPage() {
 
   const openFormDialog = (obra: Obra | null = null) => {
     setSelectedObra(obra);
+    setStartDate(obra?.startDate?.toDate());
+    setEndDate(obra?.endDate?.toDate());
     setIsFormDialogOpen(true);
   }
 
@@ -188,11 +201,11 @@ export default function ObrasPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="startDate">Fecha de Inicio</Label>
-                    <DatePicker name="startDate" className="w-full" defaultDate={selectedObra?.startDate?.toDate()} />
+                    <DatePicker name="startDate" className="w-full" onSelect={setStartDate} defaultDate={selectedObra?.startDate?.toDate()} />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="endDate">Fecha de Término</Label>
-                    <DatePicker name="endDate" className="w-full" defaultDate={selectedObra?.endDate?.toDate()} />
+                    <DatePicker name="endDate" className="w-full" onSelect={setEndDate} defaultDate={selectedObra?.endDate?.toDate()} />
                   </div>
                 </div>
                  <div className="space-y-2">
@@ -280,5 +293,3 @@ export default function ObrasPage() {
     </div>
   );
 }
-
-    
