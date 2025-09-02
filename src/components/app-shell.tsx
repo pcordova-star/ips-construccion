@@ -148,24 +148,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {sidebarContent}
         </Sidebar>
         <div className="flex-1 flex flex-col">
-          <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6 md:hidden">
-            <Sheet>
-              <SheetTrigger asChild>
-                <Button size="icon" variant="outline" className="md:hidden">
-                  <Menu className="h-5 w-5" />
-                  <span className="sr-only">Alternar Menú</span>
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="p-0 w-[280px] flex flex-col">
-                 <Sidebar variant="sidebar" className="border-0" data-collapsible="none">
-                    {sidebarContent}
-                  </Sidebar>
-              </SheetContent>
-            </Sheet>
-            <Link href="/dashboard" className="flex items-center gap-2 md:hidden">
-              <Icons.logo className="w-6 h-6 text-primary" />
-              <span className="font-bold font-headline">IPS Constructora</span>
-            </Link>
+           <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6 md:hidden">
+            {/* Mobile menu removed as requested */}
           </header>
           <main>
              <div className="hidden md:block pl-4 pt-4">
