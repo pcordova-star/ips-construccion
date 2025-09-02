@@ -101,7 +101,7 @@ export default function EquiposPage() {
   const fetchEquipos = React.useCallback(async () => {
     try {
       const itemsCol = collection(db, "inventoryItems");
-      const q = query(itemsCol, where("category", "in", ["Equipos", "Maquinaria"]));
+      const q = query(itemsCol, where("category", "in", ["Equipos", "Maquinaria", "Vehículos"]));
       const equipoSnapshot = await getDocs(q);
       
       const equiposList = equipoSnapshot.docs.map(

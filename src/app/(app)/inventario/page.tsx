@@ -54,6 +54,7 @@ import {
 import { db } from "@/lib/firebase";
 import Link from "next/link";
 import { DatePicker } from "@/components/shared/date-picker";
+import { format } from 'date-fns';
 
 type InventoryItem = {
   id: string;
@@ -134,6 +135,7 @@ export default function InventarioPage() {
         detail,
         stock: initialStock,
         unit,
+        createdAt: Timestamp.now(),
     };
     
     if (category === 'Vehículos') {
@@ -145,7 +147,7 @@ export default function InventarioPage() {
         newItemData.year = year || "";
         newItemData.machineType = machineType || "";
     }
-    if (category === 'Equipos' || category === 'Maquinaria') {
+    if (category === 'Equipos' || category === 'Maquinaria' || category === 'Vehículos') {
         if(lastMaintenanceString) newItemData.lastMaintenance = Timestamp.fromDate(new Date(lastMaintenanceString));
         if(nextMaintenanceString) newItemData.nextMaintenance = Timestamp.fromDate(new Date(nextMaintenanceString));
     }
@@ -284,7 +286,7 @@ export default function InventarioPage() {
                             </>
                         )}
                         
-                        {(selectedCategory === "Equipos" || selectedCategory === "Maquinaria") && (
+                        {(selectedCategory === "Equipos" || selectedCategory === "Maquinaria" || selectedCategory === "Vehículos") && (
                             <>
                                 <div className="space-y-2">
                                     <Label htmlFor="lastMaintenance">Última Mantención</Label>
@@ -347,8 +349,7 @@ export default function InventarioPage() {
                     <TableCell className="text-xs text-muted-foreground">
                         {item.category === 'Vehículos' && `Patente: ${item.patent} / Marca: ${item.brand} / Año: ${item.year}`}
                         {item.category === 'Maquinaria' && `Tipo: ${item.machineType} / Año: ${item.year}`}
-                        {(item.category !== 'Vehículos' && item.category !== 'Maquinaria' && item.category !== 'Equipos') && 'N/A'}
-                        {item.category === 'Equipos' && item.nextMaintenance && `Próx. Mant: ${format(item.nextMaintenance.toDate(), 'dd-MM-yyyy')}`}
+                        {(item.category === 'Equipos' || item.category === 'Vehículos') && item.nextMaintenance && ` / Próx. Mant: ${format(item.nextMaintenance.toDate(), 'dd-MM-yyyy')}`}
                     </TableCell>
                     <TableCell>{item.unit}</TableCell>
                     <TableCell className="text-right font-bold">{item.stock.toLocaleString('es-CL')}</TableCell>
