@@ -12,6 +12,12 @@ const checklistTemplates = [
         icon: HardHat,
         description: "Protocolo de control para actividades de excavación, relleno y compactación."
     },
+    {
+        title: "Excavaciones y Zanjas",
+        href: "/calidad/checklists/excavaciones-y-zanjas",
+        icon: HardHat,
+        description: "Verificación de seguridad para la preparación y ejecución de excavaciones."
+    },
     // Future checklists can be added here
     {
         title: "Próximamente...",
