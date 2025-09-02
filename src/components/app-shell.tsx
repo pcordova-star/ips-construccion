@@ -2,7 +2,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import React from "react";
+import { onAuthStateChanged, signOut, User } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+
 import {
   GanttChartSquare,
   LayoutDashboard,
@@ -18,6 +22,7 @@ import {
   ArrowRightLeft,
   Building2,
   ListChecks,
+  Loader2,
 } from "lucide-react";
 import {
   SidebarProvider,
@@ -46,7 +51,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import React from "react";
+import { useToast } from "@/hooks/use-toast";
 
 
 const menuItems = [
@@ -82,8 +87,61 @@ const menuItems = [
   { href: "/capacitacion", label: "Capacitación", icon: GraduationCap },
 ];
 
+function AuthGuard({ children }: { children: React.ReactNode }) {
+    const router = useRouter();
+    const [user, setUser] = React.useState<User | null>(null);
+    const [loading, setLoading] = React.useState(true);
+
+    React.useEffect(() => {
+        const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+            if (currentUser) {
+                setUser(currentUser);
+            } else {
+                router.replace('/login');
+            }
+            setLoading(false);
+        });
+
+        return () => unsubscribe();
+    }, [router]);
+
+    if (loading) {
+        return (
+            <div className="flex h-screen w-full items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin" />
+            </div>
+        );
+    }
+    
+    if (!user) {
+        return null; // The redirect is handled in the effect
+    }
+
+    return <>{children}</>;
+}
+
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { toast } = useToast();
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      toast({
+        title: "Sesión cerrada",
+        description: "Has cerrado sesión exitosamente.",
+      });
+      router.push('/login');
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "No se pudo cerrar la sesión.",
+        variant: "destructive",
+      });
+    }
+  };
 
   const sidebarContent = (
     <>
@@ -144,7 +202,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton>
+            <SidebarMenuButton onClick={handleLogout}>
               <LogOut />
               <span>Cerrar Sesión</span>
             </SidebarMenuButton>
@@ -155,23 +213,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <SidebarProvider>
-      <div className="md:flex">
-        <Sidebar variant="sidebar" collapsible="icon" className="group-data-[state=expanded]:border-r">
-          {sidebarContent}
-        </Sidebar>
-        <div className="flex-1 flex flex-col">
-           <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6 md:hidden">
-            {/* Mobile menu removed as requested */}
-          </header>
-          <main>
-             <div className="hidden md:block pl-4 pt-4">
-               <SidebarTrigger/>
-             </div>
-            {children}
-          </main>
+    <AuthGuard>
+        <SidebarProvider>
+        <div className="md:flex">
+            <Sidebar variant="sidebar" collapsible="icon" className="group-data-[state=expanded]:border-r">
+            {sidebarContent}
+            </Sidebar>
+            <div className="flex-1 flex flex-col">
+            <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6 md:hidden">
+                {/* Mobile menu removed as requested */}
+            </header>
+            <main>
+                <div className="hidden md:block pl-4 pt-4">
+                <SidebarTrigger/>
+                </div>
+                {children}
+            </main>
+            </div>
         </div>
-      </div>
-    </SidebarProvider>
+        </SidebarProvider>
+    </AuthGuard>
   );
 }
