@@ -23,8 +23,29 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
-import { FileDown, CheckSquare } from "lucide-react";
+import { FileDown, CheckSquare, PenLine } from "lucide-react";
 import { DatePicker } from "@/components/shared/date-picker";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { collection, getDocs, query, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { Separator } from "@/components/ui/separator";
+
+type Obra = {
+  id: string;
+  name: string;
+  description: string;
+};
+
+type Person = {
+  id: string;
+  name: string;
+};
 
 const checklistItems = [
     {
@@ -62,6 +83,43 @@ const checklistItems = [
 
 
 export default function ChecklistMovimientoTierraPage() {
+  const [obras, setObras] = React.useState<Obra[]>([]);
+  const [personnel, setPersonnel] = React.useState<Person[]>([]);
+  const [selectedObra, setSelectedObra] = React.useState<Obra | null>(null);
+
+  React.useEffect(() => {
+    const fetchObrasAndPersonnel = async () => {
+        try {
+            const obrasCol = collection(db, "obras");
+            const personnelCol = collection(db, "personnel");
+
+            const [obraSnapshot, personnelSnapshot] = await Promise.all([
+                getDocs(query(obrasCol, orderBy("name"))),
+                getDocs(query(personnelCol, orderBy("name")))
+            ]);
+            
+            const obrasList = obraSnapshot.docs.map(
+                (doc: QueryDocumentSnapshot<DocumentData>) => ({ id: doc.id, ...doc.data() })
+            ) as Obra[];
+            setObras(obrasList);
+
+            const personnelList = personnelSnapshot.docs.map(
+                (doc: QueryDocumentSnapshot<DocumentData>) => ({ id: doc.id, ...doc.data() })
+            ) as Person[];
+            setPersonnel(personnelList);
+
+        } catch (error) {
+            console.error("Error fetching data:", error);
+        }
+    };
+    fetchObrasAndPersonnel();
+  }, []);
+
+  const handleObraChange = (obraId: string) => {
+    const obra = obras.find(o => o.id === obraId) || null;
+    setSelectedObra(obra);
+  }
+
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
       <div className="flex items-center justify-between space-y-2">
@@ -82,7 +140,7 @@ export default function ChecklistMovimientoTierraPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4">
                  <div className="space-y-2">
                     <Label htmlFor="actividad">Actividad</Label>
                     <Input id="actividad" defaultValue="Movimiento de tierra" disabled/>
@@ -93,26 +151,31 @@ export default function ChecklistMovimientoTierraPage() {
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="obra">Obra</Label>
-                    <Input id="obra" placeholder="Nombre de la Obra" />
+                    <Select onValueChange={handleObraChange}>
+                        <SelectTrigger id="obra">
+                            <SelectValue placeholder="Seleccione una obra" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {obras.map(obra => (
+                                <SelectItem key={obra.id} value={obra.id}>{obra.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="mandante">Mandante</Label>
+                    <Input id="mandante" placeholder="Seleccione una obra para ver mandante" value={selectedObra?.description || ''} disabled />
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="ciudad">Ciudad</Label>
                     <Input id="ciudad" placeholder="Ciudad de la Obra" />
                 </div>
-                 <div className="space-y-2">
+                <div className="space-y-2">
                     <Label htmlFor="direccion">Dirección</Label>
                     <Input id="direccion" placeholder="Dirección de la Obra" />
                 </div>
-                <div className="space-y-2">
-                    <Label htmlFor="contratista">Contratista</Label>
-                    <Input id="contratista" placeholder="Nombre del Contratista" />
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="propietario">Propietario</Label>
-                    <Input id="propietario" placeholder="Nombre del Propietario" />
-                </div>
             </div>
-             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4 items-end">
+             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4 items-end">
                  <div className="space-y-2">
                     <Label>Tipo de Supervisión</Label>
                     <RadioGroup defaultValue="continua" className="flex items-center gap-4 pt-2">
@@ -128,7 +191,16 @@ export default function ChecklistMovimientoTierraPage() {
                  </div>
                  <div className="space-y-2">
                     <Label htmlFor="elaborado">Elaborada Por</Label>
-                    <Input id="elaborado" placeholder="Tu nombre" />
+                    <Select name="elaborado">
+                        <SelectTrigger id="elaborado">
+                            <SelectValue placeholder="Seleccione un responsable" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {personnel.map(person => (
+                                <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="revisado">Revisada Por</Label>
@@ -184,18 +256,35 @@ export default function ChecklistMovimientoTierraPage() {
                 </TableBody>
             </Table>
         </CardContent>
-        <CardFooter className="justify-end gap-2">
-            <Button variant="outline">
-                <FileDown className="mr-2 h-4 w-4"/>
-                Exportar como PDF
-            </Button>
-            <Button>
-                <CheckSquare className="mr-2 h-4 w-4" />
-                Guardar Protocolo
-            </Button>
+        <CardFooter className="flex-col items-start gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full">
+                <div className="space-y-2">
+                    <Label>Observaciones Generales</Label>
+                    <textarea className="w-full min-h-24 p-2 border rounded-md" placeholder="Añada cualquier observación general sobre el protocolo..."></textarea>
+                </div>
+                 <div className="flex flex-col items-center justify-center gap-2">
+                    <div className="w-full border-t border-dashed mt-8"></div>
+                    <Label className="text-sm">Firma Conforme Revisor</Label>
+                    <p className="text-xs text-muted-foreground">(Revisada Por)</p>
+                </div>
+            </div>
+            
+            <Separator />
+
+            <div className="flex justify-end gap-2 w-full">
+                <Button variant="outline">
+                    <FileDown className="mr-2 h-4 w-4"/>
+                    Exportar como PDF
+                </Button>
+                <Button>
+                    <CheckSquare className="mr-2 h-4 w-4" />
+                    Guardar Protocolo
+                </Button>
+            </div>
         </CardFooter>
       </Card>
 
     </div>
   );
 }
+
