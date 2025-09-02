@@ -1,5 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { DollarSign, Package, GanttChartSquare, AlertTriangle, ClipboardList, BadgeCheck, ShieldCheck } from 'lucide-react';
+import { DollarSign, Package, GanttChartSquare, AlertTriangle, ClipboardList, BadgeCheck, ShieldCheck, Wrench, Users, GraduationCap } from 'lucide-react';
 import Link from "next/link";
 import { OverviewChart } from "./components/overview-chart";
 import { RecentActivity } from "./components/recent-activity";
@@ -11,7 +11,7 @@ export default function Dashboard() {
         <h2 className="text-3xl font-bold tracking-tight font-headline">Panel de Control</h2>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         <Link href="/programacion" className="block">
           <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
              <ClipboardList className="h-8 w-8 mb-3 text-primary" />
@@ -36,6 +36,42 @@ export default function Dashboard() {
             <div className="text-xl font-bold">Prevención de Riesgos</div>
             <p className="text-xs text-muted-foreground mt-1">
               Identificación y mitigación de riesgos.
+            </p>
+          </Card>
+        </Link>
+         <Link href="/inventario" className="block">
+          <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+            <Package className="h-8 w-8 mb-3 text-primary" />
+            <div className="text-xl font-bold">Inventario</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Control de materiales y bodega.
+            </p>
+          </Card>
+        </Link>
+         <Link href="/equipos" className="block">
+          <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+            <Wrench className="h-8 w-8 mb-3 text-primary" />
+            <div className="text-xl font-bold">Equipos</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Gestión de maquinaria y herramientas.
+            </p>
+          </Card>
+        </Link>
+        <Link href="/personal" className="block">
+          <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+            <Users className="h-8 w-8 mb-3 text-primary" />
+            <div className="text-xl font-bold">Personal</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Control de personal propio y subcontratos.
+            </p>
+          </Card>
+        </Link>
+         <Link href="/capacitacion" className="block">
+          <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+            <GraduationCap className="h-8 w-8 mb-3 text-primary" />
+            <div className="text-xl font-bold">Capacitación</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Registro y seguimiento de capacitaciones.
             </p>
           </Card>
         </Link>
