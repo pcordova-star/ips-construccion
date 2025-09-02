@@ -12,6 +12,8 @@ import { db } from '@/lib/firebase';
 export default function Dashboard() {
   const [maintenanceAlerts, setMaintenanceAlerts] = React.useState(0);
   const [openRisks, setOpenRisks] = React.useState(0);
+  const [totalBudget, setTotalBudget] = React.useState(0);
+  const [stockStatus, setStockStatus] = React.useState({ percentage: 100, label: "Niveles normales" });
 
   React.useEffect(() => {
     const fetchDashboardData = async () => {
@@ -32,6 +34,25 @@ export default function Dashboard() {
       );
       const risksSnapshot = await getDocs(risksQuery);
       setOpenRisks(risksSnapshot.size);
+      
+      // Total Budget from tasks
+      const tasksQuery = query(collection(db, "tasks"));
+      const tasksSnapshot = await getDocs(tasksQuery);
+      const budget = tasksSnapshot.docs.reduce((sum, doc) => sum + (doc.data().cost || 0), 0);
+      setTotalBudget(budget);
+
+      // Stock Status
+      const inventoryQuery = query(collection(db, "inventoryItems"), where("category", "in", ["Material", "EPP"]));
+      const inventorySnapshot = await getDocs(inventoryQuery);
+      const totalItems = inventorySnapshot.size;
+      if (totalItems > 0) {
+        const lowStockItems = inventorySnapshot.docs.filter(doc => (doc.data().stock || 0) <= 5).length;
+        const healthyStockPercentage = Math.round(((totalItems - lowStockItems) / totalItems) * 100);
+        setStockStatus({
+            percentage: healthyStockPercentage,
+            label: healthyStockPercentage < 80 ? "Revisar niveles" : "Niveles normales"
+        });
+      }
     };
 
     fetchDashboardData();
@@ -46,7 +67,7 @@ export default function Dashboard() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         <Link href="/programacion" className="block">
           <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
-             <ClipboardList className="h-8 w-8 mb-3 text-primary" />
+             <ClipboardList className="h-8 w-8 text-primary" />
             <div className="text-xl font-bold">Programación</div>
             <p className="text-xs text-muted-foreground mt-1">
               Planificación y seguimiento de obras.
@@ -118,9 +139,9 @@ export default function Dashboard() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">$35.850.231</div>
+            <div className="text-2xl font-bold">${totalBudget.toLocaleString('es-CL')}</div>
             <p className="text-xs text-muted-foreground">
-              +5.2% desde el mes pasado
+              Suma de costos de todas las tareas.
             </p>
           </CardContent>
         </Card>
@@ -158,9 +179,9 @@ export default function Dashboard() {
             <Package className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">78%</div>
+            <div className="text-2xl font-bold">{stockStatus.percentage}%</div>
             <p className="text-xs text-muted-foreground">
-              Niveles normales
+              {stockStatus.label}
             </p>
           </CardContent>
         </Card>
@@ -187,3 +208,5 @@ export default function Dashboard() {
     </div>
   );
 }
+
+    
