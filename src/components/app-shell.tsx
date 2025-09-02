@@ -15,6 +15,7 @@ import {
   Menu,
   BadgeCheck,
   ChevronDown,
+  ArrowRightLeft,
 } from "lucide-react";
 import {
   SidebarProvider,
@@ -30,7 +31,7 @@ import {
   SidebarMenuSubItem,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { Icons } from "@/components/icons";
+import { Icons } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -63,7 +64,15 @@ const menuItems = [
     ]
   },
   { href: "/riesgos", label: "Riesgos", icon: ShieldAlert },
-  { href: "/inventario", label: "Inventario", icon: Package },
+  { 
+    label: "Inventario", 
+    icon: Package,
+    href: "/inventario",
+    subItems: [
+        { href: "/inventario", label: "Maestro de Items" },
+        { href: "/inventario/movimientos", label: "Movimientos" },
+    ]
+  },
   { href: "/equipos", label: "Equipos", icon: Wrench },
   { href: "/personal", label: "Control de Personal", icon: Users },
   { href: "/capacitacion", label: "Capacitación", icon: GraduationCap },
