@@ -49,9 +49,11 @@ import {
   DocumentData,
   QueryDocumentSnapshot,
   orderBy,
+  Timestamp,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import Link from "next/link";
+import { DatePicker } from "@/components/shared/date-picker";
 
 type InventoryItem = {
   id: string;
@@ -63,6 +65,8 @@ type InventoryItem = {
   machineType?: string;
   stock: number;
   unit: string;
+  lastMaintenance?: Timestamp;
+  nextMaintenance?: Timestamp;
 };
 
 const itemCategories = [
@@ -117,6 +121,8 @@ export default function InventarioPage() {
     const machineType = formData.get("machineType") as string | undefined;
     const initialStock = Number(formData.get("stock") as string);
     const unit = formData.get("unit") as string;
+    const lastMaintenanceString = formData.get("lastMaintenance") as string;
+    const nextMaintenanceString = formData.get("nextMaintenance") as string;
     
     if (!category || !detail || isNaN(initialStock) || !unit) {
         alert("Por favor, completa todos los campos requeridos.");
@@ -139,6 +145,10 @@ export default function InventarioPage() {
         newItemData.year = year || "";
         newItemData.machineType = machineType || "";
     }
+    if (category === 'Equipos' || category === 'Maquinaria') {
+        if(lastMaintenanceString) newItemData.lastMaintenance = Timestamp.fromDate(new Date(lastMaintenanceString));
+        if(nextMaintenanceString) newItemData.nextMaintenance = Timestamp.fromDate(new Date(nextMaintenanceString));
+    }
 
 
     try {
@@ -153,7 +163,7 @@ export default function InventarioPage() {
     }
   };
   
-  const lowStockItems = React.useMemo(() => items.filter(item => item.stock <= 5), [items]);
+  const lowStockItems = React.useMemo(() => items.filter(item => item.stock <= 5 && (item.category === "Material" || item.category === "EPP")), [items]);
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -187,7 +197,7 @@ export default function InventarioPage() {
           <CardContent>
             <div className="text-2xl font-bold">{lowStockItems.length}</div>
             <p className="text-xs text-muted-foreground">
-              Items que requieren reposición.
+              Materiales y EPP que requieren reposición.
             </p>
           </CardContent>
         </Card>
@@ -273,11 +283,24 @@ export default function InventarioPage() {
                                 </div>
                             </>
                         )}
+                        
+                        {(selectedCategory === "Equipos" || selectedCategory === "Maquinaria") && (
+                            <>
+                                <div className="space-y-2">
+                                    <Label htmlFor="lastMaintenance">Última Mantención</Label>
+                                    <DatePicker name="lastMaintenance" />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="nextMaintenance">Próxima Mantención</Label>
+                                    <DatePicker name="nextMaintenance" />
+                                </div>
+                            </>
+                        )}
 
 
                         <div className="space-y-2">
                             <Label htmlFor="stock">Stock Inicial</Label>
-                            <Input id="stock" name="stock" type="number" required defaultValue={0} min={0}/>
+                            <Input id="stock" name="stock" type="number" required defaultValue={1} min={0}/>
                         </div>
 
                         <div className="space-y-2">
@@ -324,7 +347,8 @@ export default function InventarioPage() {
                     <TableCell className="text-xs text-muted-foreground">
                         {item.category === 'Vehículos' && `Patente: ${item.patent} / Marca: ${item.brand} / Año: ${item.year}`}
                         {item.category === 'Maquinaria' && `Tipo: ${item.machineType} / Año: ${item.year}`}
-                        {(item.category !== 'Vehículos' && item.category !== 'Maquinaria') && 'N/A'}
+                        {(item.category !== 'Vehículos' && item.category !== 'Maquinaria' && item.category !== 'Equipos') && 'N/A'}
+                        {item.category === 'Equipos' && item.nextMaintenance && `Próx. Mant: ${format(item.nextMaintenance.toDate(), 'dd-MM-yyyy')}`}
                     </TableCell>
                     <TableCell>{item.unit}</TableCell>
                     <TableCell className="text-right font-bold">{item.stock.toLocaleString('es-CL')}</TableCell>

@@ -1,10 +1,42 @@
+"use client";
+
+import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DollarSign, Package, GanttChartSquare, AlertTriangle, ClipboardList, BadgeCheck, ShieldCheck, Wrench, Users, GraduationCap } from 'lucide-react';
 import Link from "next/link";
 import { OverviewChart } from "./components/overview-chart";
 import { RecentActivity } from "./components/recent-activity";
+import { collection, getDocs, query, where, Timestamp } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 export default function Dashboard() {
+  const [maintenanceAlerts, setMaintenanceAlerts] = React.useState(0);
+  const [openRisks, setOpenRisks] = React.useState(0);
+
+  React.useEffect(() => {
+    const fetchDashboardData = async () => {
+      // Maintenance Alerts
+      const nextWeek = new Date();
+      nextWeek.setDate(nextWeek.getDate() + 7);
+      const maintenanceQuery = query(
+        collection(db, "inventoryItems"),
+        where("nextMaintenance", "<=", Timestamp.fromDate(nextWeek))
+      );
+      const maintenanceSnapshot = await getDocs(maintenanceQuery);
+      setMaintenanceAlerts(maintenanceSnapshot.size);
+
+      // Open Risks
+      const risksQuery = query(
+          collection(db, "nonConformities"),
+          where("status", "==", "Abierta")
+      );
+      const risksSnapshot = await getDocs(risksQuery);
+      setOpenRisks(risksSnapshot.size);
+    };
+
+    fetchDashboardData();
+  }, []);
+
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
       <div className="flex items-center justify-between space-y-2">
@@ -95,14 +127,14 @@ export default function Dashboard() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              Progreso General
+              Alertas de Mantenimiento
             </CardTitle>
-            <GanttChartSquare className="h-4 w-4 text-muted-foreground" />
+            <Wrench className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">63%</div>
+            <div className="text-2xl font-bold">+{maintenanceAlerts}</div>
             <p className="text-xs text-muted-foreground">
-              +1.2% desde ayer
+              Equipos requieren mantención pronto.
             </p>
           </CardContent>
         </Card>
@@ -112,9 +144,9 @@ export default function Dashboard() {
             <AlertTriangle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">+12</div>
+            <div className="text-2xl font-bold">+{openRisks}</div>
             <p className="text-xs text-muted-foreground">
-              +2 desde la semana pasada
+              No Conformidades abiertas.
             </p>
           </CardContent>
         </Card>
