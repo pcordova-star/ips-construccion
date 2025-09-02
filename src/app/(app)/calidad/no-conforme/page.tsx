@@ -108,7 +108,7 @@ export default function ProductoNoConformePage() {
                 })
             ) as NonConformity[];
             setNonConformities(ncList);
-        } catch (error) => {
+        } catch (error) {
             console.error("Error fetching non conformities:", error);
             toast({ title: "Error", description: "No se pudieron cargar las no conformidades.", variant: "destructive" });
         }
@@ -447,5 +447,3 @@ export default function ProductoNoConformePage() {
     </div>
     )
 }
-
-    
