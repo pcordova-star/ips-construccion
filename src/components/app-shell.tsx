@@ -131,14 +131,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-                <SidebarMenuButton>
-                  <Avatar className="h-8 w-8">
-                    <AvatarFallback>U</AvatarFallback>
-                  </Avatar>
-                  <div className="flex flex-col items-start text-left group-data-[collapsible=icon]:hidden">
-                    <span className="font-medium">Usuario</span>
-                  </div>
-                </SidebarMenuButton>
+            <SidebarMenuButton>
+              <LogOut />
+              <span>Cerrar Sesión</span>
+            </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
@@ -160,8 +156,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <span className="sr-only">Alternar Menú</span>
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="p-0 w-[280px] flex">
-                 <Sidebar variant="sidebar" className="!flex border-0 w-full h-full">
+              <SheetContent side="left" className="p-0 w-[280px] flex flex-col">
+                 <Sidebar variant="sidebar" className="border-0" data-collapsible="none">
                     {sidebarContent}
                   </Sidebar>
               </SheetContent>
