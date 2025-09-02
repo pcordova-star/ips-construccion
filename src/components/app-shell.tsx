@@ -16,6 +16,7 @@ import {
   BadgeCheck,
   ChevronDown,
   ArrowRightLeft,
+  Building2,
 } from "lucide-react";
 import {
   SidebarProvider,
@@ -49,6 +50,7 @@ import React from "react";
 
 const menuItems = [
   { href: "/dashboard", label: "Panel de Control", icon: LayoutDashboard },
+  { href: "/obras", label: "Obras", icon: Building2 },
   { href: "/programacion", label: "Programación", icon: GanttChartSquare },
   { 
     label: "Calidad", 
