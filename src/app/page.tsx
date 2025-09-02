@@ -38,10 +38,22 @@ export default function LoginPage() {
       await login(email, password);
       router.push("/dashboard");
     } catch (error: any) {
-      console.error(error);
+      console.error("Firebase Auth Error:", error);
       let description = "Ocurrió un error inesperado. Por favor, inténtalo de nuevo.";
-      if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
-        description = "Credenciales incorrectas. Verifica tu correo y contraseña."
+      // Firebase provides user-friendly error messages for common cases.
+      if (error.code) {
+        switch (error.code) {
+            case 'auth/user-not-found':
+            case 'auth/wrong-password':
+            case 'auth/invalid-credential':
+                description = "Credenciales incorrectas. Verifica tu correo y contraseña.";
+                break;
+            case 'auth/too-many-requests':
+                description = "Demasiados intentos de inicio de sesión. Intenta más tarde.";
+                break;
+            default:
+                description = `Error: ${error.message}`; // Show the specific Firebase error
+        }
       }
       toast({
         title: "Error de autenticación",
