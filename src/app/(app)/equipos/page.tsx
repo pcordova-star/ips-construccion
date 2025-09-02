@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -11,6 +12,7 @@ import {
   doc,
   DocumentData,
   where,
+  addDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
@@ -60,6 +62,7 @@ import { Label } from "@/components/ui/label";
 import { format, differenceInDays } from "date-fns";
 import { es } from "date-fns/locale";
 import { DatePicker } from "@/components/shared/date-picker";
+import { useToast } from "@/hooks/use-toast";
 
 type EquipmentStatus = "Operativo" | "En Mantenimiento" | "Requiere Calibración" | "Fuera de Servicio" | "Próximo a Mantención";
 
@@ -100,6 +103,7 @@ export default function EquiposPage() {
   const [selectedEquipo, setSelectedEquipo] = React.useState<Equipment | null>(null);
   const [lastMaintenanceDate, setLastMaintenanceDate] = React.useState<Date | undefined>();
   const [nextMaintenanceDate, setNextMaintenanceDate] = React.useState<Date | undefined>();
+  const { toast } = useToast();
 
   const fetchEquipos = React.useCallback(async () => {
     try {
@@ -144,13 +148,41 @@ export default function EquiposPage() {
             lastMaintenance: Timestamp.fromDate(lastMaintenanceDate),
             nextMaintenance: Timestamp.fromDate(nextMaintenanceDate),
         });
+
+        // Enviar notificación por correo
+        await addDoc(collection(db, "mail"), {
+            to: ['admin@example.com'], // Reemplazar con el correo del encargado de mantenciones
+            message: {
+                subject: `Alerta de Mantención Programada: ${selectedEquipo.detail}`,
+                html: `
+                    <h1>Alerta de Mantención de Equipo</h1>
+                    <p>Se ha registrado o actualizado una fecha de mantención para el siguiente equipo:</p>
+                    <ul>
+                        <li><strong>Equipo:</strong> ${selectedEquipo.detail}</li>
+                        <li><strong>Categoría:</strong> ${selectedEquipo.category}</li>
+                        <li><strong>Última Mantención:</strong> ${format(lastMaintenanceDate, 'dd-MM-yyyy')}</li>
+                        <li><strong>Próxima Mantención:</strong> ${format(nextMaintenanceDate, 'dd-MM-yyyy')}</li>
+                    </ul>
+                    <p>Por favor, coordine las acciones necesarias.</p>
+                `,
+            },
+        });
         
         await fetchEquipos();
         setIsMaintenanceDialogOpen(false);
         setSelectedEquipo(null);
+        toast({
+            title: "Mantención Registrada",
+            description: "Se ha actualizado la fecha de mantención y enviado una notificación.",
+        });
 
     } catch (error) {
         console.error("Error updating maintenance:", error);
+        toast({
+            title: "Error",
+            description: "No se pudo registrar la mantención.",
+            variant: "destructive"
+        });
     }
   }
 
@@ -285,3 +317,5 @@ export default function EquiposPage() {
     </div>
   );
 }
+
+    

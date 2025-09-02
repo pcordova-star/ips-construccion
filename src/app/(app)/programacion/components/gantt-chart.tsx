@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -26,6 +27,7 @@ import { GanttTaskDialog } from "./gantt-task-dialog";
 import { GanttTimeline } from "./gantt-timeline";
 import { GanttTable } from "./gantt-table";
 import { GanttOverviewChart } from "./gantt-overview-chart";
+import { useToast } from "@/hooks/use-toast";
 
 interface GanttChartProps {
   obraId: string | null;
@@ -35,6 +37,7 @@ export function GanttChart({ obraId }: GanttChartProps) {
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
   const [editingTask, setEditingTask] = React.useState<Task | null>(null);
+  const { toast } = useToast();
 
   // State for the form dates, managed here in the parent
   const [startDate, setStartDate] = React.useState<Date | undefined>();
@@ -62,9 +65,22 @@ export function GanttChart({ obraId }: GanttChartProps) {
             progress: data.progress,
             cost: data.cost,
           };
+          const status = getTaskStatus(taskData);
+          
+          // Lógica de alerta por retraso (comentada para evitar spam, pero lista para usar)
+          // if (status === 'delayed') {
+          //    addDoc(collection(db, "mail"), {
+          //       to: ['jefe.proyecto@example.com'], // Reemplazar
+          //       message: {
+          //         subject: `Alerta de Retraso en Tarea: ${taskData.name}`,
+          //         html: `<h1>Alerta de Retraso</h1><p>La tarea "${taskData.name}" está marcada como retrasada.</p>`,
+          //       },
+          //   });
+          // }
+
           return {
             ...taskData,
-            status: getTaskStatus(taskData),
+            status: status,
           } as Task;
         }
       ).sort((a, b) => a.start.toMillis() - b.start.toMillis());
@@ -88,7 +104,7 @@ export function GanttChart({ obraId }: GanttChartProps) {
   const handleFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!obraId) {
-      alert("Por favor, selecciona una obra primero.");
+      toast({ title: "Error", description: "Por favor, selecciona una obra primero.", variant: "destructive" });
       return;
     }
     const form = event.currentTarget;
@@ -98,12 +114,12 @@ export function GanttChart({ obraId }: GanttChartProps) {
     const cost = Number(formData.get("cost") as string);
 
     if (!name || !startDate || !endDate || cost === null || progress === null) {
-      alert("Por favor complete todos los campos requeridos, incluyendo las fechas.");
+      toast({ title: "Error", description: "Por favor complete todos los campos requeridos, incluyendo las fechas.", variant: "destructive" });
       return;
     };
     
     if (endDate < startDate) {
-      alert("La fecha de fin no puede ser anterior a la fecha de inicio.");
+      toast({ title: "Error", description: "La fecha de fin no puede ser anterior a la fecha de inicio.", variant: "destructive" });
       return;
     }
 
@@ -121,6 +137,7 @@ export function GanttChart({ obraId }: GanttChartProps) {
           progress,
           cost,
         });
+         toast({ title: "Éxito", description: "Tarea actualizada correctamente." });
       } else {
         const newTaskData = {
           obraId,
@@ -131,6 +148,7 @@ export function GanttChart({ obraId }: GanttChartProps) {
           cost,
         };
         await addDoc(collection(db, "tasks"), newTaskData);
+        toast({ title: "Éxito", description: "Nueva tarea creada correctamente." });
       }
 
       await fetchTasks();
@@ -138,9 +156,9 @@ export function GanttChart({ obraId }: GanttChartProps) {
       setEditingTask(null);
     } catch (error) {
       console.error("Error saving task:", error);
-      alert("Hubo un error al guardar la tarea. Inténtalo de nuevo.");
+      toast({ title: "Error", description: "Hubo un error al guardar la tarea. Inténtalo de nuevo.", variant: "destructive" });
     }
-  }, [editingTask, fetchTasks, obraId, startDate, endDate]);
+  }, [editingTask, fetchTasks, obraId, startDate, endDate, toast]);
 
   const hasTasks = tasks.length > 0;
 
@@ -219,3 +237,5 @@ export function GanttChart({ obraId }: GanttChartProps) {
     </div>
   );
 }
+
+    

@@ -8,7 +8,8 @@ import {
   signInWithEmailAndPassword,
   AuthError,
 } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
+import { collection, addDoc } from "firebase/firestore";
 import { Icons } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
@@ -83,10 +84,32 @@ export default function LoginPage() {
     event.preventDefault();
     setLoading(true);
     try {
-      await createUserWithEmailAndPassword(auth, email, password);
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      
+      // Enviar correo de bienvenida al nuevo usuario
+      await addDoc(collection(db, "mail"), {
+          to: [userCredential.user.email],
+          message: {
+            subject: "¡Bienvenido a la Plataforma de Gestión IPS!",
+            html: `
+              <h1>¡Bienvenido a bordo!</h1>
+              <p>Tu cuenta ha sido creada exitosamente. Ahora tienes acceso a nuestras herramientas de gestión de proyectos.</p>
+              <p>Con la plataforma podrás:</p>
+              <ul>
+                <li>Gestionar y supervisar tus <strong>Obras</strong>.</li>
+                <li>Controlar la <strong>Programación</strong> y el avance de tareas.</li>
+                <li>Administrar la <strong>Calidad</strong> con checklists y gestión de no conformidades.</li>
+                <li>Llevar el control de <strong>Inventario</strong> y <strong>Equipos</strong>.</li>
+                <li>Y mucho más...</li>
+              </ul>
+              <p>Inicia sesión y explora todo lo que puedes hacer.</p>
+            `,
+          },
+      });
+
        toast({
         title: "Registro Exitoso",
-        description: "Tu cuenta ha sido creada. Serás redirigido.",
+        description: "Tu cuenta ha sido creada y se ha enviado un correo de bienvenida.",
       });
       router.push("/dashboard");
     } catch (error) {
@@ -105,19 +128,33 @@ export default function LoginPage() {
     event.preventDefault();
     setLoading(true);
 
-    // Simulación de autenticación de cliente. En una app real, esto podría
-    // usar un "magic link" de Firebase Auth o validar contra una colección de clientes.
     if (VALID_CLIENT_EMAILS_FOR_DEMO.includes(email.toLowerCase())) {
-        toast({
-            title: "Acceso Concedido",
-            description: "Serás redirigido al portal de clientes.",
-        });
-        // Simulamos un inicio de sesión para el AuthGuard. En una app real,
-        // aquí se completaría el flujo de "magic link".
-        // Para este prototipo, vamos a iniciar sesión con una cuenta de cliente predefinida.
         try {
+            // Enviar correo de bienvenida al cliente
+            await addDoc(collection(db, "mail"), {
+                to: [email],
+                message: {
+                  subject: "¡Bienvenido al Portal de Cliente de IPS!",
+                  html: `
+                    <h1>¡Wow! Bienvenido al seguimiento de tu obra.</h1>
+                    <p>Hola,</p>
+                    <p>Estamos muy emocionados de tenerte a bordo. Hemos habilitado tu acceso a nuestro Portal de Cliente, donde podrás monitorear el avance de tu obra en tiempo real.</p>
+                    <p>Gracias por tu confianza.</p>
+                    <p><strong>Atentamente, el equipo de Constructora IPS.</strong></p>
+                  `,
+                },
+            });
+            
+            // Simular inicio de sesión para el AuthGuard
             await signInWithEmailAndPassword(auth, "cliente@ejemplo.com", "123456");
+            
+            toast({
+                title: "Acceso Concedido",
+                description: "Se ha enviado un correo de bienvenida. Serás redirigido al portal.",
+            });
+
             router.push("/portal");
+
         } catch (e) {
              toast({
                 title: "Error de configuración",
@@ -259,3 +296,5 @@ export default function LoginPage() {
     </div>
   );
 }
+
+    
