@@ -58,6 +58,9 @@ type InventoryItem = {
   category: string;
   detail: string;
   patent?: string;
+  brand?: string;
+  year?: string;
+  machineType?: string;
   stock: number;
   unit: string;
 };
@@ -71,6 +74,13 @@ const itemCategories = [
     "Vehículos",
     "Maquinaria",
     "Otro"
+];
+
+const machineTypes = [
+    "Retroexcavadora",
+    "Excavadora",
+    "Camión",
+    "Minicargador"
 ];
 
 export default function InventarioPage() {
@@ -102,6 +112,9 @@ export default function InventarioPage() {
     const category = formData.get("category") as string;
     const detail = formData.get("detail") as string;
     const patent = formData.get("patent") as string | undefined;
+    const brand = formData.get("brand") as string | undefined;
+    const year = formData.get("year") as string | undefined;
+    const machineType = formData.get("machineType") as string | undefined;
     const initialStock = Number(formData.get("stock") as string);
     const unit = formData.get("unit") as string;
     
@@ -110,13 +123,23 @@ export default function InventarioPage() {
         return;
     }
 
-    const newItemData = {
+    const newItemData: any = {
         category,
         detail,
-        patent: patent || "",
         stock: initialStock,
         unit,
     };
+    
+    if (category === 'Vehículos') {
+        newItemData.patent = patent || "";
+        newItemData.brand = brand || "";
+        newItemData.year = year || "";
+    }
+    if (category === 'Maquinaria') {
+        newItemData.year = year || "";
+        newItemData.machineType = machineType || "";
+    }
+
 
     try {
         await addDoc(collection(db, "inventoryItems"), newItemData);
@@ -174,14 +197,17 @@ export default function InventarioPage() {
          <Button variant="outline" asChild>
             <Link href="/inventario/movimientos">Registrar Movimiento</Link>
          </Button>
-         <Dialog open={isItemDialogOpen} onOpenChange={setIsItemDialogOpen}>
+         <Dialog open={isItemDialogOpen} onOpenChange={(isOpen) => {
+            if(!isOpen) setSelectedCategory("");
+            setIsItemDialogOpen(isOpen);
+         }}>
             <DialogTrigger asChild>
                 <Button>
                 <PlusCircle className="mr-2 h-4 w-4" />
                 Registrar Nuevo Item
                 </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-xl">
+            <DialogContent className="sm:max-w-2xl">
                 <DialogHeader>
                 <DialogTitle>Registrar Nuevo Item en Inventario</DialogTitle>
                 <DialogDescription>
@@ -190,7 +216,7 @@ export default function InventarioPage() {
                 </DialogHeader>
                 <form onSubmit={handleAddItem}>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
-                        <div className="space-y-2">
+                        <div className="space-y-2 md:col-span-2">
                             <Label htmlFor="category">Categoría</Label>
                             <Select name="category" required onValueChange={setSelectedCategory}>
                                 <SelectTrigger id="category">
@@ -203,18 +229,51 @@ export default function InventarioPage() {
                                 </SelectContent>
                             </Select>
                         </div>
-                        
-                        {selectedCategory === "Vehículos" && (
-                             <div className="space-y-2">
-                                <Label htmlFor="patent">Patente</Label>
-                                <Input id="patent" name="patent" required placeholder="Ej: ABCD-12"/>
-                            </div>
-                        )}
 
                         <div className="space-y-2 md:col-span-2">
-                            <Label htmlFor="detail">Detalle del Item</Label>
-                            <Input id="detail" name="detail" required placeholder="Ej: Martillo de bola 20oz, Cemento Polpaico 25kg..."/>
+                            <Label htmlFor="detail">Detalle / Nombre del Item</Label>
+                            <Input id="detail" name="detail" required placeholder="Ej: Martillo de bola 20oz, Cemento Polpaico..."/>
                         </div>
+                        
+                        {selectedCategory === "Vehículos" && (
+                             <>
+                                <div className="space-y-2">
+                                    <Label htmlFor="patent">Patente</Label>
+                                    <Input id="patent" name="patent" required placeholder="Ej: ABCD-12"/>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="brand">Marca</Label>
+                                    <Input id="brand" name="brand" required placeholder="Ej: Toyota"/>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="year">Año</Label>
+                                    <Input id="year" name="year" type="number" required placeholder="Ej: 2023"/>
+                                </div>
+                            </>
+                        )}
+                        
+                        {selectedCategory === "Maquinaria" && (
+                             <>
+                                <div className="space-y-2">
+                                    <Label htmlFor="machineType">Tipo</Label>
+                                     <Select name="machineType" required>
+                                        <SelectTrigger id="machineType">
+                                            <SelectValue placeholder="Selecciona un tipo" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                        {machineTypes.map(type => (
+                                            <SelectItem key={type} value={type}>{type}</SelectItem>
+                                        ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="year">Año</Label>
+                                    <Input id="year" name="year" type="number" required placeholder="Ej: 2020"/>
+                                </div>
+                            </>
+                        )}
+
 
                         <div className="space-y-2">
                             <Label htmlFor="stock">Stock Inicial</Label>
@@ -250,7 +309,7 @@ export default function InventarioPage() {
                 <TableRow>
                   <TableHead>Categoría</TableHead>
                   <TableHead>Detalle</TableHead>
-                  <TableHead>Patente</TableHead>
+                  <TableHead>Especificaciones</TableHead>
                   <TableHead>Unidad</TableHead>
                   <TableHead className="text-right">Stock Actual</TableHead>
                 </TableRow>
@@ -262,7 +321,11 @@ export default function InventarioPage() {
                         <Badge variant="secondary">{item.category}</Badge>
                     </TableCell>
                     <TableCell className="font-medium">{item.detail}</TableCell>
-                    <TableCell>{item.patent || "N/A"}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                        {item.category === 'Vehículos' && `Patente: ${item.patent} / Marca: ${item.brand} / Año: ${item.year}`}
+                        {item.category === 'Maquinaria' && `Tipo: ${item.machineType} / Año: ${item.year}`}
+                        {(item.category !== 'Vehículos' && item.category !== 'Maquinaria') && 'N/A'}
+                    </TableCell>
                     <TableCell>{item.unit}</TableCell>
                     <TableCell className="text-right font-bold">{item.stock.toLocaleString('es-CL')}</TableCell>
                   </TableRow>
