@@ -50,6 +50,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { format } from "date-fns";
 import { DatePicker } from "@/components/shared/date-picker";
+import { collection, getDocs, query, Timestamp, addDoc, updateDoc, doc, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
 type RDIStatus = "Abierto" | "Respondido" | "Cerrado";
 
@@ -59,50 +61,12 @@ type RDI = {
   subject: string;
   requester: string;
   recipient: string;
-  requestDate: string;
-  responseDeadline: string;
+  requestDate: Timestamp;
+  responseDeadline: Timestamp;
   status: RDIStatus;
-  responseDate?: string;
+  responseDate?: Timestamp;
   description: string;
 };
-
-const initialRDIs: RDI[] = [
-  {
-    id: "RDI-001",
-    correlative: 1,
-    subject: "Consulta sobre especificación de acero en vigas",
-    requester: "Jefe de Terreno",
-    recipient: "Calculista",
-    requestDate: "2024-07-20",
-    responseDeadline: "2024-07-25",
-    status: "Respondido",
-    responseDate: "2024-07-22",
-    description: "Se solicita aclarar la especificación del acero a utilizar en las vigas principales del segundo nivel, según plano E-05."
-  },
-  {
-    id: "RDI-002",
-    correlative: 2,
-    subject: "Duda sobre trazado de cañerías en planta 2",
-    requester: "Jefe de Instalaciones",
-    recipient: "Arquitecto",
-    requestDate: "2024-07-21",
-    responseDeadline: "2024-07-26",
-    status: "Abierto",
-    description: "Existe una interferencia entre el trazado de aguas servidas y las fundaciones de tabiques en el sector B de la segunda planta."
-  },
-  {
-    id: "RDI-003",
-    correlative: 3,
-    subject: "Confirmación de color de pintura para fachada",
-    requester: "Jefe de Obra",
-    recipient: "Arquitecto",
-    requestDate: "2024-07-18",
-    responseDeadline: "2024-07-22",
-    status: "Cerrado",
-    responseDate: "2024-07-19",
-    description: "Se necesita confirmación final para el código de color de la pintura exterior de la fachada norte."
-  },
-];
 
 const statusVariant: { [key in RDIStatus]: { variant: "outline" | "default" | "secondary"; icon: React.ElementType } } = {
   Abierto: { variant: "outline", icon: MessageCircle },
@@ -111,44 +75,77 @@ const statusVariant: { [key in RDIStatus]: { variant: "outline" | "default" | "s
 };
 
 export default function RDIPage() {
-  const [rdis, setRdis] = React.useState<RDI[]>(initialRDIs);
+  const [rdis, setRdis] = React.useState<RDI[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
+  
+  const fetchRdis = React.useCallback(async () => {
+    try {
+      const rdisCol = collection(db, "rdis");
+      const rdiSnapshot = await getDocs(query(rdisCol, orderBy("correlative", "desc")));
+      const rdisList = rdiSnapshot.docs.map(
+        (doc: QueryDocumentSnapshot<DocumentData>) => ({
+          id: doc.id,
+          ...doc.data(),
+        })
+      ) as RDI[];
+      setRdis(rdisList);
+    } catch (error) {
+      console.error("Error fetching RDI's:", error);
+    }
+  }, []);
 
-  const handleAddRDI = (event: React.FormEvent<HTMLFormElement>) => {
+  React.useEffect(() => {
+    fetchRdis();
+  }, [fetchRdis]);
+
+  const handleAddRDI = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
     const subject = formData.get("subject") as string;
     const requester = formData.get("requester") as string;
     const recipient = formData.get("recipient") as string;
-    const responseDeadline = formData.get("responseDeadline") as string;
+    const responseDeadlineStr = formData.get("responseDeadline") as string;
     const description = formData.get("description") as string;
 
-    if (!subject || !requester || !description || !recipient || !responseDeadline) return;
+    if (!subject || !requester || !description || !recipient || !responseDeadlineStr) return;
 
     const nextCorrelative = rdis.length > 0 ? Math.max(...rdis.map(r => r.correlative)) + 1 : 1;
 
-    const newRDI: RDI = {
-      id: `RDI-${nextCorrelative.toString().padStart(3, "0")}`,
-      correlative: nextCorrelative,
-      subject,
-      requester,
-      recipient,
-      requestDate: format(new Date(), "yyyy-MM-dd"),
-      responseDeadline: format(new Date(responseDeadline), "yyyy-MM-dd"),
-      status: "Abierto",
-      description,
-    };
-
-    setRdis((prevRDIs) =>
-      [...prevRDIs, newRDI].sort((a, b) => b.correlative - a.correlative)
-    );
-    setIsAddDialogOpen(false);
-    form.reset();
-
-    // Placeholder for email sending logic
-    alert(`RDI "${subject}" creado y listo para ser enviado (simulación).`);
+    try {
+        const newRdiData = {
+          correlative: nextCorrelative,
+          subject,
+          requester,
+          recipient,
+          requestDate: Timestamp.now(),
+          responseDeadline: Timestamp.fromDate(new Date(responseDeadlineStr)),
+          status: "Abierto" as RDIStatus,
+          description,
+        };
+        await addDoc(collection(db, "rdis"), newRdiData);
+        await fetchRdis();
+        setIsAddDialogOpen(false);
+        form.reset();
+        alert(`RDI "${subject}" creado y guardado en la base de datos.`);
+    } catch(e) {
+        console.error("Error adding RDI: ", e);
+    }
   };
+
+  const updateRdiStatus = async (rdi: RDI, status: RDIStatus) => {
+    try {
+        const rdiRef = doc(db, "rdis", rdi.id);
+        const updateData: any = { status };
+        if (status === "Respondido" || status === "Cerrado") {
+            updateData.responseDate = Timestamp.now();
+        }
+        await updateDoc(rdiRef, updateData);
+        await fetchRdis();
+    } catch (e) {
+        console.error(`Error updating RDI status: `, e);
+    }
+  }
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -173,7 +170,7 @@ export default function RDIPage() {
               <DialogHeader>
                 <DialogTitle>Nuevo Requerimiento de Información</DialogTitle>
                 <DialogDescription>
-                  Completa el formulario para generar un nuevo RDI. La generación de PDF y el envío por correo se implementarán a futuro.
+                  Completa el formulario para generar un nuevo RDI.
                 </DialogDescription>
               </DialogHeader>
               <form onSubmit={handleAddRDI}>
@@ -242,9 +239,7 @@ export default function RDIPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rdis
-                .sort((a, b) => b.correlative - a.correlative)
-                .map((rdi) => {
+              {rdis.map((rdi) => {
                   const statusInfo = statusVariant[rdi.status];
                   return (
                     <TableRow key={rdi.id}>
@@ -254,8 +249,8 @@ export default function RDIPage() {
                       <TableCell>{rdi.subject}</TableCell>
                       <TableCell>{rdi.requester}</TableCell>
                       <TableCell>{rdi.recipient}</TableCell>
-                      <TableCell>{rdi.requestDate}</TableCell>
-                      <TableCell>{rdi.responseDeadline}</TableCell>
+                      <TableCell>{format(rdi.requestDate.toDate(), "dd-MM-yyyy")}</TableCell>
+                      <TableCell>{format(rdi.responseDeadline.toDate(), "dd-MM-yyyy")}</TableCell>
                       <TableCell>
                         <Badge variant={statusInfo.variant}>
                             <statusInfo.icon className="mr-1 h-3 w-3" />
@@ -281,14 +276,14 @@ export default function RDIPage() {
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               disabled={rdi.status !== "Abierto"}
-                              onSelect={() => alert(`Cerrando RDI ${rdi.id}`)}
+                              onSelect={() => updateRdiStatus(rdi, "Respondido")}
                             >
                               <CheckCircle className="mr-2 h-4 w-4" />
                               <span>Marcar como Respondido</span>
                             </DropdownMenuItem>
                              <DropdownMenuItem
                               disabled={rdi.status === "Cerrado"}
-                              onSelect={() => alert(`Cerrando RDI ${rdi.id}`)}
+                              onSelect={() => updateRdiStatus(rdi, "Cerrado")}
                             >
                               <Archive className="mr-2 h-4 w-4" />
                               <span>Cerrar RDI</span>

@@ -88,7 +88,7 @@ export default function EquiposPage() {
   const [equipos, setEquipos] = React.useState<Equipment[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
 
-  const fetchEquipos = async () => {
+  const fetchEquipos = React.useCallback(async () => {
     try {
       const equiposCol = collection(db, "equipos");
       const equipoSnapshot = await getDocs(query(equiposCol));
@@ -96,19 +96,17 @@ export default function EquiposPage() {
         (doc: QueryDocumentSnapshot<DocumentData>) => ({
           id: doc.id,
           ...doc.data(),
-          lastMaintenance: doc.data().lastMaintenance as Timestamp,
-          nextMaintenance: doc.data().nextMaintenance as Timestamp,
         })
       ) as Equipment[];
-      setEquipos(equiposList);
+      setEquipos(equiposList.sort((a,b) => a.name.localeCompare(b.name)));
     } catch (error) {
       console.error("Error fetching equipos:", error);
     }
-  };
+  }, []);
 
   React.useEffect(() => {
     fetchEquipos();
-  }, []);
+  }, [fetchEquipos]);
 
   const handleAddEquipo = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();

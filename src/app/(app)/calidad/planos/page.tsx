@@ -28,82 +28,54 @@ import { Label } from "@/components/ui/label";
 import { format } from "date-fns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/shared/date-picker";
+import { collection, getDocs, query, Timestamp, addDoc, updateDoc, doc, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
+type PlanoStatus = "Vigente" | "Reemplazado" | "Obsoleto";
 
 type Plano = {
   id: string;
   name: string;
   specialty: string;
   revision: string;
-  date: string;
-  status: "Vigente" | "Reemplazado" | "Obsoleto";
+  date: Timestamp;
+  status: PlanoStatus;
 };
 
-const initialPlanos: Plano[] = [
-  {
-    id: "PL-ARQ-001",
-    name: "PL-ARQ-001 - Plantas Generales",
-    specialty: "Arquitectura",
-    revision: "B",
-    date: "2024-07-15",
-    status: "Vigente",
-  },
-  {
-    id: "PL-EST-005",
-    name: "PL-EST-005 - Fundaciones",
-    specialty: "Cálculo",
-    revision: "C",
-    date: "2024-07-12",
-    status: "Vigente",
-  },
-  {
-    id: "PL-ARQ-002-A",
-    name: "PL-ARQ-002 - Elevaciones",
-    specialty: "Arquitectura",
-    revision: "A",
-    date: "2024-06-30",
-    status: "Reemplazado",
-  },
-   {
-    id: "PL-ARQ-002-B",
-    name: "PL-ARQ-002 - Elevaciones",
-    specialty: "Arquitectura",
-    revision: "B",
-    date: "2024-07-18",
-    status: "Vigente",
-  },
-  {
-    id: "PL-ELE-003",
-    name: "PL-ELE-003 - Diagrama Unilineal",
-    specialty: "Corrientes Débiles",
-    revision: "A",
-    date: "2024-07-10",
-    status: "Vigente",
-  },
-  {
-    id: "PL-SAN-001",
-    name: "PL-SAN-001 - Red de Agua Potable",
-    specialty: "Agua Potable",
-    revision: "B",
-    date: "2024-07-05",
-    status: "Vigente",
-  },
-];
-
-const statusVariant: { [key: string]: "default" | "secondary" | "destructive" } = {
+const statusVariant: { [key in PlanoStatus]: "default" | "secondary" | "destructive" } = {
   "Vigente": "default",
   "Reemplazado": "secondary",
   "Obsoleto": "destructive",
 }
 
 export default function PlanosPage() {
-  const [planos, setPlanos] = React.useState<Plano[]>(initialPlanos);
+  const [planos, setPlanos] = React.useState<Plano[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
   const [isVersionDialogOpen, setIsVersionDialogOpen] = React.useState(false);
   const [selectedPlano, setSelectedPlano] = React.useState<Plano | null>(null);
   const [selectedSpecialty, setSelectedSpecialty] = React.useState("");
+  
+  const fetchPlanos = React.useCallback(async () => {
+    try {
+      const planosCol = collection(db, "planos");
+      const planoSnapshot = await getDocs(query(planosCol, orderBy("date", "desc")));
+      const planosList = planoSnapshot.docs.map(
+        (doc: QueryDocumentSnapshot<DocumentData>) => ({
+          id: doc.id,
+          ...doc.data(),
+        })
+      ) as Plano[];
+      setPlanos(planosList);
+    } catch (error) {
+      console.error("Error fetching planos:", error);
+    }
+  }, []);
 
-  const handleAddPlano = (event: React.FormEvent<HTMLFormElement>) => {
+  React.useEffect(() => {
+    fetchPlanos();
+  }, [fetchPlanos]);
+
+  const handleAddPlano = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
@@ -119,22 +91,25 @@ export default function PlanosPage() {
 
     if(!name || !specialty || !revision || !dateString) return;
 
-    const newPlano: Plano = {
-      id: `PL-${specialty.substring(0,3).toUpperCase()}-${(Math.random() * 1000).toFixed(0).padStart(3, '0')}`,
-      name,
-      specialty,
-      revision,
-      date: format(new Date(dateString), "yyyy-MM-dd"),
-      status: "Vigente",
-    };
-
-    setPlanos(prevPlanos => [...prevPlanos, newPlano].sort((a, b) => b.date.localeCompare(a.date)));
-    setIsAddDialogOpen(false);
-    setSelectedSpecialty("");
-    form.reset();
+    try {
+        const newPlanoData = {
+          name,
+          specialty,
+          revision,
+          date: Timestamp.fromDate(new Date(dateString)),
+          status: "Vigente" as PlanoStatus,
+        };
+        await addDoc(collection(db, "planos"), newPlanoData);
+        await fetchPlanos();
+        setIsAddDialogOpen(false);
+        setSelectedSpecialty("");
+        form.reset();
+    } catch(e) {
+        console.error("Error adding document: ", e);
+    }
   };
 
-  const handleNewVersionSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleNewVersionSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedPlano) return;
 
@@ -145,35 +120,31 @@ export default function PlanosPage() {
     
     if(!revision || !dateString) return;
     
-    setPlanos(prevPlanos => {
-       const updatedPlanos = prevPlanos.map(p => 
-        p.id === selectedPlano.id ? { ...p, status: 'Reemplazado' as const } : p
-      );
-      
-      const newVersion: Plano = {
-        ...selectedPlano,
-        id: `${selectedPlano.id}-v${revision}`,
-        revision,
-        status: 'Vigente' as const,
-        date: format(new Date(dateString), 'yyyy-MM-dd'),
-      };
-      
-      return [...updatedPlanos, newVersion].sort((a, b) => b.date.localeCompare(a.date));
-    });
+    try {
+        const oldPlanoRef = doc(db, "planos", selectedPlano.id);
+        await updateDoc(oldPlanoRef, { status: "Reemplazado" });
 
-    setIsVersionDialogOpen(false);
-    setSelectedPlano(null);
+        const newVersionData = {
+            name: selectedPlano.name,
+            specialty: selectedPlano.specialty,
+            revision,
+            status: 'Vigente' as PlanoStatus,
+            date: Timestamp.fromDate(new Date(dateString)),
+          };
+        await addDoc(collection(db, "planos"), newVersionData);
+
+        await fetchPlanos();
+        setIsVersionDialogOpen(false);
+        setSelectedPlano(null);
+    } catch(e) {
+        console.error("Error creating new version: ", e);
+    }
   };
   
   const openVersionDialog = (plano: Plano) => {
     setSelectedPlano(plano);
     setIsVersionDialogOpen(true);
   }
-
-
-  React.useEffect(() => {
-    setPlanos(prev => [...prev].sort((a,b) => b.date.localeCompare(a.date)));
-  }, []);
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -220,7 +191,7 @@ export default function PlanosPage() {
                     <Label htmlFor="specialty" className="text-right">
                       Especialidad
                     </Label>
-                    <Select name="specialty" onValueChange={setSelectedSpecialty}>
+                    <Select name="specialty" onValueChange={setSelectedSpecialty} required>
                       <SelectTrigger className="col-span-3">
                         <SelectValue placeholder="Selecciona especialidad" />
                       </SelectTrigger>
@@ -262,7 +233,7 @@ export default function PlanosPage() {
                     <Label htmlFor="date" className="text-right">
                       Fecha
                     </Label>
-                    <DatePicker name="date" className="col-span-3" />
+                    <DatePicker name="date" className="col-span-3"/>
                   </div>
                 </div>
                 <DialogFooter>
@@ -302,7 +273,7 @@ export default function PlanosPage() {
                       {plano.revision}
                     </Badge>
                   </TableCell>
-                  <TableCell>{plano.date}</TableCell>
+                  <TableCell>{format(plano.date.toDate(), "dd-MM-yyyy")}</TableCell>
                   <TableCell>
                     <Badge variant={statusVariant[plano.status] || "default"}>{plano.status}</Badge>
                   </TableCell>

@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -24,7 +23,6 @@ import {
   Filter,
   UserCheck,
   Building,
-  Briefcase,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -44,7 +42,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { collection, getDocs, query, addDoc, updateDoc, doc, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
 type PersonStatus = "Activo" | "Inactivo";
 
@@ -58,44 +57,35 @@ type Person = {
   status: PersonStatus;
 };
 
-const initialPersonnel: Person[] = [
-  {
-    id: "PER-001",
-    name: "Juan Pérez González",
-    rut: "12.345.678-9",
-    company: "Constructora IPS",
-    position: "Jefe de Obra",
-    contact: "+56912345678",
-    status: "Activo",
-  },
-  {
-    id: "PER-002",
-    name: "María Rodríguez López",
-    rut: "15.789.456-K",
-    company: "Subcontrato Eléctrico",
-    position: "Electricista",
-    contact: "+56987654321",
-    status: "Activo",
-  },
-  {
-    id: "PER-003",
-    name: "Carlos Soto Muñoz",
-    rut: "10.987.654-3",
-    company: "Constructora IPS",
-    position: "Bodeguero",
-    contact: "+56955554444",
-    status: "Inactivo",
-  },
-];
-
 const statusVariant: { [key in PersonStatus]: { variant: "default" | "secondary", label: string } } = {
   "Activo": { variant: "default", label: "Activo" },
   "Inactivo": { variant: "secondary", label: "Inactivo" },
 };
 
 export default function PersonalPage() {
-  const [personnel, setPersonnel] = React.useState<Person[]>(initialPersonnel);
+  const [personnel, setPersonnel] = React.useState<Person[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
+
+  const fetchPersonnel = React.useCallback(async () => {
+    try {
+      const personnelCol = collection(db, "personnel");
+      const personnelSnapshot = await getDocs(query(personnelCol, orderBy("name")));
+      const personnelList = personnelSnapshot.docs.map(
+        (doc: QueryDocumentSnapshot<DocumentData>) => ({
+          id: doc.id,
+          ...doc.data(),
+        })
+      ) as Person[];
+      setPersonnel(personnelList);
+    } catch (error) {
+      console.error("Error fetching personnel:", error);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    fetchPersonnel();
+  }, [fetchPersonnel]);
+
 
   const activePersonnelCount = React.useMemo(() => {
     return personnel.filter(p => p.status === 'Activo').length;
@@ -103,12 +93,12 @@ export default function PersonalPage() {
   
   const subcontractorCompanies = React.useMemo(() => {
       const companies = personnel
-        .filter(p => p.company !== 'Constructora IPS')
+        .filter(p => p.company.toLowerCase() !== 'constructora ips')
         .map(p => p.company);
       return new Set(companies).size;
   }, [personnel]);
 
-  const handleAddPerson = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleAddPerson = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
@@ -119,22 +109,35 @@ export default function PersonalPage() {
     const contact = formData.get("contact") as string;
 
     if (!name || !rut || !company || !position || !contact ) return;
-
-    const newPerson: Person = {
-      id: `PER-${(Math.random() * 1000).toFixed(0).padStart(3, '0')}`,
-      name,
-      rut,
-      company,
-      position,
-      contact,
-      status: "Activo",
-    };
-
-    setPersonnel(prev => [newPerson, ...prev]);
-    setIsAddDialogOpen(false);
-    form.reset();
+    
+    try {
+        const newPersonData = {
+          name,
+          rut,
+          company,
+          position,
+          contact,
+          status: "Activo" as PersonStatus,
+        };
+        await addDoc(collection(db, "personnel"), newPersonData);
+        await fetchPersonnel();
+        setIsAddDialogOpen(false);
+        form.reset();
+    } catch (e) {
+        console.error("Error adding person: ", e);
+    }
   };
 
+  const togglePersonStatus = async (person: Person) => {
+    try {
+        const personRef = doc(db, "personnel", person.id);
+        const newStatus = person.status === "Activo" ? "Inactivo" : "Activo";
+        await updateDoc(personRef, { status: newStatus });
+        await fetchPersonnel();
+    } catch (e) {
+        console.error("Error updating person status: ", e);
+    }
+  };
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -277,7 +280,7 @@ export default function PersonalPage() {
                             <DropdownMenuContent align="end">
                             <DropdownMenuItem>Ver Ficha</DropdownMenuItem>
                             <DropdownMenuItem>Editar</DropdownMenuItem>
-                            <DropdownMenuItem>Cambiar Estado</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => togglePersonStatus(person)}>Cambiar Estado</DropdownMenuItem>
                             <DropdownMenuItem>Ver Documentación</DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
@@ -292,4 +295,3 @@ export default function PersonalPage() {
     </div>
   );
 }
-

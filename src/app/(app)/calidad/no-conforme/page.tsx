@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -26,7 +25,6 @@ import {
   Edit,
   CheckSquare,
   AlertOctagon,
-  CalendarIcon,
   DollarSign,
   FilePlus,
   TriangleAlert,
@@ -53,15 +51,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { cn } from "@/lib/utils";
 import {
   Select,
   SelectContent,
@@ -69,67 +60,26 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-
+import { collection, getDocs, query, Timestamp, addDoc, updateDoc, doc, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
 type NonConformityStatus = "Abierta" | "En Tratamiento" | "Cerrada";
+type Disposition = "Reparar" | "Rehacer" | "Rechazar" | "Usar tal cual" | "Pendiente de definición";
 
 type NonConformity = {
   id: string;
   correlative: number;
-  detectionDate: string;
+  detectionDate: Timestamp;
   description: string;
   element: string;
   location: string;
   detectedBy: string;
   status: NonConformityStatus;
-  disposition: string;
+  disposition: Disposition;
   cost: number;
   cause?: string;
   treatmentNotes?: string;
 };
-
-const initialNonConformities: NonConformity[] = [
-  {
-    id: "PNC-001",
-    correlative: 1,
-    detectionDate: "2024-07-22",
-    description: "Fisuras en muro de hormigón del sector A-3, segundo nivel. No cumple con la resistencia especificada.",
-    element: "Muro de Hormigón",
-    location: "Sector A-3",
-    detectedBy: "Jefe de Calidad",
-    status: "En Tratamiento",
-    disposition: "Reparación con mortero epóxico",
-    cost: 350000,
-    cause: "Vibrado deficiente del hormigón",
-    treatmentNotes: "Se aplicó mortero epóxico de alta resistencia según especificación del proveedor."
-  },
-  {
-    id: "PNC-002",
-    correlative: 2,
-    detectionDate: "2024-07-20",
-    description: "Instalación de ventanas con descuadre mayor al permitido por EETT.",
-    element: "Ventanas",
-    location: "Fachada Norte",
-    detectedBy: "Supervisor de Terreno",
-    status: "Abierta",
-    disposition: "Pendiente de definición",
-    cost: 0,
-  },
-   {
-    id: "PNC-003",
-    correlative: 3,
-    detectionDate: "2024-07-15",
-    description: "Lote de cerámica para baños no corresponde al color especificado.",
-    element: "Cerámica",
-    location: "Bodega Central",
-    detectedBy: "Bodeguero",
-    status: "Cerrada",
-    disposition: "Rechazado y devuelto al proveedor",
-    cost: 0,
-    cause: "Error en orden de compra.",
-    treatmentNotes: "Se devolvió el lote completo al proveedor y se gestionó una nueva orden de compra con el código correcto."
-  },
-];
 
 const statusVariant: { [key in NonConformityStatus]: { variant: "destructive" | "outline" | "secondary"; icon: React.ElementType } } = {
   Abierta: { variant: "destructive", icon: TriangleAlert },
@@ -137,14 +87,33 @@ const statusVariant: { [key in NonConformityStatus]: { variant: "destructive" | 
   Cerrada: { variant: "secondary", icon: Archive },
 };
 
-
 export default function ProductoNoConformePage() {
-    const [nonConformities, setNonConformities] = React.useState<NonConformity[]>(initialNonConformities);
+    const [nonConformities, setNonConformities] = React.useState<NonConformity[]>([]);
     const [isAddEditDialogOpen, setIsAddEditDialogOpen] = React.useState(false);
     const [isTreatmentDialogOpen, setIsTreatmentDialogOpen] = React.useState(false);
     const [selectedNC, setSelectedNC] = React.useState<NonConformity | null>(null);
 
-    const handleFormSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    const fetchNCs = React.useCallback(async () => {
+        try {
+            const ncCol = collection(db, "nonConformities");
+            const ncSnapshot = await getDocs(query(ncCol, orderBy("correlative", "desc")));
+            const ncList = ncSnapshot.docs.map(
+                (doc: QueryDocumentSnapshot<DocumentData>) => ({
+                    id: doc.id,
+                    ...doc.data(),
+                })
+            ) as NonConformity[];
+            setNonConformities(ncList);
+        } catch (error) {
+            console.error("Error fetching non conformities:", error);
+        }
+    }, []);
+
+    React.useEffect(() => {
+        fetchNCs();
+    }, [fetchNCs]);
+
+    const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         const form = event.currentTarget;
         const formData = new FormData(form);
@@ -160,40 +129,47 @@ export default function ProductoNoConformePage() {
         };
         
         if (!data.description || !data.element || !data.location || !data.detectedBy || !data.disposition) return;
-
-        if (selectedNC) {
-            // Editing existing NC
-            const updatedNC: NonConformity = {
-                ...selectedNC,
-                ...data,
-                cost: Number(data.cost),
-            };
-            setNonConformities(prev => prev.map(nc => nc.id === selectedNC.id ? updatedNC : nc));
-        } else {
-            // Adding new NC
-            const nextCorrelative = nonConformities.length > 0 ? Math.max(...nonConformities.map(nc => nc.correlative)) + 1 : 1;
-            const newNonConformity: NonConformity = {
-                id: `PNC-${nextCorrelative.toString().padStart(3, '0')}`,
-                correlative: nextCorrelative,
-                detectionDate: new Date().toISOString().split('T')[0],
-                description: data.description,
-                element: data.element,
-                location: data.location,
-                detectedBy: data.detectedBy,
-                status: "Abierta",
-                disposition: data.disposition,
-                cost: Number(data.cost),
-                cause: data.cause || '',
-            };
-            setNonConformities(prev => [...prev, newNonConformity].sort((a,b) => b.correlative - a.correlative));
-        }
         
-        setIsAddEditDialogOpen(false);
-        setSelectedNC(null);
-        form.reset();
+        try {
+            if (selectedNC) {
+                // Editing existing NC
+                const ncRef = doc(db, "nonConformities", selectedNC.id);
+                const updatedNCData = {
+                    ...data,
+                    cost: Number(data.cost),
+                    disposition: data.disposition as Disposition
+                };
+                await updateDoc(ncRef, updatedNCData);
+            } else {
+                // Adding new NC
+                const nextCorrelative = nonConformities.length > 0 ? Math.max(...nonConformities.map(nc => nc.correlative)) + 1 : 1;
+                const newNonConformityData = {
+                    correlative: nextCorrelative,
+                    detectionDate: Timestamp.now(),
+                    description: data.description,
+                    element: data.element,
+                    location: data.location,
+                    detectedBy: data.detectedBy,
+                    status: "Abierta" as NonConformityStatus,
+                    disposition: data.disposition as Disposition,
+                    cost: Number(data.cost),
+                    cause: data.cause || '',
+                    treatmentNotes: ''
+                };
+                await addDoc(collection(db, "nonConformities"), newNonConformityData);
+            }
+            
+            await fetchNCs();
+            setIsAddEditDialogOpen(false);
+            setSelectedNC(null);
+            form.reset();
+
+        } catch (e) {
+            console.error("Error saving Non Conformity: ", e);
+        }
     };
 
-    const handleTreatmentSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    const handleTreatmentSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       if (!selectedNC) return;
 
@@ -202,12 +178,15 @@ export default function ProductoNoConformePage() {
       const status = formData.get("status") as NonConformityStatus;
       const treatmentNotes = formData.get("treatmentNotes") as string;
 
-      const updatedNC: NonConformity = { ...selectedNC, status, treatmentNotes };
-
-      setNonConformities(prev => prev.map(nc => nc.id === selectedNC.id ? updatedNC : nc));
-      
-      setIsTreatmentDialogOpen(false);
-      setSelectedNC(null);
+      try {
+          const ncRef = doc(db, "nonConformities", selectedNC.id);
+          await updateDoc(ncRef, { status, treatmentNotes });
+          await fetchNCs();
+          setIsTreatmentDialogOpen(false);
+          setSelectedNC(null);
+      } catch (e) {
+          console.error("Error updating treatment: ", e);
+      }
     }
     
     const openAddEditDialog = (nc: NonConformity | null = null) => {
@@ -220,7 +199,7 @@ export default function ProductoNoConformePage() {
         setIsTreatmentDialogOpen(true);
     }
 
-    const openNonConformities = React.useMemo(() => nonConformities.filter(nc => nc.status === 'Abierta').length, [nonConformities]);
+    const openNonConformitiesCount = React.useMemo(() => nonConformities.filter(nc => nc.status === 'Abierta').length, [nonConformities]);
     const totalCost = React.useMemo(() => nonConformities.reduce((acc, nc) => acc + nc.cost, 0), [nonConformities]);
 
     return (
@@ -247,7 +226,7 @@ export default function ProductoNoConformePage() {
                     <AlertOctagon className="h-4 w-4 text-muted-foreground"/>
                 </CardHeader>
                 <CardContent>
-                    <div className="text-2xl font-bold">{openNonConformities}</div>
+                    <div className="text-2xl font-bold">{openNonConformitiesCount}</div>
                     <p className="text-xs text-muted-foreground">Requieren acción inmediata.</p>
                 </CardContent>
             </Card>
@@ -287,7 +266,7 @@ export default function ProductoNoConformePage() {
                             return (
                             <TableRow key={nc.id}>
                                 <TableCell className="font-medium">{nc.correlative.toString().padStart(3, '0')}</TableCell>
-                                <TableCell>{format(new Date(`${nc.detectionDate}T00:00:00`), "dd-MM-yyyy", { locale: es })}</TableCell>
+                                <TableCell>{format(nc.detectionDate.toDate(), "dd-MM-yyyy", { locale: es })}</TableCell>
                                 <TableCell>{nc.description}</TableCell>
                                 <TableCell>{nc.element}</TableCell>
                                 <TableCell>{nc.location}</TableCell>
@@ -431,6 +410,6 @@ export default function ProductoNoConformePage() {
                 </form>
             </DialogContent>
         </Dialog>
-
     </div>
     )
+}

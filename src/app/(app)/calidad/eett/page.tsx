@@ -28,50 +28,54 @@ import { Label } from "@/components/ui/label";
 import { format } from "date-fns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/shared/date-picker";
+import { collection, getDocs, query, Timestamp, addDoc, updateDoc, doc, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
+type EETTStatus = "Vigente" | "Reemplazado" | "Obsoleto";
 
 type EETT = {
   id: string;
   name: string;
   specialty: string;
   revision: string;
-  date: string;
-  status: "Vigente" | "Reemplazado" | "Obsoleto";
+  date: Timestamp;
+  status: EETTStatus;
 };
 
-const initialEETTs: EETT[] = [
-  {
-    id: "EETT-ARQ-001",
-    name: "EETT-ARQ-001 - EETT de Arquitectura",
-    specialty: "Arquitectura",
-    revision: "A",
-    date: "2024-07-20",
-    status: "Vigente",
-  },
-  {
-    id: "EETT-EST-002",
-    name: "EETT-EST-002 - EETT de Estructuras",
-    specialty: "Cálculo",
-    revision: "B",
-    date: "2024-07-18",
-    status: "Vigente",
-  },
-];
-
-const statusVariant: { [key: string]: "default" | "secondary" | "destructive" } = {
+const statusVariant: { [key in EETTStatus]: "default" | "secondary" | "destructive" } = {
   "Vigente": "default",
   "Reemplazado": "secondary",
   "Obsoleto": "destructive",
 }
 
 export default function EETTPage() {
-  const [eetts, setEetts] = React.useState<EETT[]>(initialEETTs);
+  const [eetts, setEetts] = React.useState<EETT[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
   const [isVersionDialogOpen, setIsVersionDialogOpen] = React.useState(false);
   const [selectedEETT, setSelectedEETT] = React.useState<EETT | null>(null);
   const [selectedSpecialty, setSelectedSpecialty] = React.useState("");
 
-  const handleAddEETT = (event: React.FormEvent<HTMLFormElement>) => {
+  const fetchEETTs = React.useCallback(async () => {
+    try {
+      const eettsCol = collection(db, "eetts");
+      const eettSnapshot = await getDocs(query(eettsCol, orderBy("date", "desc")));
+      const eettsList = eettSnapshot.docs.map(
+        (doc: QueryDocumentSnapshot<DocumentData>) => ({
+          id: doc.id,
+          ...doc.data(),
+        })
+      ) as EETT[];
+      setEetts(eettsList);
+    } catch (error) {
+      console.error("Error fetching ETTs:", error);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    fetchEETTs();
+  }, [fetchEETTs]);
+
+  const handleAddEETT = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
@@ -87,22 +91,25 @@ export default function EETTPage() {
 
     if(!name || !specialty || !revision || !dateString) return;
 
-    const newEETT: EETT = {
-      id: `EETT-${specialty.substring(0,3).toUpperCase()}-${(Math.random() * 1000).toFixed(0).padStart(3, '0')}`,
-      name,
-      specialty,
-      revision,
-      date: format(new Date(dateString), "yyyy-MM-dd"),
-      status: "Vigente",
-    };
-
-    setEetts(prevEETTs => [...prevEETTs, newEETT].sort((a, b) => b.date.localeCompare(a.date)));
-    setIsAddDialogOpen(false);
-    setSelectedSpecialty("");
-    form.reset();
+    try {
+      const newEETTData = {
+        name,
+        specialty,
+        revision,
+        date: Timestamp.fromDate(new Date(dateString)),
+        status: "Vigente" as EETTStatus,
+      };
+      await addDoc(collection(db, "eetts"), newEETTData);
+      await fetchEETTs();
+      setIsAddDialogOpen(false);
+      setSelectedSpecialty("");
+      form.reset();
+    } catch (e) {
+      console.error("Error adding document: ", e);
+    }
   };
 
-  const handleNewVersionSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleNewVersionSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedEETT) return;
 
@@ -113,35 +120,31 @@ export default function EETTPage() {
     
     if(!revision || !dateString) return;
     
-    setEetts(prevEETTs => {
-       const updatedEETTs = prevEETTs.map(p => 
-        p.id === selectedEETT.id ? { ...p, status: 'Reemplazado' as const } : p
-      );
-      
-      const newVersion: EETT = {
-        ...selectedEETT,
-        id: `${selectedEETT.id}-v${revision}`,
-        revision,
-        status: 'Vigente' as const,
-        date: format(new Date(dateString), 'yyyy-MM-dd'),
-      };
-      
-      return [...updatedEETTs, newVersion].sort((a, b) => b.date.localeCompare(a.date));
-    });
+    try {
+      const oldEETTRef = doc(db, "eetts", selectedEETT.id);
+      await updateDoc(oldEETTRef, { status: "Reemplazado" });
 
-    setIsVersionDialogOpen(false);
-    setSelectedEETT(null);
+      const newVersionData = {
+        name: selectedEETT.name,
+        specialty: selectedEETT.specialty,
+        revision,
+        status: 'Vigente' as EETTStatus,
+        date: Timestamp.fromDate(new Date(dateString)),
+      };
+      await addDoc(collection(db, "eetts"), newVersionData);
+
+      await fetchEETTs();
+      setIsVersionDialogOpen(false);
+      setSelectedEETT(null);
+    } catch (e) {
+      console.error("Error creating new version: ", e);
+    }
   };
   
   const openVersionDialog = (eett: EETT) => {
     setSelectedEETT(eett);
     setIsVersionDialogOpen(true);
   }
-
-
-  React.useEffect(() => {
-    setEetts(prev => [...prev].sort((a,b) => b.date.localeCompare(a.date)));
-  }, []);
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -188,7 +191,7 @@ export default function EETTPage() {
                     <Label htmlFor="specialty" className="text-right">
                       Especialidad
                     </Label>
-                    <Select name="specialty" onValueChange={setSelectedSpecialty}>
+                    <Select name="specialty" onValueChange={setSelectedSpecialty} required>
                       <SelectTrigger className="col-span-3">
                         <SelectValue placeholder="Selecciona especialidad" />
                       </SelectTrigger>
@@ -270,7 +273,7 @@ export default function EETTPage() {
                       {eett.revision}
                     </Badge>
                   </TableCell>
-                  <TableCell>{eett.date}</TableCell>
+                  <TableCell>{format(eett.date.toDate(), "dd-MM-yyyy")}</TableCell>
                   <TableCell>
                     <Badge variant={statusVariant[eett.status] || "default"}>{eett.status}</Badge>
                   </TableCell>

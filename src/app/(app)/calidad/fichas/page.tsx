@@ -28,50 +28,54 @@ import { Label } from "@/components/ui/label";
 import { format } from "date-fns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/shared/date-picker";
+import { collection, getDocs, query, Timestamp, addDoc, updateDoc, doc, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
+type FichaStatus = "Vigente" | "Reemplazado" | "Obsoleto";
 
 type Ficha = {
   id: string;
   name: string;
   specialty: string;
   revision: string;
-  date: string;
-  status: "Vigente" | "Reemplazado" | "Obsoleto";
+  date: Timestamp;
+  status: FichaStatus;
 };
 
-const initialFichas: Ficha[] = [
-  {
-    id: "FI-TER-001",
-    name: "FI-TER-001 - Preparación de Terreno",
-    specialty: "Obra Gruesa",
-    revision: "A",
-    date: "2024-07-20",
-    status: "Vigente",
-  },
-  {
-    id: "FI-INST-015",
-    name: "FI-INST-015 - Instalación de Tuberías",
-    specialty: "Instalaciones",
-    revision: "B",
-    date: "2024-07-18",
-    status: "Vigente",
-  },
-];
-
-const statusVariant: { [key: string]: "default" | "secondary" | "destructive" } = {
+const statusVariant: { [key in FichaStatus]: "default" | "secondary" | "destructive" } = {
   "Vigente": "default",
   "Reemplazado": "secondary",
   "Obsoleto": "destructive",
 }
 
 export default function FichasPage() {
-  const [fichas, setFichas] = React.useState<Ficha[]>(initialFichas);
+  const [fichas, setFichas] = React.useState<Ficha[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
   const [isVersionDialogOpen, setIsVersionDialogOpen] = React.useState(false);
   const [selectedFicha, setSelectedFicha] = React.useState<Ficha | null>(null);
   const [selectedSpecialty, setSelectedSpecialty] = React.useState("");
 
-  const handleAddFicha = (event: React.FormEvent<HTMLFormElement>) => {
+  const fetchFichas = React.useCallback(async () => {
+    try {
+      const fichasCol = collection(db, "fichas");
+      const fichaSnapshot = await getDocs(query(fichasCol, orderBy("date", "desc")));
+      const fichasList = fichaSnapshot.docs.map(
+        (doc: QueryDocumentSnapshot<DocumentData>) => ({
+          id: doc.id,
+          ...doc.data(),
+        })
+      ) as Ficha[];
+      setFichas(fichasList);
+    } catch (error) {
+      console.error("Error fetching fichas:", error);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    fetchFichas();
+  }, [fetchFichas]);
+
+  const handleAddFicha = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
@@ -87,22 +91,25 @@ export default function FichasPage() {
 
     if(!name || !specialty || !revision || !dateString) return;
 
-    const newFicha: Ficha = {
-      id: `FI-${specialty.substring(0,3).toUpperCase()}-${(Math.random() * 1000).toFixed(0).padStart(3, '0')}`,
-      name,
-      specialty,
-      revision,
-      date: format(new Date(dateString), "yyyy-MM-dd"),
-      status: "Vigente",
-    };
-
-    setFichas(prevFichas => [...prevFichas, newFicha].sort((a, b) => b.date.localeCompare(a.date)));
-    setIsAddDialogOpen(false);
-    setSelectedSpecialty("");
-    form.reset();
+    try {
+      const newFichaData = {
+        name,
+        specialty,
+        revision,
+        date: Timestamp.fromDate(new Date(dateString)),
+        status: "Vigente" as FichaStatus,
+      };
+      await addDoc(collection(db, "fichas"), newFichaData);
+      await fetchFichas();
+      setIsAddDialogOpen(false);
+      setSelectedSpecialty("");
+      form.reset();
+    } catch (e) {
+      console.error("Error adding document: ", e);
+    }
   };
 
-  const handleNewVersionSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleNewVersionSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedFicha) return;
 
@@ -113,35 +120,31 @@ export default function FichasPage() {
     
     if(!revision || !dateString) return;
     
-    setFichas(prevFichas => {
-       const updatedFichas = prevFichas.map(p => 
-        p.id === selectedFicha.id ? { ...p, status: 'Reemplazado' as const } : p
-      );
-      
-      const newVersion: Ficha = {
-        ...selectedFicha,
-        id: `${selectedFicha.id}-v${revision}`,
-        revision,
-        status: 'Vigente' as const,
-        date: format(new Date(dateString), 'yyyy-MM-dd'),
-      };
-      
-      return [...updatedFichas, newVersion].sort((a, b) => b.date.localeCompare(a.date));
-    });
+    try {
+      const oldFichaRef = doc(db, "fichas", selectedFicha.id);
+      await updateDoc(oldFichaRef, { status: "Reemplazado" });
 
-    setIsVersionDialogOpen(false);
-    setSelectedFicha(null);
+      const newVersionData = {
+        name: selectedFicha.name,
+        specialty: selectedFicha.specialty,
+        revision,
+        status: 'Vigente' as FichaStatus,
+        date: Timestamp.fromDate(new Date(dateString)),
+      };
+      await addDoc(collection(db, "fichas"), newVersionData);
+
+      await fetchFichas();
+      setIsVersionDialogOpen(false);
+      setSelectedFicha(null);
+    } catch (e) {
+      console.error("Error creating new version: ", e);
+    }
   };
   
   const openVersionDialog = (ficha: Ficha) => {
     setSelectedFicha(ficha);
     setIsVersionDialogOpen(true);
   }
-
-
-  React.useEffect(() => {
-    setFichas(prev => [...prev].sort((a,b) => b.date.localeCompare(a.date)));
-  }, []);
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -188,7 +191,7 @@ export default function FichasPage() {
                     <Label htmlFor="specialty" className="text-right">
                       Especialidad
                     </Label>
-                    <Select name="specialty" onValueChange={setSelectedSpecialty}>
+                    <Select name="specialty" onValueChange={setSelectedSpecialty} required>
                       <SelectTrigger className="col-span-3">
                         <SelectValue placeholder="Selecciona especialidad" />
                       </SelectTrigger>
@@ -266,7 +269,7 @@ export default function FichasPage() {
                       {ficha.revision}
                     </Badge>
                   </TableCell>
-                  <TableCell>{ficha.date}</TableCell>
+                  <TableCell>{format(ficha.date.toDate(), "dd-MM-yyyy")}</TableCell>
                   <TableCell>
                     <Badge variant={statusVariant[ficha.status] || "default"}>{ficha.status}</Badge>
                   </TableCell>

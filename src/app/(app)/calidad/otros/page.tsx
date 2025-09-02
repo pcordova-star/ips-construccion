@@ -28,49 +28,54 @@ import { Label } from "@/components/ui/label";
 import { format } from "date-fns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/shared/date-picker";
+import { collection, getDocs, query, Timestamp, addDoc, updateDoc, doc, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
+type DocumentoStatus = "Vigente" | "Reemplazado" | "Obsoleto";
 
 type Documento = {
   id: string;
   name: string;
   type: string;
   revision: string;
-  date: string;
-  status: "Vigente" | "Reemplazado" | "Obsoleto";
+  date: Timestamp;
+  status: DocumentoStatus;
 };
 
-const initialDocumentos: Documento[] = [
-  {
-    id: "PROC-CAL-001",
-    name: "PROC-CAL-001 - Procedimiento de Control de Hormigón",
-    type: "Procedimiento",
-    revision: "B",
-    date: "2024-07-10",
-    status: "Vigente",
-  },
-  {
-    id: "REG-SEG-055",
-    name: "REG-SEG-055 - Charla de Inducción",
-    type: "Registro",
-    revision: "A",
-    date: "2024-07-22",
-    status: "Vigente",
-  },
-];
-
-const statusVariant: { [key: string]: "default" | "secondary" | "destructive" } = {
+const statusVariant: { [key in DocumentoStatus]: "default" | "secondary" | "destructive" } = {
   "Vigente": "default",
   "Reemplazado": "secondary",
   "Obsoleto": "destructive",
 }
 
 export default function OtrosDocumentosPage() {
-  const [documentos, setDocumentos] = React.useState<Documento[]>(initialDocumentos);
+  const [documentos, setDocumentos] = React.useState<Documento[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
   const [isVersionDialogOpen, setIsVersionDialogOpen] = React.useState(false);
   const [selectedDoc, setSelectedDoc] = React.useState<Documento | null>(null);
 
-  const handleAddDoc = (event: React.FormEvent<HTMLFormElement>) => {
+  const fetchDocumentos = React.useCallback(async () => {
+    try {
+      const docsCol = collection(db, "otrosDocumentos");
+      const docSnapshot = await getDocs(query(docsCol, orderBy("date", "desc")));
+      const docsList = docSnapshot.docs.map(
+        (doc: QueryDocumentSnapshot<DocumentData>) => ({
+          id: doc.id,
+          ...doc.data(),
+        })
+      ) as Documento[];
+      setDocumentos(docsList);
+    } catch (error) {
+      console.error("Error fetching documents:", error);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    fetchDocumentos();
+  }, [fetchDocumentos]);
+
+
+  const handleAddDoc = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
@@ -81,21 +86,24 @@ export default function OtrosDocumentosPage() {
     
     if(!name || !type || !revision || !dateString) return;
 
-    const newDoc: Documento = {
-      id: `DOC-${type.substring(0,3).toUpperCase()}-${(Math.random() * 1000).toFixed(0).padStart(3, '0')}`,
-      name,
-      type,
-      revision,
-      date: format(new Date(dateString), "yyyy-MM-dd"),
-      status: "Vigente",
-    };
-
-    setDocumentos(prev => [...prev, newDoc].sort((a, b) => b.date.localeCompare(a.date)));
-    setIsAddDialogOpen(false);
-    form.reset();
+    try {
+        const newDocData = {
+          name,
+          type,
+          revision,
+          date: Timestamp.fromDate(new Date(dateString)),
+          status: "Vigente" as DocumentoStatus,
+        };
+        await addDoc(collection(db, "otrosDocumentos"), newDocData);
+        await fetchDocumentos();
+        setIsAddDialogOpen(false);
+        form.reset();
+    } catch (e) {
+        console.error("Error adding document: ", e);
+    }
   };
 
-  const handleNewVersionSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleNewVersionSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedDoc) return;
 
@@ -106,35 +114,31 @@ export default function OtrosDocumentosPage() {
     
     if(!revision || !dateString) return;
     
-    setDocumentos(prev => {
-       const updatedDocs = prev.map(p => 
-        p.id === selectedDoc.id ? { ...p, status: 'Reemplazado' as const } : p
-      );
-      
-      const newVersion: Documento = {
-        ...selectedDoc,
-        id: `${selectedDoc.id}-v${revision}`,
-        revision,
-        status: 'Vigente' as const,
-        date: format(new Date(dateString), 'yyyy-MM-dd'),
-      };
-      
-      return [...updatedDocs, newVersion].sort((a, b) => b.date.localeCompare(a.date));
-    });
+    try {
+        const oldDocRef = doc(db, "otrosDocumentos", selectedDoc.id);
+        await updateDoc(oldDocRef, { status: "Reemplazado" });
 
-    setIsVersionDialogOpen(false);
-    setSelectedDoc(null);
+        const newVersionData = {
+            name: selectedDoc.name,
+            type: selectedDoc.type,
+            revision,
+            status: 'Vigente' as DocumentoStatus,
+            date: Timestamp.fromDate(new Date(dateString)),
+        };
+        await addDoc(collection(db, "otrosDocumentos"), newVersionData);
+
+        await fetchDocumentos();
+        setIsVersionDialogOpen(false);
+        setSelectedDoc(null);
+    } catch (e) {
+        console.error("Error creating new version: ", e);
+    }
   };
   
   const openVersionDialog = (doc: Documento) => {
     setSelectedDoc(doc);
     setIsVersionDialogOpen(true);
   }
-
-
-  React.useEffect(() => {
-    setDocumentos(prev => [...prev].sort((a,b) => b.date.localeCompare(a.date)));
-  }, []);
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -178,7 +182,7 @@ export default function OtrosDocumentosPage() {
                     <Label htmlFor="type" className="text-right">
                       Tipo
                     </Label>
-                    <Select name="type">
+                    <Select name="type" required>
                       <SelectTrigger className="col-span-3">
                         <SelectValue placeholder="Selecciona el tipo" />
                       </SelectTrigger>
@@ -243,7 +247,7 @@ export default function OtrosDocumentosPage() {
                       {doc.revision}
                     </Badge>
                   </TableCell>
-                  <TableCell>{doc.date}</TableCell>
+                  <TableCell>{format(doc.date.toDate(), "dd-MM-yyyy")}</TableCell>
                   <TableCell>
                     <Badge variant={statusVariant[doc.status] || "default"}>{doc.status}</Badge>
                   </TableCell>

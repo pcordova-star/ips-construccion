@@ -52,6 +52,7 @@ import {
   updateDoc,
   doc,
   DocumentData,
+  orderBy,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { es } from "date-fns/locale";
@@ -85,9 +86,10 @@ export default function InventarioPage() {
   const [movements, setMovements] = React.useState<Movement[]>([]);
   const [isMovementDialogOpen, setIsMovementDialogOpen] = React.useState(false);
 
-  const fetchMaterials = async () => {
+  const fetchAllData = React.useCallback(async () => {
+    // Fetch materials
     const materialsCol = collection(db, "materials");
-    const materialSnapshot = await getDocs(query(materialsCol));
+    const materialSnapshot = await getDocs(query(materialsCol, orderBy("name")));
     const materialsList = materialSnapshot.docs.map(
       (doc: QueryDocumentSnapshot<DocumentData>) => ({
         id: doc.id,
@@ -95,25 +97,22 @@ export default function InventarioPage() {
       })
     ) as Material[];
     setMaterials(materialsList);
-  };
 
-  const fetchMovements = async () => {
+    // Fetch movements
     const movementsCol = collection(db, "movements");
-    const movementSnapshot = await getDocs(query(movementsCol));
+    const movementSnapshot = await getDocs(query(movementsCol, orderBy("date", "desc")));
     const movementsList = movementSnapshot.docs.map(
       (doc: QueryDocumentSnapshot<DocumentData>) => ({
         id: doc.id,
         ...doc.data(),
       })
     ) as Movement[];
-    movementsList.sort((a, b) => b.date.toMillis() - a.date.toMillis());
     setMovements(movementsList);
-  };
+  }, []);
 
   React.useEffect(() => {
-    fetchMaterials();
-    fetchMovements();
-  }, []);
+    fetchAllData();
+  }, [fetchAllData]);
 
   const handleMovement = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -143,36 +142,41 @@ export default function InventarioPage() {
       }
       newStock -= quantity;
     }
-
-    // Actualizar Firestore: stock de material
-    const materialRef = doc(db, "materials", materialId);
-    await updateDoc(materialRef, {
-      stock: newStock,
-      lastMovement: Timestamp.now(),
-    });
-
-    // Crear nuevo movimiento en Firestore
-    const newMovement = {
+    
+    const newMovementData = {
       materialId,
       materialName: material.name,
       type,
       quantity,
       user,
       unit,
-      sector,
-      etapa,
+      sector: sector || '',
+      etapa: etapa || '',
       date: Timestamp.now(),
       balance: newStock,
     };
 
-    await addDoc(collection(db, "movements"), newMovement);
+    try {
+        // Create new movement in Firestore
+        await addDoc(collection(db, "movements"), newMovementData);
+        
+        // Update stock of material in Firestore
+        const materialRef = doc(db, "materials", materialId);
+        await updateDoc(materialRef, {
+          stock: newStock,
+          lastMovement: Timestamp.now(),
+        });
+    
+        // Refrescar datos en estado
+        await fetchAllData();
+    
+        setIsMovementDialogOpen(false);
+        form.reset();
 
-    // Refrescar datos en estado
-    await fetchMaterials();
-    await fetchMovements();
-
-    setIsMovementDialogOpen(false);
-    form.reset();
+    } catch (error) {
+        console.error("Error processing movement: ", error);
+        alert("Hubo un error al registrar el movimiento.");
+    }
   };
 
   const petroleumLevel = materials.find(m => m.name === "Petróleo")?.stock || 0;
@@ -198,7 +202,7 @@ export default function InventarioPage() {
             <Droplets className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{petroleumLevel} L</div>
+            <div className="text-2xl font-bold">{petroleumLevel.toLocaleString('es-CL')} L</div>
             <p className="text-xs text-muted-foreground">
               {petroleumPercentage.toFixed(1)}% de la capacidad total
             </p>
@@ -351,7 +355,7 @@ export default function InventarioPage() {
                   <TableRow key={material.id}>
                     <TableCell className="font-medium">{material.name}</TableCell>
                     <TableCell>{material.unit}</TableCell>
-                    <TableCell className="text-right font-bold">{material.stock}</TableCell>
+                    <TableCell className="text-right font-bold">{material.stock.toLocaleString('es-CL')}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -387,8 +391,8 @@ export default function InventarioPage() {
                         {mov.type}
                       </Badge>
                     </TableCell>
-                    <TableCell>{mov.type === "Entrada" ? "+" : "-"}{mov.quantity} {mov.unit}</TableCell>
-                    <TableCell>{format(mov.date.toDate(), "P", { locale: es })}</TableCell>
+                    <TableCell>{mov.type === "Entrada" ? "+" : "-"}{mov.quantity.toLocaleString('es-CL')} {mov.unit}</TableCell>
+                    <TableCell>{format(mov.date.toDate(), "P p", { locale: es })}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
