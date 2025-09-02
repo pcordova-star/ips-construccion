@@ -7,12 +7,12 @@ import { getAuth } from "firebase/auth";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
-  apiKey: "AIzaSyBuofnf3NOUjfyR8BWL80h9WTxjWsrXMvE",
-  authDomain: "constructo-ips.firebaseapp.com",
-  projectId: "constructo-ips",
-  storageBucket: "constructo-ips.firebasestorage.app",
-  messagingSenderId: "508831492295",
-  appId: "1:508831492295:web:12483f77bd058f667436e2"
+  "projectId": "constructo-ips",
+  "appId": "1:508831492295:web:772c7b36f34778877436e2",
+  "storageBucket": "constructo-ips.firebasestorage.app",
+  "apiKey": "AIzaSyBuofnf3NOUjfyR8BWL80h9WTxjWsrXMvE",
+  "authDomain": "constructo-ips.firebaseapp.com",
+  "messagingSenderId": "508831492295"
 };
 
 // Initialize Firebase
