@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -32,14 +31,20 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { DatePicker } from "@/components/shared/date-picker";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
 
 type Obra = {
   id: string;
   name: string;
   description: string;
-  amount: number;
-  deadline: Timestamp;
+  amount: number; // Monto Bruto
+  startDate: Timestamp;
+  endDate: Timestamp;
 };
+
+const IVA_RATE = 0.19;
 
 export default function ObrasPage() {
   const [obras, setObras] = React.useState<Obra[]>([]);
@@ -72,16 +77,18 @@ export default function ObrasPage() {
     const name = formData.get("name") as string;
     const description = formData.get("description") as string;
     const amount = Number(formData.get("amount") as string);
-    const deadlineString = formData.get("deadline") as string;
+    const startDateString = formData.get("startDate") as string;
+    const endDateString = formData.get("endDate") as string;
 
-    if (!name || !description || isNaN(amount) || !deadlineString) return;
+    if (!name || !description || isNaN(amount) || !startDateString || !endDateString) return;
 
     try {
       const newObraData = {
         name,
         description,
         amount,
-        deadline: Timestamp.fromDate(new Date(deadlineString)),
+        startDate: Timestamp.fromDate(new Date(startDateString)),
+        endDate: Timestamp.fromDate(new Date(endDateString)),
       };
       await addDoc(collection(db, "obras"), newObraData);
       await fetchObras();
@@ -128,14 +135,18 @@ export default function ObrasPage() {
                   <Textarea id="description" name="description" required placeholder="Breve descripción del alcance del proyecto." />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                        <Label htmlFor="amount">Monto (CLP)</Label>
-                        <Input id="amount" name="amount" type="number" required placeholder="250000000"/>
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="deadline">Plazo (Fecha de Término)</Label>
-                        <Input id="deadline" name="deadline" type="date" required />
-                    </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="startDate">Fecha de Inicio</Label>
+                    <DatePicker name="startDate" className="w-full" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="endDate">Fecha de Término</Label>
+                    <DatePicker name="endDate" className="w-full" />
+                  </div>
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="amount">Monto Bruto (CLP)</Label>
+                    <Input id="amount" name="amount" type="number" required placeholder="250000000"/>
                 </div>
               </div>
               <DialogFooter>
@@ -148,37 +159,57 @@ export default function ObrasPage() {
       </div>
 
       <div className="grid gap-6 mt-8 md:grid-cols-2 lg:grid-cols-3">
-        {obras.map((obra) => (
-          <Card key={obra.id}>
-            <CardHeader className="flex flex-row items-start justify-between">
-                <div className="space-y-1.5">
-                    <CardTitle>{obra.name}</CardTitle>
-                    <CardDescription className="line-clamp-2">{obra.description}</CardDescription>
-                </div>
-                 <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" className="h-8 w-8 p-0">
-                        <span className="sr-only">Abrir menú</span>
-                        <MoreVertical className="h-4 w-4" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                        <DropdownMenuItem><Edit className="mr-2 h-4 w-4" /> Editar</DropdownMenuItem>
-                        <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10"><Trash2 className="mr-2 h-4 w-4" /> Eliminar</DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            </CardHeader>
-            <CardContent>
-              <div className="text-sm text-muted-foreground">
-                <p>Monto: <span className="font-bold text-foreground">${obra.amount.toLocaleString('es-CL')}</span></p>
-                <p>Plazo: <span className="font-bold text-foreground">{new Date(obra.deadline.toDate()).toLocaleDateString('es-CL')}</span></p>
-              </div>
-            </CardContent>
-            <CardFooter>
-                <Button className="w-full">Ir a la Obra</Button>
-            </CardFooter>
-          </Card>
-        ))}
+        {obras.map((obra) => {
+           const netAmount = obra.amount / (1 + IVA_RATE);
+           const ivaAmount = obra.amount - netAmount;
+           return (
+            <Card key={obra.id}>
+                <CardHeader className="flex flex-row items-start justify-between">
+                    <div className="space-y-1.5">
+                        <CardTitle>{obra.name}</CardTitle>
+                        <CardDescription className="line-clamp-2">{obra.description}</CardDescription>
+                    </div>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="h-8 w-8 p-0">
+                            <span className="sr-only">Abrir menú</span>
+                            <MoreVertical className="h-4 w-4" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuItem><Edit className="mr-2 h-4 w-4" /> Editar</DropdownMenuItem>
+                            <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10"><Trash2 className="mr-2 h-4 w-4" /> Eliminar</DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </CardHeader>
+                <CardContent className="grid gap-2 text-sm">
+                    <div className="grid grid-cols-2 gap-x-4">
+                        <p className="text-muted-foreground">Inicio:</p> 
+                        <p className="font-semibold text-right">{format(obra.startDate.toDate(), "dd-MM-yyyy", { locale: es })}</p>
+                    </div>
+                     <div className="grid grid-cols-2 gap-x-4">
+                        <p className="text-muted-foreground">Término:</p> 
+                        <p className="font-semibold text-right">{format(obra.endDate.toDate(), "dd-MM-yyyy", { locale: es })}</p>
+                    </div>
+                     <div className="grid grid-cols-2 gap-x-4">
+                        <p className="text-muted-foreground">Valor Neto:</p> 
+                        <p className="font-semibold text-right">${netAmount.toLocaleString('es-CL', { maximumFractionDigits: 0 })}</p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-4">
+                        <p className="text-muted-foreground">IVA (19%):</p> 
+                        <p className="font-semibold text-right">${ivaAmount.toLocaleString('es-CL', { maximumFractionDigits: 0 })}</p>
+                    </div>
+                     <div className="grid grid-cols-2 gap-x-4 border-t pt-2 mt-1">
+                        <p className="font-bold text-base">Monto Bruto:</p> 
+                        <p className="font-bold text-base text-right">${obra.amount.toLocaleString('es-CL')}</p>
+                    </div>
+                </CardContent>
+                <CardFooter>
+                    <Button className="w-full">Ir a la Obra</Button>
+                </CardFooter>
+            </Card>
+           )
+        })}
       </div>
     </div>
   );

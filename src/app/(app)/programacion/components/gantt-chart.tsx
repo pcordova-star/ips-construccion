@@ -15,6 +15,7 @@ import {
   updateDoc,
   doc,
   DocumentData,
+  where,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
@@ -24,20 +25,30 @@ import { GanttTaskDialog } from "./gantt-task-dialog";
 import { GanttTimeline } from "./gantt-timeline";
 import { GanttTable } from "./gantt-table";
 
-export function GanttChart() {
+interface GanttChartProps {
+  obraId: string | null;
+}
+
+export function GanttChart({ obraId }: GanttChartProps) {
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
   const [editingTask, setEditingTask] = React.useState<Task | null>(null);
 
   const fetchTasks = React.useCallback(async () => {
+    if (!obraId) {
+      setTasks([]);
+      return;
+    }
     try {
       const tasksCol = collection(db, "tasks");
-      const taskSnapshot = await getDocs(query(tasksCol));
+      const q = query(tasksCol, where("obraId", "==", obraId));
+      const taskSnapshot = await getDocs(q);
       const tasksList = taskSnapshot.docs.map(
         (doc: QueryDocumentSnapshot<DocumentData>) => {
           const data = doc.data();
           const taskData = {
             id: doc.id,
+            obraId: data.obraId,
             name: data.name,
             start: data.start as Timestamp,
             end: data.end as Timestamp,
@@ -54,7 +65,7 @@ export function GanttChart() {
     } catch (error) {
       console.error("Error fetching tasks:", error);
     }
-  }, []);
+  }, [obraId]);
 
   React.useEffect(() => {
     fetchTasks();
@@ -67,6 +78,10 @@ export function GanttChart() {
 
   const handleFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!obraId) {
+      alert("Por favor, selecciona una obra primero.");
+      return;
+    }
     const form = event.currentTarget;
     const formData = new FormData(form);
     const name = formData.get("name") as string;
@@ -92,6 +107,7 @@ export function GanttChart() {
         });
       } else {
         const newTaskData = {
+          obraId,
           name,
           start: startTimestamp,
           end: endTimestamp,
@@ -108,23 +124,29 @@ export function GanttChart() {
       console.error("Error saving task:", error);
       alert("Hubo un error al guardar la tarea. Inténtalo de nuevo.");
     }
-  }, [editingTask, fetchTasks]);
+  }, [editingTask, fetchTasks, obraId]);
+
+  const hasTasks = tasks.length > 0;
 
   return (
     <div className="space-y-4">
-      <GanttBudgetCards tasks={tasks} />
+      {hasTasks && <GanttBudgetCards tasks={tasks} />}
 
       <div className="flex justify-between items-center">
         <div className="flex items-center gap-4">
-          <h3 className="text-lg font-medium">Simbología:</h3>
-          <div className="flex items-center gap-4 text-sm flex-wrap">
-            {Object.values(statusConfig).map(({ label, color, badgeVariant }) => (
-               <div key={label} className="flex items-center gap-2">
-                 <div className={`w-3 h-3 rounded-full ${color}`}></div>
-                 <span>{label}</span>
-               </div>
-            ))}
-          </div>
+          {hasTasks && (
+            <>
+              <h3 className="text-lg font-medium">Simbología:</h3>
+              <div className="flex items-center gap-4 text-sm flex-wrap">
+                {Object.values(statusConfig).map(({ label, color, badgeVariant }) => (
+                  <div key={label} className="flex items-center gap-2">
+                    <div className={`w-3 h-3 rounded-full ${color}`}></div>
+                    <span>{label}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </div>
         
         <GanttTaskDialog
@@ -134,23 +156,34 @@ export function GanttChart() {
             onFormSubmit={handleFormSubmit}
             setEditingTask={setEditingTask}
         >
-            <Button onClick={() => openDialog()}>
+            <Button onClick={() => openDialog()} disabled={!obraId}>
                 <PlusCircle className="mr-2 h-4 w-4" />
                 Agregar Tarea
             </Button>
         </GanttTaskDialog>
       </div>
 
-      <div className="border rounded-lg overflow-hidden">
-        <div className="relative grid grid-cols-[minmax(300px,2fr),3fr] overflow-x-auto">
-          <div className="overflow-y-hidden">
-            <GanttTable tasks={tasks} onEditTask={openDialog} />
-          </div>
-          <div className="overflow-y-scroll">
-             <GanttTimeline tasks={tasks} />
+      {hasTasks ? (
+        <div className="border rounded-lg overflow-hidden">
+          <div className="relative grid grid-cols-[minmax(300px,2fr),3fr] overflow-x-auto">
+            <div className="overflow-y-hidden">
+              <GanttTable tasks={tasks} onEditTask={openDialog} />
+            </div>
+            <div className="overflow-y-scroll">
+              <GanttTimeline tasks={tasks} />
+            </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex flex-col items-center justify-center text-center text-muted-foreground h-64 rounded-lg border border-dashed">
+          <p className="font-semibold">
+            {obraId ? "Esta obra aún no tiene tareas." : "Selecciona una obra para ver su programación."}
+          </p>
+          <p className="text-sm mt-1">
+            {obraId ? "Comienza agregando la primera tarea." : "Usa el menú de arriba para empezar."}
+          </p>
+        </div>
+      )}
     </div>
   );
 }

@@ -5,6 +5,7 @@ export type TaskStatus = "completed" | "on-track" | "at-risk" | "delayed" | "upc
 
 export type Task = {
   id: string;
+  obraId: string;
   name: string;
   start: Timestamp;
   end: Timestamp;
@@ -48,7 +49,7 @@ export const statusConfig: Record<
   },
 };
 
-export const getTaskStatus = (task: Omit<Task, "status" | "id">): TaskStatus => {
+export const getTaskStatus = (task: Omit<Task, "status" | "id" | "obraId">): TaskStatus => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
