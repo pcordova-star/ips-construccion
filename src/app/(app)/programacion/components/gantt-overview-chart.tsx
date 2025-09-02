@@ -2,19 +2,10 @@
 
 import { Line, LineChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from "recharts"
 import * as React from 'react';
-import { collection, getDocs, query, Timestamp } from "firebase/firestore";
-import { db } from "@/lib/firebase";
 import { differenceInDays, addDays, format } from "date-fns";
 import { es } from "date-fns/locale";
+import type { Task } from '../lib/types';
 
-type Task = {
-    id: string;
-    name: string;
-    start: Timestamp;
-    end: Timestamp;
-    progress: number;
-    cost: number;
-};
 
 type ChartDataPoint = {
     date: Date;
@@ -53,7 +44,8 @@ const aggregateDataForChart = (tasks: Task[]): ChartDataPoint[] => {
                     cumulativePlannedValue += task.cost * plannedPercentage;
                 }
 
-                // Real value calculation
+                // Real value calculation (Earned Value)
+                // This assumes progress is updated and reflects the work done.
                 if (currentDate >= startDate) {
                     const realPercentage = task.progress / 100;
                     cumulativeRealValue += task.cost * realPercentage;
@@ -73,29 +65,17 @@ const aggregateDataForChart = (tasks: Task[]): ChartDataPoint[] => {
     return data;
 }
 
-export function OverviewChart() {
-    const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
+interface GanttOverviewChartProps {
+    tasks: Task[];
+}
 
-    React.useEffect(() => {
-        const fetchTasksAndBuildChart = async () => {
-            const tasksCol = collection(db, "tasks");
-            const taskSnapshot = await getDocs(query(tasksCol));
-            const tasksList = taskSnapshot.docs.map(doc => ({
-                id: doc.id,
-                ...doc.data()
-            })) as Task[];
-
-            const aggregatedData = aggregateDataForChart(tasksList);
-            setChartData(aggregatedData);
-        };
-
-        fetchTasksAndBuildChart();
-    }, []);
+export function GanttOverviewChart({ tasks }: GanttOverviewChartProps) {
+    const chartData = React.useMemo(() => aggregateDataForChart(tasks), [tasks]);
 
     if (chartData.length === 0) {
         return (
             <div className="flex items-center justify-center h-[350px]">
-                <p className="text-muted-foreground">No hay datos de programación para mostrar el gráfico.</p>
+                <p className="text-muted-foreground">No hay datos suficientes para mostrar el gráfico.</p>
             </div>
         );
     }
@@ -137,5 +117,3 @@ export function OverviewChart() {
     </ResponsiveContainer>
   )
 }
-
-    

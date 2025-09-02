@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { PlusCircle } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 // Firestore
 import {
@@ -24,6 +25,7 @@ import { GanttBudgetCards } from "./gantt-budget-cards";
 import { GanttTaskDialog } from "./gantt-task-dialog";
 import { GanttTimeline } from "./gantt-timeline";
 import { GanttTable } from "./gantt-table";
+import { GanttOverviewChart } from "./gantt-overview-chart";
 
 interface GanttChartProps {
   obraId: string | null;
@@ -144,7 +146,28 @@ export function GanttChart({ obraId }: GanttChartProps) {
 
   return (
     <div className="space-y-4">
-      {hasTasks && <GanttBudgetCards tasks={tasks} />}
+      {hasTasks ? (
+        <>
+          <GanttBudgetCards tasks={tasks} />
+          <Card>
+            <CardHeader>
+                <CardTitle>Visión General del Progreso (Curva S)</CardTitle>
+            </CardHeader>
+            <CardContent className="pl-2">
+                <GanttOverviewChart tasks={tasks} />
+            </CardContent>
+          </Card>
+        </>
+      ) : (
+         <div className="flex flex-col items-center justify-center text-center text-muted-foreground h-96 rounded-lg border border-dashed">
+          <p className="font-semibold">
+            {obraId ? "Esta obra aún no tiene tareas." : "Selecciona una obra para ver su programación."}
+          </p>
+          <p className="text-sm mt-1">
+            {obraId ? "Comienza agregando la primera tarea." : "Usa el menú de arriba para empezar."}
+          </p>
+        </div>
+      )}
 
       <div className="flex justify-between items-center">
         <div className="flex items-center gap-4">
@@ -181,7 +204,7 @@ export function GanttChart({ obraId }: GanttChartProps) {
         </GanttTaskDialog>
       </div>
 
-      {hasTasks ? (
+      {hasTasks && (
         <div className="border rounded-lg overflow-hidden">
           <div className="relative grid grid-cols-[minmax(300px,2fr),3fr] overflow-x-auto">
             <div className="overflow-y-hidden">
@@ -191,15 +214,6 @@ export function GanttChart({ obraId }: GanttChartProps) {
               <GanttTimeline tasks={tasks} />
             </div>
           </div>
-        </div>
-      ) : (
-        <div className="flex flex-col items-center justify-center text-center text-muted-foreground h-64 rounded-lg border border-dashed">
-          <p className="font-semibold">
-            {obraId ? "Esta obra aún no tiene tareas." : "Selecciona una obra para ver su programación."}
-          </p>
-          <p className="text-sm mt-1">
-            {obraId ? "Comienza agregando la primera tarea." : "Usa el menú de arriba para empezar."}
-          </p>
         </div>
       )}
     </div>
