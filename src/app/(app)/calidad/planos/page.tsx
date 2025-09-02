@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { PlusCircle, Upload, MoreVertical, Eye, Download, FileClock, Copy, CalendarIcon } from "lucide-react";
+import { PlusCircle, Upload, MoreVertical, Eye, Download, FileClock, Copy } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,12 +25,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
 import { format } from "date-fns";
-import { es } from "date-fns/locale";
-import { cn } from "@/lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DatePicker } from "@/components/shared/date-picker";
 
 
 type Plano = {
@@ -265,7 +262,7 @@ export default function PlanosPage() {
                     <Label htmlFor="date" className="text-right">
                       Fecha
                     </Label>
-                    <DatePicker name="date" />
+                    <DatePicker name="date" className="col-span-3" />
                   </div>
                 </div>
                 <DialogFooter>
@@ -372,7 +369,7 @@ export default function PlanosPage() {
                 <Label htmlFor="version-date" className="text-right">
                   Fecha
                 </Label>
-                <DatePicker name="date" />
+                <DatePicker name="date" className="col-span-3" />
               </div>
             </div>
             <DialogFooter>
@@ -383,46 +380,5 @@ export default function PlanosPage() {
         </DialogContent>
       </Dialog>
     </div>
-  );
-}
-
-function DatePicker({ name }: { name: string }) {
-  const [date, setDate] = React.useState<Date | undefined>(new Date());
-  const [isOpen, setIsOpen] = React.useState(false);
-
-  const handleSelect = (selectedDate: Date | undefined) => {
-    setDate(selectedDate);
-    setIsOpen(false);
-  }
-
-  return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant={"outline"}
-          className={cn(
-            "col-span-3 justify-start text-left font-normal",
-            !date && "text-muted-foreground"
-          )}
-        >
-          <CalendarIcon className="mr-2 h-4 w-4" />
-          {date ? (
-            format(date, "PPP", { locale: es })
-          ) : (
-            <span>Selecciona una fecha</span>
-          )}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-auto p-0">
-        <Calendar
-          mode="single"
-          selected={date}
-          onSelect={handleSelect}
-          initialFocus
-          locale={es}
-        />
-        <input type="hidden" name={name} value={date?.toISOString() || ""} />
-      </PopoverContent>
-    </Popover>
   );
 }

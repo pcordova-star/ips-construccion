@@ -25,8 +25,6 @@ import {
   Send,
   CheckCircle,
   MessageCircle,
-  XCircle,
-  CalendarIcon,
   Archive,
   Upload,
 } from "lucide-react";
@@ -50,15 +48,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
 import { format } from "date-fns";
-import { es } from "date-fns/locale";
-import { cn } from "@/lib/utils";
+import { DatePicker } from "@/components/shared/date-picker";
 
 type RDIStatus = "Abierto" | "Respondido" | "Cerrado";
 
@@ -205,7 +196,7 @@ export default function RDIPage() {
                   </div>
                   <div>
                       <Label htmlFor="responseDeadline">Plazo de Respuesta</Label>
-                      <DatePicker name="responseDeadline"/>
+                      <DatePicker name="responseDeadline" className="w-full" />
                   </div>
                    <div>
                       <Label>Documentación de Respaldo</Label>
@@ -313,46 +304,5 @@ export default function RDIPage() {
         </CardContent>
       </Card>
     </div>
-  );
-}
-
-function DatePicker({ name }: { name: string }) {
-  const [date, setDate] = React.useState<Date | undefined>(new Date());
-  const [isOpen, setIsOpen] = React.useState(false);
-
-  const handleSelect = (selectedDate: Date | undefined) => {
-    setDate(selectedDate);
-    setIsOpen(false);
-  };
-
-  return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant={"outline"}
-          className={cn(
-            "w-full justify-start text-left font-normal",
-            !date && "text-muted-foreground"
-          )}
-        >
-          <CalendarIcon className="mr-2 h-4 w-4" />
-          {date ? (
-            format(date, "PPP", { locale: es })
-          ) : (
-            <span>Selecciona una fecha</span>
-          )}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-auto p-0">
-        <Calendar
-          mode="single"
-          selected={date}
-          onSelect={handleSelect}
-          initialFocus
-          locale={es}
-        />
-        <input type="hidden" name={name} value={date?.toISOString() || ""} />
-      </PopoverContent>
-    </Popover>
   );
 }
