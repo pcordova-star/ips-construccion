@@ -19,7 +19,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
-import { Task, TaskStatus, getTaskStatus, statusConfig } from "../lib/types";
+import { Task, getTaskStatus, statusConfig } from "../lib/types";
 import { GanttBudgetCards } from "./gantt-budget-cards";
 import { GanttTaskDialog } from "./gantt-task-dialog";
 import { GanttTimeline } from "./gantt-timeline";
@@ -33,6 +33,11 @@ export function GanttChart({ obraId }: GanttChartProps) {
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
   const [editingTask, setEditingTask] = React.useState<Task | null>(null);
+
+  // State for the form dates, managed here in the parent
+  const [startDate, setStartDate] = React.useState<Date | undefined>();
+  const [endDate, setEndDate] = React.useState<Date | undefined>();
+
 
   const fetchTasks = React.useCallback(async () => {
     if (!obraId) {
@@ -73,6 +78,8 @@ export function GanttChart({ obraId }: GanttChartProps) {
 
   const openDialog = (task: Task | null = null) => {
     setEditingTask(task);
+    setStartDate(task?.start.toDate());
+    setEndDate(task?.end.toDate());
     setIsDialogOpen(true);
   };
 
@@ -85,15 +92,22 @@ export function GanttChart({ obraId }: GanttChartProps) {
     const form = event.currentTarget;
     const formData = new FormData(form);
     const name = formData.get("name") as string;
-    const startString = formData.get("start") as string;
-    const endString = formData.get("end") as string;
     const progress = Number(formData.get("progress") as string);
     const cost = Number(formData.get("cost") as string);
 
-    if (!name || !startString || !endString || cost === null || progress === null) return;
+    if (!name || !startDate || !endDate || cost === null || progress === null) {
+      alert("Por favor complete todos los campos requeridos, incluyendo las fechas.");
+      return;
+    };
+    
+    if (endDate < startDate) {
+      alert("La fecha de fin no puede ser anterior a la fecha de inicio.");
+      return;
+    }
 
-    const startTimestamp = Timestamp.fromDate(new Date(startString));
-    const endTimestamp = Timestamp.fromDate(new Date(endString));
+
+    const startTimestamp = Timestamp.fromDate(startDate);
+    const endTimestamp = Timestamp.fromDate(endDate);
 
     try {
       if (editingTask) {
@@ -124,7 +138,7 @@ export function GanttChart({ obraId }: GanttChartProps) {
       console.error("Error saving task:", error);
       alert("Hubo un error al guardar la tarea. Inténtalo de nuevo.");
     }
-  }, [editingTask, fetchTasks, obraId]);
+  }, [editingTask, fetchTasks, obraId, startDate, endDate]);
 
   const hasTasks = tasks.length > 0;
 
@@ -138,7 +152,7 @@ export function GanttChart({ obraId }: GanttChartProps) {
             <>
               <h3 className="text-lg font-medium">Simbología:</h3>
               <div className="flex items-center gap-4 text-sm flex-wrap">
-                {Object.values(statusConfig).map(({ label, color, badgeVariant }) => (
+                {Object.values(statusConfig).map(({ label, color }) => (
                   <div key={label} className="flex items-center gap-2">
                     <div className={`w-3 h-3 rounded-full ${color}`}></div>
                     <span>{label}</span>
@@ -155,6 +169,10 @@ export function GanttChart({ obraId }: GanttChartProps) {
             editingTask={editingTask}
             onFormSubmit={handleFormSubmit}
             setEditingTask={setEditingTask}
+            startDate={startDate}
+            endDate={endDate}
+            setStartDate={setStartDate}
+            setEndDate={setEndDate}
         >
             <Button onClick={() => openDialog()} disabled={!obraId}>
                 <PlusCircle className="mr-2 h-4 w-4" />

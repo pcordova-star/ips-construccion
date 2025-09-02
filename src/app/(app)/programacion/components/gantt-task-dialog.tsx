@@ -24,9 +24,24 @@ interface GanttTaskDialogProps {
     editingTask: Task | null;
     onFormSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
     setEditingTask: (task: Task | null) => void;
+    startDate: Date | undefined;
+    endDate: Date | undefined;
+    setStartDate: (date: Date | undefined) => void;
+    setEndDate: (date: Date | undefined) => void;
 }
 
-export function GanttTaskDialog({ children, isOpen, onOpenChange, editingTask, onFormSubmit, setEditingTask }: GanttTaskDialogProps) {
+export function GanttTaskDialog({ 
+    children, 
+    isOpen, 
+    onOpenChange, 
+    editingTask, 
+    onFormSubmit, 
+    setEditingTask,
+    startDate,
+    endDate,
+    setStartDate,
+    setEndDate
+}: GanttTaskDialogProps) {
 
     const handleOpenChange = (open: boolean) => {
         onOpenChange(open);
@@ -35,8 +50,6 @@ export function GanttTaskDialog({ children, isOpen, onOpenChange, editingTask, o
         }
     }
     
-    // Key change: We add a key to the form to force it to re-render when the editingTask changes.
-    // This ensures defaultValues are correctly populated when opening the dialog to edit.
     const formKey = React.useMemo(() => editingTask?.id || 'new-task', [editingTask]);
 
     return (
@@ -76,6 +89,7 @@ export function GanttTaskDialog({ children, isOpen, onOpenChange, editingTask, o
                             <DatePicker
                                 name="start"
                                 defaultDate={editingTask?.start.toDate()}
+                                onSelect={setStartDate}
                                 className="col-span-3"
                             />
                         </div>
@@ -86,6 +100,7 @@ export function GanttTaskDialog({ children, isOpen, onOpenChange, editingTask, o
                             <DatePicker
                                 name="end"
                                 defaultDate={editingTask?.end.toDate()}
+                                onSelect={setEndDate}
                                 className="col-span-3"
                             />
                         </div>
@@ -120,7 +135,8 @@ export function GanttTaskDialog({ children, isOpen, onOpenChange, editingTask, o
                         </div>
                     </div>
                     <DialogFooter>
-                        <Button type="submit">Guardar Tarea</Button>
+                        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
+                        <Button type="submit" disabled={!startDate || !endDate}>Guardar Tarea</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>
