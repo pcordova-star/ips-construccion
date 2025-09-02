@@ -23,7 +23,7 @@ export function GanttTable({ tasks, onEditTask }: GanttTableProps) {
                     <TableHead className="sticky left-0 bg-muted/50 w-[250px]">Partida</TableHead>
                     <TableHead>Inicio</TableHead>
                     <TableHead>Fin</TableHead>
-                    <TableHead>Progreso</TableHead>
+                    <TableHead>Av. Físico</TableHead>
                     <TableHead>Estado</TableHead>
                     <TableHead>Costo</TableHead>
                     <TableHead className="text-right">Editar</TableHead>
