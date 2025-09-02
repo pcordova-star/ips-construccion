@@ -20,11 +20,23 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PlusCircle, MoreVertical, Edit, Trash2 } from "lucide-react";
-import { collection, getDocs, query, addDoc, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
+import { collection, getDocs, query, addDoc, updateDoc, deleteDoc, doc, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import {
   DropdownMenu,
@@ -49,7 +61,9 @@ const IVA_RATE = 0.19;
 
 export default function ObrasPage() {
   const [obras, setObras] = React.useState<Obra[]>([]);
-  const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
+  const [isFormDialogOpen, setIsFormDialogOpen] = React.useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
+  const [selectedObra, setSelectedObra] = React.useState<Obra | null>(null);
 
   const fetchObras = React.useCallback(async () => {
     try {
@@ -71,7 +85,7 @@ export default function ObrasPage() {
     fetchObras();
   }, [fetchObras]);
 
-  const handleAddObra = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
@@ -83,22 +97,55 @@ export default function ObrasPage() {
 
     if (!name || !description || isNaN(amount) || !startDateString || !endDateString) return;
 
+    const obraData = {
+      name,
+      description,
+      amount,
+      startDate: Timestamp.fromDate(new Date(startDateString)),
+      endDate: Timestamp.fromDate(new Date(endDateString)),
+    };
+    
     try {
-      const newObraData = {
-        name,
-        description,
-        amount,
-        startDate: Timestamp.fromDate(new Date(startDateString)),
-        endDate: Timestamp.fromDate(new Date(endDateString)),
-      };
-      await addDoc(collection(db, "obras"), newObraData);
+        if(selectedObra) {
+            // Update existing obra
+            const obraRef = doc(db, "obras", selectedObra.id);
+            await updateDoc(obraRef, obraData);
+        } else {
+            // Add new obra
+            await addDoc(collection(db, "obras"), obraData);
+        }
       await fetchObras();
-      setIsAddDialogOpen(false);
+      setIsFormDialogOpen(false);
+      setSelectedObra(null);
       form.reset();
     } catch (e) {
-      console.error("Error adding obra: ", e);
+      console.error("Error saving obra: ", e);
     }
   };
+  
+  const handleDeleteObra = async () => {
+    if (!selectedObra) return;
+    try {
+        await deleteDoc(doc(db, "obras", selectedObra.id));
+        await fetchObras();
+        setIsDeleteDialogOpen(false);
+        setSelectedObra(null);
+    } catch (error) {
+        console.error("Error deleting obra: ", error);
+        alert("Hubo un error al eliminar la obra.");
+    }
+  }
+
+  const openFormDialog = (obra: Obra | null = null) => {
+    setSelectedObra(obra);
+    setIsFormDialogOpen(true);
+  }
+
+  const openDeleteDialog = (obra: Obra) => {
+    setSelectedObra(obra);
+    setIsDeleteDialogOpen(true);
+  }
+
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -111,47 +158,50 @@ export default function ObrasPage() {
             Crea, visualiza y gestiona tus proyectos.
           </p>
         </div>
-        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+        <Dialog open={isFormDialogOpen} onOpenChange={(isOpen) => {
+            setIsFormDialogOpen(isOpen);
+            if (!isOpen) setSelectedObra(null);
+        }}>
           <DialogTrigger asChild>
-            <Button>
+            <Button onClick={() => openFormDialog()}>
               <PlusCircle className="mr-2 h-4 w-4" />
               Agregar Obra
             </Button>
           </DialogTrigger>
           <DialogContent className="sm:max-w-xl">
             <DialogHeader>
-              <DialogTitle>Agregar Nueva Obra</DialogTitle>
+              <DialogTitle>{selectedObra ? 'Editar Obra' : 'Agregar Nueva Obra'}</DialogTitle>
               <DialogDescription>
-                Completa los detalles del nuevo proyecto.
+                {selectedObra ? 'Modifica los detalles del proyecto.' : 'Completa los detalles del nuevo proyecto.'}
               </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleAddObra}>
+            <form onSubmit={handleFormSubmit}>
               <div className="grid gap-4 py-4">
                 <div className="space-y-2">
                   <Label htmlFor="name">Nombre de la Obra</Label>
-                  <Input id="name" name="name" required placeholder="Ej: Edificio Central, Torre Oriente" />
+                  <Input id="name" name="name" required placeholder="Ej: Edificio Central, Torre Oriente" defaultValue={selectedObra?.name} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="description">Descripción</Label>
-                  <Textarea id="description" name="description" required placeholder="Breve descripción del alcance del proyecto." />
+                  <Textarea id="description" name="description" required placeholder="Breve descripción del alcance del proyecto." defaultValue={selectedObra?.description}/>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="startDate">Fecha de Inicio</Label>
-                    <DatePicker name="startDate" className="w-full" />
+                    <DatePicker name="startDate" className="w-full" defaultDate={selectedObra?.startDate?.toDate()} />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="endDate">Fecha de Término</Label>
-                    <DatePicker name="endDate" className="w-full" />
+                    <DatePicker name="endDate" className="w-full" defaultDate={selectedObra?.endDate?.toDate()} />
                   </div>
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="amount">Monto Bruto (CLP)</Label>
-                    <Input id="amount" name="amount" type="number" required placeholder="250000000"/>
+                    <Input id="amount" name="amount" type="number" required placeholder="250000000" defaultValue={selectedObra?.amount}/>
                 </div>
               </div>
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>Cancelar</Button>
+                <Button type="button" variant="outline" onClick={() => setIsFormDialogOpen(false)}>Cancelar</Button>
                 <Button type="submit">Guardar Obra</Button>
               </DialogFooter>
             </form>
@@ -178,8 +228,8 @@ export default function ObrasPage() {
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                            <DropdownMenuItem><Edit className="mr-2 h-4 w-4" /> Editar</DropdownMenuItem>
-                            <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10"><Trash2 className="mr-2 h-4 w-4" /> Eliminar</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => openFormDialog(obra)}><Edit className="mr-2 h-4 w-4" /> Editar</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => openDeleteDialog(obra)} className="text-destructive focus:text-destructive focus:bg-destructive/10"><Trash2 className="mr-2 h-4 w-4" /> Eliminar</DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </CardHeader>
@@ -212,6 +262,21 @@ export default function ObrasPage() {
            )
         })}
       </div>
+
+       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Estás seguro de que quieres eliminar esta obra?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta acción no se puede deshacer. Esto eliminará permanentemente la obra <span className="font-bold">{selectedObra?.name}</span> y todos sus datos asociados.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setSelectedObra(null)}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteObra}>Eliminar</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
