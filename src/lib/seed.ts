@@ -1,4 +1,4 @@
-import { collection, writeBatch, Timestamp } from "firebase/firestore";
+import { collection, writeBatch, Timestamp, doc } from "firebase/firestore";
 import { db } from "./firebase";
 
 const initialMaterials = [
