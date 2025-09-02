@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import React from "react";
-import { onAuthStateChanged, signOut, User } from "firebase/auth";
+import { signOut, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 
 import {
@@ -52,6 +52,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useToast } from "@/hooks/use-toast";
+import { AuthGuard } from "@/components/auth-guard";
 
 
 const menuItems = [
@@ -86,40 +87,6 @@ const menuItems = [
   { href: "/personal", label: "Control de Personal", icon: Users },
   { href: "/capacitacion", label: "Capacitación", icon: GraduationCap },
 ];
-
-function AuthGuard({ children }: { children: React.ReactNode }) {
-    const router = useRouter();
-    const [user, setUser] = React.useState<User | null>(null);
-    const [loading, setLoading] = React.useState(true);
-
-    React.useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-            if (currentUser) {
-                setUser(currentUser);
-            } else {
-                router.replace('/login');
-            }
-            setLoading(false);
-        });
-
-        return () => unsubscribe();
-    }, [router]);
-
-    if (loading) {
-        return (
-            <div className="flex h-screen w-full items-center justify-center">
-                <Loader2 className="h-8 w-8 animate-spin" />
-            </div>
-        );
-    }
-    
-    if (!user) {
-        return null; // The redirect is handled in the effect
-    }
-
-    return <>{children}</>;
-}
-
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();

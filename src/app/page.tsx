@@ -7,13 +7,21 @@ import { Loader2 } from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 
+// Suposición: En una app real, esto vendría de un perfil de usuario en Firestore.
+const CLIENT_EMAILS_FOR_DEMO = ['cliente@ejemplo.com'];
+
 export default function HomePage() {
   const router = useRouter();
 
   React.useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) {
-        router.replace('/dashboard');
+        // Redirigir basado en el rol/email del usuario
+        if (CLIENT_EMAILS_FOR_DEMO.includes(user.email || '')) {
+            router.replace('/portal');
+        } else {
+            router.replace('/dashboard');
+        }
       } else {
         router.replace('/login');
       }
