@@ -35,6 +35,10 @@ export function GanttTaskDialog({ children, isOpen, onOpenChange, editingTask, o
         }
     }
     
+    // Key change: We add a key to the form to force it to re-render when the editingTask changes.
+    // This ensures defaultValues are correctly populated when opening the dialog to edit.
+    const formKey = React.useMemo(() => editingTask?.id || 'new-task', [editingTask]);
+
     return (
         <Dialog open={isOpen} onOpenChange={handleOpenChange}>
             <DialogTrigger asChild>
@@ -51,7 +55,7 @@ export function GanttTaskDialog({ children, isOpen, onOpenChange, editingTask, o
                             : "Completa los detalles de la nueva tarea para agregarla al cronograma."}
                     </DialogDescription>
                 </DialogHeader>
-                <form onSubmit={onFormSubmit}>
+                <form key={formKey} onSubmit={onFormSubmit}>
                     <div className="grid gap-4 py-4">
                         <div className="grid grid-cols-4 items-center gap-4">
                             <Label htmlFor="name" className="text-right">
