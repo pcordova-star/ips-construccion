@@ -7,24 +7,44 @@ import Link from "next/link";
 import { RecentActivity } from "./components/recent-activity";
 import { collection, getDocs, query, where, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { differenceInDays } from 'date-fns';
 
 export default function Dashboard() {
-  const [maintenanceAlerts, setMaintenanceAlerts] = React.useState(0);
+  const [programCompliance, setProgramCompliance] = React.useState(0);
   const [openRisks, setOpenRisks] = React.useState(0);
   const [totalBudget, setTotalBudget] = React.useState(0);
   const [stockStatus, setStockStatus] = React.useState({ percentage: 100, label: "Niveles normales" });
 
   React.useEffect(() => {
     const fetchDashboardData = async () => {
-      // Maintenance Alerts
-      const nextWeek = new Date();
-      nextWeek.setDate(nextWeek.getDate() + 7);
-      const maintenanceQuery = query(
-        collection(db, "inventoryItems"),
-        where("nextMaintenance", "<=", Timestamp.fromDate(nextWeek))
-      );
-      const maintenanceSnapshot = await getDocs(maintenanceQuery);
-      setMaintenanceAlerts(maintenanceSnapshot.size);
+      // Program Compliance
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const tasksQuery = query(collection(db, "tasks"));
+      const tasksSnapshot = await getDocs(tasksQuery);
+      let totalPlannedProgress = 0;
+      let totalActualProgress = 0;
+
+      tasksSnapshot.docs.forEach(doc => {
+          const task = doc.data();
+          const startDate = task.start.toDate();
+          const endDate = task.end.toDate();
+          
+          if (today >= startDate) {
+              const duration = differenceInDays(endDate, startDate) + 1;
+              const daysPassed = differenceInDays(today, startDate) + 1;
+              
+              const plannedProgress = duration > 0 ? Math.min(1, daysPassed / duration) * 100 : (today >= endDate ? 100 : 0);
+              
+              totalPlannedProgress += plannedProgress;
+              totalActualProgress += task.progress;
+          }
+      });
+      
+      const compliance = totalPlannedProgress > 0 ? Math.round((totalActualProgress / totalPlannedProgress) * 100) : 100;
+      setProgramCompliance(compliance);
+
 
       // Open Risks
       const risksQuery = query(
@@ -147,14 +167,14 @@ export default function Dashboard() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              Alertas de Mantenimiento
+              Cumplimiento del Programa
             </CardTitle>
-            <Wrench className="h-4 w-4 text-muted-foreground" />
+            <GanttChartSquare className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">+{maintenanceAlerts}</div>
+            <div className="text-2xl font-bold">{programCompliance}%</div>
             <p className="text-xs text-muted-foreground">
-              Equipos requieren mantención pronto.
+              Avance real vs. avance planificado.
             </p>
           </CardContent>
         </Card>
@@ -197,3 +217,5 @@ export default function Dashboard() {
     </div>
   );
 }
+
+    
