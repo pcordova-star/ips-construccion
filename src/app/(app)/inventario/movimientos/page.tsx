@@ -8,7 +8,6 @@ import {
   CardHeader,
   CardTitle,
   CardDescription,
-  CardFooter
 } from "@/components/ui/card";
 import {
   Table,
@@ -18,9 +17,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import {
   ArrowRightLeft,
+  Filter,
 } from "lucide-react";
 import {
   Dialog,
@@ -50,10 +49,12 @@ import {
   DocumentData,
   orderBy,
   runTransaction,
-  where,
-  serverTimestamp
+  serverTimestamp,
+  Timestamp
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
 
 type Obra = {
   id: string;
@@ -65,35 +66,44 @@ type InventoryItem = {
   detail: string;
   unit: string;
   unitCost: number;
+  stock: number;
 };
 
-type ObraStockItem = {
+type Movement = {
     id: string;
-    itemName: string;
+    type: string;
+    obraId: string;
+    itemId: string;
     quantity: number;
-    unit: string;
-    unitCost: number;
-    totalValue: number;
+    user: string;
+    date: Timestamp;
 }
 
-type ObraStock = {
-    obraId: string;
+type EnrichedMovement = Movement & {
     obraName: string;
-    items: ObraStockItem[];
-    totalValue: number;
+    itemName: string;
 }
 
 
 export default function MovimientosInventarioPage() {
   const [items, setItems] = React.useState<InventoryItem[]>([]);
   const [obras, setObras] = React.useState<Obra[]>([]);
-  const [obraStocks, setObraStocks] = React.useState<ObraStock[]>([]);
+  const [movements, setMovements] = React.useState<EnrichedMovement[]>([]);
   const [isMovementDialogOpen, setIsMovementDialogOpen] = React.useState(false);
+  const [filter, setFilter] = React.useState("");
 
   const fetchAllData = React.useCallback(async () => {
-    // Fetch items
+    // Fetch items, obras, and movements in parallel
     const itemsCol = collection(db, "inventoryItems");
-    const itemSnapshot = await getDocs(query(itemsCol, orderBy("detail")));
+    const obrasCol = collection(db, "obras");
+    const movementsCol = collection(db, "movements");
+
+    const [itemSnapshot, obraSnapshot, movementSnapshot] = await Promise.all([
+        getDocs(query(itemsCol, orderBy("detail"))),
+        getDocs(query(obrasCol, orderBy("name"))),
+        getDocs(query(movementsCol, orderBy("date", "desc")))
+    ]);
+
     const itemsList = itemSnapshot.docs.map(
       (doc: QueryDocumentSnapshot<DocumentData>) => ({
         id: doc.id,
@@ -102,57 +112,23 @@ export default function MovimientosInventarioPage() {
     ) as InventoryItem[];
     setItems(itemsList);
 
-    // Fetch obras
-    const obrasCol = collection(db, "obras");
-    const obraSnapshot = await getDocs(query(obrasCol, orderBy("name")));
     const obrasList = obraSnapshot.docs.map(doc => ({id: doc.id, ...doc.data()})) as Obra[];
     setObras(obrasList);
-
-    // Fetch and calculate stock per obra
-    const movementsCol = collection(db, 'movements');
-    const movementsSnapshot = await getDocs(query(movementsCol, where('type', '==', 'Asignación a Obra')));
     
-    const stocks: Record<string, ObraStock> = {};
-
-    obrasList.forEach(obra => {
-        stocks[obra.id] = {
-            obraId: obra.id,
-            obraName: obra.name,
-            items: [],
-            totalValue: 0,
-        };
-    });
-
-    movementsSnapshot.docs.forEach(movementDoc => {
-        const movement = movementDoc.data();
-        const obraId = movement.obraId;
-
-        if (stocks[obraId]) {
-            const itemDetails = itemsList.find(i => i.id === movement.itemId);
-            if (!itemDetails) return;
-
-            const existingItem = stocks[obraId].items.find(i => i.id === movement.itemId);
-            if (existingItem) {
-                existingItem.quantity += movement.quantity;
-                existingItem.totalValue = existingItem.quantity * existingItem.unitCost;
-            } else {
-                stocks[obraId].items.push({
-                    id: movement.itemId,
-                    itemName: itemDetails.detail,
-                    quantity: movement.quantity,
-                    unit: itemDetails.unit,
-                    unitCost: itemDetails.unitCost,
-                    totalValue: movement.quantity * itemDetails.unitCost
-                });
+    const movementsList = movementSnapshot.docs.map(
+        (doc: QueryDocumentSnapshot<DocumentData>) => {
+            const data = doc.data() as Movement;
+            const obra = obrasList.find(o => o.id === data.obraId);
+            const item = itemsList.find(i => i.id === data.itemId);
+            return {
+                ...data,
+                id: doc.id,
+                obraName: obra?.name || 'N/A',
+                itemName: item?.detail || 'N/A',
             }
         }
-    });
-    
-    Object.values(stocks).forEach(obraStock => {
-        obraStock.totalValue = obraStock.items.reduce((sum, item) => sum + item.totalValue, 0);
-    });
-
-    setObraStocks(Object.values(stocks).filter(os => os.items.length > 0));
+    ) as EnrichedMovement[];
+    setMovements(movementsList);
 
   }, []);
 
@@ -210,6 +186,15 @@ export default function MovimientosInventarioPage() {
         alert(`Hubo un error al registrar la asignación: ${error}`);
     }
   };
+  
+  const filteredMovements = React.useMemo(() => {
+    if (!filter) return movements;
+    return movements.filter(m => 
+        m.obraName.toLowerCase().includes(filter.toLowerCase()) ||
+        m.itemName.toLowerCase().includes(filter.toLowerCase()) ||
+        m.user.toLowerCase().includes(filter.toLowerCase())
+    );
+  }, [filter, movements]);
 
 
   return (
@@ -217,7 +202,7 @@ export default function MovimientosInventarioPage() {
       <div className="flex flex-col md:flex-row md:items-center md:justify-between space-y-2">
         <div>
             <h2 className="text-3xl font-bold tracking-tight font-headline">
-            Asignación de Recursos a Obras
+            Movimientos y Asignaciones de Inventario
             </h2>
             <p className="text-muted-foreground">
             Transfiere items desde la bodega principal a los proyectos.
@@ -286,42 +271,49 @@ export default function MovimientosInventarioPage() {
         </Dialog>
       </div>
 
-       <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-         {obraStocks.map(obraStock => (
-            <Card key={obraStock.obraId}>
-                <CardHeader>
-                    <CardTitle>{obraStock.obraName}</CardTitle>
-                    <CardDescription>Inventario de recursos asignados al proyecto.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Item</TableHead>
-                                <TableHead className="text-right">Cantidad</TableHead>
-                                <TableHead className="text-right">Valor Total</TableHead>
+       <Card>
+            <CardHeader>
+                <CardTitle>Planilla de Movimientos</CardTitle>
+                <CardDescription>Historial de todos los movimientos de inventario registrados.</CardDescription>
+                <div className="relative pt-4">
+                    <Filter className="absolute left-2.5 top-6.5 h-4 w-4 text-muted-foreground" />
+                    <Input 
+                        placeholder="Filtrar por obra, item o responsable..." 
+                        className="pl-8 w-full md:w-96"
+                        value={filter}
+                        onChange={(e) => setFilter(e.target.value)}
+                    />
+                </div>
+            </CardHeader>
+            <CardContent>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Fecha</TableHead>
+                            <TableHead>Obra</TableHead>
+                            <TableHead>Item</TableHead>
+                            <TableHead>Cantidad</TableHead>
+                            <TableHead>Tipo</TableHead>
+                            <TableHead>Usuario</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {filteredMovements.map(m => (
+                            <TableRow key={m.id}>
+                                <TableCell>
+                                    {m.date ? format(m.date.toDate(), 'dd-MM-yyyy HH:mm', { locale: es }) : 'Registrando...'}
+                                </TableCell>
+                                <TableCell className="font-medium">{m.obraName}</TableCell>
+                                <TableCell>{m.itemName}</TableCell>
+                                <TableCell>{m.quantity}</TableCell>
+                                <TableCell>{m.type}</TableCell>
+                                <TableCell>{m.user}</TableCell>
                             </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {obraStock.items.map(item => (
-                                <TableRow key={item.id}>
-                                    <TableCell className="font-medium">{item.itemName}</TableCell>
-                                    <TableCell className="text-right">{item.quantity.toLocaleString('es-CL')} {item.unit}</TableCell>
-                                    <TableCell className="text-right font-mono">${item.totalValue.toLocaleString('es-CL')}</TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-                <CardFooter className="bg-muted/50 p-4">
-                    <div className="w-full flex justify-between items-center">
-                        <span className="font-bold text-lg">Valor Total Stock</span>
-                        <span className="font-bold text-lg font-mono">${obraStock.totalValue.toLocaleString('es-CL')}</span>
-                    </div>
-                </CardFooter>
-            </Card>
-         ))}
-       </div>
+                        ))}
+                    </TableBody>
+                </Table>
+            </CardContent>
+       </Card>
     </div>
   );
 }
