@@ -24,6 +24,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 
+// En una app real, esta validación se haría contra la base de datos.
+const VALID_CLIENT_EMAILS_FOR_DEMO = ['cliente@ejemplo.com'];
+
 function getFirebaseErrorMessage(error: AuthError): string {
   switch (error.code) {
     case "auth/invalid-email":
@@ -48,8 +51,15 @@ export default function LoginPage() {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [loading, setLoading] = React.useState(false);
+  const [activeTab, setActiveTab] = React.useState("login");
   const router = useRouter();
   const { toast } = useToast();
+  
+  const handleTabChange = (value: string) => {
+    setActiveTab(value);
+    setEmail("");
+    setPassword("");
+  }
 
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -91,20 +101,57 @@ export default function LoginPage() {
     }
   };
 
+  const handleClientAccess = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setLoading(true);
+
+    // Simulación de autenticación de cliente. En una app real, esto podría
+    // usar un "magic link" de Firebase Auth o validar contra una colección de clientes.
+    if (VALID_CLIENT_EMAILS_FOR_DEMO.includes(email.toLowerCase())) {
+        toast({
+            title: "Acceso Concedido",
+            description: "Serás redirigido al portal de clientes.",
+        });
+        // Simulamos un inicio de sesión para el AuthGuard. En una app real,
+        // aquí se completaría el flujo de "magic link".
+        // Para este prototipo, vamos a iniciar sesión con una cuenta de cliente predefinida.
+        try {
+            await signInWithEmailAndPassword(auth, "cliente@ejemplo.com", "123456");
+            router.push("/portal");
+        } catch (e) {
+             toast({
+                title: "Error de configuración",
+                description: "La cuenta de demostración del cliente no está configurada.",
+                variant: "destructive",
+            });
+        }
+    } else {
+        toast({
+            title: "Acceso Denegado",
+            description: "El correo electrónico no corresponde a un cliente válido.",
+            variant: "destructive",
+        });
+    }
+    setLoading(false);
+  }
+
   return (
     <div className="flex flex-col items-center gap-4">
       <Icons.logo className="w-12 h-12 text-primary" />
-      <Tabs defaultValue="login" className="w-full max-w-sm">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="login">Iniciar Sesión</TabsTrigger>
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full max-w-sm">
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="login">Personal</TabsTrigger>
+          <TabsTrigger value="client">Clientes</TabsTrigger>
           <TabsTrigger value="register">Registrarse</TabsTrigger>
         </TabsList>
+        
+        {/* Pestaña de Login para Personal Interno */}
         <TabsContent value="login">
           <Card>
             <CardHeader>
-              <CardTitle className="text-2xl">Iniciar Sesión</CardTitle>
+              <CardTitle className="text-2xl">Acceso Personal</CardTitle>
               <CardDescription>
-                Ingresa tu correo para acceder a tu cuenta.
+                Ingresa tus credenciales para acceder al sistema.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -137,12 +184,44 @@ export default function LoginPage() {
             </CardContent>
           </Card>
         </TabsContent>
+        
+        {/* Pestaña de Acceso para Clientes */}
+        <TabsContent value="client">
+           <Card>
+            <CardHeader>
+              <CardTitle className="text-2xl">Portal de Clientes</CardTitle>
+              <CardDescription>
+                Ingresa tu correo para ver el avance de tu obra.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleClientAccess} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="email-client">Correo Electrónico</Label>
+                  <Input
+                    id="email-client"
+                    type="email"
+                    placeholder="tu-correo@cliente.com"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
+                <Button type="submit" className="w-full" disabled={loading}>
+                  {loading ? <Loader2 className="animate-spin" /> : "Acceder al Portal"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Pestaña de Registro para Personal Interno */}
         <TabsContent value="register">
           <Card>
             <CardHeader>
               <CardTitle className="text-2xl">Registrarse</CardTitle>
               <CardDescription>
-                Crea una cuenta para empezar a usar la aplicación.
+                Crea una cuenta de personal para usar la aplicación.
               </CardDescription>
             </CardHeader>
             <CardContent>

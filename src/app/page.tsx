@@ -7,22 +7,21 @@ import { Loader2 } from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 
-// Suposición: En una app real, esto vendría de un perfil de usuario en Firestore.
-const CLIENT_EMAILS_FOR_DEMO = ['cliente@ejemplo.com'];
-
+// Esta lógica se simplifica, ya que el tipo de usuario se determina en la pantalla de login.
+// El AuthGuard se encargará de redirigir a /login si no hay sesión.
+// Y la página de login se encargará de redirigir al dashboard o portal correcto.
 export default function HomePage() {
   const router = useRouter();
 
   React.useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) {
-        // Redirigir basado en el rol/email del usuario
-        if (CLIENT_EMAILS_FOR_DEMO.includes(user.email || '')) {
-            router.replace('/portal');
-        } else {
-            router.replace('/dashboard');
-        }
+        // Si hay un usuario, es mejor redirigirlo al dashboard para que
+        // la lógica de roles (si existe) lo envíe al lugar correcto.
+        // O simplemente asumimos que si llega aquí con sesión, va al dashboard.
+        router.replace('/dashboard');
       } else {
+        // Si no hay usuario, la página de login es el lugar correcto.
         router.replace('/login');
       }
     });
