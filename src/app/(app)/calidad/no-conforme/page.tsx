@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -62,6 +63,8 @@ import {
 } from "@/components/ui/select";
 import { collection, getDocs, query, Timestamp, addDoc, updateDoc, doc, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { useToast } from "@/hooks/use-toast";
+
 
 type NonConformityStatus = "Abierta" | "En Tratamiento" | "Cerrada";
 type Disposition = "Reparar" | "Rehacer" | "Rechazar" | "Usar tal cual" | "Pendiente de definición";
@@ -92,6 +95,7 @@ export default function ProductoNoConformePage() {
     const [isAddEditDialogOpen, setIsAddEditDialogOpen] = React.useState(false);
     const [isTreatmentDialogOpen, setIsTreatmentDialogOpen] = React.useState(false);
     const [selectedNC, setSelectedNC] = React.useState<NonConformity | null>(null);
+    const { toast } = useToast();
 
     const fetchNCs = React.useCallback(async () => {
         try {
@@ -104,10 +108,11 @@ export default function ProductoNoConformePage() {
                 })
             ) as NonConformity[];
             setNonConformities(ncList);
-        } catch (error) {
+        } catch (error) => {
             console.error("Error fetching non conformities:", error);
+            toast({ title: "Error", description: "No se pudieron cargar las no conformidades.", variant: "destructive" });
         }
-    }, []);
+    }, [toast]);
 
     React.useEffect(() => {
         fetchNCs();
@@ -140,6 +145,8 @@ export default function ProductoNoConformePage() {
                     disposition: data.disposition as Disposition
                 };
                 await updateDoc(ncRef, updatedNCData);
+                toast({ title: "Éxito", description: "No Conformidad actualizada correctamente." });
+
             } else {
                 // Adding new NC
                 const nextCorrelative = nonConformities.length > 0 ? Math.max(...nonConformities.map(nc => nc.correlative)) + 1 : 1;
@@ -157,6 +164,30 @@ export default function ProductoNoConformePage() {
                     treatmentNotes: ''
                 };
                 await addDoc(collection(db, "nonConformities"), newNonConformityData);
+                
+                // Add email notification to mail collection
+                await addDoc(collection(db, "mail"), {
+                    to: ['admin@example.com'], // Replace with actual admin/manager emails
+                    message: {
+                      subject: `Nueva No Conformidad Registrada: N° ${nextCorrelative}`,
+                      html: `
+                        <h1>Nueva No Conformidad Registrada</h1>
+                        <p>Se ha registrado una nueva no conformidad en el sistema.</p>
+                        <ul>
+                            <li><strong>N° Correlativo:</strong> ${nextCorrelative}</li>
+                            <li><strong>Descripción:</strong> ${data.description}</li>
+                            <li>_Elemento:</strong> ${data.element}</li>
+                            <li><strong>Ubicación:</strong> ${data.location}</li>
+                            <li><strong>Detectado por:</strong> ${data.detectedBy}</li>
+                            <li><strong>Disposición Inicial:</strong> ${data.disposition}</li>
+                            <li><strong>Costo Estimado:</strong> $${Number(data.cost).toLocaleString('es-CL')}</li>
+                        </ul>
+                        <p>Por favor, ingrese a la plataforma para revisar y gestionar esta no conformidad.</p>
+                      `,
+                    },
+                });
+
+                toast({ title: "Éxito", description: "Nueva No Conformidad registrada y notificación enviada." });
             }
             
             await fetchNCs();
@@ -166,6 +197,7 @@ export default function ProductoNoConformePage() {
 
         } catch (e) {
             console.error("Error saving Non Conformity: ", e);
+            toast({ title: "Error", description: "Hubo un problema al guardar la no conformidad.", variant: "destructive" });
         }
     };
 
@@ -184,8 +216,10 @@ export default function ProductoNoConformePage() {
           await fetchNCs();
           setIsTreatmentDialogOpen(false);
           setSelectedNC(null);
+          toast({ title: "Éxito", description: "El tratamiento ha sido actualizado." });
       } catch (e) {
           console.error("Error updating treatment: ", e);
+          toast({ title: "Error", description: "No se pudo actualizar el tratamiento.", variant: "destructive" });
       }
     }
     
@@ -413,3 +447,5 @@ export default function ProductoNoConformePage() {
     </div>
     )
 }
+
+    
