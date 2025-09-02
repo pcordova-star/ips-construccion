@@ -254,6 +254,8 @@ export default function ObrasPage() {
         {obras.map((obra) => {
            const netAmount = obra.amount / (1 + IVA_RATE);
            const ivaAmount = obra.amount - netAmount;
+           const badgeVariant = statusVariant[obra.status]?.variant || "secondary";
+
            return (
             <Card key={obra.id}>
                 <CardHeader className="flex flex-row items-start justify-between">
@@ -274,8 +276,8 @@ export default function ObrasPage() {
                               <DropdownMenuItem onSelect={() => openDeleteDialog(obra)} className="text-destructive focus:text-destructive focus:bg-destructive/10"><Trash2 className="mr-2 h-4 w-4" /> Eliminar</DropdownMenuItem>
                           </DropdownMenuContent>
                       </DropdownMenu>
-                      <Badge variant={statusVariant[obra.status].variant}>
-                          {obra.status}
+                      <Badge variant={badgeVariant}>
+                          {obra.status || "Sin Estado"}
                       </Badge>
                     </div>
                 </CardHeader>
