@@ -65,7 +65,7 @@ export function GanttChart() {
     setIsDialogOpen(true);
   };
 
-  const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
@@ -108,7 +108,7 @@ export function GanttChart() {
       console.error("Error saving task:", error);
       alert("Hubo un error al guardar la tarea. Inténtalo de nuevo.");
     }
-  };
+  }, [editingTask, fetchTasks]);
 
   return (
     <div className="space-y-4">
