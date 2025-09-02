@@ -53,11 +53,13 @@ import {
   doc,
   DocumentData,
   orderBy,
+  getCountFromServer,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { es } from "date-fns/locale";
 import { format } from "date-fns";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { seedMaterials } from "@/lib/seed";
 
 type Material = {
   id: string;
@@ -87,8 +89,14 @@ export default function InventarioPage() {
   const [isMovementDialogOpen, setIsMovementDialogOpen] = React.useState(false);
 
   const fetchAllData = React.useCallback(async () => {
-    // Fetch materials
+    // Check if materials collection is empty and seed if necessary
     const materialsCol = collection(db, "materials");
+    const snapshot = await getCountFromServer(materialsCol);
+    if (snapshot.data().count === 0) {
+      await seedMaterials();
+    }
+    
+    // Fetch materials
     const materialSnapshot = await getDocs(query(materialsCol, orderBy("name")));
     const materialsList = materialSnapshot.docs.map(
       (doc: QueryDocumentSnapshot<DocumentData>) => ({
