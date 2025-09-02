@@ -34,10 +34,10 @@ export default function Dashboard() {
       const risksSnapshot = await getDocs(risksQuery);
       setOpenRisks(risksSnapshot.size);
       
-      // Total Budget from tasks
-      const tasksQuery = query(collection(db, "tasks"));
-      const tasksSnapshot = await getDocs(tasksQuery);
-      const budget = tasksSnapshot.docs.reduce((sum, doc) => sum + (doc.data().cost || 0), 0);
+      // Total Budget from all obras
+      const obrasQuery = query(collection(db, "obras"));
+      const obrasSnapshot = await getDocs(obrasQuery);
+      const budget = obrasSnapshot.docs.reduce((sum, doc) => sum + (doc.data().amount || 0), 0);
       setTotalBudget(budget);
 
       // Stock Status
@@ -140,7 +140,7 @@ export default function Dashboard() {
           <CardContent>
             <div className="text-2xl font-bold">${totalBudget.toLocaleString('es-CL')}</div>
             <p className="text-xs text-muted-foreground">
-              Suma de costos de todas las tareas.
+              Suma de montos de todas las obras.
             </p>
           </CardContent>
         </Card>
