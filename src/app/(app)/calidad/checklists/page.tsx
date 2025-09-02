@@ -35,6 +35,8 @@ import {
 import { collection, getDocs, query, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Separator } from "@/components/ui/separator";
+import jsPDF from "jspdf";
+import html2canvas from "html2canvas";
 
 type Obra = {
   id: string;
@@ -86,6 +88,7 @@ export default function ChecklistMovimientoTierraPage() {
   const [obras, setObras] = React.useState<Obra[]>([]);
   const [personnel, setPersonnel] = React.useState<Person[]>([]);
   const [selectedObra, setSelectedObra] = React.useState<Obra | null>(null);
+  const checklistRef = React.useRef(null);
 
   React.useEffect(() => {
     const fetchObrasAndPersonnel = async () => {
@@ -120,6 +123,48 @@ export default function ChecklistMovimientoTierraPage() {
     setSelectedObra(obra);
   }
 
+  const handleExportPDF = async () => {
+    const input = checklistRef.current;
+    if (!input) return;
+
+    try {
+        const canvas = await html2canvas(input, {
+            scale: 2,
+            useCORS: true,
+        });
+        const imgData = canvas.toDataURL("image/png");
+
+        const pdf = new jsPDF({
+            orientation: "portrait",
+            unit: "mm",
+            format: "a4",
+        });
+
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const pdfHeight = pdf.internal.pageSize.getHeight();
+        const canvasWidth = canvas.width;
+        const canvasHeight = canvas.height;
+        const ratio = canvasWidth / canvasHeight;
+        
+        let imgWidth = pdfWidth - 20; // with margin
+        let imgHeight = imgWidth / ratio;
+        
+        if (imgHeight > pdfHeight - 20) {
+            imgHeight = pdfHeight - 20;
+            imgWidth = imgHeight * ratio;
+        }
+
+        const x = (pdfWidth - imgWidth) / 2;
+        const y = 10;
+
+        pdf.addImage(imgData, "PNG", x, y, imgWidth, imgHeight);
+        pdf.save("Checklist_Movimiento_Tierra.pdf");
+
+    } catch (error) {
+        console.error("Error generating PDF", error);
+    }
+  }
+
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
       <div className="flex items-center justify-between space-y-2">
@@ -131,7 +176,18 @@ export default function ChecklistMovimientoTierraPage() {
             Protocolo de verificación para actividades de movimiento de tierras.
             </p>
         </div>
+        <div className="flex items-center gap-2">
+             <Button variant="outline" onClick={handleExportPDF}>
+                <FileDown className="mr-2 h-4 w-4"/>
+                Exportar como PDF
+            </Button>
+            <Button>
+                <CheckSquare className="mr-2 h-4 w-4" />
+                Guardar Protocolo
+            </Button>
+        </div>
       </div>
+      <div ref={checklistRef} className="bg-card p-4 md:p-8 rounded-lg">
       <Card>
         <CardHeader>
           <CardTitle>Identificación del Protocolo</CardTitle>
@@ -210,7 +266,7 @@ export default function ChecklistMovimientoTierraPage() {
         </CardContent>
       </Card>
       
-      <Card>
+      <Card className="mt-4">
         <CardHeader>
             <CardTitle>Puntos de Verificación</CardTitle>
             <CardDescription>Marque el estado de cada criterio y añada observaciones si es necesario.</CardDescription>
@@ -268,21 +324,9 @@ export default function ChecklistMovimientoTierraPage() {
                     <p className="text-xs text-muted-foreground">(Revisada Por)</p>
                 </div>
             </div>
-            
-            <Separator />
-
-            <div className="flex justify-end gap-2 w-full">
-                <Button variant="outline">
-                    <FileDown className="mr-2 h-4 w-4"/>
-                    Exportar como PDF
-                </Button>
-                <Button>
-                    <CheckSquare className="mr-2 h-4 w-4" />
-                    Guardar Protocolo
-                </Button>
-            </div>
         </CardFooter>
       </Card>
+      </div>
 
     </div>
   );
