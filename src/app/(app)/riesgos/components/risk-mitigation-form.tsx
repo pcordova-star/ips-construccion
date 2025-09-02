@@ -69,7 +69,7 @@ export function RiskMitigationForm() {
                 <SelectContent>
                   <SelectItem value="IPER">IPER</SelectItem>
                   <SelectItem value="NoConformidad">No Conformidad</SelectItem>
-                  <SelectItem value="Incident">Incidente</SelectItem>
+                  <SelectItem value="Incidente">Incidente</SelectItem>
                 </SelectContent>
               </Select>
               {state.errors?.riskType && (
@@ -102,9 +102,9 @@ export function RiskMitigationForm() {
                     <SelectValue placeholder="Selecciona la severidad" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="High">Alta</SelectItem>
-                    <SelectItem value="Medium">Media</SelectItem>
-                    <SelectItem value="Low">Baja</SelectItem>
+                    <SelectItem value="Alta">Alta</SelectItem>
+                    <SelectItem value="Media">Media</SelectItem>
+                    <SelectItem value="Baja">Baja</SelectItem>
                   </SelectContent>
                 </Select>
                 {state.errors?.severity && (
@@ -120,9 +120,9 @@ export function RiskMitigationForm() {
                     <SelectValue placeholder="Selecciona la probabilidad" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="Likely">Probable</SelectItem>
-                    <SelectItem value="Possible">Posible</SelectItem>
-                    <SelectItem value="Unlikely">Improbable</SelectItem>
+                    <SelectItem value="Probable">Probable</SelectItem>
+                    <SelectItem value="Posible">Posible</SelectItem>
+                    <SelectItem value="Improbable">Improbable</SelectItem>
                   </SelectContent>
                 </Select>
                 {state.errors?.probability && (
