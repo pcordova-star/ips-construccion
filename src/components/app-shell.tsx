@@ -17,6 +17,7 @@ import {
   ChevronDown,
   ArrowRightLeft,
   Building2,
+  ListChecks,
 } from "lucide-react";
 import {
   SidebarProvider,
@@ -62,6 +63,7 @@ const menuItems = [
         { href: "/calidad/eett", label: "EETT" },
         { href: "/calidad/rdi", label: "RDI" },
         { href: "/calidad/no-conforme", label: "No Conforme" },
+        { href: "/calidad/checklists", label: "Listas de Chequeo" },
         { href: "/calidad/otros", label: "Otros Documentos" },
     ]
   },
