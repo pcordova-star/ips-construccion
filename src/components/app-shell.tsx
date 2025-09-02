@@ -161,7 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="p-0 w-[280px] flex">
-                 <Sidebar variant="sidebar" className="!flex border-0">
+                 <Sidebar variant="sidebar" className="!flex border-0 w-full h-full">
                     {sidebarContent}
                   </Sidebar>
               </SheetContent>
