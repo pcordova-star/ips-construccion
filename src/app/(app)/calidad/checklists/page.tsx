@@ -18,6 +18,12 @@ const checklistTemplates = [
         icon: HardHat,
         description: "Verificación de seguridad para la preparación y ejecución de excavaciones."
     },
+    {
+        title: "Pavimentos Asfálticos",
+        href: "/calidad/checklists/pavimentos-asfalticos",
+        icon: HardHat,
+        description: "Revisión y aceptación para imprimación y concreto asfáltico."
+    },
     // Future checklists can be added here
     {
         title: "Próximamente...",
