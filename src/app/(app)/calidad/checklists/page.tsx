@@ -32,11 +32,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { collection, getDocs, query, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
+import { collection, getDocs, query, DocumentData, QueryDocumentSnapshot, orderBy, addDoc, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { Separator } from "@/components/ui/separator";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
+import { useToast } from "@/hooks/use-toast";
+import { Textarea } from "@/components/ui/textarea";
+
 
 type Obra = {
   id: string;
@@ -49,46 +51,64 @@ type Person = {
   name: string;
 };
 
-const checklistItems = [
+const initialChecklistItems = [
     {
         variable: "CONTROL DE PLANOS",
         criterios: [
-            "El trazado y replanteo del movimiento de tierra, corresponde con lo especificado en los planos",
-            "Los volúmenes de materiales retirados y/o rellenos mediante el movimiento de tierra, corresponde con los planos",
-            "Las dimensiones geométricas de las excavaciones y/o terraplenes corresponden con los planos.",
-            "Los taludes (pendientes) de los movimientos de tierra corresponde con lo especificado en los planos",
+            { text: "El trazado y replanteo del movimiento de tierra, corresponde con lo especificado en los planos", cumple: false, noCumple: false, observacion: "" },
+            { text: "Los volúmenes de materiales retirados y/o rellenos mediante el movimiento de tierra, corresponde con los planos", cumple: false, noCumple: false, observacion: "" },
+            { text: "Las dimensiones geométricas de las excavaciones y/o terraplenes corresponden con los planos.", cumple: false, noCumple: false, observacion: "" },
+            { text: "Los taludes (pendientes) de los movimientos de tierra corresponde con lo especificado en los planos", cumple: false, noCumple: false, observacion: "" },
         ]
     },
     {
         variable: "CONTROL DE ESPECIFICACIONES",
         criterios: [
-            "Los cortes y rellenos (Taludes) se realizan de acuerdo con las especificaciones técnicas de construcción.",
+            { text: "Los cortes y rellenos (Taludes) se realizan de acuerdo con las especificaciones técnicas de construcción.", cumple: false, noCumple: false, observacion: "" },
         ]
     },
     {
         variable: "CONTROL DE MATERIALES",
         criterios: [
-            "Los materiales para relleno y compactación cumplen con las ETC.",
+            { text: "Los materiales para relleno y compactación cumplen con las ETC.", cumple: false, noCumple: false, observacion: "" },
         ]
     },
     {
         variable: "EJECUCIÓN",
         criterios: [
-            "Descapote y limpieza del terreno",
-            "Colocación de puntos de referencia (ubicación y nivel)",
-            "El replanteo se verifica con instrumentos de topografía o método 3:4:5",
-            "El equipo utilizado para el movimiento de tierras es el adecuado",
-            "El cerramiento y señalización se va disponiendo de acuerdo con el avance del movimiento de tierra.",
+            { text: "Descapote y limpieza del terreno", cumple: false, noCumple: false, observacion: "" },
+            { text: "Colocación de puntos de referencia (ubicación y nivel)", cumple: false, noCumple: false, observacion: "" },
+            { text: "El replanteo se verifica con instrumentos de topografía o método 3:4:5", cumple: false, noCumple: false, observacion: "" },
+            { text: "El equipo utilizado para el movimiento de tierras es el adecuado", cumple: false, noCumple: false, observacion: "" },
+            { text: "El cerramiento y señalización se va disponiendo de acuerdo con el avance del movimiento de tierra.", cumple: false, noCumple: false, observacion: "" },
         ]
     }
-]
+];
+
+type ChecklistState = typeof initialChecklistItems;
 
 
 export default function ChecklistMovimientoTierraPage() {
   const [obras, setObras] = React.useState<Obra[]>([]);
   const [personnel, setPersonnel] = React.useState<Person[]>([]);
-  const [selectedObra, setSelectedObra] = React.useState<Obra | null>(null);
+  const [selectedObraId, setSelectedObraId] = React.useState<string | undefined>();
+  const [fecha, setFecha] = React.useState<Date | undefined>(new Date());
+  const [ciudad, setCiudad] = React.useState('');
+  const [direccion, setDireccion] = React.useState('');
+  const [tipoSupervision, setTipoSupervision] = React.useState('continua');
+  const [elaboradoPor, setElaboradoPor] = React.useState<string | undefined>();
+  const [revisadoPor, setRevisadoPor] = React.useState('');
+  const [checklistData, setChecklistData] = React.useState<ChecklistState>(JSON.parse(JSON.stringify(initialChecklistItems)));
+  const [observacionesGenerales, setObservacionesGenerales] = React.useState('');
+  const [isSaving, setIsSaving] = React.useState(false);
+
+
   const checklistRef = React.useRef(null);
+  const { toast } = useToast();
+  
+  const selectedObra = React.useMemo(() => {
+    return obras.find(o => o.id === selectedObraId) || null;
+  }, [selectedObraId, obras]);
 
   React.useEffect(() => {
     const fetchObrasAndPersonnel = async () => {
@@ -113,15 +133,12 @@ export default function ChecklistMovimientoTierraPage() {
 
         } catch (error) {
             console.error("Error fetching data:", error);
+            toast({ title: "Error", description: "No se pudieron cargar los datos.", variant: "destructive" });
         }
     };
     fetchObrasAndPersonnel();
-  }, []);
+  }, [toast]);
 
-  const handleObraChange = (obraId: string) => {
-    const obra = obras.find(o => o.id === obraId) || null;
-    setSelectedObra(obra);
-  }
 
   const handleExportPDF = async () => {
     const input = checklistRef.current;
@@ -162,8 +179,60 @@ export default function ChecklistMovimientoTierraPage() {
 
     } catch (error) {
         console.error("Error generating PDF", error);
+        toast({ title: "Error", description: "No se pudo generar el PDF.", variant: "destructive" });
     }
-  }
+  };
+
+  const handleChecklistChange = (groupIndex: number, criterioIndex: number, field: string, value: any) => {
+    const newData = [...checklistData];
+    (newData[groupIndex].criterios[criterioIndex] as any)[field] = value;
+    setChecklistData(newData);
+  };
+  
+  const handleSaveProtocolo = async () => {
+    if (!selectedObraId || !fecha || !elaboradoPor || !revisadoPor) {
+        toast({
+            title: "Campos incompletos",
+            description: "Por favor, complete todos los campos de identificación del protocolo.",
+            variant: "destructive"
+        });
+        return;
+    }
+
+    setIsSaving(true);
+    try {
+        const protocolData = {
+            checklistType: "Movimiento de Tierras",
+            obraId: selectedObraId,
+            fecha: Timestamp.fromDate(fecha),
+            ciudad,
+            direccion,
+            tipoSupervision,
+            elaboradoPor,
+            revisadoPor,
+            checklistData,
+            observacionesGenerales,
+            createdAt: Timestamp.now()
+        };
+
+        await addDoc(collection(db, "completedChecklists"), protocolData);
+
+        toast({
+            title: "Protocolo Guardado",
+            description: "La lista de chequeo ha sido guardada exitosamente.",
+        });
+
+    } catch (error) {
+        console.error("Error saving protocol:", error);
+        toast({
+            title: "Error al Guardar",
+            description: "No se pudo guardar el protocolo en la base de datos.",
+            variant: "destructive"
+        });
+    } finally {
+        setIsSaving(false);
+    }
+  };
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -181,9 +250,9 @@ export default function ChecklistMovimientoTierraPage() {
                 <FileDown className="mr-2 h-4 w-4"/>
                 Exportar como PDF
             </Button>
-            <Button>
+            <Button onClick={handleSaveProtocolo} disabled={isSaving}>
                 <CheckSquare className="mr-2 h-4 w-4" />
-                Guardar Protocolo
+                {isSaving ? "Guardando..." : "Guardar Protocolo"}
             </Button>
         </div>
       </div>
@@ -203,11 +272,11 @@ export default function ChecklistMovimientoTierraPage() {
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="fecha">Fecha</Label>
-                    <DatePicker name="fecha" />
+                    <DatePicker name="fecha" onSelect={setFecha} defaultDate={fecha}/>
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="obra">Obra</Label>
-                    <Select onValueChange={handleObraChange}>
+                    <Select onValueChange={setSelectedObraId} value={selectedObraId}>
                         <SelectTrigger id="obra">
                             <SelectValue placeholder="Seleccione una obra" />
                         </SelectTrigger>
@@ -224,17 +293,17 @@ export default function ChecklistMovimientoTierraPage() {
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="ciudad">Ciudad</Label>
-                    <Input id="ciudad" placeholder="Ciudad de la Obra" />
+                    <Input id="ciudad" placeholder="Ciudad de la Obra" value={ciudad} onChange={e => setCiudad(e.target.value)}/>
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="direccion">Dirección</Label>
-                    <Input id="direccion" placeholder="Dirección de la Obra" />
+                    <Input id="direccion" placeholder="Dirección de la Obra" value={direccion} onChange={e => setDireccion(e.target.value)}/>
                 </div>
             </div>
              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4 items-end">
                  <div className="space-y-2">
                     <Label>Tipo de Supervisión</Label>
-                    <RadioGroup defaultValue="continua" className="flex items-center gap-4 pt-2">
+                    <RadioGroup value={tipoSupervision} onValueChange={setTipoSupervision} className="flex items-center gap-4 pt-2">
                         <div className="flex items-center space-x-2">
                             <RadioGroupItem value="itinerante" id="itinerante" />
                             <Label htmlFor="itinerante">Itinerante</Label>
@@ -247,7 +316,7 @@ export default function ChecklistMovimientoTierraPage() {
                  </div>
                  <div className="space-y-2">
                     <Label htmlFor="elaborado">Elaborada Por</Label>
-                    <Select name="elaborado">
+                    <Select name="elaborado" onValueChange={setElaboradoPor} value={elaboradoPor}>
                         <SelectTrigger id="elaborado">
                             <SelectValue placeholder="Seleccione un responsable" />
                         </SelectTrigger>
@@ -260,7 +329,7 @@ export default function ChecklistMovimientoTierraPage() {
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="revisado">Revisada Por</Label>
-                    <Input id="revisado" placeholder="Nombre del revisor" />
+                    <Input id="revisado" placeholder="Nombre del revisor" value={revisadoPor} onChange={e => setRevisadoPor(e.target.value)}/>
                 </div>
              </div>
         </CardContent>
@@ -283,7 +352,7 @@ export default function ChecklistMovimientoTierraPage() {
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {checklistItems.map((group, groupIndex) => (
+                    {checklistData.map((group, groupIndex) => (
                         <React.Fragment key={group.variable}>
                           {group.criterios.map((criterio, criterioIndex) => (
                               <TableRow key={`${group.variable}-${criterioIndex}`}>
@@ -295,15 +364,27 @@ export default function ChecklistMovimientoTierraPage() {
                                         {group.variable}
                                     </TableCell>
                                   )}
-                                  <TableCell>{criterio}</TableCell>
+                                  <TableCell>{criterio.text}</TableCell>
                                   <TableCell className="text-center">
-                                    <Checkbox aria-label={`Cumple: ${criterio}`} />
+                                    <Checkbox 
+                                        checked={criterio.cumple}
+                                        onCheckedChange={(checked) => handleChecklistChange(groupIndex, criterioIndex, 'cumple', checked)}
+                                        aria-label={`Cumple: ${criterio.text}`} 
+                                    />
                                   </TableCell>
                                   <TableCell className="text-center">
-                                    <Checkbox aria-label={`No Cumple: ${criterio}`} />
+                                    <Checkbox
+                                        checked={criterio.noCumple}
+                                        onCheckedChange={(checked) => handleChecklistChange(groupIndex, criterioIndex, 'noCumple', checked)}
+                                        aria-label={`No Cumple: ${criterio.text}`} 
+                                    />
                                   </TableCell>
                                   <TableCell>
-                                      <Input placeholder="Añadir nota..." />
+                                      <Input 
+                                        placeholder="Añadir nota..."
+                                        value={criterio.observacion}
+                                        onChange={(e) => handleChecklistChange(groupIndex, criterioIndex, 'observacion', e.target.value)}
+                                      />
                                   </TableCell>
                               </TableRow>
                           ))}
@@ -316,7 +397,12 @@ export default function ChecklistMovimientoTierraPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full">
                 <div className="space-y-2">
                     <Label>Observaciones Generales</Label>
-                    <textarea className="w-full min-h-24 p-2 border rounded-md" placeholder="Añada cualquier observación general sobre el protocolo..."></textarea>
+                    <Textarea 
+                        className="w-full min-h-24" 
+                        placeholder="Añada cualquier observación general sobre el protocolo..."
+                        value={observacionesGenerales}
+                        onChange={e => setObservacionesGenerales(e.target.value)}
+                    />
                 </div>
                  <div className="flex flex-col items-center justify-center gap-2">
                     <div className="w-full border-t border-dashed mt-8"></div>
@@ -327,8 +413,6 @@ export default function ChecklistMovimientoTierraPage() {
         </CardFooter>
       </Card>
       </div>
-
     </div>
   );
 }
-
