@@ -1,49 +1,68 @@
 "use client";
 
 import * as React from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { DollarSign, Package, GanttChartSquare, AlertTriangle, ClipboardList, BadgeCheck, ShieldCheck, Wrench, Users, GraduationCap } from 'lucide-react';
 import Link from "next/link";
 import { RecentActivity } from "./components/recent-activity";
-import { collection, getDocs, query, where, Timestamp } from 'firebase/firestore';
+import { collection, getDocs, query, where, Timestamp, DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { differenceInDays } from 'date-fns';
+import { Progress } from '@/components/ui/progress';
+
+type ObraCompliance = {
+  id: string;
+  name: string;
+  compliance: number;
+}
 
 export default function Dashboard() {
-  const [programCompliance, setProgramCompliance] = React.useState(0);
+  const [programCompliance, setProgramCompliance] = React.useState<ObraCompliance[]>([]);
   const [openRisks, setOpenRisks] = React.useState(0);
   const [totalBudget, setTotalBudget] = React.useState(0);
   const [stockStatus, setStockStatus] = React.useState({ percentage: 100, label: "Niveles normales" });
 
   React.useEffect(() => {
     const fetchDashboardData = async () => {
-      // Program Compliance
+      // Program Compliance per Obra
       const today = new Date();
       today.setHours(0, 0, 0, 0);
 
+      const obrasQuery = query(collection(db, "obras"));
       const tasksQuery = query(collection(db, "tasks"));
-      const tasksSnapshot = await getDocs(tasksQuery);
-      let totalPlannedProgress = 0;
-      let totalActualProgress = 0;
 
-      tasksSnapshot.docs.forEach(doc => {
-          const task = doc.data();
-          const startDate = task.start.toDate();
-          const endDate = task.end.toDate();
-          
-          if (today >= startDate) {
-              const duration = differenceInDays(endDate, startDate) + 1;
-              const daysPassed = differenceInDays(today, startDate) + 1;
-              
-              const plannedProgress = duration > 0 ? Math.min(1, daysPassed / duration) * 100 : (today >= endDate ? 100 : 0);
-              
-              totalPlannedProgress += plannedProgress;
-              totalActualProgress += task.progress;
-          }
-      });
+      const [obrasSnapshot, tasksSnapshot] = await Promise.all([getDocs(obrasQuery), getDocs(tasksQuery)]);
+
+      const obras = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...(doc.data() as {name: string}) }));
+      const tasks = tasksSnapshot.docs.map(doc => doc.data() as { obraId: string; start: Timestamp; end: Timestamp; progress: number; });
       
-      const compliance = totalPlannedProgress > 0 ? Math.round((totalActualProgress / totalPlannedProgress) * 100) : 100;
-      setProgramCompliance(compliance);
+      const complianceByObra = obras.map(obra => {
+        const obraTasks = tasks.filter(t => t.obraId === obra.id);
+        if (obraTasks.length === 0) {
+            return { id: obra.id, name: obra.name, compliance: 100 };
+        }
+        
+        let totalPlannedProgress = 0;
+        let totalActualProgress = 0;
+
+        obraTasks.forEach(task => {
+            const startDate = task.start.toDate();
+            const endDate = task.end.toDate();
+            
+            if (today >= startDate) {
+                const duration = differenceInDays(endDate, startDate) + 1;
+                const daysPassed = differenceInDays(today, startDate) + 1;
+                const plannedProgress = duration > 0 ? Math.min(1, daysPassed / duration) * 100 : (today >= endDate ? 100 : 0);
+                totalPlannedProgress += plannedProgress;
+                totalActualProgress += task.progress;
+            }
+        });
+
+        const compliance = totalPlannedProgress > 0 ? Math.round((totalActualProgress / totalPlannedProgress) * 100) : 100;
+        return { id: obra.id, name: obra.name, compliance };
+      });
+
+      setProgramCompliance(complianceByObra);
 
 
       // Open Risks
@@ -55,10 +74,8 @@ export default function Dashboard() {
       setOpenRisks(risksSnapshot.size);
       
       // Total Budget from all obras
-      const obrasQuery = query(collection(db, "obras"));
-      const obrasSnapshot = await getDocs(obrasQuery);
-      const budget = obrasSnapshot.docs.reduce((sum, doc) => sum + (doc.data().amount || 0), 0);
-      setTotalBudget(budget);
+      const totalBudgetFromObras = obrasSnapshot.docs.reduce((sum, doc) => sum + (doc.data().amount || 0), 0);
+      setTotalBudget(totalBudgetFromObras);
 
       // Stock Status
       const inventoryQuery = query(collection(db, "inventoryItems"), where("category", "in", ["Material", "EPP"]));
@@ -165,18 +182,25 @@ export default function Dashboard() {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Cumplimiento del Programa
-            </CardTitle>
-            <GanttChartSquare className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{programCompliance}%</div>
-            <p className="text-xs text-muted-foreground">
-              Avance real vs. avance planificado.
-            </p>
-          </CardContent>
+            <CardHeader>
+                <CardTitle className="text-sm font-medium">Cumplimiento por Obra</CardTitle>
+                <CardDescription className="text-xs">Avance real vs. planificado.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                {programCompliance.length > 0 ? programCompliance.map(obra => (
+                    <div key={obra.id}>
+                        <div className="flex justify-between items-center mb-1">
+                            <Link href={`/programacion`} className="text-sm font-medium hover:underline truncate" title={obra.name}>
+                                {obra.name}
+                            </Link>
+                            <span className="text-sm font-bold">{obra.compliance}%</span>
+                        </div>
+                        <Progress value={obra.compliance} aria-label={`Cumplimiento de ${obra.name}`} />
+                    </div>
+                )) : (
+                    <p className="text-sm text-muted-foreground text-center py-4">No hay datos de programación.</p>
+                )}
+            </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
