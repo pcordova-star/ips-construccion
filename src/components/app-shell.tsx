@@ -31,7 +31,7 @@ import {
   SidebarMenuSubItem,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { Icons } from "@/components/ui/icons";
+import { Icons } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -86,7 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <SidebarHeader className="flex items-center justify-between">
         <Link href="/dashboard" className="flex items-center gap-2">
           <Icons.logo className="w-8 h-8 text-primary" />
-          <span className="text-xl font-bold font-headline text-primary-foreground group-data-[collapsible=icon]:hidden">
+          <span className="text-xl font-bold font-headline text-sidebar-foreground group-data-[collapsible=icon]:hidden">
             IPS Constructora
           </span>
         </Link>
