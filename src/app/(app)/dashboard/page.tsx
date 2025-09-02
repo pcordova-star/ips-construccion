@@ -1,8 +1,9 @@
+
 "use client";
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { DollarSign, Package, GanttChartSquare, AlertTriangle, ClipboardList, BadgeCheck, ShieldCheck, Wrench, Users, GraduationCap } from 'lucide-react';
+import { DollarSign, Package, GanttChartSquare, AlertTriangle, ClipboardList, BadgeCheck, ShieldCheck, Wrench, Users, GraduationCap, Building2 } from 'lucide-react';
 import Link from "next/link";
 import { RecentActivity } from "./components/recent-activity";
 import { collection, getDocs, query, where, Timestamp, DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
@@ -101,6 +102,15 @@ export default function Dashboard() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <Link href="/obras" className="block">
+            <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+                <Building2 className="h-8 w-8 mb-3 text-primary" />
+                <div className="text-xl font-bold">Obras</div>
+                <p className="text-xs text-muted-foreground mt-1">
+                Gestión y seguimiento de proyectos.
+                </p>
+            </Card>
+        </Link>
         <Link href="/programacion" className="block">
           <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
              <ClipboardList className="h-8 w-8 text-primary" />
