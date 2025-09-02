@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -185,11 +186,11 @@ export default function ObrasPage() {
                 <CardContent className="grid gap-2 text-sm">
                     <div className="grid grid-cols-2 gap-x-4">
                         <p className="text-muted-foreground">Inicio:</p> 
-                        <p className="font-semibold text-right">{format(obra.startDate.toDate(), "dd-MM-yyyy", { locale: es })}</p>
+                        <p className="font-semibold text-right">{obra.startDate ? format(obra.startDate.toDate(), "dd-MM-yyyy", { locale: es }) : "N/A"}</p>
                     </div>
                      <div className="grid grid-cols-2 gap-x-4">
                         <p className="text-muted-foreground">Término:</p> 
-                        <p className="font-semibold text-right">{format(obra.endDate.toDate(), "dd-MM-yyyy", { locale: es })}</p>
+                        <p className="font-semibold text-right">{obra.endDate ? format(obra.endDate.toDate(), "dd-MM-yyyy", { locale: es }) : "N/A"}</p>
                     </div>
                      <div className="grid grid-cols-2 gap-x-4">
                         <p className="text-muted-foreground">Valor Neto:</p> 
@@ -214,3 +215,5 @@ export default function ObrasPage() {
     </div>
   );
 }
+
+    
