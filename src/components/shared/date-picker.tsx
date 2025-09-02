@@ -18,9 +18,10 @@ interface DatePickerProps {
     name: string;
     defaultDate?: Date;
     className?: string;
+    onSelect?: (date?: Date) => void;
 }
 
-export function DatePicker({ name, defaultDate, className }: DatePickerProps) {
+export function DatePicker({ name, defaultDate, className, onSelect }: DatePickerProps) {
   const [date, setDate] = React.useState<Date | undefined>(defaultDate);
   const [isOpen, setIsOpen] = React.useState(false);
 
@@ -30,6 +31,9 @@ export function DatePicker({ name, defaultDate, className }: DatePickerProps) {
 
   const handleSelect = (selectedDate: Date | undefined) => {
     setDate(selectedDate);
+    if(onSelect) {
+      onSelect(selectedDate);
+    }
     setIsOpen(false);
   }
 

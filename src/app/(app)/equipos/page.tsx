@@ -97,6 +97,8 @@ export default function EquiposPage() {
   const [equipos, setEquipos] = React.useState<Equipment[]>([]);
   const [isMaintenanceDialogOpen, setIsMaintenanceDialogOpen] = React.useState(false);
   const [selectedEquipo, setSelectedEquipo] = React.useState<Equipment | null>(null);
+  const [lastMaintenanceDate, setLastMaintenanceDate] = React.useState<Date | undefined>();
+  const [nextMaintenanceDate, setNextMaintenanceDate] = React.useState<Date | undefined>();
 
   const fetchEquipos = React.useCallback(async () => {
     try {
@@ -126,25 +128,20 @@ export default function EquiposPage() {
 
   const openMaintenanceDialog = (equipo: Equipment) => {
     setSelectedEquipo(equipo);
+    setLastMaintenanceDate(equipo.lastMaintenance?.toDate());
+    setNextMaintenanceDate(equipo.nextMaintenance?.toDate());
     setIsMaintenanceDialogOpen(true);
   }
 
   const handleMaintenanceSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!selectedEquipo) return;
-
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    const lastMaintenanceString = formData.get("lastMaintenance") as string;
-    const nextMaintenanceString = formData.get("nextMaintenance") as string;
-    
-    if (!lastMaintenanceString || !nextMaintenanceString) return;
+    if (!selectedEquipo || !lastMaintenanceDate || !nextMaintenanceDate) return;
 
     try {
         const equipoRef = doc(db, "inventoryItems", selectedEquipo.id);
         await updateDoc(equipoRef, {
-            lastMaintenance: Timestamp.fromDate(new Date(lastMaintenanceString)),
-            nextMaintenance: Timestamp.fromDate(new Date(nextMaintenanceString)),
+            lastMaintenance: Timestamp.fromDate(lastMaintenanceDate),
+            nextMaintenance: Timestamp.fromDate(nextMaintenanceDate),
         });
         
         await fetchEquipos();
@@ -258,6 +255,9 @@ export default function EquiposPage() {
         <DialogContent>
             <DialogHeader>
                 <DialogTitle>Registrar Mantención</DialogTitle>
+                <DialogDescription>
+                  Equipo: {selectedEquipo?.detail}
+                </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleMaintenanceSubmit}>
                 <div className="grid gap-4 py-4">
@@ -265,18 +265,18 @@ export default function EquiposPage() {
                         <Label htmlFor="lastMaintenance" className="text-right">
                         Última Mantención
                         </Label>
-                        <DatePicker name="lastMaintenance" defaultDate={selectedEquipo?.lastMaintenance?.toDate()} className="col-span-3"/>
+                        <DatePicker name="lastMaintenance" defaultDate={selectedEquipo?.lastMaintenance?.toDate()} onSelect={setLastMaintenanceDate} className="col-span-3"/>
                     </div>
                     <div className="grid grid-cols-4 items-center gap-4">
                         <Label htmlFor="nextMaintenance" className="text-right">
                         Próxima Mantención
                         </Label>
-                         <DatePicker name="nextMaintenance" defaultDate={selectedEquipo?.nextMaintenance?.toDate()} className="col-span-3"/>
+                         <DatePicker name="nextMaintenance" defaultDate={selectedEquipo?.nextMaintenance?.toDate()} onSelect={setNextMaintenanceDate} className="col-span-3"/>
                     </div>
                 </div>
                 <DialogFooter>
                     <Button type="button" variant="outline" onClick={() => setIsMaintenanceDialogOpen(false)}>Cancelar</Button>
-                    <Button type="submit">Guardar</Button>
+                    <Button type="submit" disabled={!lastMaintenanceDate || !nextMaintenanceDate}>Guardar</Button>
                 </DialogFooter>
             </form>
         </DialogContent>
