@@ -29,7 +29,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
 import { Input } from "@/components/ui/input";
@@ -44,20 +43,32 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/shared/date-picker";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { Badge } from "@/components/ui/badge";
+
+type ObraStatus = "En Estudio" | "Presupuestada" | "Adjudicada";
 
 type Obra = {
   id: string;
   name: string;
   description: string;
   amount: number; // Monto Bruto
-  startDate: Timestamp;
-  endDate: Timestamp;
+  startDate?: Timestamp;
+  endDate?: Timestamp;
+  status: ObraStatus;
 };
 
 const IVA_RATE = 0.19;
+
+const statusVariant: { [key in ObraStatus]: { variant: "secondary" | "outline" | "default" } } = {
+  "En Estudio": { variant: "secondary" },
+  "Presupuestada": { variant: "outline" },
+  "Adjudicada": { variant: "default" },
+};
+
 
 export default function ObrasPage() {
   const [obras, setObras] = React.useState<Obra[]>([]);
@@ -96,25 +107,27 @@ export default function ObrasPage() {
     const name = formData.get("name") as string;
     const description = formData.get("description") as string;
     const amount = Number(formData.get("amount") as string);
+    const status = formData.get("status") as ObraStatus;
     
-    if (!name || !description || isNaN(amount) || !startDate || !endDate) {
-        alert("Por favor complete todos los campos requeridos, incluyendo las fechas.");
+    if (!name || !description || isNaN(amount) || !status ) {
+        alert("Por favor complete todos los campos requeridos.");
         return;
     };
     
-    if (endDate < startDate) {
+    if (startDate && endDate && endDate < startDate) {
       alert("La fecha de fin no puede ser anterior a la fecha de inicio.");
       return;
     }
 
-
-    const obraData = {
+    const obraData: any = {
       name,
       description,
       amount,
-      startDate: Timestamp.fromDate(startDate),
-      endDate: Timestamp.fromDate(endDate),
+      status,
     };
+
+    if (startDate) obraData.startDate = Timestamp.fromDate(startDate);
+    if (endDate) obraData.endDate = Timestamp.fromDate(endDate);
     
     try {
         if(selectedObra) {
@@ -198,6 +211,25 @@ export default function ObrasPage() {
                   <Label htmlFor="description">Descripción</Label>
                   <Textarea id="description" name="description" required placeholder="Breve descripción del alcance del proyecto." defaultValue={selectedObra?.description}/>
                 </div>
+                 <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="status">Estado</Label>
+                        <Select name="status" required defaultValue={selectedObra?.status}>
+                        <SelectTrigger>
+                            <SelectValue placeholder="Selecciona un estado" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="En Estudio">En Estudio</SelectItem>
+                            <SelectItem value="Presupuestada">Presupuestada</SelectItem>
+                            <SelectItem value="Adjudicada">Adjudicada</SelectItem>
+                        </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="amount">Monto Bruto (CLP)</Label>
+                        <Input id="amount" name="amount" type="number" required placeholder="250000000" defaultValue={selectedObra?.amount}/>
+                    </div>
+                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="startDate">Fecha de Inicio</Label>
@@ -207,10 +239,6 @@ export default function ObrasPage() {
                     <Label htmlFor="endDate">Fecha de Término</Label>
                     <DatePicker name="endDate" className="w-full" onSelect={setEndDate} defaultDate={selectedObra?.endDate?.toDate()} />
                   </div>
-                </div>
-                 <div className="space-y-2">
-                    <Label htmlFor="amount">Monto Bruto (CLP)</Label>
-                    <Input id="amount" name="amount" type="number" required placeholder="250000000" defaultValue={selectedObra?.amount}/>
                 </div>
               </div>
               <DialogFooter>
@@ -233,18 +261,23 @@ export default function ObrasPage() {
                         <CardTitle>{obra.name}</CardTitle>
                         <CardDescription className="line-clamp-2">{obra.description}</CardDescription>
                     </div>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
-                            <span className="sr-only">Abrir menú</span>
-                            <MoreVertical className="h-4 w-4" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            <DropdownMenuItem onSelect={() => openFormDialog(obra)}><Edit className="mr-2 h-4 w-4" /> Editar</DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => openDeleteDialog(obra)} className="text-destructive focus:text-destructive focus:bg-destructive/10"><Trash2 className="mr-2 h-4 w-4" /> Eliminar</DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                    <div className="flex flex-col items-end gap-2">
+                      <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" className="h-8 w-8 p-0">
+                              <span className="sr-only">Abrir menú</span>
+                              <MoreVertical className="h-4 w-4" />
+                              </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                              <DropdownMenuItem onSelect={() => openFormDialog(obra)}><Edit className="mr-2 h-4 w-4" /> Editar</DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => openDeleteDialog(obra)} className="text-destructive focus:text-destructive focus:bg-destructive/10"><Trash2 className="mr-2 h-4 w-4" /> Eliminar</DropdownMenuItem>
+                          </DropdownMenuContent>
+                      </DropdownMenu>
+                      <Badge variant={statusVariant[obra.status].variant}>
+                          {obra.status}
+                      </Badge>
+                    </div>
                 </CardHeader>
                 <CardContent className="grid gap-2 text-sm">
                     <div className="grid grid-cols-2 gap-x-4">
@@ -269,7 +302,7 @@ export default function ObrasPage() {
                     </div>
                 </CardContent>
                 <CardFooter>
-                    <Button className="w-full">Ir a la Obra</Button>
+                    <Button className="w-full" disabled={obra.status !== 'Adjudicada'}>Ir a la Obra</Button>
                 </CardFooter>
             </Card>
            )
