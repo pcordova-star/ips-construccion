@@ -23,6 +23,7 @@ import {
   Filter,
   UserCheck,
   Building,
+  Upload,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -65,6 +66,7 @@ const statusVariant: { [key in PersonStatus]: { variant: "default" | "secondary"
 export default function PersonalPage() {
   const [personnel, setPersonnel] = React.useState<Person[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
+  const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
 
   const fetchPersonnel = React.useCallback(async () => {
     try {
@@ -110,6 +112,14 @@ export default function PersonalPage() {
 
     if (!name || !rut || !company || !position || !contact ) return;
     
+    // Placeholder for file upload logic
+    if (selectedFile) {
+        console.log("Uploading file:", selectedFile.name);
+        // Here you would typically upload the file to a service like Firebase Storage
+        // and get a URL to store in Firestore.
+        alert(`Archivo "${selectedFile.name}" seleccionado y listo para ser subido.`);
+    }
+
     try {
         const newPersonData = {
           name,
@@ -118,11 +128,13 @@ export default function PersonalPage() {
           position,
           contact,
           status: "Activo" as PersonStatus,
+          // documentUrl: uploadedFileUrl // Example
         };
         await addDoc(collection(db, "personnel"), newPersonData);
         await fetchPersonnel();
         setIsAddDialogOpen(false);
         form.reset();
+        setSelectedFile(null);
     } catch (e) {
         console.error("Error adding person: ", e);
     }
@@ -136,6 +148,14 @@ export default function PersonalPage() {
         await fetchPersonnel();
     } catch (e) {
         console.error("Error updating person status: ", e);
+    }
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files && event.target.files.length > 0) {
+        setSelectedFile(event.target.files[0]);
+    } else {
+        setSelectedFile(null);
     }
   };
 
@@ -188,7 +208,10 @@ export default function PersonalPage() {
                     <Filter className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input placeholder="Filtrar por nombre, RUT o empresa..." className="pl-8 w-full md:w-64"/>
                 </div>
-                <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+                <Dialog open={isAddDialogOpen} onOpenChange={(isOpen) => {
+                  if (!isOpen) setSelectedFile(null);
+                  setIsAddDialogOpen(isOpen);
+                }}>
                     <DialogTrigger asChild>
                         <Button>
                             <PlusCircle className="mr-2 h-4 w-4" />
@@ -225,11 +248,17 @@ export default function PersonalPage() {
                                     <Input id="contact" name="contact" type="tel" required />
                                 </div>
                                 <div className="space-y-2">
-                                  <Label>Documentación</Label>
-                                  <Button type="button" variant="outline" className="w-full justify-start font-normal">
-                                      <PlusCircle className="mr-2 h-4 w-4"/>
-                                      Adjuntar Contrato, ODI, etc.
-                                  </Button>
+                                  <Label htmlFor="documentation">Documentación (Contrato, ODI, etc.)</Label>
+                                  <div className="flex items-center gap-2">
+                                    <Button asChild variant="outline" className="w-full justify-start font-normal">
+                                        <Label htmlFor="file-upload" className="cursor-pointer">
+                                            <Upload className="mr-2 h-4 w-4"/>
+                                            {selectedFile ? 'Cambiar archivo' : 'Seleccionar archivo'}
+                                        </Label>
+                                    </Button>
+                                    <Input id="file-upload" type="file" className="hidden" onChange={handleFileChange}/>
+                                  </div>
+                                   {selectedFile && <p className="text-xs text-muted-foreground mt-1">Archivo seleccionado: {selectedFile.name}</p>}
                                 </div>
                             </div>
                             <DialogFooter>
@@ -295,3 +324,5 @@ export default function PersonalPage() {
     </div>
   );
 }
+
+    
