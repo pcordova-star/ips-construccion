@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { DollarSign, Package, GanttChartSquare, AlertTriangle, ClipboardList, BadgeCheck, ShieldCheck, Wrench, Users, GraduationCap, Building2 } from 'lucide-react';
+import { DollarSign, Package, GanttChartSquare, AlertTriangle, ClipboardList, BadgeCheck, ShieldCheck, Wrench, Users, GraduationCap, Building2, ListChecks } from 'lucide-react';
 import Link from "next/link";
 import { RecentActivity } from "./components/recent-activity";
 import { collection, getDocs, query, where, Timestamp, DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
@@ -129,6 +129,15 @@ export default function Dashboard() {
             </p>
           </Card>
         </Link>
+        <Link href="/calidad/checklists" className="block">
+           <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+             <ListChecks className="h-8 w-8 mb-3 text-primary" />
+            <div className="text-xl font-bold">Listas de Chequeo</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Protocolos y verificación de calidad.
+            </p>
+          </Card>
+        </Link>
         <Link href="/riesgos" className="block">
           <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
             <ShieldCheck className="h-8 w-8 mb-3 text-primary" />
@@ -251,5 +260,7 @@ export default function Dashboard() {
     </div>
   );
 }
+
+    
 
     
