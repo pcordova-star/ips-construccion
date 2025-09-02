@@ -24,6 +24,12 @@ const checklistTemplates = [
         icon: HardHat,
         description: "Revisión y aceptación para imprimación y concreto asfáltico."
     },
+    {
+        title: "Fabricación de Calzada",
+        href: "/calidad/checklists/fabricacion-calzada",
+        icon: HardHat,
+        description: "Verificación para la fabricación de calzadas de hormigón."
+    },
     // Future checklists can be added here
     {
         title: "Próximamente...",

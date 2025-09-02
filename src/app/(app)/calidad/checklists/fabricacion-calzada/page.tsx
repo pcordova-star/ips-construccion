@@ -1,0 +1,416 @@
+
+"use client";
+
+import * as React from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FileDown, CheckSquare } from "lucide-react";
+import { DatePicker } from "@/components/shared/date-picker";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { collection, getDocs, query, DocumentData, QueryDocumentSnapshot, orderBy, addDoc, Timestamp } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import jsPDF from "jspdf";
+import html2canvas from "html2canvas";
+import { useToast } from "@/hooks/use-toast";
+import { Textarea } from "@/components/ui/textarea";
+
+
+type Obra = {
+  id: string;
+  name: string;
+  description: string;
+};
+
+type Person = {
+  id: string;
+  name: string;
+};
+
+const initialChecklistItems = [
+    {
+        variable: "B. Preparación de base y sub-base",
+        criterios: [
+            { text: "Subrasante adecuadamente preparada (nivelación, escarificado, compactación)", cumple: false, noCumple: false, observacion: "" },
+            { text: "Base estabilizada de calzada: Densidad >= 95% D.M.C. o >= 80% densidad relativa", cumple: false, noCumple: false, observacion: "" },
+            { text: "Compactación controlada por ensayo “in situ” NCh 1516, cada <= 350 m² o 1 por cada 50 ml", cumple: false, noCumple: false, observacion: "" },
+            { text: "Homogeneidad de compactación: cuadrícula de control con mínimo 50 puntos por cuadra (~110 m)", cumple: false, noCumple: false, observacion: "" },
+            { text: "Ensayos de calidad (Granulométrico, Atterberg, Los Ángeles, CBR)", cumple: false, noCumple: false, observacion: "" },
+        ]
+    },
+    {
+        variable: "C. Fabricación de la calzada (pavimento de hormigón)",
+        criterios: [
+            { text: "Existencia y calidad de equipos y maquinarias", cumple: false, noCumple: false, observacion: "" },
+            { text: "Verificación de calidad del hormigón fresco (ensayos, dosificación)", cumple: false, noCumple: false, observacion: "" },
+            { text: "Correcto curado (membrana, otros métodos)", cumple: false, noCumple: false, observacion: "" },
+            { text: "Cumplimiento de moldaje de calzada y bordes", cumple: false, noCumple: false, observacion: "" },
+            { text: "Verificación de niveles, pendientes, bombeo (drenaje adecuado)", cumple: false, noCumple: false, observacion: "" },
+            { text: "Revisión del tipo y ejecución de juntas (dilatación, contracción, etc.)", cumple: false, noCumple: false, observacion: "" },
+        ]
+    },
+    {
+        variable: "D. Soleras, solerillas y zarpa",
+        criterios: [
+            { text: "Calidad y dimensiones correctas conforme a diseño", cumple: false, noCumple: false, observacion: "" },
+            { text: "Alineamiento, asentamiento y nivelación adecuados", cumple: false, noCumple: false, observacion: "" },
+            { text: "Juntas separadas y rellenas según especificaciones", cumple: false, noCumple: false, observacion: "" },
+        ]
+    }
+];
+
+type ChecklistState = typeof initialChecklistItems;
+
+
+export default function ChecklistFabricacionCalzadaPage() {
+  const [obras, setObras] = React.useState<Obra[]>([]);
+  const [personnel, setPersonnel] = React.useState<Person[]>([]);
+  const [selectedObraId, setSelectedObraId] = React.useState<string | undefined>();
+  const [fecha, setFecha] = React.useState<Date | undefined>(new Date());
+  const [ciudad, setCiudad] = React.useState('');
+  const [direccion, setDireccion] = React.useState('');
+  const [tipoSupervision, setTipoSupervision] = React.useState('continua');
+  const [elaboradoPor, setElaboradoPor] = React.useState<string | undefined>();
+  const [revisadoPor, setRevisadoPor] = React.useState('');
+  const [checklistData, setChecklistData] = React.useState<ChecklistState>(JSON.parse(JSON.stringify(initialChecklistItems)));
+  const [observacionesGenerales, setObservacionesGenerales] = React.useState('');
+  const [isSaving, setIsSaving] = React.useState(false);
+
+
+  const checklistRef = React.useRef(null);
+  const { toast } = useToast();
+  
+  const selectedObra = React.useMemo(() => {
+    return obras.find(o => o.id === selectedObraId) || null;
+  }, [selectedObraId, obras]);
+
+  React.useEffect(() => {
+    const fetchObrasAndPersonnel = async () => {
+        try {
+            const obrasCol = collection(db, "obras");
+            const personnelCol = collection(db, "personnel");
+
+            const [obraSnapshot, personnelSnapshot] = await Promise.all([
+                getDocs(query(obrasCol, orderBy("name"))),
+                getDocs(query(personnelCol, orderBy("name")))
+            ]);
+            
+            const obrasList = obraSnapshot.docs.map(
+                (doc: QueryDocumentSnapshot<DocumentData>) => ({ id: doc.id, ...doc.data() })
+            ) as Obra[];
+            setObras(obrasList);
+
+            const personnelList = personnelSnapshot.docs.map(
+                (doc: QueryDocumentSnapshot<DocumentData>) => ({ id: doc.id, ...doc.data() })
+            ) as Person[];
+            setPersonnel(personnelList);
+
+        } catch (error) {
+            console.error("Error fetching data:", error);
+            toast({ title: "Error", description: "No se pudieron cargar los datos.", variant: "destructive" });
+        }
+    };
+    fetchObrasAndPersonnel();
+  }, [toast]);
+
+
+  const handleExportPDF = async () => {
+    const input = checklistRef.current;
+    if (!input) return;
+
+    try {
+        const canvas = await html2canvas(input, {
+            scale: 2,
+            useCORS: true,
+        });
+        const imgData = canvas.toDataURL("image/png");
+
+        const pdf = new jsPDF({
+            orientation: "portrait",
+            unit: "mm",
+            format: "a4",
+        });
+
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const pdfHeight = pdf.internal.pageSize.getHeight();
+        const canvasWidth = canvas.width;
+        const canvasHeight = canvas.height;
+        const ratio = canvasWidth / canvasHeight;
+        
+        let imgWidth = pdfWidth - 20; // with margin
+        let imgHeight = imgWidth / ratio;
+        
+        if (imgHeight > pdfHeight - 20) {
+            imgHeight = pdfHeight - 20;
+            imgWidth = imgHeight * ratio;
+        }
+
+        const x = (pdfWidth - imgWidth) / 2;
+        const y = 10;
+
+        pdf.addImage(imgData, "PNG", x, y, imgWidth, imgHeight);
+        pdf.save("Checklist_Fabricacion_Calzada.pdf");
+
+    } catch (error) {
+        console.error("Error generating PDF", error);
+        toast({ title: "Error", description: "No se pudo generar el PDF.", variant: "destructive" });
+    }
+  };
+
+  const handleChecklistChange = (groupIndex: number, criterioIndex: number, field: string, value: any) => {
+    const newData = [...checklistData];
+    (newData[groupIndex].criterios[criterioIndex] as any)[field] = value;
+    setChecklistData(newData);
+  };
+  
+  const handleSaveProtocolo = async () => {
+    if (!selectedObraId || !fecha || !elaboradoPor || !revisadoPor) {
+        toast({
+            title: "Campos incompletos",
+            description: "Por favor, complete todos los campos de identificación del protocolo.",
+            variant: "destructive"
+        });
+        return;
+    }
+
+    setIsSaving(true);
+    try {
+        const protocolData = {
+            checklistType: "Fabricación de Calzada",
+            obraId: selectedObraId,
+            fecha: Timestamp.fromDate(fecha),
+            ciudad,
+            direccion,
+            tipoSupervision,
+            elaboradoPor,
+            revisadoPor,
+            checklistData,
+            observacionesGenerales,
+            createdAt: Timestamp.now()
+        };
+
+        await addDoc(collection(db, "completedChecklists"), protocolData);
+
+        toast({
+            title: "Protocolo Guardado",
+            description: "La lista de chequeo ha sido guardada exitosamente.",
+        });
+
+    } catch (error) {
+        console.error("Error saving protocol:", error);
+        toast({
+            title: "Error al Guardar",
+            description: "No se pudo guardar el protocolo en la base de datos.",
+            variant: "destructive"
+        });
+    } finally {
+        setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
+      <div className="flex items-center justify-between space-y-2">
+        <div>
+            <h2 className="text-3xl font-bold tracking-tight font-headline">
+            Checklist: Fabricación de Calzada
+            </h2>
+            <p className="text-muted-foreground">
+            Protocolo de verificación para la fabricación de calzadas de hormigón.
+            </p>
+        </div>
+        <div className="flex items-center gap-2">
+             <Button variant="outline" onClick={handleExportPDF}>
+                <FileDown className="mr-2 h-4 w-4"/>
+                Exportar como PDF
+            </Button>
+            <Button onClick={handleSaveProtocolo} disabled={isSaving}>
+                <CheckSquare className="mr-2 h-4 w-4" />
+                {isSaving ? "Guardando..." : "Guardar Protocolo"}
+            </Button>
+        </div>
+      </div>
+      <div ref={checklistRef} className="bg-card p-4 md:p-8 rounded-lg">
+      <Card>
+        <CardHeader>
+          <CardTitle>Identificación del Protocolo</CardTitle>
+          <CardDescription>
+            Complete los datos generales de la actividad a verificar.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4">
+                 <div className="space-y-2">
+                    <Label htmlFor="actividad">Actividad</Label>
+                    <Input id="actividad" defaultValue="Fabricación de Calzada" disabled/>
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="fecha">Fecha</Label>
+                    <DatePicker name="fecha" onSelect={setFecha} defaultDate={fecha}/>
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="obra">Obra</Label>
+                    <Select onValueChange={setSelectedObraId} value={selectedObraId}>
+                        <SelectTrigger id="obra">
+                            <SelectValue placeholder="Seleccione una obra" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {obras.map(obra => (
+                                <SelectItem key={obra.id} value={obra.id}>{obra.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="mandante">Mandante</Label>
+                    <Input id="mandante" placeholder="Seleccione una obra para ver mandante" value={selectedObra?.description || ''} disabled />
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="ciudad">Ciudad</Label>
+                    <Input id="ciudad" placeholder="Ciudad de la Obra" value={ciudad} onChange={e => setCiudad(e.target.value)}/>
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="direccion">Dirección</Label>
+                    <Input id="direccion" placeholder="Dirección de la Obra" value={direccion} onChange={e => setDireccion(e.target.value)}/>
+                </div>
+            </div>
+             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4 items-end">
+                 <div className="space-y-2">
+                    <Label>Tipo de Supervisión</Label>
+                    <RadioGroup value={tipoSupervision} onValueChange={setTipoSupervision} className="flex items-center gap-4 pt-2">
+                        <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="itinerante" id="itinerante" />
+                            <Label htmlFor="itinerante">Itinerante</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="continua" id="continua" />
+                            <Label htmlFor="continua">Continua</Label>
+                        </div>
+                    </RadioGroup>
+                 </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="elaborado">Elaborada Por</Label>
+                    <Select name="elaborado" onValueChange={setElaboradoPor} value={elaboradoPor}>
+                        <SelectTrigger id="elaborado">
+                            <SelectValue placeholder="Seleccione un responsable" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {personnel.map(person => (
+                                <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="revisado">Revisada Por</Label>
+                    <Input id="revisado" placeholder="Nombre del revisor" value={revisadoPor} onChange={e => setRevisadoPor(e.target.value)}/>
+                </div>
+             </div>
+        </CardContent>
+      </Card>
+      
+      <Card className="mt-4">
+        <CardHeader>
+            <CardTitle>Puntos de Verificación</CardTitle>
+            <CardDescription>Marque el estado de cada criterio y añada observaciones si es necesario.</CardDescription>
+        </CardHeader>
+        <CardContent>
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead className="w-1/6">Variable</TableHead>
+                        <TableHead className="w-2/5">Criterios</TableHead>
+                        <TableHead className="text-center">Cumple</TableHead>
+                        <TableHead className="text-center">No Cumple</TableHead>
+                        <TableHead className="w-1/3">Observaciones</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {checklistData.map((group, groupIndex) => (
+                        <React.Fragment key={group.variable}>
+                          {group.criterios.map((criterio, criterioIndex) => (
+                              <TableRow key={`${group.variable}-${criterioIndex}`}>
+                                  {criterioIndex === 0 && (
+                                    <TableCell 
+                                        className="font-semibold align-top"
+                                        rowSpan={group.criterios.length}
+                                    >
+                                        {group.variable}
+                                    </TableCell>
+                                  )}
+                                  <TableCell>{criterio.text}</TableCell>
+                                  <TableCell className="text-center">
+                                    <Checkbox 
+                                        checked={criterio.cumple}
+                                        onCheckedChange={(checked) => handleChecklistChange(groupIndex, criterioIndex, 'cumple', checked)}
+                                        aria-label={`Cumple: ${criterio.text}`} 
+                                    />
+                                  </TableCell>
+                                  <TableCell className="text-center">
+                                    <Checkbox
+                                        checked={criterio.noCumple}
+                                        onCheckedChange={(checked) => handleChecklistChange(groupIndex, criterioIndex, 'noCumple', checked)}
+                                        aria-label={`No Cumple: ${criterio.text}`} 
+                                    />
+                                  </TableCell>
+                                  <TableCell>
+                                      <Input 
+                                        placeholder="Añadir nota..."
+                                        value={criterio.observacion}
+                                        onChange={(e) => handleChecklistChange(groupIndex, criterioIndex, 'observacion', e.target.value)}
+                                      />
+                                  </TableCell>
+                              </TableRow>
+                          ))}
+                        </React.Fragment>
+                    ))}
+                </TableBody>
+            </Table>
+        </CardContent>
+        <CardFooter className="flex-col items-start gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full">
+                <div className="space-y-2">
+                    <Label>Observaciones Generales</Label>
+                    <Textarea 
+                        className="w-full min-h-24" 
+                        placeholder="Añada cualquier observación general sobre el protocolo..."
+                        value={observacionesGenerales}
+                        onChange={e => setObservacionesGenerales(e.target.value)}
+                    />
+                </div>
+                 <div className="flex flex-col items-center justify-center gap-2">
+                    <div className="w-full border-t border-dashed mt-8"></div>
+                    <Label className="text-sm">Firma Conforme Revisor</Label>
+                    <p className="text-xs text-muted-foreground">(Revisada Por)</p>
+                </div>
+            </div>
+        </CardFooter>
+      </Card>
+      </div>
+    </div>
+  );
+}
