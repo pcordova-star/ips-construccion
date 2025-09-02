@@ -44,6 +44,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import React from "react";
+import { useAuth } from "@/hooks/use-auth";
+
 
 const menuItems = [
   { href: "/dashboard", label: "Panel de Control", icon: LayoutDashboard },
@@ -70,6 +72,8 @@ const menuItems = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { user, logout } = useAuth();
+  const userFallback = user?.email?.charAt(0).toUpperCase() || 'U';
 
   const sidebarContent = (
     <>
@@ -134,12 +138,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton>
                   <Avatar className="h-8 w-8">
-                    <AvatarImage src="https://placehold.co/40x40.png" alt="@pm" />
-                    <AvatarFallback>PM</AvatarFallback>
+                    <AvatarImage src={`https://placehold.co/40x40.png?text=${userFallback}`} alt={user?.email || ""} />
+                    <AvatarFallback>{userFallback}</AvatarFallback>
                   </Avatar>
                   <div className="flex flex-col items-start text-left group-data-[collapsible=icon]:hidden">
                     <span className="font-medium">Jefe de Proyecto</span>
-                    <span className="text-xs text-muted-foreground">pm@ips.com</span>
+                    <span className="text-xs text-muted-foreground">{user?.email}</span>
                   </div>
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
@@ -149,11 +153,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <DropdownMenuItem>Perfil</DropdownMenuItem>
                 <DropdownMenuItem>Configuración</DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link href="/">
+                <DropdownMenuItem onClick={logout}>
                     <LogOut className="mr-2 h-4 w-4" />
                     <span>Cerrar Sesión</span>
-                  </Link>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

@@ -1,10 +1,58 @@
+"use client";
+
+import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Icons } from "@/components/icons";
+import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
+import { Loader2 } from "lucide-react";
 
 export default function LoginPage() {
+  const { login } = useAuth();
+  const { toast } = useToast();
+  const router = useRouter();
+  const [isLoading, setIsLoading] = React.useState(false);
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setIsLoading(true);
+    const formData = new FormData(event.currentTarget);
+    const email = formData.get("email") as string;
+    const password = formData.get("password") as string;
+
+    if (!email || !password) {
+      toast({
+        title: "Error",
+        description: "Por favor, completa todos los campos.",
+        variant: "destructive",
+      });
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      await login(email, password);
+      router.push("/dashboard");
+    } catch (error: any) {
+      console.error(error);
+      let description = "Ocurrió un error inesperado. Por favor, inténtalo de nuevo.";
+      if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
+        description = "Credenciales incorrectas. Verifica tu correo y contraseña."
+      }
+      toast({
+        title: "Error de autenticación",
+        description,
+        variant: "destructive",
+      });
+    } finally {
+        setIsLoading(false);
+    }
+  };
+
   return (
     <div className="w-full min-h-screen flex items-center justify-center bg-background">
       <div className="mx-auto grid w-[350px] gap-6">
@@ -17,11 +65,12 @@ export default function LoginPage() {
             Ingresa tu correo para iniciar sesión en tu cuenta
           </p>
         </div>
-        <div className="grid gap-4">
+        <form onSubmit={handleSubmit} className="grid gap-4">
           <div className="grid gap-2">
             <Label htmlFor="email">Correo electrónico</Label>
             <Input
               id="email"
+              name="email"
               type="email"
               placeholder="m@ejemplo.com"
               required
@@ -38,12 +87,12 @@ export default function LoginPage() {
                 ¿Olvidaste tu contraseña?
               </Link>
             </div>
-            <Input id="password" type="password" required defaultValue="password" />
+            <Input id="password" name="password" type="password" required defaultValue="password" />
           </div>
-          <Button type="submit" className="w-full" asChild>
-            <Link href="/dashboard">Iniciar Sesión</Link>
+          <Button type="submit" className="w-full" disabled={isLoading}>
+            {isLoading ? <Loader2 className="animate-spin" /> : "Iniciar Sesión"}
           </Button>
-        </div>
+        </form>
       </div>
     </div>
   );
