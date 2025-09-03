@@ -9,7 +9,7 @@ import {
   AuthError,
 } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
-import { collection, addDoc } from "firebase/firestore";
+import { collection, addDoc, getDocs, query, where, limit } from "firebase/firestore";
 import { Icons } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,9 +24,6 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
-
-// En una app real, esta validación se haría contra la base de datos.
-const VALID_CLIENT_EMAILS_FOR_DEMO = ['cliente@ejemplo.com'];
 
 function getFirebaseErrorMessage(error: AuthError): string {
   switch (error.code) {
@@ -86,7 +83,6 @@ export default function LoginPage() {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       
-      // Enviar correo de bienvenida al nuevo usuario
       await addDoc(collection(db, "mail"), {
           to: [userCredential.user.email],
           message: {
@@ -128,48 +124,69 @@ export default function LoginPage() {
     event.preventDefault();
     setLoading(true);
 
-    if (VALID_CLIENT_EMAILS_FOR_DEMO.includes(email.toLowerCase())) {
-        try {
-            // Enviar correo de bienvenida al cliente
-            await addDoc(collection(db, "mail"), {
-                to: [email],
-                message: {
-                  subject: "¡Bienvenido al Portal de Cliente de IPS!",
-                  html: `
-                    <h1>¡Wow! Bienvenido al seguimiento de tu obra.</h1>
-                    <p>Hola,</p>
-                    <p>Estamos muy emocionados de tenerte a bordo. Hemos habilitado tu acceso a nuestro Portal de Cliente, donde podrás monitorear el avance de tu obra en tiempo real.</p>
-                    <p>Gracias por tu confianza.</p>
-                    <p><strong>Atentamente, el equipo de Constructora IPS.</strong></p>
-                  `,
-                },
-            });
-            
-            // Simular inicio de sesión para el AuthGuard
-            await signInWithEmailAndPassword(auth, "cliente@ejemplo.com", "123456");
-            
+    try {
+        const q = query(
+            collection(db, "obras"), 
+            where("clientEmail", "==", email.toLowerCase()),
+            where("status", "==", "Adjudicada"),
+            limit(1)
+        );
+        
+        const querySnapshot = await getDocs(q);
+
+        if (querySnapshot.empty) {
             toast({
+                title: "Acceso Denegado",
+                description: "No se encontró una obra adjudicada activa para este correo electrónico.",
+                variant: "destructive",
+            });
+            setLoading(false);
+            return;
+        }
+
+        const obraData = querySnapshot.docs[0].data();
+
+        await addDoc(collection(db, "mail"), {
+            to: [email],
+            message: {
+              subject: `¡Bienvenido al Portal de Cliente de tu obra ${obraData.name}!`,
+              html: `
+                <h1>¡Wow! Bienvenido al seguimiento de tu obra.</h1>
+                <p>Hola,</p>
+                <p>Estamos muy emocionados de tenerte a bordo. Hemos habilitado tu acceso a nuestro Portal de Cliente, donde podrás monitorear el avance de tu obra <strong>${obraData.name}</strong> en tiempo real.</p>
+                <p>Gracias por tu confianza.</p>
+                <p><strong>Atentamente, el equipo de Constructora IPS.</strong></p>
+              `,
+            },
+        });
+        
+        // Simular inicio de sesión para el AuthGuard.
+        // En una implementación real, se usaría un magic link o un método de autenticación sin contraseña.
+        // Para este prototipo, usamos un usuario de demostración genérico.
+        try {
+            await signInWithEmailAndPassword(auth, "cliente@ejemplo.com", "123456");
+             toast({
                 title: "Acceso Concedido",
                 description: "Se ha enviado un correo de bienvenida. Serás redirigido al portal.",
             });
-
             router.push("/portal");
-
-        } catch (e) {
+        } catch (authError) {
              toast({
                 title: "Error de configuración",
                 description: "La cuenta de demostración del cliente no está configurada.",
                 variant: "destructive",
             });
         }
-    } else {
+    } catch (error) {
+        console.error(error);
         toast({
-            title: "Acceso Denegado",
-            description: "El correo electrónico no corresponde a un cliente válido.",
+            title: "Error",
+            description: "Ocurrió un problema al verificar el acceso. Inténtalo de nuevo.",
             variant: "destructive",
         });
+    } finally {
+        setLoading(false);
     }
-    setLoading(false);
   }
 
   return (

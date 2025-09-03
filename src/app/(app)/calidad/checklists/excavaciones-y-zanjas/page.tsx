@@ -43,7 +43,7 @@ import { Textarea } from "@/components/ui/textarea";
 type Obra = {
   id: string;
   name: string;
-  description: string;
+  clientName: string;
 };
 
 type Person = {
@@ -282,7 +282,7 @@ export default function ChecklistExcavacionesZanjasPage() {
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="mandante">Mandante</Label>
-                    <Input id="mandante" placeholder="Seleccione una obra para ver mandante" value={selectedObra?.description || ''} disabled />
+                    <Input id="mandante" placeholder="Seleccione una obra para ver mandante" value={selectedObra?.clientName || ''} disabled />
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="ciudad">Ciudad</Label>
@@ -409,3 +409,5 @@ export default function ChecklistExcavacionesZanjasPage() {
     </div>
   );
 }
+
+    

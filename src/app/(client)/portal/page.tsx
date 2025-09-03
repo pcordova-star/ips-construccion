@@ -3,26 +3,40 @@
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { collection, getDocs, query, where, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { collection, getDocs, query, where, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy, limit } from 'firebase/firestore';
+import { db, auth } from '@/lib/firebase';
 import { GanttOverviewChart } from '@/app/(app)/programacion/components/gantt-overview-chart';
 import type { Task } from '@/app/(app)/programacion/lib/types';
 import { getTaskStatus } from '@/app/(app)/programacion/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
+import { onAuthStateChanged, User } from 'firebase/auth';
 
 export default function ClientPortalPage() {
     const [tasks, setTasks] = React.useState<Task[]>([]);
     const [obraName, setObraName] = React.useState<string>('');
     const [loading, setLoading] = React.useState(true);
+    const [user, setUser] = React.useState<User | null>(null);
+
+
+    React.useEffect(() => {
+        const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+            setUser(currentUser);
+        });
+        return () => unsubscribe();
+    }, []);
 
     React.useEffect(() => {
         const fetchClientData = async () => {
-            // En una app real, el ID de la obra vendría del perfil del cliente.
-            // Para este demo, asumimos que el cliente tiene acceso a la primera obra adjudicada que se encuentre.
+            // Para la demo, el correo del cliente se usa para encontrar LA PRIMERA obra adjudicada.
+            // En una app real, podría haber una relación de muchos a muchos o se mostrarían todas las obras del cliente.
+            // Usamos el email del usuario de demo, no del usuario real que no tiene sesión.
+            const clientEmail = "cliente@ejemplo.com"; 
+
             try {
                 setLoading(true);
-                const obrasQuery = query(
+                 const obrasQuery = query(
                     collection(db, "obras"),
+                    where("clientEmail", "==", clientEmail),
                     where("status", "==", "Adjudicada"),
                     orderBy("name"),
                     limit(1)
@@ -30,6 +44,7 @@ export default function ClientPortalPage() {
                 const obraSnapshot = await getDocs(obrasQuery);
 
                 if (obraSnapshot.empty) {
+                    console.log("No awarded project found for this client email.");
                     setLoading(false);
                     return;
                 }
@@ -70,8 +85,11 @@ export default function ClientPortalPage() {
             }
         };
 
-        fetchClientData();
-    }, []);
+        if(user) { // Only fetch data if the user is "logged in"
+            fetchClientData();
+        }
+
+    }, [user]);
 
 
     return (
@@ -87,7 +105,7 @@ export default function ClientPortalPage() {
             
             <Card>
                 <CardHeader>
-                    <CardTitle>Avance General de la Obra: {loading ? <Skeleton className="h-6 w-1/2 inline-block" /> : obraName}</CardTitle>
+                    <CardTitle>Avance General de la Obra: {loading ? <Skeleton className="h-6 w-1/2 inline-block" /> : obraName || "No Asignada"}</CardTitle>
                     <CardDescription>Curva 'S' que compara el avance planificado vs. el avance real del proyecto.</CardDescription>
                 </CardHeader>
                 <CardContent className="pl-2">
@@ -107,3 +125,4 @@ export default function ClientPortalPage() {
     );
 }
 
+    

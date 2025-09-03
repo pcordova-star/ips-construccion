@@ -55,6 +55,8 @@ type Obra = {
   id: string;
   name: string;
   description: string;
+  clientName: string; // Mandante
+  clientEmail: string;
   amount: number; // Monto Bruto
   startDate?: Timestamp;
   endDate?: Timestamp;
@@ -106,10 +108,12 @@ export default function ObrasPage() {
     const formData = new FormData(form);
     const name = formData.get("name") as string;
     const description = formData.get("description") as string;
+    const clientName = formData.get("clientName") as string;
+    const clientEmail = formData.get("clientEmail") as string;
     const amount = Number(formData.get("amount") as string);
     const status = formData.get("status") as ObraStatus;
     
-    if (!name || !description || isNaN(amount) || !status ) {
+    if (!name || !description || !clientName || !clientEmail || isNaN(amount) || !status ) {
         alert("Por favor complete todos los campos requeridos.");
         return;
     };
@@ -122,6 +126,8 @@ export default function ObrasPage() {
     const obraData: any = {
       name,
       description,
+      clientName,
+      clientEmail,
       amount,
       status,
     };
@@ -194,7 +200,7 @@ export default function ObrasPage() {
               Agregar Obra
             </Button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-xl">
+          <DialogContent className="sm:max-w-2xl">
             <DialogHeader>
               <DialogTitle>{selectedObra ? 'Editar Obra' : 'Agregar Nueva Obra'}</DialogTitle>
               <DialogDescription>
@@ -202,19 +208,15 @@ export default function ObrasPage() {
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleFormSubmit}>
-              <div className="grid gap-4 py-4">
-                <div className="space-y-2">
-                  <Label htmlFor="name">Nombre de la Obra</Label>
-                  <Input id="name" name="name" required placeholder="Ej: Edificio Central, Torre Oriente" defaultValue={selectedObra?.name} />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="description">Descripción</Label>
-                  <Textarea id="description" name="description" required placeholder="Breve descripción del alcance del proyecto." defaultValue={selectedObra?.description}/>
-                </div>
-                 <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-6 py-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                        <Label htmlFor="status">Estado</Label>
-                        <Select name="status" required defaultValue={selectedObra?.status}>
+                      <Label htmlFor="name">Nombre de la Obra</Label>
+                      <Input id="name" name="name" required placeholder="Ej: Edificio Central, Torre Oriente" defaultValue={selectedObra?.name} />
+                    </div>
+                     <div className="space-y-2">
+                      <Label htmlFor="status">Estado</Label>
+                      <Select name="status" required defaultValue={selectedObra?.status}>
                         <SelectTrigger>
                             <SelectValue placeholder="Selecciona un estado" />
                         </SelectTrigger>
@@ -223,14 +225,27 @@ export default function ObrasPage() {
                             <SelectItem value="Presupuestada">Presupuestada</SelectItem>
                             <SelectItem value="Adjudicada">Adjudicada</SelectItem>
                         </SelectContent>
-                        </Select>
+                      </Select>
+                    </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="description">Descripción del Proyecto</Label>
+                  <Textarea id="description" name="description" required placeholder="Breve descripción del alcance del proyecto." defaultValue={selectedObra?.description}/>
+                </div>
+
+                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="clientName">Nombre del Mandante (Cliente)</Label>
+                        <Input id="clientName" name="clientName" required placeholder="Nombre de la empresa o persona cliente" defaultValue={selectedObra?.clientName}/>
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor="amount">Monto Bruto (CLP)</Label>
-                        <Input id="amount" name="amount" type="number" required placeholder="250000000" defaultValue={selectedObra?.amount}/>
+                        <Label htmlFor="clientEmail">Correo del Mandante (para acceso al portal)</Label>
+                        <Input id="clientEmail" name="clientEmail" type="email" required placeholder="cliente@ejemplo.com" defaultValue={selectedObra?.clientEmail}/>
                     </div>
                  </div>
-                <div className="grid grid-cols-2 gap-4">
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="startDate">Fecha de Inicio</Label>
                     <DatePicker name="startDate" className="w-full" onSelect={setStartDate} defaultDate={selectedObra?.startDate?.toDate()} />
@@ -239,6 +254,10 @@ export default function ObrasPage() {
                     <Label htmlFor="endDate">Fecha de Término</Label>
                     <DatePicker name="endDate" className="w-full" onSelect={setEndDate} defaultDate={selectedObra?.endDate?.toDate()} />
                   </div>
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="amount">Monto Bruto (CLP)</Label>
+                    <Input id="amount" name="amount" type="number" required placeholder="250000000" defaultValue={selectedObra?.amount}/>
                 </div>
               </div>
               <DialogFooter>
@@ -254,14 +273,14 @@ export default function ObrasPage() {
         {obras.map((obra) => {
            const netAmount = obra.amount / (1 + IVA_RATE);
            const ivaAmount = obra.amount - netAmount;
-           const badgeVariant = statusVariant[obra.status]?.variant || "secondary";
+           const statusInfo = statusVariant[obra.status as ObraStatus] || { variant: "secondary" };
 
            return (
             <Card key={obra.id}>
                 <CardHeader className="flex flex-row items-start justify-between">
                     <div className="space-y-1.5">
                         <CardTitle>{obra.name}</CardTitle>
-                        <CardDescription className="line-clamp-2">{obra.description}</CardDescription>
+                        <CardDescription className="line-clamp-2">{obra.clientName || obra.description}</CardDescription>
                     </div>
                     <div className="flex flex-col items-end gap-2">
                       <DropdownMenu>
@@ -276,7 +295,7 @@ export default function ObrasPage() {
                               <DropdownMenuItem onSelect={() => openDeleteDialog(obra)} className="text-destructive focus:text-destructive focus:bg-destructive/10"><Trash2 className="mr-2 h-4 w-4" /> Eliminar</DropdownMenuItem>
                           </DropdownMenuContent>
                       </DropdownMenu>
-                      <Badge variant={badgeVariant}>
+                      <Badge variant={statusInfo.variant}>
                           {obra.status || "Sin Estado"}
                       </Badge>
                     </div>
@@ -328,3 +347,5 @@ export default function ObrasPage() {
     </div>
   );
 }
+
+    
