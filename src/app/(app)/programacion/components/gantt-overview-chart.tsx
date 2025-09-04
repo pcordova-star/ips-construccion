@@ -3,7 +3,7 @@
 
 import { Line, LineChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from "recharts"
 import * as React from 'react';
-import { differenceInDays, addDays, format, startOfDay, isBefore, isEqual } from "date-fns";
+import { differenceInDays, addDays, format, startOfDay, isBefore, isEqual, isAfter } from "date-fns";
 import { es } from "date-fns/locale";
 import type { Task, DailyProgress } from '../lib/types';
 
@@ -14,12 +14,20 @@ type ChartDataPoint = {
     real: number;
 };
 
-const getProgressForDate = (dailyProgress: DailyProgress[], date: Date): number => {
-    const sortedProgress = dailyProgress
-        .filter(p => isBefore(p.date.toDate(), addDays(date, 1)))
-        .sort((a, b) => b.date.toMillis() - a.date.toMillis());
+const getRealProgressForDate = (dailyProgress: DailyProgress[] | undefined, date: Date): number => {
+    if (!dailyProgress || dailyProgress.length === 0) return 0;
+
+    const relevantProgress = dailyProgress.filter(p => {
+        const progressDate = startOfDay(p.date.toDate());
+        return !isAfter(progressDate, date);
+    });
+
+    if (relevantProgress.length === 0) return 0;
     
-    return sortedProgress.length > 0 ? sortedProgress[0].progress : 0;
+    // Sort to find the latest progress entry up to the given date
+    relevantProgress.sort((a,b) => b.date.toMillis() - a.date.toMillis());
+
+    return relevantProgress[0].progress;
 };
 
 
@@ -58,8 +66,8 @@ const aggregateDataForChart = (tasks: Task[], obraStartDate?: Date, obraEndDate?
             }
 
             // --- Avance Real ---
-            if (currentDate >= taskStart && task.dailyProgress) {
-                 const realProgressOnDate = getProgressForDate(task.dailyProgress, currentDate);
+            if (currentDate >= taskStart) {
+                 const realProgressOnDate = getRealProgressForDate(task.dailyProgress, currentDate);
                  cumulativeRealValue += (realProgressOnDate / 100) * taskWeight;
             }
         });
