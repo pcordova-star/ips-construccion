@@ -24,30 +24,30 @@ export function GanttTable({ tasks, onEditTask, onDeleteTask }: GanttTableProps)
         <Table>
             <TableHeader>
                 <TableRow className="bg-muted/50 hover:bg-muted/50">
-                    <TableHead>Partida</TableHead>
-                    <TableHead>Inicio</TableHead>
-                    <TableHead>Fin</TableHead>
-                    <TableHead>Av. Físico</TableHead>
-                    <TableHead>Estado</TableHead>
-                    <TableHead>Costo</TableHead>
-                    <TableHead className="text-right">Acciones</TableHead>
+                    <TableHead className="px-2 py-3">Partida</TableHead>
+                    <TableHead className="px-2 py-3">Inicio</TableHead>
+                    <TableHead className="px-2 py-3">Fin</TableHead>
+                    <TableHead className="px-2 py-3">Av. Físico</TableHead>
+                    <TableHead className="px-2 py-3">Estado</TableHead>
+                    <TableHead className="px-2 py-3">Costo</TableHead>
+                    <TableHead className="text-right px-2 py-3">Acciones</TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
                 {tasks.map((task) => (
                     <TableRow key={task.id} className="hover:bg-muted/30">
-                        <TableCell className="font-medium">{task.name}</TableCell>
-                        <TableCell>{format(task.start.toDate(), "dd-MMM-yy", { locale: es })}</TableCell>
-                        <TableCell>{format(task.end.toDate(), "dd-MMM-yy", { locale: es })}</TableCell>
-                        <TableCell>{task.progress}%</TableCell>
-                        <TableCell>
+                        <TableCell className="font-medium px-2 py-2">{task.name}</TableCell>
+                        <TableCell className="px-2 py-2">{format(task.start.toDate(), "dd-MMM-yy", { locale: es })}</TableCell>
+                        <TableCell className="px-2 py-2">{format(task.end.toDate(), "dd-MMM-yy", { locale: es })}</TableCell>
+                        <TableCell className="px-2 py-2">{task.progress}%</TableCell>
+                        <TableCell className="px-2 py-2">
                             <Badge variant={statusConfig[task.status].badgeVariant}>{statusConfig[task.status].label}</Badge>
                         </TableCell>
-                        <TableCell>${task.cost.toLocaleString('es-CL')}</TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="px-2 py-2">${task.cost.toLocaleString('es-CL')}</TableCell>
+                        <TableCell className="text-right px-2 py-2">
                            <DropdownMenu>
                                <DropdownMenuTrigger asChild>
-                                   <Button variant="ghost" size="icon">
+                                   <Button variant="ghost" size="icon" className="h-8 w-8">
                                        <MoreVertical className="h-4 w-4"/>
                                        <span className="sr-only">Abrir menú</span>
                                    </Button>
