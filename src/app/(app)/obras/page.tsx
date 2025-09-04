@@ -143,7 +143,20 @@ export default function ObrasPage() {
             await updateDoc(obraRef, obraData);
         } else {
             // Add new obra
-            await addDoc(collection(db, "obras"), obraData);
+            const newObraRef = await addDoc(collection(db, "obras"), obraData);
+            
+            // Create the master task for the new obra if dates are set
+            if(startDate && endDate) {
+                 const masterTask = {
+                    obraId: newObraRef.id,
+                    name: `Proyecto General: ${name}`,
+                    start: Timestamp.fromDate(startDate),
+                    end: Timestamp.fromDate(endDate),
+                    progress: 0,
+                    cost: 0,
+                };
+                await addDoc(collection(db, "tasks"), masterTask);
+            }
         }
       await fetchObras();
       setIsFormDialogOpen(false);
@@ -350,5 +363,3 @@ export default function ObrasPage() {
     </div>
   );
 }
-
-    
