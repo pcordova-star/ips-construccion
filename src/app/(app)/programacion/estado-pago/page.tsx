@@ -46,6 +46,9 @@ import type { Obra } from "../page";
 import type { Task } from "../lib/types";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
+import { Icons } from "@/components/icons";
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 const IVA_RATE = 0.19;
 
@@ -54,6 +57,7 @@ export default function EstadoDePagoPage() {
   const [selectedObraId, setSelectedObraId] = React.useState<string | undefined>();
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [loading, setLoading] = React.useState(false);
+  const [cutoffDate, setCutoffDate] = React.useState<Date | undefined>(new Date());
   const { toast } = useToast();
   const pdfRef = React.useRef<HTMLDivElement>(null);
 
@@ -98,7 +102,7 @@ export default function EstadoDePagoPage() {
     }
 
     try {
-        const canvas = await html2canvas(input, { scale: 2 });
+        const canvas = await html2canvas(input, { scale: 2, useCORS: true, windowWidth: 800 });
         const imgData = canvas.toDataURL('image/png');
         
         const pdf = new jsPDF('p', 'mm', 'a4');
@@ -108,17 +112,17 @@ export default function EstadoDePagoPage() {
         const imgHeight = canvas.height;
         const ratio = imgWidth / imgHeight;
         
-        let newImgWidth = pdfWidth - 20; // A4 width with margin
+        let newImgWidth = pdfWidth;
         let newImgHeight = newImgWidth / ratio;
 
-        if (newImgHeight > pdfHeight - 20) {
-            newImgHeight = pdfHeight - 20;
+        if (newImgHeight > pdfHeight) {
+            newImgHeight = pdfHeight;
             newImgWidth = newImgHeight * ratio;
         }
 
         const x = (pdfWidth - newImgWidth) / 2;
 
-        pdf.addImage(imgData, 'PNG', x, 10, newImgWidth, newImgHeight);
+        pdf.addImage(imgData, 'PNG', x, 0, newImgWidth, newImgHeight);
         pdf.save("Estado_de_Pago.pdf");
     } catch (error) {
         console.error("Error generando el PDF:", error);
@@ -170,69 +174,103 @@ export default function EstadoDePagoPage() {
             </div>
              <div className="space-y-2">
               <Label>Fecha de Corte</Label>
-              <DatePicker name="cutoffDate" defaultDate={new Date()} />
+              <DatePicker name="cutoffDate" defaultDate={cutoffDate} onSelect={setCutoffDate}/>
             </div>
           </div>
         </CardHeader>
-        <CardContent ref={pdfRef} className="p-6">
-            <CardTitle className="mb-2">Detalle del Estado de Pago</CardTitle>
-            <CardDescription className="mb-4">
-                Cliente: {selectedObra?.clientName || 'N/A'}
-            </CardDescription>
-          <div className="border rounded-lg overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[40%]">Actividad / Partida</TableHead>
-                  <TableHead>Costo Total Partida</TableHead>
-                  <TableHead>Avance Físico</TableHead>
-                  <TableHead className="text-right">Monto a Cobrar</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow>
-                    <TableCell colSpan={4} className="h-24 text-center">
-                      Cargando partidas...
-                    </TableCell>
-                  </TableRow>
-                ) : tasks.length > 0 ? (
-                  tasks.map((task) => (
-                    <TableRow key={task.id}>
-                      <TableCell className="font-medium">{task.name}</TableCell>
-                      <TableCell>${task.cost.toLocaleString("es-CL")}</TableCell>
-                      <TableCell>{task.progress}%</TableCell>
-                      <TableCell className="text-right font-semibold">
-                        ${(task.cost * (task.progress / 100)).toLocaleString("es-CL")}
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                   <TableRow>
-                    <TableCell colSpan={4} className="h-24 text-center">
-                      Selecciona una obra para ver sus partidas.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-              {tasks.length > 0 && (
-                <TableFooter>
-                  <TableRow>
-                    <TableCell colSpan={3} className="text-right font-medium">Subtotal Neto</TableCell>
-                    <TableCell className="text-right font-bold">${totals.totalAvance.toLocaleString("es-CL")}</TableCell>
-                  </TableRow>
-                  <TableRow>
-                    <TableCell colSpan={3} className="text-right font-medium">IVA (19%)</TableCell>
-                    <TableCell className="text-right font-bold">${totals.totalIva.toLocaleString("es-CL")}</TableCell>
-                  </TableRow>
-                  <TableRow className="text-base bg-muted/50">
-                    <TableCell colSpan={3} className="text-right font-bold">TOTAL ESTADO DE PAGO</TableCell>
-                    <TableCell className="text-right font-extrabold">${totals.totalGeneral.toLocaleString("es-CL")}</TableCell>
-                  </TableRow>
-                </TableFooter>
-              )}
-            </Table>
-          </div>
+        <CardContent>
+            {/* Contenedor para la exportación a PDF */}
+            <div ref={pdfRef} className="p-8 bg-white text-black">
+                {/* Encabezado del PDF */}
+                <div className="mb-8">
+                    <div className="flex justify-between items-start mb-4">
+                        <div className="flex items-center gap-3">
+                            <Icons.logo className="w-12 h-12 text-primary" />
+                            <div>
+                                <h1 className="text-2xl font-bold text-primary">Constructora IPS</h1>
+                                <p className="text-xs">Av. Ejemplo 123, Santiago, Chile</p>
+                            </div>
+                        </div>
+                        <div className="text-right">
+                            <h2 className="text-xl font-bold">ESTADO DE PAGO</h2>
+                            <p className="text-sm">Fecha: {format(cutoffDate || new Date(), 'PPP', { locale: es })}</p>
+                        </div>
+                    </div>
+                    <div className="border-t border-b py-2 px-4 bg-gray-50 rounded-md">
+                        <div className="grid grid-cols-2 gap-4 text-sm">
+                            <div>
+                                <p className="font-semibold">Cliente:</p>
+                                <p>{selectedObra?.clientName || 'No seleccionado'}</p>
+                            </div>
+                            <div>
+                                <p className="font-semibold">Obra:</p>
+                                <p>{selectedObra?.name || 'No seleccionada'}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Tabla de Partidas */}
+                <div className="border rounded-lg overflow-hidden">
+                    <Table>
+                    <TableHeader className="bg-gray-100">
+                        <TableRow>
+                        <TableHead className="w-[40%] text-black font-semibold">Actividad / Partida</TableHead>
+                        <TableHead className="text-black font-semibold">Costo Total Partida</TableHead>
+                        <TableHead className="text-black font-semibold">Avance Físico</TableHead>
+                        <TableHead className="text-right text-black font-semibold">Monto a Cobrar</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {loading ? (
+                        <TableRow>
+                            <TableCell colSpan={4} className="h-24 text-center">
+                            Cargando partidas...
+                            </TableCell>
+                        </TableRow>
+                        ) : tasks.length > 0 ? (
+                        tasks.map((task) => (
+                            <TableRow key={task.id}>
+                            <TableCell className="font-medium">{task.name}</TableCell>
+                            <TableCell>${task.cost.toLocaleString("es-CL")}</TableCell>
+                            <TableCell>{task.progress}%</TableCell>
+                            <TableCell className="text-right font-semibold">
+                                ${(task.cost * (task.progress / 100)).toLocaleString("es-CL")}
+                            </TableCell>
+                            </TableRow>
+                        ))
+                        ) : (
+                        <TableRow>
+                            <TableCell colSpan={4} className="h-24 text-center">
+                            Selecciona una obra para ver sus partidas.
+                            </TableCell>
+                        </TableRow>
+                        )}
+                    </TableBody>
+                    {tasks.length > 0 && (
+                        <TableFooter>
+                        <TableRow>
+                            <TableCell colSpan={3} className="text-right font-medium">Subtotal Neto</TableCell>
+                            <TableCell className="text-right font-bold">${totals.totalAvance.toLocaleString("es-CL")}</TableCell>
+                        </TableRow>
+                        <TableRow>
+                            <TableCell colSpan={3} className="text-right font-medium">IVA (19%)</TableCell>
+                            <TableCell className="text-right font-bold">${totals.totalIva.toLocaleString("es-CL")}</TableCell>
+                        </TableRow>
+                        <TableRow className="text-base bg-gray-100">
+                            <TableCell colSpan={3} className="text-right font-bold">TOTAL ESTADO DE PAGO</TableCell>
+                            <TableCell className="text-right font-extrabold">${totals.totalGeneral.toLocaleString("es-CL")}</TableCell>
+                        </TableRow>
+                        </TableFooter>
+                    )}
+                    </Table>
+                </div>
+                 {/* Pie de página del PDF */}
+                 <div className="mt-12 text-center text-xs text-gray-500">
+                    <p>Agradecemos su preferencia y confianza en nuestros servicios.</p>
+                    <p>Constructora IPS - Comprometidos con la Calidad y la Excelencia.</p>
+                </div>
+            </div>
         </CardContent>
         <CardFooter className="flex justify-end">
             <Button onClick={handleExportPDF} disabled={tasks.length === 0}>Exportar como PDF</Button>
