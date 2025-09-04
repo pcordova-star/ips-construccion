@@ -5,6 +5,17 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { PlusCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+
 
 // Firestore
 import {
@@ -18,6 +29,7 @@ import {
   doc,
   DocumentData,
   where,
+  deleteDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
@@ -38,6 +50,9 @@ export function GanttChart({ obraId, obraAmount }: GanttChartProps) {
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
   const [editingTask, setEditingTask] = React.useState<Task | null>(null);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
+  const [deletingTaskId, setDeletingTaskId] = React.useState<string | null>(null);
+
   const { toast } = useToast();
 
   // State for the form dates, managed here in the parent
@@ -68,17 +83,6 @@ export function GanttChart({ obraId, obraAmount }: GanttChartProps) {
           };
           const status = getTaskStatus(taskData);
           
-          // Lógica de alerta por retraso (comentada para evitar spam, pero lista para usar)
-          // if (status === 'delayed') {
-          //    addDoc(collection(db, "mail"), {
-          //       to: ['jefe.proyecto@example.com'], // Reemplazar
-          //       message: {
-          //         subject: `Alerta de Retraso en Tarea: ${taskData.name}`,
-          //         html: `<h1>Alerta de Retraso</h1><p>La tarea "${taskData.name}" está marcada como retrasada.</p>`,
-          //       },
-          //   });
-          // }
-
           return {
             ...taskData,
             status: status,
@@ -101,6 +105,11 @@ export function GanttChart({ obraId, obraAmount }: GanttChartProps) {
     setEndDate(task?.end.toDate());
     setIsDialogOpen(true);
   };
+  
+  const openDeleteDialog = (taskId: string) => {
+    setDeletingTaskId(taskId);
+    setIsDeleteDialogOpen(true);
+  }
 
   const handleFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -160,6 +169,22 @@ export function GanttChart({ obraId, obraAmount }: GanttChartProps) {
       toast({ title: "Error", description: "Hubo un error al guardar la tarea. Inténtalo de nuevo.", variant: "destructive" });
     }
   }, [editingTask, fetchTasks, obraId, startDate, endDate, toast]);
+
+  const handleDeleteTask = async () => {
+    if (!deletingTaskId) return;
+    try {
+      await deleteDoc(doc(db, "tasks", deletingTaskId));
+      toast({ title: "Éxito", description: "La tarea ha sido eliminada." });
+      await fetchTasks();
+    } catch (error) {
+       console.error("Error deleting task:", error);
+       toast({ title: "Error", description: "No se pudo eliminar la tarea.", variant: "destructive" });
+    } finally {
+        setIsDeleteDialogOpen(false);
+        setDeletingTaskId(null);
+    }
+  }
+
 
   const hasTasks = tasks.length > 0;
 
@@ -227,7 +252,7 @@ export function GanttChart({ obraId, obraAmount }: GanttChartProps) {
         <div className="border rounded-lg overflow-hidden">
           <div className="relative grid grid-cols-[minmax(300px,2fr),3fr] overflow-x-auto">
             <div className="overflow-y-hidden">
-              <GanttTable tasks={tasks} onEditTask={openDialog} />
+              <GanttTable tasks={tasks} onEditTask={openDialog} onDeleteTask={openDeleteDialog} />
             </div>
             <div className="overflow-y-scroll">
               <GanttTimeline tasks={tasks} />
@@ -235,6 +260,21 @@ export function GanttChart({ obraId, obraAmount }: GanttChartProps) {
           </div>
         </div>
       )}
+
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta acción no se puede deshacer. Se eliminará la tarea permanentemente de la programación.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteTask}>Eliminar Tarea</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

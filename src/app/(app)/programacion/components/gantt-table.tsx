@@ -1,21 +1,24 @@
+
 "use client";
 
 import * as React from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Edit } from "lucide-react";
+import { Edit, MoreVertical, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import type { Task } from '../lib/types';
 import { statusConfig } from '../lib/types';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 interface GanttTableProps {
     tasks: Task[];
     onEditTask: (task: Task) => void;
+    onDeleteTask: (taskId: string) => void;
 }
 
-export function GanttTable({ tasks, onEditTask }: GanttTableProps) {
+export function GanttTable({ tasks, onEditTask, onDeleteTask }: GanttTableProps) {
     return (
         <Table className="min-w-full">
             <TableHeader>
@@ -26,7 +29,7 @@ export function GanttTable({ tasks, onEditTask }: GanttTableProps) {
                     <TableHead>Av. Físico</TableHead>
                     <TableHead>Estado</TableHead>
                     <TableHead>Costo</TableHead>
-                    <TableHead className="text-right">Editar</TableHead>
+                    <TableHead className="text-right">Acciones</TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
@@ -41,9 +44,24 @@ export function GanttTable({ tasks, onEditTask }: GanttTableProps) {
                         </TableCell>
                         <TableCell>${task.cost.toLocaleString('es-CL')}</TableCell>
                         <TableCell className="text-right">
-                            <Button variant="ghost" size="icon" onClick={() => onEditTask(task)}>
-                                <Edit className="h-4 w-4" />
-                            </Button>
+                           <DropdownMenu>
+                               <DropdownMenuTrigger asChild>
+                                   <Button variant="ghost" size="icon">
+                                       <MoreVertical className="h-4 w-4"/>
+                                       <span className="sr-only">Abrir menú</span>
+                                   </Button>
+                               </DropdownMenuTrigger>
+                               <DropdownMenuContent align="end">
+                                   <DropdownMenuItem onSelect={() => onEditTask(task)}>
+                                       <Edit className="mr-2 h-4 w-4"/>
+                                       Editar
+                                   </DropdownMenuItem>
+                                   <DropdownMenuItem onSelect={() => onDeleteTask(task.id)} className="text-destructive focus:text-destructive">
+                                       <Trash2 className="mr-2 h-4 w-4"/>
+                                       Eliminar
+                                   </DropdownMenuItem>
+                               </DropdownMenuContent>
+                           </DropdownMenu>
                         </TableCell>
                     </TableRow>
                 ))}
