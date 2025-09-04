@@ -19,6 +19,7 @@ interface GanttTimelineProps {
 
 const ROW_HEIGHT = 40; // 2.5rem
 const HEADER_HEIGHT = 64; // 4rem, increased to fit two rows
+const DAY_WIDTH = 32; // px
 
 export function GanttTimeline({ tasks, obraStartDate, obraEndDate }: GanttTimelineProps) {
     const timelineStart = React.useMemo(() => {
@@ -36,6 +37,7 @@ export function GanttTimeline({ tasks, obraStartDate, obraEndDate }: GanttTimeli
     }, [tasks, obraEndDate]);
 
     const timelineDuration = differenceInDays(timelineEnd, timelineStart) + 1;
+    const totalWidth = timelineDuration * DAY_WIDTH;
     const todayPosition = differenceInDays(new Date(), timelineStart);
 
     const getBarPosition = (task: Task) => {
@@ -58,17 +60,21 @@ export function GanttTimeline({ tasks, obraStartDate, obraEndDate }: GanttTimeli
     const totalHeight = tasks.length * ROW_HEIGHT + HEADER_HEIGHT;
 
     return (
-         <div className="relative border-l" style={{ height: `${totalHeight}px`, width: '100%' }}>
+         <div className="relative border-l" style={{ height: `${totalHeight}px`, width: `${totalWidth}px` }}>
             {/* Headers */}
-            <div className="sticky top-0 z-10 bg-muted/50 flex flex-col" style={{height: `${HEADER_HEIGHT}px`}}>
+            <div className="sticky top-0 z-10 bg-muted/50 flex flex-col" style={{height: `${HEADER_HEIGHT}px`, width: `${totalWidth}px`}}>
                 {/* Week Headers */}
                 <div className="flex h-8">
                     {weeks.map((weekStart, index) => {
-                        const weekLabel = `Semana ${format(weekStart, "w", { locale: es })}`;
-                        const widthPercentage = (7 / timelineDuration) * 100;
+                        const weekDuration = differenceInDays(
+                            endOfWeek(weekStart, { locale: es }),
+                            weekStart
+                        ) + 1;
+                        const width = Math.min(7, weekDuration) * DAY_WIDTH;
+
                         return (
-                            <div key={index} className="flex-shrink-0 text-center border-r border-b text-xs font-semibold flex items-center justify-center" style={{ width: `${widthPercentage}%` }}>
-                               {weekLabel}
+                            <div key={index} className="flex-shrink-0 text-center border-r border-b text-xs font-semibold flex items-center justify-center" style={{ width: `${width}px` }}>
+                               Semana {format(weekStart, "w", { locale: es })}
                                <span className="text-muted-foreground ml-2">({format(weekStart, "dd/MM")})</span>
                             </div>
                         );
@@ -79,10 +85,9 @@ export function GanttTimeline({ tasks, obraStartDate, obraEndDate }: GanttTimeli
                     {days.map((day, index) => {
                         const dayLabel = format(day, "d");
                         const dayOfWeekLabel = format(day, "EEEEE", { locale: es });
-                        const widthPercentage = (1 / timelineDuration) * 100;
                         const isWeekend = day.getDay() === 0 || day.getDay() === 6;
                         return (
-                             <div key={index} className={cn("flex-shrink-0 text-center border-r text-xs flex flex-col items-center justify-center", isWeekend && "bg-muted/60")} style={{ width: `${widthPercentage}%` }}>
+                             <div key={index} className={cn("flex-shrink-0 text-center border-r text-xs flex flex-col items-center justify-center", isWeekend && "bg-muted/60")} style={{ width: `${DAY_WIDTH}px` }}>
                                <span className="font-bold">{dayLabel}</span>
                                <span className="text-muted-foreground">{dayOfWeekLabel}</span>
                             </div>
@@ -97,10 +102,10 @@ export function GanttTimeline({ tasks, obraStartDate, obraEndDate }: GanttTimeli
                     <div
                         key={i}
                         className={cn(
-                            "absolute top-0 h-full border-r-[1px]",
-                            (i + timelineStart.getDay() + 6) % 7 === 5 || (i + timelineStart.getDay() + 6) % 7 === 6 ? "bg-muted/30" : "border-dashed"
+                            "absolute top-0 h-full w-px",
+                            (i + timelineStart.getDay() + 6) % 7 === 5 || (i + timelineStart.getDay() + 6) % 7 === 6 ? "bg-muted" : "bg-border/50"
                         )}
-                        style={{ left: `${((i + 1) / timelineDuration) * 100}%`, top: `${HEADER_HEIGHT}px` }}
+                        style={{ left: `${(i + 1) * DAY_WIDTH}px`, top: `${HEADER_HEIGHT}px` }}
                     />
                 ))}
             </div>
@@ -109,7 +114,7 @@ export function GanttTimeline({ tasks, obraStartDate, obraEndDate }: GanttTimeli
             {todayPosition >= 0 && todayPosition < timelineDuration && (
                 <div
                     className="absolute top-0 h-full w-px bg-destructive z-20"
-                    style={{ left: `${(todayPosition / timelineDuration) * 100}%`, top: `${HEADER_HEIGHT}px` }}
+                    style={{ left: `${todayPosition * DAY_WIDTH}px`, top: `${HEADER_HEIGHT}px` }}
                 >
                     <div className="absolute top-0 -translate-x-1/2 bg-destructive text-white text-[10px] font-bold px-1 rounded-full">
                         Hoy
@@ -144,5 +149,5 @@ export function GanttTimeline({ tasks, obraStartDate, obraEndDate }: GanttTimeli
                 </div>
             </TooltipProvider>
         </div>
-    )
+    );
 }
