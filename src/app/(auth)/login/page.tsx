@@ -146,7 +146,23 @@ export default function LoginPage() {
         }
 
         const obraData = querySnapshot.docs[0].data();
-
+        
+        // Simular inicio de sesión creando una cuenta temporal si no existe
+        // o iniciando sesión si ya existe. Esto es una simplificación.
+        // Un sistema real usaría un "magic link" o una contraseña de un solo uso.
+        try {
+            await signInWithEmailAndPassword(auth, email, "password-cliente");
+        } catch (error) {
+            const authError = error as AuthError;
+            if (authError.code === 'auth/user-not-found') {
+                // Si el usuario no existe, lo creamos con una contraseña genérica.
+                // Esto NO es seguro para producción, pero funciona para la demo.
+                await createUserWithEmailAndPassword(auth, email, "password-cliente");
+            } else {
+                 throw authError; // Relanzar otros errores de autenticación
+            }
+        }
+        
         await addDoc(collection(db, "mail"), {
             to: [email],
             message: {
@@ -161,23 +177,12 @@ export default function LoginPage() {
             },
         });
         
-        // Simular inicio de sesión para el AuthGuard.
-        // En una implementación real, se usaría un magic link o un método de autenticación sin contraseña.
-        // Para este prototipo, usamos un usuario de demostración genérico.
-        try {
-            await signInWithEmailAndPassword(auth, "cliente@ejemplo.com", "123456");
-             toast({
-                title: "Acceso Concedido",
-                description: "Se ha enviado un correo de bienvenida. Serás redirigido al portal.",
-            });
-            router.push("/portal");
-        } catch (authError) {
-             toast({
-                title: "Error de configuración",
-                description: "La cuenta de demostración del cliente no está configurada.",
-                variant: "destructive",
-            });
-        }
+         toast({
+            title: "Acceso Concedido",
+            description: "Se ha enviado un correo de bienvenida. Serás redirigido al portal.",
+        });
+        router.push("/portal");
+
     } catch (error) {
         console.error(error);
         toast({

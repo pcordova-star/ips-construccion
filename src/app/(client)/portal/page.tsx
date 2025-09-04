@@ -27,10 +27,13 @@ export default function ClientPortalPage() {
 
     React.useEffect(() => {
         const fetchClientData = async () => {
-            // Para la demo, el correo del cliente se usa para encontrar LA PRIMERA obra adjudicada.
-            // En una app real, podría haber una relación de muchos a muchos o se mostrarían todas las obras del cliente.
-            // Usamos el email del usuario de demo, no del usuario real que no tiene sesión.
-            const clientEmail = "cliente@ejemplo.com"; 
+            if (!user?.email) {
+                setLoading(false);
+                return;
+            }
+
+            // The client's email from the authenticated user is used to find their project.
+            const clientEmail = user.email;
 
             try {
                 setLoading(true);
@@ -124,5 +127,3 @@ export default function ClientPortalPage() {
         </div>
     );
 }
-
-    
