@@ -6,8 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  signInWithPopup,
-  GoogleAuthProvider,
   AuthError,
 } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
@@ -53,7 +51,6 @@ export default function LoginPage() {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [loading, setLoading] = React.useState(false);
-  const [googleLoading, setGoogleLoading] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState("login");
   const router = useRouter();
   const { toast } = useToast();
@@ -64,17 +61,31 @@ export default function LoginPage() {
     setPassword("");
   }
 
-  const handleLogin = async (event: React.FormEvent) => {
+  const handleLogin = async (event: React.FormEvent, target: 'dashboard' | 'portal') => {
     event.preventDefault();
     setLoading(true);
     try {
+      if (target === 'portal') {
+        const q = query(
+          collection(db, "obras"),
+          where("clientEmail", "==", email.toLowerCase()),
+          where("status", "==", "Adjudicada"),
+          limit(1)
+        );
+        const querySnapshot = await getDocs(q);
+        if (querySnapshot.empty) {
+            throw new Error("Acceso Denegado: No se encontró una obra activa para este correo.");
+        }
+      }
+
       await signInWithEmailAndPassword(auth, email, password);
-      router.push("/dashboard");
-    } catch (error) {
+      router.push(target);
+
+    } catch (error: any) {
       const firebaseError = error as AuthError;
       toast({
         title: "Error al iniciar sesión",
-        description: getFirebaseErrorMessage(firebaseError),
+        description: error.message || getFirebaseErrorMessage(firebaseError),
         variant: "destructive",
       });
     } finally {
@@ -125,76 +136,6 @@ export default function LoginPage() {
     }
   };
 
-  const handleClientGoogleAccess = async () => {
-    setGoogleLoading(true);
-    const provider = new GoogleAuthProvider();
-
-    try {
-        const result = await signInWithPopup(auth, provider);
-        const user = result.user;
-        const clientEmail = user.email;
-
-        if (!clientEmail) {
-            throw new Error("No se pudo obtener el correo del usuario de Google.");
-        }
-
-        const q = query(
-            collection(db, "obras"),
-            where("clientEmail", "==", clientEmail.toLowerCase()),
-            where("status", "==", "Adjudicada"),
-            limit(1)
-        );
-        
-        const querySnapshot = await getDocs(q);
-
-        if (querySnapshot.empty) {
-            await auth.signOut(); // Logout the user if they don't have access
-            toast({
-                title: "Acceso Denegado",
-                description: "No se encontró una obra adjudicada activa para tu cuenta de Google.",
-                variant: "destructive",
-            });
-            setGoogleLoading(false);
-            return;
-        }
-
-        const obraData = querySnapshot.docs[0].data();
-        
-        await addDoc(collection(db, "mail"), {
-            to: [clientEmail],
-            message: {
-              subject: `¡Bienvenido al Portal de Cliente de tu obra ${obraData.name}!`,
-              html: `
-                <h1>¡Wow! Bienvenido al seguimiento de tu obra.</h1>
-                <p>Hola,</p>
-                <p>Estamos muy emocionados de tenerte a bordo. Hemos habilitado tu acceso a nuestro Portal de Cliente, donde podrás monitorear el avance de tu obra <strong>${obraData.name}</strong> en tiempo real.</p>
-                <p>Gracias por tu confianza.</p>
-                <p><strong>Atentamente, el equipo de Constructora IPS.</strong></p>
-              `,
-            },
-        });
-        
-         toast({
-            title: "Acceso Concedido",
-            description: "Serás redirigido al portal.",
-        });
-        router.push("/portal");
-
-    } catch (error) {
-        const authError = error as AuthError;
-        console.error("Error en acceso cliente con Google:", authError);
-        toast({
-            title: "Error de Autenticación",
-            description: authError.code === 'auth/popup-closed-by-user' 
-                ? "La ventana de inicio de sesión fue cerrada." 
-                : "Ocurrió un problema al verificar el acceso. Inténtalo de nuevo.",
-            variant: "destructive",
-        });
-    } finally {
-        setGoogleLoading(false);
-    }
-  }
-
 
   return (
     <div className="flex flex-col items-center gap-4 text-center">
@@ -225,7 +166,7 @@ export default function LoginPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <form onSubmit={handleLogin} className="space-y-4">
+              <form onSubmit={(e) => handleLogin(e, 'dashboard')} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="email-login">Correo Electrónico</Label>
                   <Input
@@ -261,18 +202,36 @@ export default function LoginPage() {
             <CardHeader>
               <CardTitle className="text-2xl">Portal de Seguimiento</CardTitle>
               <CardDescription>
-                Accede con tu cuenta de Google para ver el avance de tu obra.
+                Ingresa con las credenciales que te hemos proporcionado.
               </CardDescription>
             </CardHeader>
             <CardContent>
-                <Button onClick={handleClientGoogleAccess} variant="outline" className="w-full" disabled={googleLoading}>
-                    {googleLoading ? (
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                        <Icons.google className="mr-2 h-4 w-4" />
-                    )}
-                    Acceder con Google
+               <form onSubmit={(e) => handleLogin(e, 'portal')} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="email-client">Correo Electrónico</Label>
+                  <Input
+                    id="email-client"
+                    type="email"
+                    placeholder="cliente@ejemplo.com"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="password-client">Contraseña</Label>
+                  <Input
+                    id="password-client"
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </div>
+                <Button type="submit" className="w-full" disabled={loading}>
+                  {loading ? <Loader2 className="animate-spin" /> : "Acceder al Portal"}
                 </Button>
+              </form>
             </CardContent>
           </Card>
         </TabsContent>
