@@ -20,7 +20,7 @@ interface GanttTableProps {
 
 export function GanttTable({ tasks, onEditTask, onDeleteTask }: GanttTableProps) {
     return (
-        <div className="border rounded-lg">
+        <div className="border rounded-lg overflow-x-auto">
         <Table>
             <TableHeader>
                 <TableRow className="bg-muted/50 hover:bg-muted/50">
