@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from 'react';
@@ -8,23 +9,28 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Progress } from "@/components/ui/progress";
 import { statusConfig } from '../lib/types';
 import { cn } from '@/lib/utils';
+import { Timestamp } from 'firebase/firestore';
 
 interface GanttTimelineProps {
     tasks: Task[];
+    obraStartDate?: Timestamp;
+    obraEndDate?: Timestamp;
 }
 
-export function GanttTimeline({ tasks }: GanttTimelineProps) {
+export function GanttTimeline({ tasks, obraStartDate, obraEndDate }: GanttTimelineProps) {
     const timelineStart = React.useMemo(() => {
+        if (obraStartDate) return startOfWeek(obraStartDate.toDate(), { locale: es });
         if (tasks.length === 0) return startOfWeek(new Date(), { locale: es });
         const allDates = tasks.map((t) => t.start.toDate());
         return startOfWeek(new Date(Math.min(...allDates.map((d) => d.getTime()))), { locale: es });
-    }, [tasks]);
+    }, [tasks, obraStartDate]);
 
     const timelineEnd = React.useMemo(() => {
+        if (obraEndDate) return endOfWeek(obraEndDate.toDate(), { locale: es });
         if (tasks.length === 0) return endOfWeek(new Date(), { locale: es });
         const allDates = tasks.map((t) => t.end.toDate());
         return endOfWeek(new Date(Math.max(...allDates.map((d) => d.getTime()))), { locale: es });
-    }, [tasks]);
+    }, [tasks, obraEndDate]);
 
     const timelineDuration = differenceInDays(timelineEnd, timelineStart) + 1;
     const todayPosition = differenceInDays(new Date(), timelineStart);

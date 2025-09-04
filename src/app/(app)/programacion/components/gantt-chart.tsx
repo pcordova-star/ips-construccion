@@ -257,7 +257,7 @@ export function GanttChart({ obra }: GanttChartProps) {
               <GanttTable tasks={tasks} onEditTask={openDialog} onDeleteTask={openDeleteDialog} />
             </div>
             <div className="overflow-y-scroll">
-              <GanttTimeline tasks={tasks} />
+              <GanttTimeline tasks={tasks} obraStartDate={obra?.startDate} obraEndDate={obra?.endDate} />
             </div>
           </div>
         </div>
