@@ -162,10 +162,9 @@ export default function ObrasPage() {
       clientEmail,
       amount,
       status,
+      ...(startDate && { startDate: Timestamp.fromDate(startDate) }),
+      ...(endDate && { endDate: Timestamp.fromDate(endDate) }),
     };
-    
-    if (startDate) obraData.startDate = Timestamp.fromDate(startDate);
-    if (endDate) obraData.endDate = Timestamp.fromDate(endDate);
     
     try {
         if(selectedObra) {
