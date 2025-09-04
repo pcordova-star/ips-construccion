@@ -256,9 +256,10 @@ export function GanttChart({ obra }: GanttChartProps) {
   return (
     <div className="space-y-4">
       {obra ? (
-        <>
+         <div className="inline-block min-w-full align-top">
           <GanttBudgetCards tasks={tasks} obra={obra} />
           {hasTasks && (
+            <div className="mt-4">
             <Card>
                 <CardHeader>
                     <CardTitle>Visión General del Progreso (Curva S)</CardTitle>
@@ -267,8 +268,9 @@ export function GanttChart({ obra }: GanttChartProps) {
                     <GanttOverviewChart tasks={tasks} obraStartDate={obra.startDate?.toDate()} obraEndDate={obra.endDate?.toDate()} />
                 </CardContent>
             </Card>
+            </div>
           )}
-        </>
+        </div>
       ) : (
          <div className="flex flex-col items-center justify-center text-center text-muted-foreground h-96 rounded-lg border border-dashed">
           <p className="font-semibold">
@@ -318,13 +320,13 @@ export function GanttChart({ obra }: GanttChartProps) {
       </div>
 
       {hasTasks && (
-        <div className="space-y-4">
+        <div className="space-y-4 inline-block min-w-full align-top">
             <Card>
                 <CardHeader>
                     <CardTitle>Línea de Tiempo</CardTitle>
                 </CardHeader>
                 <CardContent>
-                   <div className="overflow-x-auto" style={{minWidth: '1800px'}}>
+                   <div className="overflow-x-auto">
                      <GanttTimeline tasks={tasks} obraStartDate={obra?.startDate} obraEndDate={obra?.endDate} />
                    </div>
                 </CardContent>
@@ -334,9 +336,7 @@ export function GanttChart({ obra }: GanttChartProps) {
                     <CardTitle>Listado de Partidas</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <div className="flex justify-start">
-                        <GanttTable tasks={tasks} onEditTask={openTaskDialog} onDeleteTask={openDeleteDialog} onLogProgress={openProgressDialog}/>
-                    </div>
+                    <GanttTable tasks={tasks} onEditTask={openTaskDialog} onDeleteTask={openDeleteDialog} onLogProgress={openProgressDialog}/>
                 </CardContent>
             </Card>
         </div>
