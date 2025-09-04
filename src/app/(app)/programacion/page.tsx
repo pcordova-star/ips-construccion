@@ -6,6 +6,9 @@ import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { Button } from "@/components/ui/button";
+import { FileText } from "lucide-react";
+import Link from "next/link";
 
 export type Obra = {
   id: string;
@@ -67,6 +70,12 @@ export default function ProgramacionPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+           <Button variant="outline" asChild>
+                <Link href="/programacion/estado-pago">
+                    <FileText />
+                    <span>Generar Estado de Pago</span>
+                </Link>
+            </Button>
             <span className="text-sm font-medium text-muted-foreground">Seleccionar Obra:</span>
             <Select onValueChange={setSelectedObraId} value={selectedObraId ?? undefined}>
                 <SelectTrigger className="w-full md:w-[280px]">
