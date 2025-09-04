@@ -40,7 +40,6 @@ import { GanttBudgetCards } from "./gantt-budget-cards";
 import { GanttTaskDialog } from "./gantt-task-dialog";
 import { GanttTimeline } from "./gantt-timeline";
 import { GanttTable } from "./gantt-table";
-import { GanttOverviewChart } from "./gantt-overview-chart";
 import { useToast } from "@/hooks/use-toast";
 import type { Obra } from "../page";
 import { GanttDailyProgressDialog } from "./gantt-daily-progress-dialog";
@@ -252,21 +251,7 @@ export function GanttChart({ obra }: GanttChartProps) {
   return (
     <div className="inline-block min-w-full align-top">
         {obra ? (
-          <>
-            <GanttBudgetCards tasks={tasks} obra={obra} />
-            {hasTasks && (
-              <div className="mt-4">
-              <Card>
-                  <CardHeader>
-                      <CardTitle>Visión General del Progreso (Curva S)</CardTitle>
-                  </CardHeader>
-                  <CardContent className="pl-2">
-                      <GanttOverviewChart tasks={tasks} obraStartDate={obra.startDate?.toDate()} obraEndDate={obra.endDate?.toDate()} />
-                  </CardContent>
-              </Card>
-              </div>
-            )}
-          </>
+          <GanttBudgetCards tasks={tasks} obra={obra} />
         ) : (
           <div className="flex flex-col items-center justify-center text-center text-muted-foreground h-96 rounded-lg border border-dashed">
             <p className="font-semibold">

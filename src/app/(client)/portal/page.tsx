@@ -6,7 +6,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { collection, getDocs, query, where, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy, limit } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
-import { GanttOverviewChart } from '@/app/(app)/programacion/components/gantt-overview-chart';
 import type { Task } from '@/app/(app)/programacion/lib/types';
 import { getTaskStatus } from '@/app/(app)/programacion/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -126,24 +125,7 @@ export default function ClientPortalPage() {
             </div>
             
              <div className="grid gap-4 md:grid-cols-1 lg:grid-cols-2">
-                <Card className="lg:col-span-2">
-                    <CardHeader>
-                        <CardTitle>Avance General de la Obra: {loading ? <Skeleton className="h-6 w-1/2 inline-block" /> : obraName || "No Asignada"}</CardTitle>
-                        <CardDescription>Curva 'S' que compara el avance planificado vs. el avance real del proyecto.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="pl-2">
-                        {loading ? (
-                            <Skeleton className="w-full h-[350px]" />
-                        ) : tasks.length > 0 ? (
-                            <GanttOverviewChart tasks={tasks} />
-                        ) : (
-                            <div className="flex items-center justify-center h-[350px]">
-                                <p className="text-muted-foreground">Aún no hay datos de programación para esta obra.</p>
-                            </div>
-                        )}
-                    </CardContent>
-                </Card>
-
+                
                 {dateHistory.length > 0 && (
                     <Card className="lg:col-span-2">
                         <CardHeader>
