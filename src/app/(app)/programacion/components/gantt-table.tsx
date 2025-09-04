@@ -36,7 +36,7 @@ export function GanttTable({ tasks, onEditTask, onDeleteTask }: GanttTableProps)
             <TableBody>
                 {tasks.map((task) => (
                     <TableRow key={task.id} className="hover:bg-muted/30">
-                        <TableCell className="font-medium px-2 py-2">{task.name}</TableCell>
+                        <TableCell className="font-medium px-2 py-2 max-w-xs whitespace-normal">{task.name}</TableCell>
                         <TableCell className="px-2 py-2">{format(task.start.toDate(), "dd-MMM-yy", { locale: es })}</TableCell>
                         <TableCell className="px-2 py-2">{format(task.end.toDate(), "dd-MMM-yy", { locale: es })}</TableCell>
                         <TableCell className="px-2 py-2">{task.progress}%</TableCell>
