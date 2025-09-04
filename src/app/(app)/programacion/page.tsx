@@ -4,7 +4,7 @@
 import * as React from "react";
 import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, onSnapshot } from "firebase/firestore";
+import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { FileText } from "lucide-react";
@@ -23,10 +23,10 @@ export default function ProgramacionPage() {
   const [selectedObraId, setSelectedObraId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    const obrasCol = collection(db, "obras");
-    const q = query(obrasCol, orderBy("name"));
-
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+    const fetchObras = async () => {
+        const obrasCol = collection(db, "obras");
+        const q = query(obrasCol, orderBy("name"));
+        const querySnapshot = await getDocs(q);
         const obrasList = querySnapshot.docs.map(
             (doc: QueryDocumentSnapshot<DocumentData>) => ({
                 id: doc.id,
@@ -35,23 +35,11 @@ export default function ProgramacionPage() {
         ) as Obra[];
         setObras(obrasList);
 
-        if (obrasList.length > 0) {
-            // If there's no selectedObraId, select the first one.
-            // If the currently selectedObraId no longer exists, also select the first one.
-            const currentSelectionExists = obrasList.some(o => o.id === selectedObraId);
-            if (!selectedObraId || !currentSelectionExists) {
-                setSelectedObraId(obrasList[0].id);
-            }
-        } else {
-            // No obras available
-            setSelectedObraId(null);
+        if (obrasList.length > 0 && !selectedObraId) {
+            setSelectedObraId(obrasList[0].id);
         }
-    }, (error) => {
-        console.error("Error fetching obras in real-time:", error);
-    });
-
-    // Cleanup subscription on unmount
-    return () => unsubscribe();
+    };
+    fetchObras();
   }, [selectedObraId]);
 
   const selectedObra = React.useMemo(() => {
