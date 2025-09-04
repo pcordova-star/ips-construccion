@@ -25,11 +25,12 @@ const aggregateDataForChart = (tasks: Task[], obraStartDate?: Date, obraEndDate?
 
     const data: ChartDataPoint[] = [];
     let currentDate = minDate;
-    
+
+    let cumulativeRealValue = 0;
+
     while (currentDate <= maxDate) {
         let cumulativePlannedValue = 0;
-        let cumulativeRealValue = 0;
-
+        
         tasks.forEach(task => {
             const taskWeight = task.cost / totalProjectCost;
             const taskStart = startOfDay(task.start.toDate());
@@ -47,29 +48,36 @@ const aggregateDataForChart = (tasks: Task[], obraStartDate?: Date, obraEndDate?
                 }
                 cumulativePlannedValue += plannedPercentageForTask * taskWeight;
             }
-
-            // --- Avance Real ---
-            if (currentDate >= taskStart) {
-                 cumulativeRealValue += (task.progress / 100) * taskWeight;
-            }
         });
+        
+        const dailyRealValue = tasks.reduce((sum, task) => {
+            const taskStart = startOfDay(task.start.toDate());
+            if (currentDate.getTime() === taskStart.getTime()) {
+                 const taskWeight = task.cost / totalProjectCost;
+                 return sum + (task.progress / 100) * taskWeight;
+            }
+            return sum;
+        }, 0);
+
+        cumulativeRealValue += dailyRealValue;
 
         data.push({
             date: new Date(currentDate),
-            planificado: cumulativePlannedValue * 100, // Convert to percentage
-            real: cumulativeRealValue * 100 // Convert to percentage
+            planificado: cumulativePlannedValue * 100,
+            real: cumulativeRealValue * 100,
         });
 
         currentDate = addDays(currentDate, 1);
     }
-    
+
     const weeklyData = data.filter((_, index) => index % 7 === 0 || index === data.length - 1);
     if (data.length > 0 && !weeklyData.find(d => d.date.getTime() === data[data.length - 1].date.getTime())) {
-        weeklyData.push(data[data.length-1]);
+        weeklyData.push(data[data.length - 1]);
     }
     
     return weeklyData;
 }
+
 
 interface GanttOverviewChartProps {
     tasks: Task[];
@@ -116,9 +124,19 @@ export function GanttOverviewChart({ tasks, obraStartDate, obraEndDate }: GanttO
             }}
             cursor={{ stroke: 'hsl(var(--muted))' }}
             labelFormatter={(label) => format(new Date(label), "PPP", { locale: es })}
-            formatter={(value: number, name: string) => [`${value.toFixed(2)}%`, name === 'planificado' ? 'Avance Planificado' : 'Avance Real']}
+            formatter={(value: number, name: string) => {
+                const label = name === 'planificado' ? 'Avance Planificado' : 'Avance Real';
+                return [`${value.toFixed(2)}%`, label];
+            }}
         />
-        <Legend wrapperStyle={{fontSize: "14px"}} formatter={(value) => value === 'planificado' ? 'Avance Planificado' : 'Avance Real'}/>
+        <Legend 
+            wrapperStyle={{fontSize: "14px"}} 
+            formatter={(value, entry) => {
+                if (value === 'planificado') return 'Avance Planificado';
+                if (value === 'real') return 'Avance Real';
+                return value;
+            }}
+        />
         <Line type="monotone" dataKey="planificado" stroke="hsl(var(--primary))" strokeWidth={2} name="Avance Planificado" dot={false} activeDot={{ r: 6 }}/>
         <Line type="monotone" dataKey="real" stroke="hsl(var(--accent))" strokeWidth={2} name="Avance Real" dot={false} activeDot={{ r: 6 }}/>
       </LineChart>
