@@ -1,3 +1,4 @@
+
 import { Timestamp } from "firebase/firestore";
 import { differenceInDays } from "date-fns";
 
@@ -54,16 +55,22 @@ export const getTaskStatus = (task: Omit<Task, "status" | "id" | "obraId">): Tas
   today.setHours(0, 0, 0, 0);
 
   const startDate = task.start.toDate();
+  startDate.setHours(0,0,0,0);
   const endDate = task.end.toDate();
+  endDate.setHours(0,0,0,0);
 
   if (task.progress >= 100) return "completed";
   if (today > endDate && task.progress < 100) return "delayed";
   if (today < startDate) return "upcoming";
 
+  // If the task is for today or in the past and not completed, check its progress.
   const duration = differenceInDays(endDate, startDate) + 1;
   const daysPassed = differenceInDays(today, startDate) + 1;
   
-  if (duration <= 0 || daysPassed <= 0) return "on-track";
+  // If the task hasn't started or duration is invalid, but it's not upcoming or delayed, it's on track by default for today.
+  if (duration <= 0) return "on-track"; 
+  if (daysPassed <= 0) return "on-track"; // Should be caught by "upcoming" but as a safeguard.
+
 
   const expectedProgress = (daysPassed / duration) * 100;
 
