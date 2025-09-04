@@ -44,6 +44,8 @@ import { DatePicker } from "@/components/shared/date-picker";
 import { useToast } from "@/hooks/use-toast";
 import type { Obra } from "../page";
 import type { Task } from "../lib/types";
+import jsPDF from "jspdf";
+import html2canvas from "html2canvas";
 
 const IVA_RATE = 0.19;
 
@@ -53,6 +55,7 @@ export default function EstadoDePagoPage() {
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [loading, setLoading] = React.useState(false);
   const { toast } = useToast();
+  const pdfRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
     const fetchObras = async () => {
@@ -86,6 +89,42 @@ export default function EstadoDePagoPage() {
         setLoading(false);
     }
   };
+  
+  const handleExportPDF = async () => {
+    const input = pdfRef.current;
+    if (!input) {
+        toast({ title: "Error", description: "No se encontró la tabla para exportar.", variant: "destructive" });
+        return;
+    }
+
+    try {
+        const canvas = await html2canvas(input, { scale: 2 });
+        const imgData = canvas.toDataURL('image/png');
+        
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const pdfHeight = pdf.internal.pageSize.getHeight();
+        const imgWidth = canvas.width;
+        const imgHeight = canvas.height;
+        const ratio = imgWidth / imgHeight;
+        
+        let newImgWidth = pdfWidth - 20; // A4 width with margin
+        let newImgHeight = newImgWidth / ratio;
+
+        if (newImgHeight > pdfHeight - 20) {
+            newImgHeight = pdfHeight - 20;
+            newImgWidth = newImgHeight * ratio;
+        }
+
+        const x = (pdfWidth - newImgWidth) / 2;
+
+        pdf.addImage(imgData, 'PNG', x, 10, newImgWidth, newImgHeight);
+        pdf.save("Estado_de_Pago.pdf");
+    } catch (error) {
+        console.error("Error generando el PDF:", error);
+        toast({ title: "Error", description: "No se pudo generar el PDF.", variant: "destructive" });
+    }
+};
 
   const totals = React.useMemo(() => {
     const totalNeto = tasks.reduce((sum, task) => sum + task.cost, 0);
@@ -135,10 +174,10 @@ export default function EstadoDePagoPage() {
             </div>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent ref={pdfRef} className="p-6">
             <CardTitle className="mb-2">Detalle del Estado de Pago</CardTitle>
             <CardDescription className="mb-4">
-                Cliente: {selectedObra?.name || 'N/A'}
+                Cliente: {selectedObra?.clientName || 'N/A'}
             </CardDescription>
           <div className="border rounded-lg overflow-x-auto">
             <Table>
@@ -196,10 +235,9 @@ export default function EstadoDePagoPage() {
           </div>
         </CardContent>
         <CardFooter className="flex justify-end">
-            <Button disabled={tasks.length === 0}>Exportar como PDF</Button>
+            <Button onClick={handleExportPDF} disabled={tasks.length === 0}>Exportar como PDF</Button>
         </CardFooter>
       </Card>
     </div>
   );
 }
-
