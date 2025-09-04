@@ -63,6 +63,7 @@ import { format, differenceInDays } from "date-fns";
 import { es } from "date-fns/locale";
 import { DatePicker } from "@/components/shared/date-picker";
 import { useToast } from "@/hooks/use-toast";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 type EquipmentStatus = "Operativo" | "En Mantenimiento" | "Requiere Calibración" | "Fuera de Servicio" | "Próximo a Mantención";
 
@@ -292,7 +293,8 @@ export default function EquiposPage() {
                   Equipo: {selectedEquipo?.detail}
                 </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleMaintenanceSubmit}>
+            <ScrollArea className="max-h-[70vh] p-1">
+            <form onSubmit={handleMaintenanceSubmit} className="p-4">
                 <div className="grid gap-4 py-4">
                     <div className="grid grid-cols-4 items-center gap-4">
                         <Label htmlFor="lastMaintenance" className="text-right">
@@ -307,11 +309,12 @@ export default function EquiposPage() {
                          <DatePicker name="nextMaintenance" defaultDate={selectedEquipo?.nextMaintenance?.toDate()} onSelect={setNextMaintenanceDate} className="col-span-3"/>
                     </div>
                 </div>
-                <DialogFooter>
+                <DialogFooter className="mt-4">
                     <Button type="button" variant="outline" onClick={() => setIsMaintenanceDialogOpen(false)}>Cancelar</Button>
                     <Button type="submit" disabled={!lastMaintenanceDate || !nextMaintenanceDate}>Guardar</Button>
                 </DialogFooter>
             </form>
+            </ScrollArea>
         </DialogContent>
       </Dialog>
     </div>

@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { Task } from '../lib/types';
 import { DatePicker } from '@/components/shared/date-picker';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 
 interface GanttTaskDialogProps {
@@ -68,7 +69,8 @@ export function GanttTaskDialog({
                             : "Completa los detalles de la nueva tarea para agregarla al cronograma."}
                     </DialogDescription>
                 </DialogHeader>
-                <form key={formKey} onSubmit={onFormSubmit}>
+                <ScrollArea className="max-h-[70vh] p-1">
+                <form key={formKey} onSubmit={onFormSubmit} className="p-4">
                     <div className="grid gap-4 py-4">
                         <div className="grid grid-cols-4 items-center gap-4">
                             <Label htmlFor="name" className="text-right">
@@ -134,11 +136,12 @@ export function GanttTaskDialog({
                             />
                         </div>
                     </div>
-                    <DialogFooter>
+                    <DialogFooter className="mt-4">
                         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
                         <Button type="submit" disabled={!startDate || !endDate}>Guardar Tarea</Button>
                     </DialogFooter>
                 </form>
+                </ScrollArea>
             </DialogContent>
         </Dialog>
     )

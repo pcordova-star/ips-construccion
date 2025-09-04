@@ -48,6 +48,7 @@ import { DatePicker } from "@/components/shared/date-picker";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 type ObraStatus = "En Estudio" | "Presupuestada" | "Adjudicada";
 
@@ -207,7 +208,8 @@ export default function ObrasPage() {
                 {selectedObra ? 'Modifica los detalles del proyecto.' : 'Completa los detalles del nuevo proyecto.'}
               </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleFormSubmit}>
+            <ScrollArea className="max-h-[70vh] p-1">
+            <form onSubmit={handleFormSubmit} className="p-4">
               <div className="grid gap-6 py-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
@@ -260,11 +262,12 @@ export default function ObrasPage() {
                     <Input id="amount" name="amount" type="number" required placeholder="250000000" defaultValue={selectedObra?.amount}/>
                 </div>
               </div>
-              <DialogFooter>
+              <DialogFooter className="mt-4">
                 <Button type="button" variant="outline" onClick={() => setIsFormDialogOpen(false)}>Cancelar</Button>
                 <Button type="submit">Guardar Obra</Button>
               </DialogFooter>
             </form>
+            </ScrollArea>
           </DialogContent>
         </Dialog>
       </div>

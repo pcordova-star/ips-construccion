@@ -52,6 +52,7 @@ import { format } from "date-fns";
 import { DatePicker } from "@/components/shared/date-picker";
 import { collection, getDocs, query, Timestamp, addDoc, updateDoc, doc, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 type RDIStatus = "Abierto" | "Respondido" | "Cerrado";
 
@@ -173,7 +174,8 @@ export default function RDIPage() {
                   Completa el formulario para generar un nuevo RDI.
                 </DialogDescription>
               </DialogHeader>
-              <form onSubmit={handleAddRDI}>
+              <ScrollArea className="max-h-[70vh] p-1">
+              <form onSubmit={handleAddRDI} className="p-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
                   <div className="md:col-span-2">
                       <Label htmlFor="subject">Asunto</Label>
@@ -203,7 +205,7 @@ export default function RDIPage() {
                        </Button>
                   </div>
                 </div>
-                <DialogFooter>
+                <DialogFooter className="mt-4">
                   <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>
                     Cancelar
                   </Button>
@@ -213,6 +215,7 @@ export default function RDIPage() {
                   </Button>
                 </DialogFooter>
               </form>
+              </ScrollArea>
             </DialogContent>
           </Dialog>
         </div>

@@ -55,6 +55,7 @@ import {
 import { db } from "@/lib/firebase";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 type Obra = {
   id: string;
@@ -222,7 +223,8 @@ export default function MovimientosInventarioPage() {
                 Selecciona el item, la obra de destino y la cantidad a transferir.
               </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleMovement}>
+            <ScrollArea className="max-h-[70vh] p-1">
+            <form onSubmit={handleMovement} className="p-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
                  <div className="space-y-2 md:col-span-2">
                   <Label htmlFor="obraId">Obra de Destino</Label>
@@ -262,11 +264,12 @@ export default function MovimientosInventarioPage() {
                   <Input id="user" name="user" required placeholder="Nombre del responsable"/>
                 </div>
               </div>
-              <DialogFooter>
+              <DialogFooter className="mt-4">
                 <Button type="button" variant="outline" onClick={() => setIsMovementDialogOpen(false)}>Cancelar</Button>
                 <Button type="submit">Confirmar Asignación</Button>
               </DialogFooter>
             </form>
+            </ScrollArea>
           </DialogContent>
         </Dialog>
       </div>

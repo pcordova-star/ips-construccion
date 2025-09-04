@@ -45,6 +45,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { collection, getDocs, query, addDoc, updateDoc, doc, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 type PersonStatus = "Activo" | "Inactivo";
 
@@ -225,7 +226,8 @@ export default function PersonalPage() {
                                 Completa los detalles para registrar a una nueva persona.
                             </DialogDescription>
                         </DialogHeader>
-                        <form onSubmit={handleAddPerson}>
+                        <ScrollArea className="max-h-[70vh] p-1">
+                        <form onSubmit={handleAddPerson} className="p-4">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
                                 <div className="space-y-2">
                                     <Label htmlFor="name">Nombre Completo</Label>
@@ -261,11 +263,12 @@ export default function PersonalPage() {
                                    {selectedFile && <p className="text-xs text-muted-foreground mt-1">Archivo seleccionado: {selectedFile.name}</p>}
                                 </div>
                             </div>
-                            <DialogFooter>
+                            <DialogFooter className="mt-4">
                                 <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>Cancelar</Button>
                                 <Button type="submit">Guardar</Button>
                             </DialogFooter>
                         </form>
+                        </ScrollArea>
                     </DialogContent>
                 </Dialog>
             </div>

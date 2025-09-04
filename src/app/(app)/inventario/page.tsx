@@ -55,6 +55,7 @@ import { db } from "@/lib/firebase";
 import Link from "next/link";
 import { DatePicker } from "@/components/shared/date-picker";
 import { format } from 'date-fns';
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 type InventoryItem = {
   id: string;
@@ -229,7 +230,8 @@ export default function InventarioPage() {
                     Completa el formulario para agregar un nuevo tipo de item al sistema.
                 </DialogDescription>
                 </DialogHeader>
-                <form onSubmit={handleAddItem}>
+                <ScrollArea className="max-h-[70vh] p-1">
+                <form onSubmit={handleAddItem} className="p-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
                         <div className="space-y-2 md:col-span-2">
                             <Label htmlFor="category">Categoría</Label>
@@ -319,11 +321,12 @@ export default function InventarioPage() {
                         </div>
 
                     </div>
-                    <DialogFooter>
+                    <DialogFooter className="mt-4">
                         <Button type="button" variant="outline" onClick={() => setIsItemDialogOpen(false)}>Cancelar</Button>
                         <Button type="submit">Guardar Item</Button>
                     </DialogFooter>
                 </form>
+                </ScrollArea>
             </DialogContent>
         </Dialog>
       </div>

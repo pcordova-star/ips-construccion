@@ -64,6 +64,7 @@ import {
 import { collection, getDocs, query, Timestamp, addDoc, updateDoc, doc, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 
 type NonConformityStatus = "Abierta" | "En Tratamiento" | "Cerrada";
@@ -345,7 +346,8 @@ export default function ProductoNoConformePage() {
                         Complete el formulario para documentar una nueva no conformidad.
                     </DialogDescription>
                 </DialogHeader>
-                <form onSubmit={handleFormSubmit}>
+                <ScrollArea className="max-h-[70vh] p-1">
+                <form onSubmit={handleFormSubmit} className="p-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 py-4">
                         <div className="lg:col-span-3 space-y-2">
                             <Label htmlFor="description">Descripción detallada de la No Conformidad</Label>
@@ -397,11 +399,12 @@ export default function ProductoNoConformePage() {
                         </div>
 
                     </div>
-                    <DialogFooter>
+                    <DialogFooter className="mt-4">
                         <Button type="button" variant="outline" onClick={() => setIsAddEditDialogOpen(false)}>Cancelar</Button>
                         <Button type="submit">Guardar</Button>
                     </DialogFooter>
                 </form>
+                </ScrollArea>
             </DialogContent>
         </Dialog>
         

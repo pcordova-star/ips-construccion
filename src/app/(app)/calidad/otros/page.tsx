@@ -30,6 +30,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DatePicker } from "@/components/shared/date-picker";
 import { collection, getDocs, query, Timestamp, addDoc, updateDoc, doc, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 type DocumentoStatus = "Vigente" | "Reemplazado" | "Obsoleto";
 
@@ -170,7 +171,8 @@ export default function OtrosDocumentosPage() {
                   Completa los detalles para agregar un nuevo documento al sistema.
                 </DialogDescription>
               </DialogHeader>
-              <form onSubmit={handleAddDoc}>
+              <ScrollArea className="max-h-[70vh] p-1">
+              <form onSubmit={handleAddDoc} className="p-4">
                 <div className="grid gap-4 py-4">
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="name" className="text-right">
@@ -210,10 +212,11 @@ export default function OtrosDocumentosPage() {
                     <DatePicker name="date" className="col-span-3" />
                   </div>
                 </div>
-                <DialogFooter>
+                <DialogFooter className="mt-4">
                   <Button type="submit">Guardar Documento</Button>
                 </DialogFooter>
               </form>
+              </ScrollArea>
             </DialogContent>
           </Dialog>
         </div>
