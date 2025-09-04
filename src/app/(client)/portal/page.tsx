@@ -6,12 +6,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { collection, getDocs, query, where, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy, limit } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
-import type { Task } from '@/app/(app)/programacion/lib/types';
-import { getTaskStatus } from '@/app/(app)/programacion/lib/types';
+import type { Task, DailyProgress } from '@/app/(app)/programacion/lib/types';
+import { getTaskStatus, statusConfig } from '@/app/(app)/programacion/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { format } from 'date-fns';
+import { format, differenceInDays, eachDayOfInterval } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { ProgressChart } from '@/components/shared/progress-chart';
+import { Badge } from '@/components/ui/badge';
 
 type DateHistoryItem = {
     changeDate: Timestamp;
@@ -23,10 +25,24 @@ type DateHistoryItem = {
     reason?: string;
 };
 
+type Obra = {
+    id: string;
+    name: string;
+    startDate: Timestamp;
+    endDate: Timestamp;
+}
+
+type ChartDataPoint = {
+  date: string;
+  projected: number | null;
+  real: number | null;
+};
+
 export default function ClientPortalPage() {
     const [tasks, setTasks] = React.useState<Task[]>([]);
-    const [obraName, setObraName] = React.useState<string>('');
+    const [obra, setObra] = React.useState<Obra | null>(null);
     const [dateHistory, setDateHistory] = React.useState<DateHistoryItem[]>([]);
+    const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
     const [loading, setLoading] = React.useState(true);
     const [user, setUser] = React.useState<User | null>(null);
 
@@ -65,35 +81,50 @@ export default function ClientPortalPage() {
                 }
 
                 const obraDoc = obraSnapshot.docs[0];
-                const obraId = obraDoc.id;
-                setObraName(obraDoc.data().name);
+                const obraData = { id: obraDoc.id, ...obraDoc.data() } as Obra;
+                setObra(obraData);
                 
                 const tasksCol = collection(db, "tasks");
-                const q = query(tasksCol, where("obraId", "==", obraId));
+                const q = query(tasksCol, where("obraId", "==", obraData.id), orderBy("start"));
                 const taskSnapshot = await getDocs(q);
                 
-                const tasksList = taskSnapshot.docs.map(
-                    (doc: QueryDocumentSnapshot<DocumentData>) => {
-                    const data = doc.data();
-                    const taskData = {
-                        id: doc.id,
-                        obraId: data.obraId,
-                        name: data.name,
-                        start: data.start as Timestamp,
-                        end: data.end as Timestamp,
-                        progress: data.progress,
-                        cost: data.cost,
-                    };
-                    return {
-                        ...taskData,
-                        status: getTaskStatus(taskData),
-                    } as Task;
+                const tasksListPromises = taskSnapshot.docs.map(
+                    async (doc: QueryDocumentSnapshot<DocumentData>) => {
+                        const data = doc.data();
+
+                        const progressHistoryQuery = query(
+                            collection(db, "tasks", doc.id, "dailyProgress"),
+                            orderBy("date", "asc") // Important: sort ascending for correct interpolation
+                        );
+                        const progressHistorySnapshot = await getDocs(progressHistoryQuery);
+                        const dailyProgress = progressHistorySnapshot.docs.map(
+                            (progressDoc) => progressDoc.data() as DailyProgress
+                        );
+
+                        const taskData = {
+                            id: doc.id,
+                            obraId: data.obraId,
+                            name: data.name,
+                            start: data.start as Timestamp,
+                            end: data.end as Timestamp,
+                            progress: data.progress,
+                            cost: data.cost,
+                            dailyProgress: dailyProgress,
+                        };
+                        return {
+                            ...taskData,
+                            status: getTaskStatus(taskData),
+                        } as Task;
                     }
-                ).sort((a, b) => a.start.toMillis() - b.start.toMillis());
+                );
+                const fetchedTasks = await Promise.all(tasksListPromises);
+                setTasks(fetchedTasks.sort((a, b) => a.start.toMillis() - b.start.toMillis()));
+
+                if (obraData && fetchedTasks.length > 0) {
+                    generateChartData(obraData, fetchedTasks);
+                }
                 
-                setTasks(tasksList);
-                
-                const dateHistoryCol = collection(db, "obras", obraId, "dateHistory");
+                const dateHistoryCol = collection(db, "obras", obraData.id, "dateHistory");
                 const historySnapshot = await getDocs(query(dateHistoryCol, orderBy("changeDate", "desc")));
                 const historyList = historySnapshot.docs.map(d => d.data() as DateHistoryItem);
                 setDateHistory(historyList);
@@ -109,21 +140,145 @@ export default function ClientPortalPage() {
         if(user) {
             fetchClientData();
         }
-
     }, [user]);
+
+    const generateChartData = (currentObra: Obra, allTasks: Task[]) => {
+        if (!currentObra.startDate || !currentObra.endDate) return;
+
+        const totalProjectCost = allTasks.reduce((sum, task) => sum + task.cost, 0);
+        if (totalProjectCost === 0) return;
+
+        const projectInterval = eachDayOfInterval({
+            start: currentObra.startDate.toDate(),
+            end: currentObra.endDate.toDate(),
+        });
+        
+        const data = projectInterval.map(date => {
+            const dateString = format(date, "yyyy-MM-dd");
+
+            // Calculate Projected Progress
+            let cumulativeProjectedValue = 0;
+            allTasks.forEach(task => {
+                const taskStart = task.start.toDate();
+                const taskEnd = task.end.toDate();
+                
+                let taskPlannedProgress = 0;
+                if (date >= taskStart) {
+                    const duration = differenceInDays(taskEnd, taskStart) + 1;
+                    if (date >= taskEnd) {
+                        taskPlannedProgress = 100;
+                    } else if (duration > 0) {
+                        const daysPassed = differenceInDays(date, taskStart) + 1;
+                        taskPlannedProgress = (daysPassed / duration) * 100;
+                    }
+                }
+                cumulativeProjectedValue += task.cost * (taskPlannedProgress / 100);
+            });
+            const projectedProgress = (cumulativeProjectedValue / totalProjectCost) * 100;
+
+            // Calculate Real Progress
+            let cumulativeRealValue = 0;
+            allTasks.forEach(task => {
+                let taskRealProgress = 0;
+                if (task.dailyProgress && task.dailyProgress.length > 0) {
+                    // Find the last progress entry on or before the current date
+                    const relevantProgress = task.dailyProgress.filter(p => p.date.toDate() <= date).pop();
+                    if(relevantProgress) {
+                        taskRealProgress = relevantProgress.progress;
+                    }
+                }
+                cumulativeRealValue += task.cost * (taskRealProgress / 100);
+            });
+            const realProgress = (cumulativeRealValue / totalProjectCost) * 100;
+
+            return {
+                date: dateString,
+                projected: projectedProgress,
+                real: realProgress > 0 ? realProgress : null, // Show null if no progress yet
+            };
+        });
+
+        setChartData(data);
+    }
+
+
+    if (loading) {
+        return (
+            <div className="container flex-1 space-y-4 p-4 md:p-8 pt-6">
+                <Skeleton className="h-8 w-1/2" />
+                <Skeleton className="h-6 w-3/4" />
+                <div className="grid gap-4 mt-6">
+                    <Card><CardContent className="p-6"><Skeleton className="h-64 w-full"/></CardContent></Card>
+                    <Card><CardContent className="p-6"><Skeleton className="h-48 w-full"/></CardContent></Card>
+                </div>
+            </div>
+        );
+    }
+    
+     if (!obra) {
+        return (
+            <div className="container flex-1 space-y-4 p-4 md:p-8 pt-6 text-center">
+                <h2 className="text-2xl font-bold">No se encontró un proyecto activo</h2>
+                <p className="text-muted-foreground">No hay una obra adjudicada y activa asociada a tu cuenta. Si crees que esto es un error, por favor contacta al administrador.</p>
+            </div>
+        )
+    }
 
 
     return (
-        <div className="container flex-1 space-y-4 p-4 md:p-8 pt-6">
+        <div className="container flex-1 space-y-6 p-4 md:p-8 pt-6">
             <div className="flex flex-col space-y-2">
                 <h2 className="text-3xl font-bold tracking-tight font-headline">
-                    Portal de Cliente
+                    Portal de Cliente: {obra?.name}
                 </h2>
                 <p className="text-muted-foreground">
                     Bienvenido. Aquí puede ver el estado y avance de su proyecto.
                 </p>
             </div>
             
+            <Card>
+                <CardHeader>
+                    <CardTitle>Curva S de Avance del Proyecto</CardTitle>
+                    <CardDescription>Comparación del avance físico programado versus el avance real ejecutado.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <ProgressChart data={chartData} />
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Detalle de Avance por Partida</CardTitle>
+                    <CardDescription>Listado de todas las partidas del proyecto y su estado actual.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead className="w-[40%]">Partida</TableHead>
+                                <TableHead>Fecha Inicio</TableHead>
+                                <TableHead>Fecha Fin</TableHead>
+                                <TableHead>Avance</TableHead>
+                                <TableHead>Estado</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {tasks.map(task => (
+                                <TableRow key={task.id}>
+                                    <TableCell className="font-medium">{task.name}</TableCell>
+                                    <TableCell>{format(task.start.toDate(), 'dd-MM-yyyy')}</TableCell>
+                                    <TableCell>{format(task.end.toDate(), 'dd-MM-yyyy')}</TableCell>
+                                    <TableCell>{task.progress}%</TableCell>
+                                    <TableCell>
+                                         <Badge variant={statusConfig[task.status].badgeVariant}>{statusConfig[task.status].label}</Badge>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+
              <div className="grid gap-4 md:grid-cols-1 lg:grid-cols-2">
                 
                 {dateHistory.length > 0 && (
