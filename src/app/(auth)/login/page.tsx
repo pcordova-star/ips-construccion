@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  signInWithPopup,
+  GoogleAuthProvider,
   AuthError,
 } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
@@ -32,6 +34,7 @@ function getFirebaseErrorMessage(error: AuthError): string {
       return "El formato del correo electrónico no es válido.";
     case "auth/user-not-found":
     case "auth/wrong-password":
+    case "auth/invalid-credential":
       return "Correo electrónico o contraseña incorrectos.";
     case "auth/email-already-in-use":
       return "Este correo electrónico ya está registrado.";
@@ -50,6 +53,7 @@ export default function LoginPage() {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [loading, setLoading] = React.useState(false);
+  const [googleLoading, setGoogleLoading] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState("login");
   const router = useRouter();
   const { toast } = useToast();
@@ -121,14 +125,22 @@ export default function LoginPage() {
     }
   };
 
-  const handleClientAccess = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setLoading(true);
+  const handleClientGoogleAccess = async () => {
+    setGoogleLoading(true);
+    const provider = new GoogleAuthProvider();
 
     try {
+        const result = await signInWithPopup(auth, provider);
+        const user = result.user;
+        const clientEmail = user.email;
+
+        if (!clientEmail) {
+            throw new Error("No se pudo obtener el correo del usuario de Google.");
+        }
+
         const q = query(
-            collection(db, "obras"), 
-            where("clientEmail", "==", email.toLowerCase()),
+            collection(db, "obras"),
+            where("clientEmail", "==", clientEmail.toLowerCase()),
             where("status", "==", "Adjudicada"),
             limit(1)
         );
@@ -136,35 +148,20 @@ export default function LoginPage() {
         const querySnapshot = await getDocs(q);
 
         if (querySnapshot.empty) {
+            await auth.signOut(); // Logout the user if they don't have access
             toast({
                 title: "Acceso Denegado",
-                description: "No se encontró una obra adjudicada activa para este correo electrónico.",
+                description: "No se encontró una obra adjudicada activa para tu cuenta de Google.",
                 variant: "destructive",
             });
-            setLoading(false);
+            setGoogleLoading(false);
             return;
         }
 
         const obraData = querySnapshot.docs[0].data();
         
-        // Simular inicio de sesión creando una cuenta temporal si no existe
-        // o iniciando sesión si ya existe. Esto es una simplificación.
-        // Un sistema real usaría un "magic link" o una contraseña de un solo uso.
-        try {
-            await signInWithEmailAndPassword(auth, email, "password-cliente");
-        } catch (error) {
-            const authError = error as AuthError;
-            if (authError.code === 'auth/user-not-found') {
-                // Si el usuario no existe, lo creamos con una contraseña genérica.
-                // Esto NO es seguro para producción, pero funciona para la demo.
-                await createUserWithEmailAndPassword(auth, email, "password-cliente");
-            } else {
-                 throw authError; // Relanzar otros errores de autenticación
-            }
-        }
-        
         await addDoc(collection(db, "mail"), {
-            to: [email],
+            to: [clientEmail],
             message: {
               subject: `¡Bienvenido al Portal de Cliente de tu obra ${obraData.name}!`,
               html: `
@@ -179,21 +176,25 @@ export default function LoginPage() {
         
          toast({
             title: "Acceso Concedido",
-            description: "Se ha enviado un correo de bienvenida. Serás redirigido al portal.",
+            description: "Serás redirigido al portal.",
         });
         router.push("/portal");
 
     } catch (error) {
-        console.error(error);
+        const authError = error as AuthError;
+        console.error("Error en acceso cliente con Google:", authError);
         toast({
-            title: "Error",
-            description: "Ocurrió un problema al verificar el acceso. Inténtalo de nuevo.",
+            title: "Error de Autenticación",
+            description: authError.code === 'auth/popup-closed-by-user' 
+                ? "La ventana de inicio de sesión fue cerrada." 
+                : "Ocurrió un problema al verificar el acceso. Inténtalo de nuevo.",
             variant: "destructive",
         });
     } finally {
-        setLoading(false);
+        setGoogleLoading(false);
     }
   }
+
 
   return (
     <div className="flex flex-col items-center gap-4 text-center">
@@ -260,26 +261,18 @@ export default function LoginPage() {
             <CardHeader>
               <CardTitle className="text-2xl">Portal de Seguimiento</CardTitle>
               <CardDescription>
-                Ingresa tu correo para ver el avance de tu obra.
+                Accede con tu cuenta de Google para ver el avance de tu obra.
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <form onSubmit={handleClientAccess} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="email-client">Correo Electrónico del Mandante</Label>
-                  <Input
-                    id="email-client"
-                    type="email"
-                    placeholder="tu-correo@cliente.com"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </div>
-                <Button type="submit" className="w-full" disabled={loading}>
-                  {loading ? <Loader2 className="animate-spin" /> : "Acceder al Portal"}
+                <Button onClick={handleClientGoogleAccess} variant="outline" className="w-full" disabled={googleLoading}>
+                    {googleLoading ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                        <Icons.google className="mr-2 h-4 w-4" />
+                    )}
+                    Acceder con Google
                 </Button>
-              </form>
             </CardContent>
           </Card>
         </TabsContent>
