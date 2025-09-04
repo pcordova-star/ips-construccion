@@ -36,12 +36,15 @@ const aggregateDataForChart = (tasks: Task[], obraStartDate?: Date, obraEndDate?
         const plannedPercentage = (daysPassed / totalDuration) * 100;
         
         // Real value (earned value) is based on task progress and cost
-        let earnedValueForPeriod = 0;
         if (totalCost > 0) {
              tasks.forEach(task => {
                 const startDate = task.start.toDate();
-                 if (currentDate >= startDate) {
-                     earnedValueForPeriod += task.cost * (task.progress / 100);
+                const endDate = task.end.toDate();
+                const taskDuration = differenceInDays(endDate, startDate) + 1;
+
+                 if (currentDate >= startDate && currentDate <= endDate) {
+                    const dailyCost = task.cost / taskDuration;
+                    cumulativeRealValue += dailyCost * (task.progress / 100);
                  }
             });
         }
@@ -49,10 +52,10 @@ const aggregateDataForChart = (tasks: Task[], obraStartDate?: Date, obraEndDate?
         data.push({
             date: new Date(currentDate),
             planificado: Math.min(100, plannedPercentage),
-            real: totalCost > 0 ? (earnedValueForPeriod / totalCost) * 100 : 0
+            real: totalCost > 0 ? (cumulativeRealValue / totalCost) * 100 : 0
         });
 
-        currentDate = addDays(currentDate, 7); // Aggregate by week
+        currentDate = addDays(currentDate, 1); // Aggregate by day for more precision
     }
 
     // Ensure the last point reaches 100% for planned, and shows final real progress
@@ -65,8 +68,13 @@ const aggregateDataForChart = (tasks: Task[], obraStartDate?: Date, obraEndDate?
          });
     }
 
-
-    return data;
+    // We can sample the daily data to get weekly points for cleaner chart
+    const weeklyData = data.filter((_, index) => index % 7 === 0);
+    if (weeklyData[weeklyData.length - 1]?.date !== maxDate) {
+      weeklyData.push(data[data.length - 1]);
+    }
+    
+    return weeklyData;
 }
 
 interface GanttOverviewChartProps {
@@ -96,7 +104,7 @@ export function GanttOverviewChart({ tasks, obraStartDate, obraEndDate }: GanttO
           fontSize={12}
           tickLine={false}
           axisLine={false}
-          tickFormatter={(date) => format(date, "dd-MMM", { locale: es })}
+          tickFormatter={(date) => format(new Date(date), "dd-MMM", { locale: es })}
         />
         <YAxis
           stroke="hsl(var(--muted-foreground))"
