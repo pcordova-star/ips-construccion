@@ -5,21 +5,23 @@ import * as React from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Edit, MoreVertical, Trash2 } from "lucide-react";
+import { Edit, MoreVertical, Trash2, CalendarPlus } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import type { Task } from '../lib/types';
 import { statusConfig } from '../lib/types';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 
 interface GanttTableProps {
     tasks: Task[];
     onEditTask: (task: Task) => void;
     onDeleteTask: (taskId: string) => void;
+    onLogProgress: (task: Task) => void;
 }
 
-export function GanttTable({ tasks, onEditTask, onDeleteTask }: GanttTableProps) {
+export function GanttTable({ tasks, onEditTask, onDeleteTask, onLogProgress }: GanttTableProps) {
     return (
+        <div className="flex justify-start">
         <div className="border rounded-lg overflow-x-auto">
         <Table>
             <TableHeader>
@@ -53,13 +55,18 @@ export function GanttTable({ tasks, onEditTask, onDeleteTask }: GanttTableProps)
                                    </Button>
                                </DropdownMenuTrigger>
                                <DropdownMenuContent align="end">
+                                   <DropdownMenuItem onSelect={() => onLogProgress(task)}>
+                                       <CalendarPlus className="mr-2 h-4 w-4"/>
+                                       Registrar Avance Diario
+                                   </DropdownMenuItem>
+                                   <DropdownMenuSeparator />
                                    <DropdownMenuItem onSelect={() => onEditTask(task)}>
                                        <Edit className="mr-2 h-4 w-4"/>
-                                       Editar
+                                       Editar Tarea
                                    </DropdownMenuItem>
                                    <DropdownMenuItem onSelect={() => onDeleteTask(task.id)} className="text-destructive focus:text-destructive">
                                        <Trash2 className="mr-2 h-4 w-4"/>
-                                       Eliminar
+                                       Eliminar Tarea
                                    </DropdownMenuItem>
                                </DropdownMenuContent>
                            </DropdownMenu>
@@ -68,6 +75,7 @@ export function GanttTable({ tasks, onEditTask, onDeleteTask }: GanttTableProps)
                 ))}
             </TableBody>
         </Table>
+        </div>
         </div>
     );
 }

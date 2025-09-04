@@ -4,15 +4,22 @@ import { differenceInDays } from "date-fns";
 
 export type TaskStatus = "completed" | "on-track" | "at-risk" | "delayed" | "upcoming";
 
+export type DailyProgress = {
+  date: Timestamp;
+  progress: number;
+  notes?: string;
+};
+
 export type Task = {
   id: string;
   obraId: string;
   name: string;
   start: Timestamp;
   end: Timestamp;
-  progress: number;
+  progress: number; // This will store the LATEST progress
   status: TaskStatus;
   cost: number;
+  dailyProgress?: DailyProgress[];
 };
 
 export const statusConfig: Record<

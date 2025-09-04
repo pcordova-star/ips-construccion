@@ -30,10 +30,12 @@ import {
   DocumentData,
   where,
   deleteDoc,
+  writeBatch,
+  orderBy
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
-import { Task, getTaskStatus, statusConfig } from "../lib/types";
+import { Task, getTaskStatus, statusConfig, DailyProgress } from "../lib/types";
 import { GanttBudgetCards } from "./gantt-budget-cards";
 import { GanttTaskDialog } from "./gantt-task-dialog";
 import { GanttTimeline } from "./gantt-timeline";
@@ -41,6 +43,7 @@ import { GanttTable } from "./gantt-table";
 import { GanttOverviewChart } from "./gantt-overview-chart";
 import { useToast } from "@/hooks/use-toast";
 import type { Obra } from "../page";
+import { GanttDailyProgressDialog } from "./gantt-daily-progress-dialog";
 
 interface GanttChartProps {
   obra: Obra | null;
@@ -48,17 +51,17 @@ interface GanttChartProps {
 
 export function GanttChart({ obra }: GanttChartProps) {
   const [tasks, setTasks] = React.useState<Task[]>([]);
-  const [isDialogOpen, setIsDialogOpen] = React.useState(false);
+  const [isTaskDialogOpen, setIsTaskDialogOpen] = React.useState(false);
+  const [isProgressDialogOpen, setIsProgressDialogOpen] = React.useState(false);
   const [editingTask, setEditingTask] = React.useState<Task | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [deletingTaskId, setDeletingTaskId] = React.useState<string | null>(null);
-
+  
   const { toast } = useToast();
 
-  // State for the form dates, managed here in the parent
   const [startDate, setStartDate] = React.useState<Date | undefined>();
   const [endDate, setEndDate] = React.useState<Date | undefined>();
-
+  const [progressDate, setProgressDate] = React.useState<Date | undefined>(new Date());
 
   const fetchTasks = React.useCallback(async () => {
     if (!obra?.id) {
@@ -69,18 +72,31 @@ export function GanttChart({ obra }: GanttChartProps) {
       const tasksCol = collection(db, "tasks");
       const q = query(tasksCol, where("obraId", "==", obra.id));
       const taskSnapshot = await getDocs(q);
-      const tasksList = taskSnapshot.docs.map(
-        (doc: QueryDocumentSnapshot<DocumentData>) => {
+      
+      const tasksListPromises = taskSnapshot.docs.map(
+        async (doc: QueryDocumentSnapshot<DocumentData>) => {
           const data = doc.data();
+
+          const progressHistoryQuery = query(
+            collection(db, "tasks", doc.id, "dailyProgress"),
+            orderBy("date", "desc")
+          );
+          const progressHistorySnapshot = await getDocs(progressHistoryQuery);
+          const dailyProgress = progressHistorySnapshot.docs.map(
+            (progressDoc) => progressDoc.data() as DailyProgress
+          );
+
           const taskData = {
             id: doc.id,
             obraId: data.obraId,
             name: data.name,
             start: data.start as Timestamp,
             end: data.end as Timestamp,
-            progress: data.progress,
+            progress: data.progress, // Latest progress
             cost: data.cost,
+            dailyProgress: dailyProgress,
           };
+
           const status = getTaskStatus(taskData);
           
           return {
@@ -88,7 +104,11 @@ export function GanttChart({ obra }: GanttChartProps) {
             status: status,
           } as Task;
         }
-      ).sort((a, b) => a.start.toMillis() - b.start.toMillis());
+      );
+      
+      const tasksList = (await Promise.all(tasksListPromises))
+        .sort((a, b) => a.start.toMillis() - b.start.toMillis());
+
       setTasks(tasksList);
     } catch (error) {
       console.error("Error fetching tasks:", error);
@@ -99,19 +119,25 @@ export function GanttChart({ obra }: GanttChartProps) {
     fetchTasks();
   }, [fetchTasks]);
 
-  const openDialog = (task: Task | null = null) => {
+  const openTaskDialog = (task: Task | null = null) => {
     setEditingTask(task);
     setStartDate(task?.start.toDate());
     setEndDate(task?.end.toDate());
-    setIsDialogOpen(true);
+    setIsTaskDialogOpen(true);
   };
   
+  const openProgressDialog = (task: Task) => {
+    setEditingTask(task);
+    setProgressDate(new Date());
+    setIsProgressDialogOpen(true);
+  }
+
   const openDeleteDialog = (taskId: string) => {
     setDeletingTaskId(taskId);
     setIsDeleteDialogOpen(true);
   }
 
-  const handleFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleTaskFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!obra?.id) {
       toast({ title: "Error", description: "Por favor, selecciona una obra primero.", variant: "destructive" });
@@ -132,7 +158,6 @@ export function GanttChart({ obra }: GanttChartProps) {
       toast({ title: "Error", description: "La fecha de fin no puede ser anterior a la fecha de inicio.", variant: "destructive" });
       return;
     }
-
 
     const startTimestamp = Timestamp.fromDate(startDate);
     const endTimestamp = Timestamp.fromDate(endDate);
@@ -162,13 +187,54 @@ export function GanttChart({ obra }: GanttChartProps) {
       }
 
       await fetchTasks();
-      setIsDialogOpen(false);
+      setIsTaskDialogOpen(false);
       setEditingTask(null);
     } catch (error) {
       console.error("Error saving task:", error);
       toast({ title: "Error", description: "Hubo un error al guardar la tarea. Inténtalo de nuevo.", variant: "destructive" });
     }
   }, [editingTask, fetchTasks, obra, startDate, endDate, toast]);
+
+  const handleProgressFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editingTask || !progressDate) return;
+
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const progress = Number(formData.get("progress") as string);
+    const notes = formData.get("notes") as string | undefined;
+
+    if (progress === null || progress < 0 || progress > 100) {
+        toast({ title: "Error", description: "El porcentaje de avance debe estar entre 0 y 100.", variant: "destructive" });
+        return;
+    }
+
+    const batch = writeBatch(db);
+
+    // 1. Add to subcollection
+    const dailyProgressRef = doc(collection(db, "tasks", editingTask.id, "dailyProgress"));
+    batch.set(dailyProgressRef, {
+        date: Timestamp.fromDate(progressDate),
+        progress,
+        notes: notes || ""
+    });
+
+    // 2. Update latest progress on parent task
+    const taskRef = doc(db, "tasks", editingTask.id);
+    batch.update(taskRef, { progress });
+
+    try {
+        await batch.commit();
+        toast({ title: "Éxito", description: "Avance diario registrado correctamente." });
+        await fetchTasks();
+        setIsProgressDialogOpen(false);
+        setEditingTask(null);
+    } catch (error) {
+        console.error("Error saving daily progress:", error);
+        toast({ title: "Error", description: "Hubo un error al guardar el avance.", variant: "destructive" });
+    }
+  }, [editingTask, progressDate, fetchTasks, toast]);
+
 
   const handleDeleteTask = async () => {
     if (!deletingTaskId) return;
@@ -184,7 +250,6 @@ export function GanttChart({ obra }: GanttChartProps) {
         setDeletingTaskId(null);
     }
   }
-
 
   const hasTasks = tasks.length > 0;
 
@@ -233,10 +298,10 @@ export function GanttChart({ obra }: GanttChartProps) {
         </div>
         
         <GanttTaskDialog
-            isOpen={isDialogOpen}
-            onOpenChange={setIsDialogOpen}
+            isOpen={isTaskDialogOpen}
+            onOpenChange={setIsTaskDialogOpen}
             editingTask={editingTask}
-            onFormSubmit={handleFormSubmit}
+            onFormSubmit={handleTaskFormSubmit}
             setEditingTask={setEditingTask}
             startDate={startDate}
             endDate={endDate}
@@ -245,7 +310,7 @@ export function GanttChart({ obra }: GanttChartProps) {
             obraStartDate={obra?.startDate?.toDate()}
             obraEndDate={obra?.endDate?.toDate()}
         >
-            <Button onClick={() => openDialog()} disabled={!obra?.id}>
+            <Button onClick={() => openTaskDialog()} disabled={!obra?.id}>
                 <PlusCircle className="mr-2 h-4 w-4" />
                 Agregar Tarea
             </Button>
@@ -269,11 +334,22 @@ export function GanttChart({ obra }: GanttChartProps) {
                     <CardTitle>Listado de Partidas</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <GanttTable tasks={tasks} onEditTask={openDialog} onDeleteTask={openDeleteDialog} />
+                    <div className="flex justify-start">
+                        <GanttTable tasks={tasks} onEditTask={openTaskDialog} onDeleteTask={openDeleteDialog} onLogProgress={openProgressDialog}/>
+                    </div>
                 </CardContent>
             </Card>
         </div>
       )}
+      
+      <GanttDailyProgressDialog
+        isOpen={isProgressDialogOpen}
+        onOpenChange={setIsProgressDialogOpen}
+        task={editingTask}
+        onFormSubmit={handleProgressFormSubmit}
+        progressDate={progressDate}
+        setProgressDate={setProgressDate}
+      />
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>

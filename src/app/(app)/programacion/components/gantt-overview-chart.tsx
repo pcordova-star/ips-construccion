@@ -3,9 +3,9 @@
 
 import { Line, LineChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from "recharts"
 import * as React from 'react';
-import { differenceInDays, addDays, format, startOfDay } from "date-fns";
+import { differenceInDays, addDays, format, startOfDay, isBefore, isEqual } from "date-fns";
 import { es } from "date-fns/locale";
-import type { Task } from '../lib/types';
+import type { Task, DailyProgress } from '../lib/types';
 
 
 type ChartDataPoint = {
@@ -13,6 +13,15 @@ type ChartDataPoint = {
     planificado: number;
     real: number;
 };
+
+const getProgressForDate = (dailyProgress: DailyProgress[], date: Date): number => {
+    const sortedProgress = dailyProgress
+        .filter(p => isBefore(p.date.toDate(), addDays(date, 1)))
+        .sort((a, b) => b.date.toMillis() - a.date.toMillis());
+    
+    return sortedProgress.length > 0 ? sortedProgress[0].progress : 0;
+};
+
 
 const aggregateDataForChart = (tasks: Task[], obraStartDate?: Date, obraEndDate?: Date): ChartDataPoint[] => {
     if (!obraStartDate || !obraEndDate || tasks.length === 0) return [];
@@ -25,7 +34,7 @@ const aggregateDataForChart = (tasks: Task[], obraStartDate?: Date, obraEndDate?
 
     const data: ChartDataPoint[] = [];
     let currentDate = minDate;
-
+    
     while (currentDate <= maxDate) {
         let cumulativePlannedValue = 0;
         let cumulativeRealValue = 0;
@@ -49,12 +58,12 @@ const aggregateDataForChart = (tasks: Task[], obraStartDate?: Date, obraEndDate?
             }
 
             // --- Avance Real ---
-            if (currentDate >= taskStart) {
-                cumulativeRealValue += (task.progress / 100) * taskWeight;
+            if (currentDate >= taskStart && task.dailyProgress) {
+                 const realProgressOnDate = getProgressForDate(task.dailyProgress, currentDate);
+                 cumulativeRealValue += (realProgressOnDate / 100) * taskWeight;
             }
         });
         
-
         data.push({
             date: new Date(currentDate),
             planificado: cumulativePlannedValue * 100,
@@ -63,9 +72,9 @@ const aggregateDataForChart = (tasks: Task[], obraStartDate?: Date, obraEndDate?
 
         currentDate = addDays(currentDate, 1);
     }
-
+    
     const weeklyData = data.filter((_, index) => index % 7 === 0 || index === data.length - 1);
-    if (data.length > 0 && !weeklyData.find(d => d.date.getTime() === data[data.length - 1].date.getTime())) {
+    if (data.length > 0 && !weeklyData.find(d => isEqual(d.date, data[data.length - 1].date))) {
         weeklyData.push(data[data.length - 1]);
     }
     
@@ -125,7 +134,7 @@ export function GanttOverviewChart({ tasks, obraStartDate, obraEndDate }: GanttO
         />
         <Legend 
             wrapperStyle={{fontSize: "14px"}} 
-            formatter={(value, entry) => {
+            formatter={(value) => {
                 if (value === 'planificado') return 'Avance Planificado';
                 if (value === 'real') return 'Avance Real';
                 return value;
