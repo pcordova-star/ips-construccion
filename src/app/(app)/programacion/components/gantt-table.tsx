@@ -24,7 +24,7 @@ export function GanttTable({ tasks, onEditTask, onDeleteTask }: GanttTableProps)
         <Table>
             <TableHeader>
                 <TableRow className="bg-muted/50 hover:bg-muted/50">
-                    <TableHead className="w-[250px]">Partida</TableHead>
+                    <TableHead>Partida</TableHead>
                     <TableHead>Inicio</TableHead>
                     <TableHead>Fin</TableHead>
                     <TableHead>Av. Físico</TableHead>
