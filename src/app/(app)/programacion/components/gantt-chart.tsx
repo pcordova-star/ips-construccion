@@ -40,13 +40,13 @@ import { GanttTimeline } from "./gantt-timeline";
 import { GanttTable } from "./gantt-table";
 import { GanttOverviewChart } from "./gantt-overview-chart";
 import { useToast } from "@/hooks/use-toast";
+import type { Obra } from "../page";
 
 interface GanttChartProps {
-  obraId: string | null;
-  obraAmount: number;
+  obra: Obra | null;
 }
 
-export function GanttChart({ obraId, obraAmount }: GanttChartProps) {
+export function GanttChart({ obra }: GanttChartProps) {
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
   const [editingTask, setEditingTask] = React.useState<Task | null>(null);
@@ -61,13 +61,13 @@ export function GanttChart({ obraId, obraAmount }: GanttChartProps) {
 
 
   const fetchTasks = React.useCallback(async () => {
-    if (!obraId) {
+    if (!obra?.id) {
       setTasks([]);
       return;
     }
     try {
       const tasksCol = collection(db, "tasks");
-      const q = query(tasksCol, where("obraId", "==", obraId));
+      const q = query(tasksCol, where("obraId", "==", obra.id));
       const taskSnapshot = await getDocs(q);
       const tasksList = taskSnapshot.docs.map(
         (doc: QueryDocumentSnapshot<DocumentData>) => {
@@ -93,7 +93,7 @@ export function GanttChart({ obraId, obraAmount }: GanttChartProps) {
     } catch (error) {
       console.error("Error fetching tasks:", error);
     }
-  }, [obraId]);
+  }, [obra]);
 
   React.useEffect(() => {
     fetchTasks();
@@ -113,7 +113,7 @@ export function GanttChart({ obraId, obraAmount }: GanttChartProps) {
 
   const handleFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!obraId) {
+    if (!obra?.id) {
       toast({ title: "Error", description: "Por favor, selecciona una obra primero.", variant: "destructive" });
       return;
     }
@@ -150,7 +150,7 @@ export function GanttChart({ obraId, obraAmount }: GanttChartProps) {
          toast({ title: "Éxito", description: "Tarea actualizada correctamente." });
       } else {
         const newTaskData = {
-          obraId,
+          obraId: obra.id,
           name,
           start: startTimestamp,
           end: endTimestamp,
@@ -168,7 +168,7 @@ export function GanttChart({ obraId, obraAmount }: GanttChartProps) {
       console.error("Error saving task:", error);
       toast({ title: "Error", description: "Hubo un error al guardar la tarea. Inténtalo de nuevo.", variant: "destructive" });
     }
-  }, [editingTask, fetchTasks, obraId, startDate, endDate, toast]);
+  }, [editingTask, fetchTasks, obra, startDate, endDate, toast]);
 
   const handleDeleteTask = async () => {
     if (!deletingTaskId) return;
@@ -190,25 +190,27 @@ export function GanttChart({ obraId, obraAmount }: GanttChartProps) {
 
   return (
     <div className="space-y-4">
-      {hasTasks ? (
+      {obra ? (
         <>
-          <GanttBudgetCards tasks={tasks} obraAmount={obraAmount} />
-          <Card>
-            <CardHeader>
-                <CardTitle>Visión General del Progreso (Curva S)</CardTitle>
-            </CardHeader>
-            <CardContent className="pl-2">
-                <GanttOverviewChart tasks={tasks} />
-            </CardContent>
-          </Card>
+          <GanttBudgetCards tasks={tasks} obra={obra} />
+          {hasTasks && (
+            <Card>
+                <CardHeader>
+                    <CardTitle>Visión General del Progreso (Curva S)</CardTitle>
+                </CardHeader>
+                <CardContent className="pl-2">
+                    <GanttOverviewChart tasks={tasks} />
+                </CardContent>
+            </Card>
+          )}
         </>
       ) : (
          <div className="flex flex-col items-center justify-center text-center text-muted-foreground h-96 rounded-lg border border-dashed">
           <p className="font-semibold">
-            {obraId ? "Esta obra aún no tiene tareas." : "Selecciona una obra para ver su programación."}
+            {obra?.id ? "Esta obra aún no tiene tareas." : "Selecciona una obra para ver su programación."}
           </p>
           <p className="text-sm mt-1">
-            {obraId ? "Comienza agregando la primera tarea." : "Usa el menú de arriba para empezar."}
+            {obra?.id ? "Comienza agregando la primera tarea." : "Usa el menú de arriba para empezar."}
           </p>
         </div>
       )}
@@ -241,7 +243,7 @@ export function GanttChart({ obraId, obraAmount }: GanttChartProps) {
             setStartDate={setStartDate}
             setEndDate={setEndDate}
         >
-            <Button onClick={() => openDialog()} disabled={!obraId}>
+            <Button onClick={() => openDialog()} disabled={!obra?.id}>
                 <PlusCircle className="mr-2 h-4 w-4" />
                 Agregar Tarea
             </Button>

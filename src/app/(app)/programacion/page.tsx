@@ -4,13 +4,15 @@
 import * as React from "react";
 import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { collection, getDocs, query, orderBy, DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
+import { collection, getDocs, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
-type Obra = {
+export type Obra = {
   id: string;
   name: string;
   amount: number;
+  startDate?: Timestamp;
+  endDate?: Timestamp;
 }
 
 export default function ProgramacionPage() {
@@ -41,7 +43,7 @@ export default function ProgramacionPage() {
   }, [selectedObraId]);
 
   const selectedObra = React.useMemo(() => {
-    return obras.find(o => o.id === selectedObraId);
+    return obras.find(o => o.id === selectedObraId) || null;
   }, [selectedObraId, obras]);
 
   return (
@@ -72,7 +74,7 @@ export default function ProgramacionPage() {
         </div>
       </div>
       <div className="mt-8">
-        <GanttChart obraId={selectedObraId} obraAmount={selectedObra?.amount || 0}/>
+        <GanttChart obra={selectedObra}/>
       </div>
     </div>
   );
