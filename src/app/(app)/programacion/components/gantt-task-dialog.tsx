@@ -114,21 +114,6 @@ export function GanttTaskDialog({
                             />
                         </div>
                         <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="progress" className="text-right">
-                                Avance Físico (%)
-                            </Label>
-                            <Input
-                                id="progress"
-                                name="progress"
-                                type="number"
-                                min="0"
-                                max="100"
-                                defaultValue={editingTask?.progress || 0}
-                                className="col-span-3"
-                                required
-                            />
-                        </div>
-                        <div className="grid grid-cols-4 items-center gap-4">
                             <Label htmlFor="cost" className="text-right">
                                 Costo (CLP)
                             </Label>

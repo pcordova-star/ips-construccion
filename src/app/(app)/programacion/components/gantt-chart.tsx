@@ -192,10 +192,9 @@ export function GanttChart({ obra }: GanttChartProps) {
     const form = event.currentTarget;
     const formData = new FormData(form);
     const name = formData.get("name") as string;
-    const progress = Number(formData.get("progress") as string);
     const cost = Number(formData.get("cost") as string);
 
-    if (!name || !startDate || !endDate || cost === null || progress === null) {
+    if (!name || !startDate || !endDate || cost === null) {
       toast({ title: "Error", description: "Por favor complete todos los campos requeridos, incluyendo las fechas.", variant: "destructive" });
       return;
     };
@@ -215,7 +214,6 @@ export function GanttChart({ obra }: GanttChartProps) {
           name,
           start: startTimestamp,
           end: endTimestamp,
-          progress,
           cost,
         });
          toast({ title: "Éxito", description: "Tarea actualizada correctamente." });
@@ -225,7 +223,7 @@ export function GanttChart({ obra }: GanttChartProps) {
           name,
           start: startTimestamp,
           end: endTimestamp,
-          progress,
+          progress: 0,
           cost,
         };
         await addDoc(collection(db, "tasks"), newTaskData);
@@ -300,8 +298,7 @@ export function GanttChart({ obra }: GanttChartProps) {
   const hasTasks = tasks.length > 0;
 
   return (
-    <div className="space-y-4">
-      <div className="inline-block min-w-full align-top">
+    <div className="space-y-4 inline-block min-w-full align-top">
         {obra ? (
           <>
             <GanttBudgetCards tasks={tasks} obra={obra} />
@@ -328,9 +325,8 @@ export function GanttChart({ obra }: GanttChartProps) {
             </p>
           </div>
         )}
-      </div>
 
-      <div className="flex justify-between items-center">
+      <div className="flex justify-between items-center mt-4">
         <div className="flex items-center gap-4">
           {hasTasks && (
             <>
@@ -368,7 +364,7 @@ export function GanttChart({ obra }: GanttChartProps) {
       </div>
 
       {hasTasks && (
-        <div className="space-y-4 inline-block min-w-full align-top">
+        <div className="space-y-4">
             <Card>
                 <CardHeader>
                     <CardTitle>Línea de Tiempo</CardTitle>
