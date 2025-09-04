@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -25,6 +26,7 @@ const SIDEBAR_WIDTH = "16rem"
 const SIDEBAR_WIDTH_MOBILE = "18rem"
 const SIDEBAR_WIDTH_ICON = "3rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
+const SIDEBAR_COLLAPSE_DELAY = 5000 // 5 seconds
 
 type SidebarContext = {
   state: "expanded" | "collapsed"
@@ -34,6 +36,8 @@ type SidebarContext = {
   setOpenMobile: (open: boolean) => void
   isMobile: boolean
   toggleSidebar: () => void
+  isHovering: boolean
+  setIsHovering: (isHovering: boolean) => void
 }
 
 const SidebarContext = React.createContext<SidebarContext | null>(null)
@@ -69,6 +73,7 @@ const SidebarProvider = React.forwardRef<
   ) => {
     const isMobile = useIsMobile()
     const [openMobile, setOpenMobile] = React.useState(false)
+    const [isHovering, setIsHovering] = React.useState(false)
 
     // This is the internal state of the sidebar.
     // We use openProp and setOpenProp for control from outside the component.
@@ -111,6 +116,21 @@ const SidebarProvider = React.forwardRef<
       window.addEventListener("keydown", handleKeyDown)
       return () => window.removeEventListener("keydown", handleKeyDown)
     }, [toggleSidebar])
+    
+    // Auto-collapse timer effect
+    React.useEffect(() => {
+        let timer: NodeJS.Timeout;
+        if (open && !isHovering && !isMobile) {
+            timer = setTimeout(() => {
+                setOpen(false);
+            }, SIDEBAR_COLLAPSE_DELAY);
+        }
+
+        return () => {
+            clearTimeout(timer);
+        };
+    }, [open, isHovering, isMobile, setOpen]);
+
 
     // We add a state so that we can do data-state="expanded" or "collapsed".
     // This makes it easier to style the sidebar with Tailwind classes.
@@ -125,8 +145,10 @@ const SidebarProvider = React.forwardRef<
         openMobile,
         setOpenMobile,
         toggleSidebar,
+        isHovering,
+        setIsHovering,
       }),
-      [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
+      [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar, isHovering]
     )
 
     return (
@@ -175,7 +197,7 @@ const Sidebar = React.forwardRef<
     },
     ref
   ) => {
-    const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+    const { isMobile, state, openMobile, setOpenMobile, setIsHovering } = useSidebar()
 
     if (collapsible === "none") {
       return (
@@ -185,6 +207,8 @@ const Sidebar = React.forwardRef<
             className
           )}
           ref={ref}
+          onMouseEnter={() => setIsHovering(true)}
+          onMouseLeave={() => setIsHovering(false)}
           {...props}
         >
           {children}
@@ -205,6 +229,8 @@ const Sidebar = React.forwardRef<
               } as React.CSSProperties
             }
             side={side}
+             onMouseEnter={() => setIsHovering(true)}
+             onMouseLeave={() => setIsHovering(false)}
           >
             <div className="flex h-full w-full flex-col">{children}</div>
           </SheetContent>
@@ -220,6 +246,8 @@ const Sidebar = React.forwardRef<
         data-collapsible={state === "collapsed" ? collapsible : ""}
         data-variant={variant}
         data-side={side}
+        onMouseEnter={() => setIsHovering(true)}
+        onMouseLeave={() => setIsHovering(false)}
       >
         {/* This is what handles the sidebar gap on desktop */}
         <div
