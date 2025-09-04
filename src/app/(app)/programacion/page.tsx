@@ -60,7 +60,7 @@ export default function ProgramacionPage() {
         <div className="flex items-center gap-2">
            <Button variant="outline" asChild>
                 <Link href="/programacion/estado-pago">
-                    <FileText />
+                    <FileText className="mr-2 h-4 w-4" />
                     <span>Generar Estado de Pago</span>
                 </Link>
             </Button>

@@ -4,7 +4,7 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { PlusCircle } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,10 +43,19 @@ import { GanttTable } from "./gantt-table";
 import { useToast } from "@/hooks/use-toast";
 import type { Obra } from "../page";
 import { GanttDailyProgressDialog } from "./gantt-daily-progress-dialog";
+import { ProgressChart } from "@/components/shared/progress-chart";
+import { eachDayOfInterval, differenceInDays, format } from "date-fns";
 
 interface GanttChartProps {
   obra: Obra | null;
 }
+
+type ChartDataPoint = {
+  date: string;
+  projected: number | null;
+  real: number | null;
+};
+
 
 export function GanttChart({ obra }: GanttChartProps) {
   const [tasks, setTasks] = React.useState<Task[]>([]);
@@ -55,12 +64,75 @@ export function GanttChart({ obra }: GanttChartProps) {
   const [editingTask, setEditingTask] = React.useState<Task | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [deletingTaskId, setDeletingTaskId] = React.useState<string | null>(null);
+  const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
   
   const { toast } = useToast();
 
   const [startDate, setStartDate] = React.useState<Date | undefined>();
   const [endDate, setEndDate] = React.useState<Date | undefined>();
   const [progressDate, setProgressDate] = React.useState<Date | undefined>(new Date());
+
+  const generateChartData = (currentObra: Obra, allTasks: Task[]) => {
+    if (!currentObra.startDate || !currentObra.endDate || allTasks.length === 0) {
+      setChartData([]);
+      return;
+    }
+
+    const totalProjectCost = allTasks.reduce((sum, task) => sum + task.cost, 0);
+    if (totalProjectCost === 0) {
+        setChartData([]);
+        return;
+    }
+
+    const projectInterval = eachDayOfInterval({
+        start: currentObra.startDate.toDate(),
+        end: currentObra.endDate.toDate(),
+    });
+    
+    const data = projectInterval.map(date => {
+        const dateString = format(date, "yyyy-MM-dd");
+
+        let cumulativeProjectedValue = 0;
+        allTasks.forEach(task => {
+            const taskStart = task.start.toDate();
+            const taskEnd = task.end.toDate();
+            
+            let taskPlannedProgress = 0;
+            if (date >= taskStart) {
+                const duration = differenceInDays(taskEnd, taskStart) + 1;
+                if (date >= taskEnd) {
+                    taskPlannedProgress = 100;
+                } else if (duration > 0) {
+                    const daysPassed = differenceInDays(date, taskStart) + 1;
+                    taskPlannedProgress = (daysPassed / duration) * 100;
+                }
+            }
+            cumulativeProjectedValue += task.cost * (taskPlannedProgress / 100);
+        });
+        const projectedProgress = (cumulativeProjectedValue / totalProjectCost) * 100;
+
+        let cumulativeRealValue = 0;
+        allTasks.forEach(task => {
+            let taskRealProgress = 0;
+            if (task.dailyProgress && task.dailyProgress.length > 0) {
+                const relevantProgress = task.dailyProgress.filter(p => p.date.toDate() <= date).pop();
+                if(relevantProgress) {
+                    taskRealProgress = relevantProgress.progress;
+                }
+            }
+            cumulativeRealValue += task.cost * (taskRealProgress / 100);
+        });
+        const realProgress = (cumulativeRealValue / totalProjectCost) * 100;
+
+        return {
+            date: dateString,
+            projected: projectedProgress,
+            real: realProgress > 0 ? realProgress : null,
+        };
+    });
+
+    setChartData(data);
+  }
 
   const fetchTasks = React.useCallback(async (obraId: string) => {
     const tasksCol = collection(db, "tasks");
@@ -104,7 +176,10 @@ export function GanttChart({ obra }: GanttChartProps) {
       .sort((a, b) => a.start.toMillis() - b.start.toMillis());
 
     setTasks(tasksList);
-  }, []);
+    if(obra){
+      generateChartData(obra, tasksList);
+    }
+  }, [obra]);
 
 
   React.useEffect(() => {
@@ -112,6 +187,7 @@ export function GanttChart({ obra }: GanttChartProps) {
       fetchTasks(obra.id);
     } else {
       setTasks([]);
+      setChartData([]);
     }
   }, [obra, fetchTasks]);
 
@@ -249,7 +325,7 @@ export function GanttChart({ obra }: GanttChartProps) {
   const hasTasks = tasks.length > 0;
 
   return (
-    <div className="inline-block min-w-full align-top">
+    <div className="space-y-4">
         {obra ? (
           <GanttBudgetCards tasks={tasks} obra={obra} />
         ) : (
@@ -262,6 +338,19 @@ export function GanttChart({ obra }: GanttChartProps) {
             </p>
           </div>
         )}
+      
+      {hasTasks && (
+        <Card>
+          <CardHeader>
+              <CardTitle>Curva S de Avance del Proyecto</CardTitle>
+              <CardDescription>Comparación del avance físico programado versus el avance real ejecutado.</CardDescription>
+          </CardHeader>
+          <CardContent>
+              <ProgressChart data={chartData} />
+          </CardContent>
+        </Card>
+      )}
+
 
       <div className="flex justify-between items-center mt-4">
         <div className="flex items-center gap-4">
@@ -317,11 +406,7 @@ export function GanttChart({ obra }: GanttChartProps) {
                     <CardTitle>Listado de Partidas</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <div className="flex justify-start">
-                        <div className="border rounded-lg overflow-x-auto">
-                            <GanttTable tasks={tasks} onEditTask={openTaskDialog} onDeleteTask={openDeleteDialog} onLogProgress={openProgressDialog}/>
-                        </div>
-                    </div>
+                  <GanttTable tasks={tasks} onEditTask={openTaskDialog} onDeleteTask={openDeleteDialog} onLogProgress={openProgressDialog}/>
                 </CardContent>
             </Card>
         </div>
