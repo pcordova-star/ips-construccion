@@ -15,7 +15,7 @@ type ChartDataPoint = {
 };
 
 const aggregateDataForChart = (tasks: Task[], obraStartDate?: Date, obraEndDate?: Date): ChartDataPoint[] => {
-    if (!obraStartDate || !obraEndDate) return [];
+    if (!obraStartDate || !obraEndDate || tasks.length === 0) return [];
 
     const minDate = startOfDay(obraStartDate);
     const maxDate = startOfDay(obraEndDate);
@@ -28,42 +28,43 @@ const aggregateDataForChart = (tasks: Task[], obraStartDate?: Date, obraEndDate?
     
     if(totalDuration <= 0) return [];
 
+    let cumulativeRealValue = 0;
 
     while (currentDate <= maxDate) {
-        let cumulativeRealValue = 0;
-
         // Planned value is based on time elapsed
         const daysPassed = differenceInDays(currentDate, minDate) + 1;
         const plannedPercentage = (daysPassed / totalDuration) * 100;
-
+        
         // Real value (earned value) is based on task progress and cost
+        let earnedValueForPeriod = 0;
         if (totalCost > 0) {
-            tasks.forEach(task => {
+             tasks.forEach(task => {
                 const startDate = task.start.toDate();
-                if (currentDate >= startDate) {
-                    const realPercentage = task.progress / 100;
-                    cumulativeRealValue += task.cost * realPercentage;
-                }
+                 if (currentDate >= startDate) {
+                     earnedValueForPeriod += task.cost * (task.progress / 100);
+                 }
             });
         }
         
         data.push({
             date: new Date(currentDate),
             planificado: Math.min(100, plannedPercentage),
-            real: totalCost > 0 ? (cumulativeRealValue / totalCost) * 100 : 0
+            real: totalCost > 0 ? (earnedValueForPeriod / totalCost) * 100 : 0
         });
 
         currentDate = addDays(currentDate, 7); // Aggregate by week
     }
 
-    // Ensure the last point reaches 100%
-    if (data[data.length - 1].date < maxDate) {
+    // Ensure the last point reaches 100% for planned, and shows final real progress
+    if (data.length > 0 && data[data.length - 1].date < maxDate) {
+        const finalRealProgress = totalCost > 0 ? (tasks.reduce((sum, task) => sum + task.cost * (task.progress / 100), 0) / totalCost) * 100 : 0;
          data.push({
             date: maxDate,
             planificado: 100,
-            real: totalCost > 0 ? (tasks.reduce((sum, task) => sum + task.cost * (task.progress / 100), 0) / totalCost) * 100 : 0,
+            real: finalRealProgress
          });
     }
+
 
     return data;
 }
