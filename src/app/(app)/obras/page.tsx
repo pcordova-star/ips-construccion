@@ -30,12 +30,19 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { PlusCircle, MoreVertical, Edit, Trash2 } from "lucide-react";
-import { collection, getDocs, query, addDoc, updateDoc, deleteDoc, doc, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
+import { PlusCircle, MoreVertical, Edit, Trash2, FileClock } from "lucide-react";
+import { collection, getDocs, query, addDoc, updateDoc, deleteDoc, doc, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy, serverTimestamp, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import {
   DropdownMenu,
@@ -52,6 +59,15 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 
 type ObraStatus = "En Estudio" | "Presupuestada" | "Adjudicada";
 
+type DateHistoryItem = {
+    changeDate: Timestamp;
+    previousStartDate?: Timestamp;
+    newStartDate?: Timestamp;
+    previousEndDate?: Timestamp;
+    newEndDate?: Timestamp;
+    user: string; // Placeholder for user who made the change
+};
+
 type Obra = {
   id: string;
   name: string;
@@ -62,7 +78,9 @@ type Obra = {
   startDate?: Timestamp;
   endDate?: Timestamp;
   status: ObraStatus;
+  dateHistory?: DateHistoryItem[];
 };
+
 
 const IVA_RATE = 0.19;
 
@@ -79,7 +97,6 @@ export default function ObrasPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [selectedObra, setSelectedObra] = React.useState<Obra | null>(null);
   
-  // State for form dates
   const [startDate, setStartDate] = React.useState<Date | undefined>();
   const [endDate, setEndDate] = React.useState<Date | undefined>();
 
@@ -87,13 +104,25 @@ export default function ObrasPage() {
     try {
       const obrasCol = collection(db, "obras");
       const obraSnapshot = await getDocs(query(obrasCol, orderBy("name")));
-      const obrasList = obraSnapshot.docs.map(
-        (doc: QueryDocumentSnapshot<DocumentData>) => ({
-          id: doc.id,
-          ...doc.data(),
-        })
-      ) as Obra[];
+      
+      const obrasListPromises = obraSnapshot.docs.map(
+        async (doc: QueryDocumentSnapshot<DocumentData>) => {
+            const obraData = {
+                id: doc.id,
+                ...doc.data(),
+            } as Obra;
+
+            const dateHistoryCol = collection(db, "obras", doc.id, "dateHistory");
+            const historySnapshot = await getDocs(query(dateHistoryCol, orderBy("changeDate", "desc")));
+            obraData.dateHistory = historySnapshot.docs.map(d => d.data() as DateHistoryItem);
+            
+            return obraData;
+        }
+      );
+
+      const obrasList = await Promise.all(obrasListPromises);
       setObras(obrasList);
+
     } catch (error) {
       console.error("Error fetching obras:", error);
     }
@@ -132,20 +161,41 @@ export default function ObrasPage() {
       amount,
       status,
     };
-
+    
     if (startDate) obraData.startDate = Timestamp.fromDate(startDate);
     if (endDate) obraData.endDate = Timestamp.fromDate(endDate);
     
     try {
         if(selectedObra) {
-            // Update existing obra
+            const batch = writeBatch(db);
             const obraRef = doc(db, "obras", selectedObra.id);
-            await updateDoc(obraRef, obraData);
+            
+            const historyEntry: Partial<DateHistoryItem> = { user: "Admin" }; // Placeholder
+            let hasDateChange = false;
+
+            if (startDate && (!selectedObra.startDate || selectedObra.startDate.toDate().getTime() !== startDate.getTime())) {
+                historyEntry.previousStartDate = selectedObra.startDate;
+                historyEntry.newStartDate = Timestamp.fromDate(startDate);
+                hasDateChange = true;
+            }
+            if (endDate && (!selectedObra.endDate || selectedObra.endDate.toDate().getTime() !== endDate.getTime())) {
+                historyEntry.previousEndDate = selectedObra.endDate;
+                historyEntry.newEndDate = Timestamp.fromDate(endDate);
+                hasDateChange = true;
+            }
+
+            if (hasDateChange) {
+                historyEntry.changeDate = serverTimestamp() as Timestamp;
+                const historyRef = doc(collection(db, "obras", selectedObra.id, "dateHistory"));
+                batch.set(historyRef, historyEntry);
+            }
+            
+            batch.update(obraRef, obraData);
+            await batch.commit();
+
         } else {
-            // Add new obra
             const newObraRef = await addDoc(collection(db, "obras"), obraData);
             
-            // Create the master task for the new obra if dates are set
             if(startDate && endDate) {
                  const masterTask = {
                     obraId: newObraRef.id,
@@ -205,8 +255,8 @@ export default function ObrasPage() {
           </p>
         </div>
         <Dialog open={isFormDialogOpen} onOpenChange={(isOpen) => {
+            if(!isOpen) setSelectedObra(null);
             setIsFormDialogOpen(isOpen);
-            if (!isOpen) setSelectedObra(null);
         }}>
           <DialogTrigger asChild>
             <Button onClick={() => openFormDialog()}>
@@ -284,7 +334,7 @@ export default function ObrasPage() {
           </DialogContent>
         </Dialog>
       </div>
-
+      <TooltipProvider>
       <div className="grid gap-6 mt-8 md:grid-cols-2 lg:grid-cols-3">
         {obras.map((obra) => {
            const netAmount = obra.amount / (1 + IVA_RATE);
@@ -292,7 +342,7 @@ export default function ObrasPage() {
            const statusInfo = statusVariant[obra.status as ObraStatus] || { variant: "secondary" };
 
            return (
-            <Card key={obra.id}>
+            <Card key={obra.id} className="flex flex-col">
                 <CardHeader className="flex flex-row items-start justify-between">
                     <div className="space-y-1.5">
                         <CardTitle>{obra.name}</CardTitle>
@@ -316,7 +366,7 @@ export default function ObrasPage() {
                       </Badge>
                     </div>
                 </CardHeader>
-                <CardContent className="grid gap-2 text-sm">
+                <CardContent className="grid gap-2 text-sm flex-grow">
                     <div className="grid grid-cols-2 gap-x-4">
                         <p className="text-muted-foreground">Inicio:</p> 
                         <p className="font-semibold text-right">{obra.startDate ? format(obra.startDate.toDate(), "dd-MM-yyyy", { locale: es }) : "N/A"}</p>
@@ -338,13 +388,42 @@ export default function ObrasPage() {
                         <p className="font-bold text-base text-right">${obra.amount.toLocaleString('es-CL')}</p>
                     </div>
                 </CardContent>
-                <CardFooter>
+                <CardFooter className="flex justify-between items-center">
                     <Button className="w-full" disabled={obra.status !== 'Adjudicada'}>Ir a la Obra</Button>
+                    {obra.dateHistory && obra.dateHistory.length > 0 && (
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button variant="ghost" size="icon" className="ml-2 flex-shrink-0">
+                                    <FileClock className="h-4 w-4"/>
+                                    <span className="sr-only">Historial de Plazos</span>
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent align="end">
+                                <div className="p-2">
+                                <h4 className="font-semibold text-sm mb-2">Historial de Cambios de Plazo</h4>
+                                <ul className="space-y-2 text-xs">
+                                    {obra.dateHistory.map((h, i) => (
+                                       <li key={i} className="border-b pb-1 last:border-b-0">
+                                            <p>
+                                                <strong>Fecha de Cambio:</strong> {h.changeDate ? format(h.changeDate.toDate(), 'dd/MM/yy HH:mm') : 'N/A'}
+                                            </p>
+                                            {h.previousStartDate && <p><strong>Inicio anterior:</strong> {format(h.previousStartDate.toDate(), 'dd/MM/yy')}</p>}
+                                            {h.newStartDate && <p><strong>Inicio nuevo:</strong> {format(h.newStartDate.toDate(), 'dd/MM/yy')}</p>}
+                                            {h.previousEndDate && <p><strong>Término anterior:</strong> {format(h.previousEndDate.toDate(), 'dd/MM/yy')}</p>}
+                                            {h.newEndDate && <p><strong>Término nuevo:</strong> {format(h.newEndDate.toDate(), 'dd/MM/yy')}</p>}
+                                        </li>
+                                    ))}
+                                </ul>
+                                </div>
+                            </TooltipContent>
+                        </Tooltip>
+                    )}
                 </CardFooter>
             </Card>
            )
         })}
       </div>
+      </TooltipProvider>
 
        <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
