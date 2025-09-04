@@ -31,9 +31,10 @@ import { useToast } from "@/hooks/use-toast";
 
 interface GanttChartProps {
   obraId: string | null;
+  obraAmount: number;
 }
 
-export function GanttChart({ obraId }: GanttChartProps) {
+export function GanttChart({ obraId, obraAmount }: GanttChartProps) {
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
   const [editingTask, setEditingTask] = React.useState<Task | null>(null);
@@ -166,7 +167,7 @@ export function GanttChart({ obraId }: GanttChartProps) {
     <div className="space-y-4">
       {hasTasks ? (
         <>
-          <GanttBudgetCards tasks={tasks} />
+          <GanttBudgetCards tasks={tasks} obraAmount={obraAmount} />
           <Card>
             <CardHeader>
                 <CardTitle>Visión General del Progreso (Curva S)</CardTitle>
@@ -237,5 +238,3 @@ export function GanttChart({ obraId }: GanttChartProps) {
     </div>
   );
 }
-
-    

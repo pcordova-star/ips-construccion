@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -9,6 +10,7 @@ import { db } from "@/lib/firebase";
 type Obra = {
   id: string;
   name: string;
+  amount: number;
 }
 
 export default function ProgramacionPage() {
@@ -38,6 +40,10 @@ export default function ProgramacionPage() {
     fetchObras();
   }, [selectedObraId]);
 
+  const selectedObra = React.useMemo(() => {
+    return obras.find(o => o.id === selectedObraId);
+  }, [selectedObraId, obras]);
+
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -66,7 +72,7 @@ export default function ProgramacionPage() {
         </div>
       </div>
       <div className="mt-8">
-        <GanttChart obraId={selectedObraId} />
+        <GanttChart obraId={selectedObraId} obraAmount={selectedObra?.amount || 0}/>
       </div>
     </div>
   );

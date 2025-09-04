@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from 'react';
@@ -7,17 +8,16 @@ import type { Task } from '../lib/types';
 
 interface GanttBudgetCardsProps {
     tasks: Task[];
+    obraAmount: number;
 }
 
-export function GanttBudgetCards({ tasks }: GanttBudgetCardsProps) {
+export function GanttBudgetCards({ tasks, obraAmount }: GanttBudgetCardsProps) {
 
-    const { totalBudget, spentBudget } = React.useMemo(() => {
-        const totalBudget = tasks.reduce((sum, task) => sum + task.cost, 0);
-        const spentBudget = tasks.reduce(
+    const spentBudget = React.useMemo(() => {
+        return tasks.reduce(
             (sum, task) => sum + task.cost * (task.progress / 100),
             0
         );
-        return { totalBudget, spentBudget };
     }, [tasks]);
 
     return (
@@ -29,10 +29,10 @@ export function GanttBudgetCards({ tasks }: GanttBudgetCardsProps) {
                 </CardHeader>
                 <CardContent>
                     <div className="text-2xl font-bold">
-                        ${totalBudget.toLocaleString("es-CL")}
+                        ${obraAmount.toLocaleString("es-CL")}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                        Suma de costos de todas las partidas.
+                        Monto bruto total de la obra.
                     </p>
                 </CardContent>
             </Card>
