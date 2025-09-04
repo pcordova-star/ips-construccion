@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -7,21 +8,21 @@ import { Calendar as CalendarIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { Calendar } from "@/components/ui/calendar"
+import { Calendar, CalendarProps } from "@/components/ui/calendar"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
 
-interface DatePickerProps {
+interface DatePickerProps extends React.ComponentProps<typeof Calendar> {
     name: string;
     defaultDate?: Date;
     className?: string;
     onSelect?: (date?: Date) => void;
 }
 
-export function DatePicker({ name, defaultDate, className, onSelect }: DatePickerProps) {
+export function DatePicker({ name, defaultDate, className, onSelect, ...props }: DatePickerProps) {
   const [date, setDate] = React.useState<Date | undefined>(defaultDate);
   const [isOpen, setIsOpen] = React.useState(false);
 
@@ -63,6 +64,7 @@ export function DatePicker({ name, defaultDate, className, onSelect }: DatePicke
           onSelect={handleSelect}
           initialFocus
           locale={es}
+          {...props}
         />
         <input type="hidden" name={name} value={date?.toISOString() || ""} />
       </PopoverContent>

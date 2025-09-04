@@ -242,6 +242,8 @@ export function GanttChart({ obra }: GanttChartProps) {
             endDate={endDate}
             setStartDate={setStartDate}
             setEndDate={setEndDate}
+            obraStartDate={obra?.startDate?.toDate()}
+            obraEndDate={obra?.endDate?.toDate()}
         >
             <Button onClick={() => openDialog()} disabled={!obra?.id}>
                 <PlusCircle className="mr-2 h-4 w-4" />
