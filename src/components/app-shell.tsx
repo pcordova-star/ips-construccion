@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import React from "react";
-import { signOut, User } from "firebase/auth";
+import { onAuthStateChanged, signOut, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 
 import {
@@ -52,7 +52,6 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useToast } from "@/hooks/use-toast";
-import { AuthGuard } from "@/components/auth-guard";
 
 
 const menuItems = [
@@ -93,11 +92,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { toast } = useToast();
   const [user, setUser] = React.useState<User | null>(null);
+  const [loading, setLoading] = React.useState(true);
+
 
   React.useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged(setUser);
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+        if (!currentUser) {
+            // This should not happen if the root page redirect works, but as a fallback.
+            router.replace('/login');
+        } else {
+            setUser(currentUser);
+            setLoading(false);
+        }
+    });
     return () => unsubscribe();
-  }, []);
+  }, [router]);
 
   const handleLogout = async () => {
     try {
@@ -185,66 +194,72 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </>
   );
 
-  return (
-    <AuthGuard>
-        <SidebarProvider>
-        <div className="md:flex">
-            <Sidebar variant="sidebar" collapsible="icon" className="group-data-[state=expanded]:border-r">
-            {sidebarContent}
-            </Sidebar>
-            <div className="flex-1 flex flex-col">
-              <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background px-4 sm:px-6">
-                 <div className="md:hidden">
-                    <Sheet>
-                        <SheetTrigger asChild>
-                            <Button size="icon" variant="outline">
-                                <Menu className="h-5 w-5" />
-                                <span className="sr-only">Abrir menú</span>
-                            </Button>
-                        </SheetTrigger>
-                        <SheetContent side="left" className="sm:max-w-xs p-0">
-                            <SheetTitle className="sr-only">Menú de Navegación</SheetTitle>
-                            {sidebarContent}
-                        </SheetContent>
-                    </Sheet>
-                 </div>
+  if (loading) {
+      return (
+          <div className="flex h-screen w-full items-center justify-center">
+              <Loader2 className="h-8 w-8 animate-spin" />
+          </div>
+      );
+  }
 
-                <div className="flex w-full items-center gap-4 md:ml-auto md:gap-2 lg:gap-4">
-                    <div className="ml-auto flex-1 sm:flex-initial">
-                        <div className="relative">
-                            <SidebarTrigger className="hidden md:flex"/>
-                        </div>
-                    </div>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                        <Button variant="secondary" size="icon" className="rounded-full">
-                            <Avatar>
-                                <AvatarImage src={user?.photoURL || ''} alt="Avatar de usuario"/>
-                                <AvatarFallback>{user?.email?.charAt(0).toUpperCase() || 'U'}</AvatarFallback>
-                            </Avatar>
-                            <span className="sr-only">Toggle user menu</span>
+  return (
+    <SidebarProvider>
+    <div className="md:flex">
+        <Sidebar variant="sidebar" collapsible="icon" className="group-data-[state=expanded]:border-r">
+        {sidebarContent}
+        </Sidebar>
+        <div className="flex-1 flex flex-col">
+          <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background px-4 sm:px-6">
+             <div className="md:hidden">
+                <Sheet>
+                    <SheetTrigger asChild>
+                        <Button size="icon" variant="outline">
+                            <Menu className="h-5 w-5" />
+                            <span className="sr-only">Abrir menú</span>
                         </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>{user?.displayName || user?.email}</DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem>Configuración</DropdownMenuItem>
-                        <DropdownMenuItem>Soporte</DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={handleLogout}>
-                            <LogOut className="mr-2 h-4 w-4"/>
-                            Cerrar Sesión
-                        </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                    </SheetTrigger>
+                    <SheetContent side="left" className="sm:max-w-xs p-0">
+                        <SheetTitle className="sr-only">Menú de Navegación</SheetTitle>
+                        {sidebarContent}
+                    </SheetContent>
+                </Sheet>
+             </div>
+
+            <div className="flex w-full items-center gap-4 md:ml-auto md:gap-2 lg:gap-4">
+                <div className="ml-auto flex-1 sm:flex-initial">
+                    <div className="relative">
+                        <SidebarTrigger className="hidden md:flex"/>
+                    </div>
                 </div>
-              </header>
-              <main className="flex-1 overflow-auto">
-                  {children}
-              </main>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                    <Button variant="secondary" size="icon" className="rounded-full">
+                        <Avatar>
+                            <AvatarImage src={user?.photoURL || ''} alt="Avatar de usuario"/>
+                            <AvatarFallback>{user?.email?.charAt(0).toUpperCase() || 'U'}</AvatarFallback>
+                        </Avatar>
+                        <span className="sr-only">Toggle user menu</span>
+                    </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>{user?.displayName || user?.email}</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem>Configuración</DropdownMenuItem>
+                    <DropdownMenuItem>Soporte</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={handleLogout}>
+                        <LogOut className="mr-2 h-4 w-4"/>
+                        Cerrar Sesión
+                    </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </div>
+          </header>
+          <main className="flex-1 overflow-auto">
+              {children}
+          </main>
         </div>
-        </SidebarProvider>
-    </AuthGuard>
+    </div>
+    </SidebarProvider>
   );
 }

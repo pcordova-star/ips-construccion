@@ -7,21 +7,20 @@ import { Loader2 } from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 
-// Esta lógica se simplifica, ya que el tipo de usuario se determina en la pantalla de login.
-// El AuthGuard se encargará de redirigir a /login si no hay sesión.
-// Y la página de login se encargará de redirigir al dashboard o portal correcto.
+// This is the main entry point of the app.
+// It will check the auth state and redirect accordingly.
 export default function HomePage() {
   const router = useRouter();
 
   React.useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
+      // After auth state is determined, redirect.
       if (user) {
-        // Si hay un usuario, es mejor redirigirlo al dashboard para que
-        // la lógica de roles (si existe) lo envíe al lugar correcto.
-        // O simplemente asumimos que si llega aquí con sesión, va al dashboard.
+        // If a user is logged in, they should be sent to the main dashboard.
+        // The login page itself will handle redirecting clients to the client portal.
         router.replace('/dashboard');
       } else {
-        // Si no hay usuario, la página de login es el lugar correcto.
+        // If no user is logged in, send them to the login page.
         router.replace('/login');
       }
     });

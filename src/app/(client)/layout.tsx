@@ -3,20 +3,32 @@
 
 import * as React from 'react';
 import { useRouter } from "next/navigation";
-import { signOut } from "firebase/auth";
+import { signOut, onAuthStateChanged, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
-import { AppShell } from "@/components/app-shell";
 import { Button } from '@/components/ui/button';
 import { Icons } from '@/components/icons';
-import { LogOut } from 'lucide-react';
+import { LogOut, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
-import { AuthGuard } from '@/components/auth-guard';
 
 
-function ClientLayout({ children }: { children: React.ReactNode }) {
+export default function ClientLayout({ children }: { children: React.ReactNode }) {
     const router = useRouter();
     const { toast } = useToast();
+    const [user, setUser] = React.useState<User | null>(null);
+    const [loading, setLoading] = React.useState(true);
+
+    React.useEffect(() => {
+        const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+            if (!currentUser) {
+                router.replace('/login');
+            } else {
+                setUser(currentUser);
+                setLoading(false);
+            }
+        });
+        return () => unsubscribe();
+    }, [router]);
 
     const handleLogout = async () => {
         try {
@@ -34,6 +46,14 @@ function ClientLayout({ children }: { children: React.ReactNode }) {
           });
         }
     };
+
+    if (loading) {
+        return (
+            <div className="flex h-screen w-full items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin" />
+            </div>
+        );
+    }
 
     return (
         <div className="flex flex-col min-h-screen">
@@ -60,13 +80,4 @@ function ClientLayout({ children }: { children: React.ReactNode }) {
             </main>
         </div>
     );
-}
-
-
-export default function ProtectedClientLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <AuthGuard>
-      <ClientLayout>{children}</ClientLayout>
-    </AuthGuard>
-  )
 }
