@@ -97,9 +97,6 @@ export default function ObrasPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [selectedObra, setSelectedObra] = React.useState<Obra | null>(null);
   
-  const [startDate, setStartDate] = React.useState<Date | undefined>();
-  const [endDate, setEndDate] = React.useState<Date | undefined>();
-
   const fetchObras = React.useCallback(async () => {
     try {
       const obrasCol = collection(db, "obras");
@@ -142,6 +139,11 @@ export default function ObrasPage() {
     const clientEmail = formData.get("clientEmail") as string;
     const amount = Number(formData.get("amount") as string);
     const status = formData.get("status") as ObraStatus;
+    const startDateString = formData.get("startDate") as string;
+    const endDateString = formData.get("endDate") as string;
+
+    const startDate = startDateString ? new Date(startDateString) : undefined;
+    const endDate = endDateString ? new Date(endDateString) : undefined;
     
     if (!name || !description || !clientName || !clientEmail || isNaN(amount) || !status ) {
         alert("Por favor complete todos los campos requeridos.");
@@ -232,8 +234,6 @@ export default function ObrasPage() {
 
   const openFormDialog = (obra: Obra | null = null) => {
     setSelectedObra(obra);
-    setStartDate(obra?.startDate?.toDate());
-    setEndDate(obra?.endDate?.toDate());
     setIsFormDialogOpen(true);
   }
 
@@ -313,11 +313,11 @@ export default function ObrasPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="startDate">Fecha de Inicio</Label>
-                    <DatePicker name="startDate" className="w-full" onSelect={setStartDate} defaultDate={selectedObra?.startDate?.toDate()} />
+                    <DatePicker name="startDate" className="w-full" defaultDate={selectedObra?.startDate?.toDate()} />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="endDate">Fecha de Término</Label>
-                    <DatePicker name="endDate" className="w-full" onSelect={setEndDate} defaultDate={selectedObra?.endDate?.toDate()} />
+                    <DatePicker name="endDate" className="w-full" defaultDate={selectedObra?.endDate?.toDate()} />
                   </div>
                 </div>
                  <div className="space-y-2">
