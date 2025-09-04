@@ -26,10 +26,9 @@ const aggregateDataForChart = (tasks: Task[], obraStartDate?: Date, obraEndDate?
     const data: ChartDataPoint[] = [];
     let currentDate = minDate;
 
-    let cumulativeRealValue = 0;
-
     while (currentDate <= maxDate) {
         let cumulativePlannedValue = 0;
+        let cumulativeRealValue = 0;
         
         tasks.forEach(task => {
             const taskWeight = task.cost / totalProjectCost;
@@ -48,18 +47,13 @@ const aggregateDataForChart = (tasks: Task[], obraStartDate?: Date, obraEndDate?
                 }
                 cumulativePlannedValue += plannedPercentageForTask * taskWeight;
             }
+
+            // --- Avance Real ---
+            if (currentDate >= taskStart) {
+                cumulativeRealValue += (task.progress / 100) * taskWeight;
+            }
         });
         
-        const dailyRealValue = tasks.reduce((sum, task) => {
-            const taskStart = startOfDay(task.start.toDate());
-            if (currentDate.getTime() === taskStart.getTime()) {
-                 const taskWeight = task.cost / totalProjectCost;
-                 return sum + (task.progress / 100) * taskWeight;
-            }
-            return sum;
-        }, 0);
-
-        cumulativeRealValue += dailyRealValue;
 
         data.push({
             date: new Date(currentDate),
