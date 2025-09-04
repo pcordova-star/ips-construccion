@@ -24,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
+import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 
 function getFirebaseErrorMessage(error: AuthError): string {
   switch (error.code) {
@@ -193,10 +194,18 @@ export default function LoginPage() {
     <div className="flex flex-col items-center gap-4 text-center">
       <Icons.logo className="w-12 h-12 text-primary" />
       <h1 className="text-2xl font-bold text-foreground">Bienvenido a IPS Construcción</h1>
+      <TooltipProvider>
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full max-w-sm">
         <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="login">Personal</TabsTrigger>
-          <TabsTrigger value="client">Clientes</TabsTrigger>
+          <Tooltip>
+            <TooltipTrigger asChild>
+                <TabsTrigger value="client" className="text-accent-foreground font-semibold">Seguimiento de Obras</TabsTrigger>
+            </TooltipTrigger>
+            <TooltipContent>
+                <p>Acceso exclusivo para mandantes (clientes) para ver el avance de su proyecto.</p>
+            </TooltipContent>
+          </Tooltip>
           <TabsTrigger value="register">Registrarse</TabsTrigger>
         </TabsList>
         
@@ -244,7 +253,7 @@ export default function LoginPage() {
         <TabsContent value="client">
            <Card>
             <CardHeader>
-              <CardTitle className="text-2xl">Portal de Clientes</CardTitle>
+              <CardTitle className="text-2xl">Portal de Seguimiento</CardTitle>
               <CardDescription>
                 Ingresa tu correo para ver el avance de tu obra.
               </CardDescription>
@@ -252,7 +261,7 @@ export default function LoginPage() {
             <CardContent>
               <form onSubmit={handleClientAccess} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="email-client">Correo Electrónico</Label>
+                  <Label htmlFor="email-client">Correo Electrónico del Mandante</Label>
                   <Input
                     id="email-client"
                     type="email"
@@ -310,8 +319,7 @@ export default function LoginPage() {
           </Card>
         </TabsContent>
       </Tabs>
+      </TooltipProvider>
     </div>
   );
 }
-
-    
