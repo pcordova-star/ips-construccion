@@ -20,13 +20,12 @@ const aggregateDataForChart = (tasks: Task[], obraStartDate?: Date, obraEndDate?
     const minDate = startOfDay(obraStartDate);
     const maxDate = startOfDay(obraEndDate);
     
-    let currentDate = minDate;
-    const data: ChartDataPoint[] = [];
-
     const totalProjectCost = tasks.reduce((sum, task) => sum + task.cost, 0);
-    
     if (totalProjectCost <= 0) return [];
 
+    const data: ChartDataPoint[] = [];
+    let currentDate = minDate;
+    
     while (currentDate <= maxDate) {
         let cumulativePlannedValue = 0;
         let cumulativeRealValue = 0;
@@ -36,29 +35,34 @@ const aggregateDataForChart = (tasks: Task[], obraStartDate?: Date, obraEndDate?
             const taskStart = startOfDay(task.start.toDate());
             const taskEnd = startOfDay(task.end.toDate());
 
+            // --- Avance Planificado ---
             if (currentDate >= taskStart) {
-                // Calculate Planned Progress for this task at currentDate
                 const taskDuration = differenceInDays(taskEnd, taskStart) + 1;
-                const daysIntoTask = differenceInDays(currentDate, taskStart) + 1;
-                const plannedPercentage = taskDuration > 0 ? Math.min(100, (daysIntoTask / taskDuration) * 100) : (currentDate >= taskEnd ? 100 : 0);
-                
-                cumulativePlannedValue += plannedPercentage * taskWeight;
-                
-                // Calculate Real Progress for this task at currentDate
-                cumulativeRealValue += task.progress * taskWeight;
+                let plannedPercentageForTask = 0;
+                if (currentDate >= taskEnd) {
+                    plannedPercentageForTask = 1; // 100%
+                } else if (taskDuration > 0) {
+                    const daysIntoTask = differenceInDays(currentDate, taskStart) + 1;
+                    plannedPercentageForTask = daysIntoTask / taskDuration;
+                }
+                cumulativePlannedValue += plannedPercentageForTask * taskWeight;
+            }
+
+            // --- Avance Real ---
+            if (currentDate >= taskStart) {
+                 cumulativeRealValue += (task.progress / 100) * taskWeight;
             }
         });
 
         data.push({
             date: new Date(currentDate),
-            planificado: cumulativePlannedValue,
-            real: cumulativeRealValue
+            planificado: cumulativePlannedValue * 100, // Convert to percentage
+            real: cumulativeRealValue * 100 // Convert to percentage
         });
 
         currentDate = addDays(currentDate, 1);
     }
     
-    // Sample daily data to get weekly points for a cleaner chart, but always include the last day.
     const weeklyData = data.filter((_, index) => index % 7 === 0 || index === data.length - 1);
     if (data.length > 0 && !weeklyData.find(d => d.date.getTime() === data[data.length - 1].date.getTime())) {
         weeklyData.push(data[data.length-1]);
