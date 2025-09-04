@@ -58,7 +58,7 @@ export function GanttTimeline({ tasks, obraStartDate, obraEndDate }: GanttTimeli
     const totalHeight = tasks.length * ROW_HEIGHT + HEADER_HEIGHT;
 
     return (
-         <div className="relative border-l" style={{ height: `${totalHeight}px`, minWidth: '1800px' }}>
+         <div className="relative border-l" style={{ height: `${totalHeight}px`, width: '100%' }}>
             {/* Headers */}
             <div className="sticky top-0 z-10 bg-muted/50 flex flex-col" style={{height: `${HEADER_HEIGHT}px`}}>
                 {/* Week Headers */}

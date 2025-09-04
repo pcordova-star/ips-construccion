@@ -258,8 +258,10 @@ export function GanttChart({ obra }: GanttChartProps) {
                 <CardHeader>
                     <CardTitle>Línea de Tiempo</CardTitle>
                 </CardHeader>
-                <CardContent className="overflow-x-auto">
-                    <GanttTimeline tasks={tasks} obraStartDate={obra?.startDate} obraEndDate={obra?.endDate} />
+                <CardContent>
+                   <div className="overflow-x-auto" style={{minWidth: '1800px'}}>
+                     <GanttTimeline tasks={tasks} obraStartDate={obra?.startDate} obraEndDate={obra?.endDate} />
+                   </div>
                 </CardContent>
             </Card>
             <Card>
