@@ -2,7 +2,7 @@
 "use client";
 
 import * as React from 'react';
-import { differenceInDays, addDays, startOfWeek, endOfWeek, format } from "date-fns";
+import { differenceInDays, addDays, startOfWeek, endOfWeek, format, eachDayOfInterval } from "date-fns";
 import { es } from "date-fns/locale";
 import type { Task } from '../lib/types';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -18,7 +18,7 @@ interface GanttTimelineProps {
 }
 
 const ROW_HEIGHT = 40; // 2.5rem
-const HEADER_HEIGHT = 48; // 3rem
+const HEADER_HEIGHT = 64; // 4rem, increased to fit two rows
 
 export function GanttTimeline({ tasks, obraStartDate, obraEndDate }: GanttTimelineProps) {
     const timelineStart = React.useMemo(() => {
@@ -54,22 +54,41 @@ export function GanttTimeline({ tasks, obraStartDate, obraEndDate }: GanttTimeli
         currentWeekStart = addDays(currentWeekStart, 7);
     }
     
+    const days = eachDayOfInterval({ start: timelineStart, end: timelineEnd });
     const totalHeight = tasks.length * ROW_HEIGHT + HEADER_HEIGHT;
 
     return (
-         <div className="relative border-l" style={{ height: `${totalHeight}px`, minWidth: '1200px' }}>
-            {/* Week Headers */}
-            <div className="sticky top-0 z-10 flex bg-muted/50" style={{height: `${HEADER_HEIGHT}px`}}>
-                {weeks.map((weekStart, index) => {
-                    const weekLabel = `Semana ${format(weekStart, "w", { locale: es })}`;
-                    const width = (7 / timelineDuration) * 100;
-                    return (
-                        <div key={index} className="flex-shrink-0 text-center border-r text-xs font-semibold flex items-center justify-center" style={{ width: `${width}%` }}>
-                           {weekLabel}
-                           <span className="text-muted-foreground ml-2">({format(weekStart, "dd/MM")})</span>
-                        </div>
-                    );
-                })}
+         <div className="relative border-l" style={{ height: `${totalHeight}px`, minWidth: '1800px' }}>
+            {/* Headers */}
+            <div className="sticky top-0 z-10 bg-muted/50 flex flex-col" style={{height: `${HEADER_HEIGHT}px`}}>
+                {/* Week Headers */}
+                <div className="flex h-8">
+                    {weeks.map((weekStart, index) => {
+                        const weekLabel = `Semana ${format(weekStart, "w", { locale: es })}`;
+                        const widthPercentage = (7 / timelineDuration) * 100;
+                        return (
+                            <div key={index} className="flex-shrink-0 text-center border-r border-b text-xs font-semibold flex items-center justify-center" style={{ width: `${widthPercentage}%` }}>
+                               {weekLabel}
+                               <span className="text-muted-foreground ml-2">({format(weekStart, "dd/MM")})</span>
+                            </div>
+                        );
+                    })}
+                </div>
+                {/* Day Headers */}
+                <div className="flex h-8">
+                    {days.map((day, index) => {
+                        const dayLabel = format(day, "d");
+                        const dayOfWeekLabel = format(day, "EEEEE", { locale: es });
+                        const widthPercentage = (1 / timelineDuration) * 100;
+                        const isWeekend = day.getDay() === 0 || day.getDay() === 6;
+                        return (
+                             <div key={index} className={cn("flex-shrink-0 text-center border-r text-xs flex flex-col items-center justify-center", isWeekend && "bg-muted/60")} style={{ width: `${widthPercentage}%` }}>
+                               <span className="font-bold">{dayLabel}</span>
+                               <span className="text-muted-foreground">{dayOfWeekLabel}</span>
+                            </div>
+                        );
+                    })}
+                </div>
             </div>
 
             {/* Grid lines - Vertical */}
@@ -77,8 +96,11 @@ export function GanttTimeline({ tasks, obraStartDate, obraEndDate }: GanttTimeli
                 {Array.from({ length: timelineDuration }).map((_, i) => (
                     <div
                         key={i}
-                        className="absolute top-0 h-full border-r-[1px] border-dashed"
-                        style={{ left: `${(i / timelineDuration) * 100}%`, top: `${HEADER_HEIGHT}px` }}
+                        className={cn(
+                            "absolute top-0 h-full border-r-[1px]",
+                            (i + timelineStart.getDay() + 6) % 7 === 5 || (i + timelineStart.getDay() + 6) % 7 === 6 ? "bg-muted/30" : "border-dashed"
+                        )}
+                        style={{ left: `${((i + 1) / timelineDuration) * 100}%`, top: `${HEADER_HEIGHT}px` }}
                     />
                 ))}
             </div>
@@ -87,16 +109,16 @@ export function GanttTimeline({ tasks, obraStartDate, obraEndDate }: GanttTimeli
             {todayPosition >= 0 && todayPosition < timelineDuration && (
                 <div
                     className="absolute top-0 h-full w-px bg-destructive z-20"
-                    style={{ left: `${(todayPosition / timelineDuration) * 100}%` }}
+                    style={{ left: `${(todayPosition / timelineDuration) * 100}%`, top: `${HEADER_HEIGHT}px` }}
                 >
-                    <div className="absolute -top-2 -translate-x-1/2 bg-destructive text-white text-[10px] font-bold px-1 rounded-full">
+                    <div className="absolute top-0 -translate-x-1/2 bg-destructive text-white text-[10px] font-bold px-1 rounded-full">
                         Hoy
                     </div>
                 </div>
             )}
             
             <TooltipProvider>
-                <div className="relative" style={{marginTop: `${HEADER_HEIGHT}px`}}>
+                <div className="relative">
                     {/* Task Rows */}
                      {tasks.map((task, index) => (
                         <div key={task.id} className="relative h-10 border-t flex items-center px-2">
