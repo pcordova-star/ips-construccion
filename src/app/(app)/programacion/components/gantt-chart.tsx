@@ -20,7 +20,6 @@ import {
 // Firestore
 import {
   collection,
-  getDocs,
   query,
   Timestamp,
   QueryDocumentSnapshot,
@@ -31,7 +30,8 @@ import {
   where,
   deleteDoc,
   writeBatch,
-  orderBy
+  orderBy,
+  onSnapshot
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
@@ -63,61 +63,106 @@ export function GanttChart({ obra }: GanttChartProps) {
   const [endDate, setEndDate] = React.useState<Date | undefined>();
   const [progressDate, setProgressDate] = React.useState<Date | undefined>(new Date());
 
-  const fetchTasks = React.useCallback(async () => {
+  const fetchTasks = React.useCallback(async (obraId: string) => {
+    const tasksCol = collection(db, "tasks");
+    const q = query(tasksCol, where("obraId", "==", obraId));
+    const taskSnapshot = await getDocs(q);
+    
+    const tasksListPromises = taskSnapshot.docs.map(
+      async (doc: QueryDocumentSnapshot<DocumentData>) => {
+        const data = doc.data();
+
+        const progressHistoryQuery = query(
+          collection(db, "tasks", doc.id, "dailyProgress"),
+          orderBy("date", "desc")
+        );
+        const progressHistorySnapshot = await getDocs(progressHistoryQuery);
+        const dailyProgress = progressHistorySnapshot.docs.map(
+          (progressDoc) => progressDoc.data() as DailyProgress
+        );
+
+        const taskData = {
+          id: doc.id,
+          obraId: data.obraId,
+          name: data.name,
+          start: data.start as Timestamp,
+          end: data.end as Timestamp,
+          progress: data.progress, // Latest progress
+          cost: data.cost,
+          dailyProgress: dailyProgress,
+        };
+
+        const status = getTaskStatus(taskData);
+        
+        return {
+          ...taskData,
+          status: status,
+        } as Task;
+      }
+    );
+    
+    const tasksList = (await Promise.all(tasksListPromises))
+      .sort((a, b) => a.start.toMillis() - b.start.toMillis());
+
+    setTasks(tasksList);
+  }, []);
+
+
+  React.useEffect(() => {
     if (!obra?.id) {
       setTasks([]);
       return;
     }
-    try {
-      const tasksCol = collection(db, "tasks");
-      const q = query(tasksCol, where("obraId", "==", obra.id));
-      const taskSnapshot = await getDocs(q);
-      
-      const tasksListPromises = taskSnapshot.docs.map(
-        async (doc: QueryDocumentSnapshot<DocumentData>) => {
-          const data = doc.data();
 
-          const progressHistoryQuery = query(
-            collection(db, "tasks", doc.id, "dailyProgress"),
-            orderBy("date", "desc")
-          );
-          const progressHistorySnapshot = await getDocs(progressHistoryQuery);
-          const dailyProgress = progressHistorySnapshot.docs.map(
-            (progressDoc) => progressDoc.data() as DailyProgress
-          );
+    const tasksCol = collection(db, "tasks");
+    const q = query(tasksCol, where("obraId", "==", obra.id));
 
-          const taskData = {
-            id: doc.id,
-            obraId: data.obraId,
-            name: data.name,
-            start: data.start as Timestamp,
-            end: data.end as Timestamp,
-            progress: data.progress, // Latest progress
-            cost: data.cost,
-            dailyProgress: dailyProgress,
-          };
+    const unsubscribe = onSnapshot(q, async (taskSnapshot) => {
+        const tasksListPromises = taskSnapshot.docs.map(
+            async (doc: QueryDocumentSnapshot<DocumentData>) => {
+                const data = doc.data();
 
-          const status = getTaskStatus(taskData);
-          
-          return {
-            ...taskData,
-            status: status,
-          } as Task;
-        }
-      );
-      
-      const tasksList = (await Promise.all(tasksListPromises))
-        .sort((a, b) => a.start.toMillis() - b.start.toMillis());
+                const progressHistoryQuery = query(
+                    collection(db, "tasks", doc.id, "dailyProgress"),
+                    orderBy("date", "desc")
+                );
+                const progressHistorySnapshot = await getDocs(progressHistoryQuery);
+                const dailyProgress = progressHistorySnapshot.docs.map(
+                    (progressDoc) => progressDoc.data() as DailyProgress
+                );
 
-      setTasks(tasksList);
-    } catch (error) {
-      console.error("Error fetching tasks:", error);
-    }
-  }, [obra]);
+                const taskData = {
+                    id: doc.id,
+                    obraId: data.obraId,
+                    name: data.name,
+                    start: data.start as Timestamp,
+                    end: data.end as Timestamp,
+                    progress: data.progress,
+                    cost: data.cost,
+                    dailyProgress: dailyProgress,
+                };
 
-  React.useEffect(() => {
-    fetchTasks();
-  }, [fetchTasks]);
+                return {
+                    ...taskData,
+                    status: getTaskStatus(taskData),
+                } as Task;
+            }
+        );
+
+        const tasksList = (await Promise.all(tasksListPromises)).sort(
+            (a, b) => a.start.toMillis() - b.start.toMillis()
+        );
+
+        setTasks(tasksList);
+    }, (error) => {
+        console.error("Error fetching tasks in real-time:", error);
+        toast({ title: "Error", description: "No se pudieron cargar las tareas en tiempo real.", variant: "destructive" });
+    });
+
+    // Cleanup subscription on component unmount or when obra changes
+    return () => unsubscribe();
+  }, [obra, toast]);
+
 
   const openTaskDialog = (task: Task | null = null) => {
     setEditingTask(task);
@@ -185,15 +230,15 @@ export function GanttChart({ obra }: GanttChartProps) {
         await addDoc(collection(db, "tasks"), newTaskData);
         toast({ title: "Éxito", description: "Nueva tarea creada correctamente." });
       }
-
-      await fetchTasks();
+      
+      // No need to call fetchTasks here, onSnapshot will handle it.
       setIsTaskDialogOpen(false);
       setEditingTask(null);
     } catch (error) {
       console.error("Error saving task:", error);
       toast({ title: "Error", description: "Hubo un error al guardar la tarea. Inténtalo de nuevo.", variant: "destructive" });
     }
-  }, [editingTask, fetchTasks, obra, startDate, endDate, toast]);
+  }, [editingTask, obra, startDate, endDate, toast]);
 
   const handleProgressFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -226,14 +271,14 @@ export function GanttChart({ obra }: GanttChartProps) {
     try {
         await batch.commit();
         toast({ title: "Éxito", description: "Avance diario registrado correctamente." });
-        await fetchTasks();
+        // No need to call fetchTasks here, onSnapshot will handle it.
         setIsProgressDialogOpen(false);
         setEditingTask(null);
     } catch (error) {
         console.error("Error saving daily progress:", error);
         toast({ title: "Error", description: "Hubo un error al guardar el avance.", variant: "destructive" });
     }
-  }, [editingTask, progressDate, fetchTasks, toast]);
+  }, [editingTask, progressDate, toast]);
 
 
   const handleDeleteTask = async () => {
@@ -241,7 +286,7 @@ export function GanttChart({ obra }: GanttChartProps) {
     try {
       await deleteDoc(doc(db, "tasks", deletingTaskId));
       toast({ title: "Éxito", description: "La tarea ha sido eliminada." });
-      await fetchTasks();
+      // No need to call fetchTasks here, onSnapshot will handle it.
     } catch (error) {
        console.error("Error deleting task:", error);
        toast({ title: "Error", description: "No se pudo eliminar la tarea.", variant: "destructive" });
@@ -368,3 +413,5 @@ export function GanttChart({ obra }: GanttChartProps) {
     </div>
   );
 }
+
+    
