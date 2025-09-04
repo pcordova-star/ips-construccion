@@ -65,7 +65,8 @@ type DateHistoryItem = {
     newStartDate?: Timestamp;
     previousEndDate?: Timestamp;
     newEndDate?: Timestamp;
-    user: string; // Placeholder for user who made the change
+    user: string;
+    reason?: string;
 };
 
 type Obra = {
@@ -100,6 +101,14 @@ export default function ObrasPage() {
   // State for form dates
   const [startDate, setStartDate] = React.useState<Date | undefined>();
   const [endDate, setEndDate] = React.useState<Date | undefined>();
+  
+  const hasDateChanged = React.useMemo(() => {
+    if (!selectedObra) return false;
+    const startChanged = startDate?.getTime() !== selectedObra.startDate?.toDate().getTime();
+    const endChanged = endDate?.getTime() !== selectedObra.endDate?.toDate().getTime();
+    return startChanged || endChanged;
+  }, [selectedObra, startDate, endDate]);
+
 
   const fetchObras = React.useCallback(async () => {
     try {
@@ -143,6 +152,7 @@ export default function ObrasPage() {
     const clientEmail = formData.get("clientEmail") as string;
     const amount = Number(formData.get("amount") as string);
     const status = formData.get("status") as ObraStatus;
+    const reason = formData.get("reason") as string;
     
     if (!name || !description || !clientName || !clientEmail || isNaN(amount) || !status ) {
         alert("Por favor complete todos los campos requeridos.");
@@ -170,21 +180,18 @@ export default function ObrasPage() {
             const batch = writeBatch(db);
             const obraRef = doc(db, "obras", selectedObra.id);
             
-            const historyEntry: Partial<DateHistoryItem> = { user: "Admin" }; // Placeholder
-            let hasDateChange = false;
+            if (hasDateChanged) {
+                const historyEntry: Partial<DateHistoryItem> = { user: "Admin", reason }; // Placeholder
+                
+                if (startDate?.getTime() !== selectedObra.startDate?.toDate().getTime()) {
+                    historyEntry.previousStartDate = selectedObra.startDate;
+                    historyEntry.newStartDate = Timestamp.fromDate(startDate!);
+                }
+                if (endDate?.getTime() !== selectedObra.endDate?.toDate().getTime()) {
+                    historyEntry.previousEndDate = selectedObra.endDate;
+                    historyEntry.newEndDate = Timestamp.fromDate(endDate!);
+                }
 
-            if (startDate && (!selectedObra.startDate || selectedObra.startDate.toDate().getTime() !== startDate.getTime())) {
-                historyEntry.previousStartDate = selectedObra.startDate;
-                historyEntry.newStartDate = Timestamp.fromDate(startDate);
-                hasDateChange = true;
-            }
-            if (endDate && (!selectedObra.endDate || selectedObra.endDate.toDate().getTime() !== endDate.getTime())) {
-                historyEntry.previousEndDate = selectedObra.endDate;
-                historyEntry.newEndDate = Timestamp.fromDate(endDate);
-                hasDateChange = true;
-            }
-
-            if (hasDateChange) {
                 historyEntry.changeDate = serverTimestamp() as Timestamp;
                 const historyRef = doc(collection(db, "obras", selectedObra.id, "dateHistory"));
                 batch.set(historyRef, historyEntry);
@@ -324,6 +331,13 @@ export default function ObrasPage() {
                     <Label htmlFor="amount">Monto Bruto (CLP)</Label>
                     <Input id="amount" name="amount" type="number" required placeholder="250000000" defaultValue={selectedObra?.amount}/>
                 </div>
+
+                {hasDateChanged && selectedObra && (
+                    <div className="space-y-2">
+                      <Label htmlFor="reason">Razón de la Modificación de Fechas (Opcional)</Label>
+                      <Textarea id="reason" name="reason" placeholder="Ej: Ampliación de plazo solicitada por el mandante debido a..." />
+                    </div>
+                )}
               </div>
               <DialogFooter className="mt-4">
                 <Button type="button" variant="outline" onClick={() => setIsFormDialogOpen(false)}>Cancelar</Button>
@@ -398,19 +412,18 @@ export default function ObrasPage() {
                                     <span className="sr-only">Historial de Plazos</span>
                                 </Button>
                             </TooltipTrigger>
-                            <TooltipContent align="end">
-                                <div className="p-2">
+                            <TooltipContent align="end" className="p-4 max-w-sm">
+                                <div>
                                 <h4 className="font-semibold text-sm mb-2">Historial de Cambios de Plazo</h4>
-                                <ul className="space-y-2 text-xs">
+                                <ul className="space-y-3 text-xs">
                                     {obra.dateHistory.map((h, i) => (
-                                       <li key={i} className="border-b pb-1 last:border-b-0">
-                                            <p>
-                                                <strong>Fecha de Cambio:</strong> {h.changeDate ? format(h.changeDate.toDate(), 'dd/MM/yy HH:mm') : 'N/A'}
+                                       <li key={i} className="border-b pb-2 last:border-b-0">
+                                            <p className="font-medium">
+                                                <strong>Modificado:</strong> {h.changeDate ? format(h.changeDate.toDate(), 'dd/MM/yy HH:mm') : 'N/A'}
                                             </p>
-                                            {h.previousStartDate && <p><strong>Inicio anterior:</strong> {format(h.previousStartDate.toDate(), 'dd/MM/yy')}</p>}
-                                            {h.newStartDate && <p><strong>Inicio nuevo:</strong> {format(h.newStartDate.toDate(), 'dd/MM/yy')}</p>}
-                                            {h.previousEndDate && <p><strong>Término anterior:</strong> {format(h.previousEndDate.toDate(), 'dd/MM/yy')}</p>}
-                                            {h.newEndDate && <p><strong>Término nuevo:</strong> {format(h.newEndDate.toDate(), 'dd/MM/yy')}</p>}
+                                            {h.previousStartDate && h.newStartDate && <p><strong>Inicio:</strong> {format(h.previousStartDate.toDate(), 'dd/MM/yy')} → {format(h.newStartDate.toDate(), 'dd/MM/yy')}</p>}
+                                            {h.previousEndDate && h.newEndDate && <p><strong>Término:</strong> {format(h.previousEndDate.toDate(), 'dd/MM/yy')} → {format(h.newEndDate.toDate(), 'dd/MM/yy')}</p>}
+                                            {h.reason && <p className="mt-1 text-muted-foreground"><strong className="text-foreground">Motivo:</strong> {h.reason}</p>}
                                         </li>
                                     ))}
                                 </ul>
@@ -442,5 +455,3 @@ export default function ObrasPage() {
     </div>
   );
 }
-
-    
