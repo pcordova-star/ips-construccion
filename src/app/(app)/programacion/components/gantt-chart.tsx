@@ -253,15 +253,23 @@ export function GanttChart({ obra }: GanttChartProps) {
       </div>
 
       {hasTasks && (
-        <div className="border rounded-lg overflow-hidden">
-          <div className="relative grid grid-cols-[minmax(300px,2fr),3fr] overflow-x-auto">
-            <div className="overflow-y-hidden">
-              <GanttTable tasks={tasks} onEditTask={openDialog} onDeleteTask={openDeleteDialog} />
-            </div>
-            <div className="overflow-y-scroll">
-              <GanttTimeline tasks={tasks} obraStartDate={obra?.startDate} obraEndDate={obra?.endDate} />
-            </div>
-          </div>
+        <div className="space-y-4">
+            <Card>
+                <CardHeader>
+                    <CardTitle>Línea de Tiempo</CardTitle>
+                </CardHeader>
+                <CardContent className="overflow-x-auto">
+                    <GanttTimeline tasks={tasks} obraStartDate={obra?.startDate} obraEndDate={obra?.endDate} />
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Listado de Partidas</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <GanttTable tasks={tasks} onEditTask={openDialog} onDeleteTask={openDeleteDialog} />
+                </CardContent>
+            </Card>
         </div>
       )}
 

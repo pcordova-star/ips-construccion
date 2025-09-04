@@ -17,6 +17,9 @@ interface GanttTimelineProps {
     obraEndDate?: Timestamp;
 }
 
+const ROW_HEIGHT = 40; // 2.5rem
+const HEADER_HEIGHT = 48; // 3rem
+
 export function GanttTimeline({ tasks, obraStartDate, obraEndDate }: GanttTimelineProps) {
     const timelineStart = React.useMemo(() => {
         if (obraStartDate) return startOfWeek(obraStartDate.toDate(), { locale: es });
@@ -51,17 +54,19 @@ export function GanttTimeline({ tasks, obraStartDate, obraEndDate }: GanttTimeli
         currentWeekStart = addDays(currentWeekStart, 7);
     }
     
+    const totalHeight = tasks.length * ROW_HEIGHT + HEADER_HEIGHT;
+
     return (
-         <div className="relative border-l" style={{ height: `${tasks.length * 56 + 48}px` }}>
+         <div className="relative border-l" style={{ height: `${totalHeight}px`, minWidth: '1200px' }}>
             {/* Week Headers */}
-            <div className="sticky top-0 z-10 flex bg-muted/50 h-12">
+            <div className="sticky top-0 z-10 flex bg-muted/50" style={{height: `${HEADER_HEIGHT}px`}}>
                 {weeks.map((weekStart, index) => {
-                    const weekEnd = endOfWeek(weekStart, { locale: es });
-                    const weekLabel = `Semana ${format(weekStart, "w", { locale: es })} (${format(weekStart, "d 'de' LLL", { locale: es })})`;
+                    const weekLabel = `Semana ${format(weekStart, "w", { locale: es })}`;
                     const width = (7 / timelineDuration) * 100;
                     return (
-                        <div key={index} className="flex-shrink-0 text-center border-r text-xs font-semibold py-1" style={{ width: `${width}%` }}>
+                        <div key={index} className="flex-shrink-0 text-center border-r text-xs font-semibold flex items-center justify-center" style={{ width: `${width}%` }}>
                            {weekLabel}
+                           <span className="text-muted-foreground ml-2">({format(weekStart, "dd/MM")})</span>
                         </div>
                     );
                 })}
@@ -73,7 +78,7 @@ export function GanttTimeline({ tasks, obraStartDate, obraEndDate }: GanttTimeli
                     <div
                         key={i}
                         className="absolute top-0 h-full border-r-[1px] border-dashed"
-                        style={{ left: `${(i / timelineDuration) * 100}%` }}
+                        style={{ left: `${(i / timelineDuration) * 100}%`, top: `${HEADER_HEIGHT}px` }}
                     />
                 ))}
             </div>
@@ -91,14 +96,17 @@ export function GanttTimeline({ tasks, obraStartDate, obraEndDate }: GanttTimeli
             )}
             
             <TooltipProvider>
-                <div className="relative mt-12">
+                <div className="relative" style={{marginTop: `${HEADER_HEIGHT}px`}}>
                     {/* Task Rows */}
                      {tasks.map((task, index) => (
-                        <div key={task.id} className="relative h-14 border-t flex items-center">
+                        <div key={task.id} className="relative h-10 border-t flex items-center px-2">
+                             <div className="absolute text-xs truncate font-medium z-10 text-primary-foreground mix-blend-difference pointer-events-none" style={{...getBarPosition(task)}}>
+                                <span className="pl-2">{task.name}</span>
+                            </div>
                             <Tooltip>
                                 <TooltipTrigger asChild>
-                                    <div className="absolute h-8 rounded-md" style={{ ...getBarPosition(task) }}>
-                                        <div className={cn("h-full rounded-md opacity-70", statusConfig[task.status].color)}>
+                                    <div className="absolute h-6 rounded" style={{ ...getBarPosition(task) }}>
+                                        <div className={cn("h-full rounded opacity-70", statusConfig[task.status].color)}>
                                             <Progress value={task.progress} className="h-full bg-transparent" />
                                         </div>
                                     </div>

@@ -20,10 +20,11 @@ interface GanttTableProps {
 
 export function GanttTable({ tasks, onEditTask, onDeleteTask }: GanttTableProps) {
     return (
-        <Table className="min-w-full">
+        <div className="border rounded-lg">
+        <Table>
             <TableHeader>
                 <TableRow className="bg-muted/50 hover:bg-muted/50">
-                    <TableHead className="sticky left-0 bg-muted/50 w-[250px]">Partida</TableHead>
+                    <TableHead className="w-[300px]">Partida</TableHead>
                     <TableHead>Inicio</TableHead>
                     <TableHead>Fin</TableHead>
                     <TableHead>Av. Físico</TableHead>
@@ -35,7 +36,7 @@ export function GanttTable({ tasks, onEditTask, onDeleteTask }: GanttTableProps)
             <TableBody>
                 {tasks.map((task) => (
                     <TableRow key={task.id} className="hover:bg-muted/30">
-                        <TableCell className="font-medium sticky left-0 bg-background w-[250px]">{task.name}</TableCell>
+                        <TableCell className="font-medium">{task.name}</TableCell>
                         <TableCell>{format(task.start.toDate(), "dd-MMM-yy", { locale: es })}</TableCell>
                         <TableCell>{format(task.end.toDate(), "dd-MMM-yy", { locale: es })}</TableCell>
                         <TableCell>{task.progress}%</TableCell>
@@ -67,5 +68,6 @@ export function GanttTable({ tasks, onEditTask, onDeleteTask }: GanttTableProps)
                 ))}
             </TableBody>
         </Table>
+        </div>
     );
 }
