@@ -1,8 +1,9 @@
+
 "use client"
 
 import { Line, LineChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from "recharts"
 import * as React from 'react';
-import { differenceInDays, addDays, format } from "date-fns";
+import { differenceInDays, addDays, format, startOfDay } from "date-fns";
 import { es } from "date-fns/locale";
 import type { Task } from '../lib/types';
 
@@ -13,53 +14,55 @@ type ChartDataPoint = {
     real: number;
 };
 
-const aggregateDataForChart = (tasks: Task[]): ChartDataPoint[] => {
-    if (tasks.length === 0) return [];
+const aggregateDataForChart = (tasks: Task[], obraStartDate?: Date, obraEndDate?: Date): ChartDataPoint[] => {
+    if (!obraStartDate || !obraEndDate) return [];
 
-    const allDates = tasks.flatMap(t => [t.start.toDate(), t.end.toDate()]);
-    const minDate = new Date(Math.min(...allDates.map(d => d.getTime())));
-    const maxDate = new Date(Math.max(...allDates.map(d => d.getTime())));
+    const minDate = startOfDay(obraStartDate);
+    const maxDate = startOfDay(obraEndDate);
     
     let currentDate = minDate;
     const data: ChartDataPoint[] = [];
 
     const totalCost = tasks.reduce((sum, task) => sum + task.cost, 0);
-    if (totalCost === 0) return [];
+    const totalDuration = differenceInDays(maxDate, minDate) + 1;
+    
+    if(totalDuration <= 0) return [];
 
 
     while (currentDate <= maxDate) {
-        let cumulativePlannedValue = 0;
         let cumulativeRealValue = 0;
 
-        tasks.forEach(task => {
-            const startDate = task.start.toDate();
-            const endDate = task.end.toDate();
-            const duration = differenceInDays(endDate, startDate) + 1;
+        // Planned value is based on time elapsed
+        const daysPassed = differenceInDays(currentDate, minDate) + 1;
+        const plannedPercentage = (daysPassed / totalDuration) * 100;
 
-            if (duration > 0) {
-                // Planned value calculation
-                if (currentDate >= startDate) {
-                    const daysIntoTask = differenceInDays(currentDate, startDate) + 1;
-                    const plannedPercentage = Math.min(1, daysIntoTask / duration);
-                    cumulativePlannedValue += task.cost * plannedPercentage;
-                }
-
-                // Real value calculation (Earned Value)
-                // This assumes progress is updated and reflects the work done.
+        // Real value (earned value) is based on task progress and cost
+        if (totalCost > 0) {
+            tasks.forEach(task => {
+                const startDate = task.start.toDate();
                 if (currentDate >= startDate) {
                     const realPercentage = task.progress / 100;
                     cumulativeRealValue += task.cost * realPercentage;
                 }
-            }
-        });
+            });
+        }
         
         data.push({
             date: new Date(currentDate),
-            planificado: (cumulativePlannedValue / totalCost) * 100,
-            real: (cumulativeRealValue / totalCost) * 100
+            planificado: Math.min(100, plannedPercentage),
+            real: totalCost > 0 ? (cumulativeRealValue / totalCost) * 100 : 0
         });
 
         currentDate = addDays(currentDate, 7); // Aggregate by week
+    }
+
+    // Ensure the last point reaches 100%
+    if (data[data.length - 1].date < maxDate) {
+         data.push({
+            date: maxDate,
+            planificado: 100,
+            real: totalCost > 0 ? (tasks.reduce((sum, task) => sum + task.cost * (task.progress / 100), 0) / totalCost) * 100 : 0,
+         });
     }
 
     return data;
@@ -67,10 +70,12 @@ const aggregateDataForChart = (tasks: Task[]): ChartDataPoint[] => {
 
 interface GanttOverviewChartProps {
     tasks: Task[];
+    obraStartDate?: Date;
+    obraEndDate?: Date;
 }
 
-export function GanttOverviewChart({ tasks }: GanttOverviewChartProps) {
-    const chartData = React.useMemo(() => aggregateDataForChart(tasks), [tasks]);
+export function GanttOverviewChart({ tasks, obraStartDate, obraEndDate }: GanttOverviewChartProps) {
+    const chartData = React.useMemo(() => aggregateDataForChart(tasks, obraStartDate, obraEndDate), [tasks, obraStartDate, obraEndDate]);
 
     if (chartData.length === 0) {
         return (

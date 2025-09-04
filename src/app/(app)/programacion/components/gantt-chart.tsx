@@ -199,7 +199,7 @@ export function GanttChart({ obra }: GanttChartProps) {
                     <CardTitle>Visión General del Progreso (Curva S)</CardTitle>
                 </CardHeader>
                 <CardContent className="pl-2">
-                    <GanttOverviewChart tasks={tasks} />
+                    <GanttOverviewChart tasks={tasks} obraStartDate={obra.startDate?.toDate()} obraEndDate={obra.endDate?.toDate()} />
                 </CardContent>
             </Card>
           )}
