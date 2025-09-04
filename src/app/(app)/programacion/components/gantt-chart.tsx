@@ -31,7 +31,8 @@ import {
   deleteDoc,
   writeBatch,
   orderBy,
-  onSnapshot
+  onSnapshot,
+  getDocs,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
@@ -300,32 +301,34 @@ export function GanttChart({ obra }: GanttChartProps) {
 
   return (
     <div className="space-y-4">
-      {obra ? (
-         <div className="inline-block min-w-full align-top">
-          <GanttBudgetCards tasks={tasks} obra={obra} />
-          {hasTasks && (
-            <div className="mt-4">
-            <Card>
-                <CardHeader>
-                    <CardTitle>Visión General del Progreso (Curva S)</CardTitle>
-                </CardHeader>
-                <CardContent className="pl-2">
-                    <GanttOverviewChart tasks={tasks} obraStartDate={obra.startDate?.toDate()} obraEndDate={obra.endDate?.toDate()} />
-                </CardContent>
-            </Card>
-            </div>
-          )}
-        </div>
-      ) : (
-         <div className="flex flex-col items-center justify-center text-center text-muted-foreground h-96 rounded-lg border border-dashed">
-          <p className="font-semibold">
-            {obra?.id ? "Esta obra aún no tiene tareas." : "Selecciona una obra para ver su programación."}
-          </p>
-          <p className="text-sm mt-1">
-            {obra?.id ? "Comienza agregando la primera tarea." : "Usa el menú de arriba para empezar."}
-          </p>
-        </div>
-      )}
+      <div className="inline-block min-w-full align-top">
+        {obra ? (
+          <>
+            <GanttBudgetCards tasks={tasks} obra={obra} />
+            {hasTasks && (
+              <div className="mt-4">
+              <Card>
+                  <CardHeader>
+                      <CardTitle>Visión General del Progreso (Curva S)</CardTitle>
+                  </CardHeader>
+                  <CardContent className="pl-2">
+                      <GanttOverviewChart tasks={tasks} obraStartDate={obra.startDate?.toDate()} obraEndDate={obra.endDate?.toDate()} />
+                  </CardContent>
+              </Card>
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="flex flex-col items-center justify-center text-center text-muted-foreground h-96 rounded-lg border border-dashed">
+            <p className="font-semibold">
+              {obra?.id ? "Esta obra aún no tiene tareas." : "Selecciona una obra para ver su programación."}
+            </p>
+            <p className="text-sm mt-1">
+              {obra?.id ? "Comienza agregando la primera tarea." : "Usa el menú de arriba para empezar."}
+            </p>
+          </div>
+        )}
+      </div>
 
       <div className="flex justify-between items-center">
         <div className="flex items-center gap-4">
@@ -381,7 +384,11 @@ export function GanttChart({ obra }: GanttChartProps) {
                     <CardTitle>Listado de Partidas</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <GanttTable tasks={tasks} onEditTask={openTaskDialog} onDeleteTask={openDeleteDialog} onLogProgress={openProgressDialog}/>
+                    <div className="flex justify-start">
+                        <div className="border rounded-lg overflow-x-auto">
+                            <GanttTable tasks={tasks} onEditTask={openTaskDialog} onDeleteTask={openDeleteDialog} onLogProgress={openProgressDialog}/>
+                        </div>
+                    </div>
                 </CardContent>
             </Card>
         </div>
@@ -413,5 +420,3 @@ export function GanttChart({ obra }: GanttChartProps) {
     </div>
   );
 }
-
-    
