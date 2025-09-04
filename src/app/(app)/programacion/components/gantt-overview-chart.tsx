@@ -23,55 +23,45 @@ const aggregateDataForChart = (tasks: Task[], obraStartDate?: Date, obraEndDate?
     let currentDate = minDate;
     const data: ChartDataPoint[] = [];
 
-    const totalCost = tasks.reduce((sum, task) => sum + task.cost, 0);
-    const totalDuration = differenceInDays(maxDate, minDate) + 1;
+    const totalProjectCost = tasks.reduce((sum, task) => sum + task.cost, 0);
     
-    if(totalDuration <= 0) return [];
-
-    let cumulativeRealValue = 0;
+    if (totalProjectCost <= 0) return [];
 
     while (currentDate <= maxDate) {
-        // Planned value is based on time elapsed
-        const daysPassed = differenceInDays(currentDate, minDate) + 1;
-        const plannedPercentage = (daysPassed / totalDuration) * 100;
-        
-        // Real value (earned value) is based on task progress and cost
-        if (totalCost > 0) {
-             tasks.forEach(task => {
-                const startDate = task.start.toDate();
-                const endDate = task.end.toDate();
-                const taskDuration = differenceInDays(endDate, startDate) + 1;
+        let cumulativePlannedValue = 0;
+        let cumulativeRealValue = 0;
 
-                 if (currentDate >= startDate && currentDate <= endDate) {
-                    const dailyCost = task.cost / taskDuration;
-                    cumulativeRealValue += dailyCost * (task.progress / 100);
-                 }
-            });
-        }
-        
-        data.push({
-            date: new Date(currentDate),
-            planificado: Math.min(100, plannedPercentage),
-            real: totalCost > 0 ? (cumulativeRealValue / totalCost) * 100 : 0
+        tasks.forEach(task => {
+            const taskWeight = task.cost / totalProjectCost;
+            const taskStart = startOfDay(task.start.toDate());
+            const taskEnd = startOfDay(task.end.toDate());
+
+            if (currentDate >= taskStart) {
+                // Calculate Planned Progress for this task at currentDate
+                const taskDuration = differenceInDays(taskEnd, taskStart) + 1;
+                const daysIntoTask = differenceInDays(currentDate, taskStart) + 1;
+                const plannedPercentage = taskDuration > 0 ? Math.min(100, (daysIntoTask / taskDuration) * 100) : (currentDate >= taskEnd ? 100 : 0);
+                
+                cumulativePlannedValue += plannedPercentage * taskWeight;
+                
+                // Calculate Real Progress for this task at currentDate
+                cumulativeRealValue += task.progress * taskWeight;
+            }
         });
 
-        currentDate = addDays(currentDate, 1); // Aggregate by day for more precision
-    }
+        data.push({
+            date: new Date(currentDate),
+            planificado: cumulativePlannedValue,
+            real: cumulativeRealValue
+        });
 
-    // Ensure the last point reaches 100% for planned, and shows final real progress
-    if (data.length > 0 && data[data.length - 1].date < maxDate) {
-        const finalRealProgress = totalCost > 0 ? (tasks.reduce((sum, task) => sum + task.cost * (task.progress / 100), 0) / totalCost) * 100 : 0;
-         data.push({
-            date: maxDate,
-            planificado: 100,
-            real: finalRealProgress
-         });
+        currentDate = addDays(currentDate, 1);
     }
-
-    // We can sample the daily data to get weekly points for cleaner chart
-    const weeklyData = data.filter((_, index) => index % 7 === 0);
-    if (weeklyData[weeklyData.length - 1]?.date !== maxDate) {
-      weeklyData.push(data[data.length - 1]);
+    
+    // Sample daily data to get weekly points for a cleaner chart, but always include the last day.
+    const weeklyData = data.filter((_, index) => index % 7 === 0 || index === data.length - 1);
+    if (data.length > 0 && !weeklyData.find(d => d.date.getTime() === data[data.length - 1].date.getTime())) {
+        weeklyData.push(data[data.length-1]);
     }
     
     return weeklyData;
@@ -89,7 +79,7 @@ export function GanttOverviewChart({ tasks, obraStartDate, obraEndDate }: GanttO
     if (chartData.length === 0) {
         return (
             <div className="flex items-center justify-center h-[350px]">
-                <p className="text-muted-foreground">No hay datos suficientes para mostrar el gráfico.</p>
+                <p className="text-muted-foreground">No hay datos de costos o fechas para mostrar el gráfico.</p>
             </div>
         );
     }
@@ -122,9 +112,9 @@ export function GanttOverviewChart({ tasks, obraStartDate, obraEndDate }: GanttO
             }}
             cursor={{ stroke: 'hsl(var(--muted))' }}
             labelFormatter={(label) => format(new Date(label), "PPP", { locale: es })}
-            formatter={(value: number) => [`${value.toFixed(2)}%`, '']}
+            formatter={(value: number, name: string) => [`${value.toFixed(2)}%`, name === 'planificado' ? 'Avance Planificado' : 'Avance Real']}
         />
-        <Legend wrapperStyle={{fontSize: "14px"}}/>
+        <Legend wrapperStyle={{fontSize: "14px"}} formatter={(value) => value === 'planificado' ? 'Avance Planificado' : 'Avance Real'}/>
         <Line type="monotone" dataKey="planificado" stroke="hsl(var(--primary))" strokeWidth={2} name="Avance Planificado" dot={false} activeDot={{ r: 6 }}/>
         <Line type="monotone" dataKey="real" stroke="hsl(var(--accent))" strokeWidth={2} name="Avance Real" dot={false} activeDot={{ r: 6 }}/>
       </LineChart>
