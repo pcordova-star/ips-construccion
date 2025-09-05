@@ -192,12 +192,58 @@ export function GanttChart({ obra }: GanttChartProps) {
 
   React.useEffect(() => {
     if (obra?.id) {
-      fetchTasks(obra.id);
+      const tasksCol = collection(db, "tasks");
+      const q = query(tasksCol, where("obraId", "==", obra.id));
+      
+      const unsubscribe = onSnapshot(q, async (querySnapshot) => {
+        const tasksListPromises = querySnapshot.docs.map(
+            async (doc: QueryDocumentSnapshot<DocumentData>) => {
+                const data = doc.data();
+                
+                const progressHistoryQuery = query(
+                    collection(db, "tasks", doc.id, "dailyProgress"),
+                    orderBy("date", "desc")
+                );
+
+                const progressHistorySnapshot = await getDocs(progressHistoryQuery);
+                const dailyProgress = progressHistorySnapshot.docs.map(
+                    (progressDoc) => progressDoc.data() as DailyProgress
+                );
+
+                const taskData = {
+                    id: doc.id,
+                    obraId: data.obraId,
+                    name: data.name,
+                    start: data.start as Timestamp,
+                    end: data.end as Timestamp,
+                    progress: data.progress,
+                    cost: data.cost,
+                    dailyProgress: dailyProgress,
+                };
+                
+                const status = getTaskStatus(taskData);
+                
+                return {
+                    ...taskData,
+                    status: status,
+                } as Task;
+            }
+        );
+
+        const tasksList = await Promise.all(tasksListPromises);
+        const sortedTasks = tasksList.sort((a, b) => a.start.toMillis() - b.start.toMillis());
+        setTasks(sortedTasks);
+        if (obra) {
+            generateChartData(obra, sortedTasks);
+        }
+      });
+
+      return () => unsubscribe();
     } else {
       setTasks([]);
       setChartData([]);
     }
-  }, [obra?.id, fetchTasks]);
+  }, [obra, generateChartData]);
 
 
   const openTaskDialog = (task: Task | null = null) => {
@@ -265,14 +311,13 @@ export function GanttChart({ obra }: GanttChartProps) {
         toast({ title: "Éxito", description: "Nueva tarea creada correctamente." });
       }
       
-      await fetchTasks(obra.id);
       setIsTaskDialogOpen(false);
       setEditingTask(null);
     } catch (error) {
       console.error("Error saving task:", error);
       toast({ title: "Error", description: "Hubo un error al guardar la tarea. Inténtalo de nuevo.", variant: "destructive" });
     }
-  }, [editingTask, obra, startDate, endDate, toast, fetchTasks]);
+  }, [editingTask, obra, startDate, endDate, toast]);
 
   const handleProgressFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -305,14 +350,13 @@ export function GanttChart({ obra }: GanttChartProps) {
     try {
         await batch.commit();
         toast({ title: "Éxito", description: "Avance diario registrado correctamente." });
-        await fetchTasks(obra.id);
         setIsProgressDialogOpen(false);
         setEditingTask(null);
     } catch (error) {
         console.error("Error saving daily progress:", error);
         toast({ title: "Error", description: "Hubo un error al guardar el avance.", variant: "destructive" });
     }
-  }, [editingTask, progressDate, toast, obra, fetchTasks]);
+  }, [editingTask, progressDate, toast, obra]);
 
 
   const handleDeleteTask = async () => {
@@ -320,7 +364,6 @@ export function GanttChart({ obra }: GanttChartProps) {
     try {
       await deleteDoc(doc(db, "tasks", deletingTaskId));
       toast({ title: "Éxito", description: "La tarea ha sido eliminada." });
-       await fetchTasks(obra.id);
     } catch (error) {
        console.error("Error deleting task:", error);
        toast({ title: "Error", description: "No se pudo eliminar la tarea.", variant: "destructive" });
@@ -446,7 +489,3 @@ export function GanttChart({ obra }: GanttChartProps) {
     </div>
   );
 }
-
-    
-
-    
