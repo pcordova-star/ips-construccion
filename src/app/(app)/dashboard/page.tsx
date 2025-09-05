@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { DollarSign, Package, GanttChartSquare, AlertTriangle, ClipboardList, BadgeCheck, ShieldCheck, Wrench, Users, GraduationCap, Building2, ListChecks } from 'lucide-react';
+import { DollarSign, Package, GanttChartSquare, AlertTriangle, ClipboardList, BadgeCheck, ShieldCheck, Wrench, Users, GraduationCap, Building2, ListChecks, FileText } from 'lucide-react';
 import Link from "next/link";
 import { RecentActivity } from "./components/recent-activity";
 import { collection, getDocs, query, where, Timestamp, DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
@@ -120,6 +120,15 @@ export default function Dashboard() {
             </p>
           </Card>
         </Link>
+        <Link href="/programacion/estado-pago" className="block">
+            <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+                <FileText className="h-8 w-8 mb-3 text-primary" />
+                <div className="text-xl font-bold">Estados de Pago</div>
+                <p className="text-xs text-muted-foreground mt-1">
+                Generación y control de cobros.
+                </p>
+            </Card>
+        </Link>
         <Link href="/calidad" className="block">
            <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
              <BadgeCheck className="h-8 w-8 mb-3 text-primary" />
@@ -209,7 +218,7 @@ export default function Dashboard() {
                 {programCompliance.length > 0 ? programCompliance.map(obra => (
                     <div key={obra.id}>
                         <div className="flex justify-between items-center mb-1">
-                            <Link href={`/programacion`} className="text-sm font-medium hover:underline truncate" title={obra.name}>
+                            <Link href={`/programacion?obraId=${obra.id}`} className="text-sm font-medium hover:underline truncate" title={obra.name}>
                                 {obra.name}
                             </Link>
                             <span className="text-sm font-bold">{obra.compliance}%</span>
