@@ -3,7 +3,7 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { PlusCircle } from "lucide-react";
+import { PlusCircle, FilePlus, DollarSign, ListFilter } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   AlertDialog,
@@ -15,6 +15,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 
 // Firestore
@@ -57,6 +63,8 @@ type ChartDataPoint = {
   real: number | null;
 };
 
+type TaskFilter = "all" | "additional";
+
 
 export function GanttChart({ obra }: GanttChartProps) {
   const [tasks, setTasks] = React.useState<Task[]>([]);
@@ -66,12 +74,28 @@ export function GanttChart({ obra }: GanttChartProps) {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [deletingTaskId, setDeletingTaskId] = React.useState<string | null>(null);
   const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
+  const [filter, setFilter] = React.useState<TaskFilter>("all");
   
   const { toast } = useToast();
 
   const [startDate, setStartDate] = React.useState<Date | undefined>();
   const [endDate, setEndDate] = React.useState<Date | undefined>();
   const [progressDate, setProgressDate] = React.useState<Date | undefined>(new Date());
+  
+  const filteredTasks = React.useMemo(() => {
+    if (filter === "additional") {
+      return tasks.filter(task => task.isAdditional);
+    }
+    return tasks;
+  }, [tasks, filter]);
+
+  const additionalWorksSummary = React.useMemo(() => {
+    const additionalTasks = tasks.filter(task => task.isAdditional);
+    const totalCost = additionalTasks.reduce((sum, task) => sum + task.cost, 0);
+    const count = additionalTasks.length;
+    return { totalCost, count };
+  }, [tasks]);
+
 
   const generateChartData = React.useCallback((currentObra: Obra, allTasks: Task[]) => {
     if (!currentObra.startDate || !currentObra.endDate || allTasks.length === 0) {
@@ -79,7 +103,9 @@ export function GanttChart({ obra }: GanttChartProps) {
       return;
     }
   
-    const totalProjectCost = allTasks.reduce((sum, task) => sum + task.cost, 0);
+    const tasksToChart = filter === 'additional' ? allTasks.filter(t => t.isAdditional) : allTasks;
+    const totalProjectCost = tasksToChart.reduce((sum, task) => sum + task.cost, 0);
+
     if (totalProjectCost === 0) {
       setChartData([]);
       return;
@@ -90,12 +116,13 @@ export function GanttChart({ obra }: GanttChartProps) {
       end: startOfDay(currentObra.endDate.toDate()),
     });
   
+    let cumulativeRealValue = 0;
     const data = projectInterval.map(date => {
       const dateString = format(date, "yyyy-MM-dd");
   
       // --- Projected Progress Calculation ---
       let cumulativeProjectedValue = 0;
-      allTasks.forEach(task => {
+      tasksToChart.forEach(task => {
         const taskStart = startOfDay(task.start.toDate());
         const taskEnd = startOfDay(task.end.toDate());
   
@@ -117,13 +144,13 @@ export function GanttChart({ obra }: GanttChartProps) {
       const projectedProgress = (cumulativeProjectedValue / totalProjectCost) * 100;
   
       // --- Real Progress Calculation ---
-      let cumulativeRealValue = 0;
-      allTasks.forEach(task => {
+      cumulativeRealValue = 0; // Reset for each day to recalculate from scratch
+      tasksToChart.forEach(task => {
         let taskRealProgress = 0;
         if (task.dailyProgress && task.dailyProgress.length > 0) {
           const relevantProgressEntries = task.dailyProgress
               .filter(p => startOfDay(p.date.toDate()) <= date)
-              .sort((a, b) => b.date.toMillis() - a.date.toMillis());
+              .sort((a,b) => b.date.toMillis() - a.date.toMillis());
           
           if(relevantProgressEntries.length > 0) {
               taskRealProgress = relevantProgressEntries[0].progress;
@@ -131,6 +158,7 @@ export function GanttChart({ obra }: GanttChartProps) {
         }
         cumulativeRealValue += task.cost * (taskRealProgress / 100);
       });
+
       const realProgress = (cumulativeRealValue / totalProjectCost) * 100;
 
   
@@ -142,55 +170,7 @@ export function GanttChart({ obra }: GanttChartProps) {
     });
   
     setChartData(data);
-  }, []);
-
-  const fetchTasks = React.useCallback(async (obraId: string) => {
-    if (!obraId) return;
-    const tasksCol = collection(db, "tasks");
-    const q = query(tasksCol, where("obraId", "==", obraId));
-    
-    const snapshot = await getDocs(q);
-    const tasksListPromises = snapshot.docs.map(
-        async (doc: QueryDocumentSnapshot<DocumentData>) => {
-            const data = doc.data();
-            
-            const progressHistoryQuery = query(
-                collection(db, "tasks", doc.id, "dailyProgress"),
-                orderBy("date", "desc")
-            );
-
-            const progressHistorySnapshot = await getDocs(progressHistoryQuery);
-            const dailyProgress = progressHistorySnapshot.docs.map(
-                (progressDoc) => progressDoc.data() as DailyProgress
-            );
-
-            const taskData = {
-                id: doc.id,
-                obraId: data.obraId,
-                name: data.name,
-                start: data.start as Timestamp,
-                end: data.end as Timestamp,
-                progress: data.progress,
-                cost: data.cost,
-                dailyProgress: dailyProgress,
-            };
-            
-            const status = getTaskStatus(taskData);
-            
-            return {
-                ...taskData,
-                status: status,
-            } as Task;
-        }
-    );
-
-    const tasksList = await Promise.all(tasksListPromises);
-    const sortedTasks = tasksList.sort((a, b) => a.start.toMillis() - b.start.toMillis());
-    setTasks(sortedTasks);
-    if (obra) {
-        generateChartData(obra, sortedTasks);
-    }
-  }, [obra, generateChartData]);
+  }, [filter]);
 
 
   React.useEffect(() => {
@@ -221,6 +201,7 @@ export function GanttChart({ obra }: GanttChartProps) {
                     end: data.end as Timestamp,
                     progress: data.progress,
                     cost: data.cost,
+                    isAdditional: data.isAdditional || false,
                     dailyProgress: dailyProgress,
                 };
                 
@@ -236,17 +217,19 @@ export function GanttChart({ obra }: GanttChartProps) {
         const tasksList = await Promise.all(tasksListPromises);
         const sortedTasks = tasksList.sort((a, b) => a.start.toMillis() - b.start.toMillis());
         setTasks(sortedTasks);
-        if (obra) {
-            generateChartData(obra, sortedTasks);
-        }
       });
 
       return () => unsubscribe();
     } else {
       setTasks([]);
-      setChartData([]);
     }
-  }, [obra, generateChartData]);
+  }, [obra]);
+
+  React.useEffect(() => {
+    if(obra && tasks) {
+        generateChartData(obra, tasks);
+    }
+  }, [obra, tasks, filter, generateChartData])
 
 
   const openTaskDialog = (task: Task | null = null) => {
@@ -277,6 +260,7 @@ export function GanttChart({ obra }: GanttChartProps) {
     const formData = new FormData(form);
     const name = formData.get("name") as string;
     const cost = Number(formData.get("cost") as string);
+    const isAdditional = formData.get("isAdditional") === 'on';
 
     if (!name || !startDate || !endDate || cost === null) {
       toast({ title: "Error", description: "Por favor complete todos los campos requeridos, incluyendo las fechas.", variant: "destructive" });
@@ -299,6 +283,7 @@ export function GanttChart({ obra }: GanttChartProps) {
           start: startTimestamp,
           end: endTimestamp,
           cost,
+          isAdditional
         });
          toast({ title: "Éxito", description: "Tarea actualizada correctamente." });
       } else {
@@ -309,6 +294,7 @@ export function GanttChart({ obra }: GanttChartProps) {
           end: endTimestamp,
           progress: 0,
           cost,
+          isAdditional,
         };
         await addDoc(collection(db, "tasks"), newTaskData);
         toast({ title: "Éxito", description: "Nueva tarea creada correctamente." });
@@ -381,7 +367,40 @@ export function GanttChart({ obra }: GanttChartProps) {
   return (
     <div className="space-y-4">
         {obra ? (
-          <GanttBudgetCards tasks={tasks} obra={obra} />
+            filter === "additional" ? (
+                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Costo Total Adicionales</CardTitle>
+                            <DollarSign className="h-4 w-4 text-muted-foreground" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold">
+                                ${additionalWorksSummary.totalCost.toLocaleString("es-CL")}
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                                Suma de costos de obras adicionales.
+                            </p>
+                        </CardContent>
+                    </Card>
+                     <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">N° de Partidas Adicionales</CardTitle>
+                            <FilePlus className="h-4 w-4 text-muted-foreground" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold">
+                                {additionalWorksSummary.count}
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                                Total de tareas marcadas como adicionales.
+                            </p>
+                        </CardContent>
+                    </Card>
+                 </div>
+            ) : (
+                <GanttBudgetCards tasks={tasks} obra={obra} />
+            )
         ) : (
           <div className="flex flex-col items-center justify-center text-center text-muted-foreground h-96 rounded-lg border border-dashed">
             <p className="font-semibold">
@@ -397,7 +416,11 @@ export function GanttChart({ obra }: GanttChartProps) {
         <Card>
           <CardHeader>
               <CardTitle>Curva S de Avance del Proyecto</CardTitle>
-              <CardDescription>Comparación del avance físico programado versus el avance real ejecutado.</CardDescription>
+              <CardDescription>
+                {filter === "all" 
+                    ? "Comparación del avance físico programado versus el avance real ejecutado." 
+                    : "Curva S de avance exclusiva para las obras adicionales."}
+                </CardDescription>
           </CardHeader>
           <CardContent>
               <ProgressChart data={chartData} />
@@ -423,24 +446,39 @@ export function GanttChart({ obra }: GanttChartProps) {
           )}
         </div>
         
-        <GanttTaskDialog
-            isOpen={isTaskDialogOpen}
-            onOpenChange={setIsTaskDialogOpen}
-            editingTask={editingTask}
-            onFormSubmit={handleTaskFormSubmit}
-            setEditingTask={setEditingTask}
-            startDate={startDate}
-            endDate={endDate}
-            setStartDate={setStartDate}
-            setEndDate={setEndDate}
-            obraStartDate={obra?.startDate?.toDate()}
-            obraEndDate={obra?.endDate?.toDate()}
-        >
-            <Button onClick={() => openTaskDialog()} disabled={!obra?.id}>
-                <PlusCircle className="mr-2 h-4 w-4" />
-                Agregar Tarea
-            </Button>
-        </GanttTaskDialog>
+        <div className="flex items-center gap-2">
+             <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="outline">
+                        <ListFilter className="mr-2 h-4 w-4" />
+                        {filter === 'all' ? 'Todas las Partidas' : 'Solo Adicionales'}
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                    <DropdownMenuItem onSelect={() => setFilter('all')}>Todas las Partidas</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setFilter('additional')}>Solo Adicionales</DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+
+            <GanttTaskDialog
+                isOpen={isTaskDialogOpen}
+                onOpenChange={setIsTaskDialogOpen}
+                editingTask={editingTask}
+                onFormSubmit={handleTaskFormSubmit}
+                setEditingTask={setEditingTask}
+                startDate={startDate}
+                endDate={endDate}
+                setStartDate={setStartDate}
+                setEndDate={setEndDate}
+                obraStartDate={obra?.startDate?.toDate()}
+                obraEndDate={obra?.endDate?.toDate()}
+            >
+                <Button onClick={() => openTaskDialog()} disabled={!obra?.id}>
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Agregar Tarea
+                </Button>
+            </GanttTaskDialog>
+        </div>
       </div>
 
       {hasTasks && (
@@ -451,7 +489,7 @@ export function GanttChart({ obra }: GanttChartProps) {
                 </CardHeader>
                 <CardContent>
                    <div className="overflow-x-auto">
-                     <GanttTimeline tasks={tasks} obraStartDate={obra?.startDate} obraEndDate={obra?.endDate} />
+                     <GanttTimeline tasks={filteredTasks} obraStartDate={obra?.startDate} obraEndDate={obra?.endDate} />
                    </div>
                 </CardContent>
             </Card>
@@ -460,7 +498,7 @@ export function GanttChart({ obra }: GanttChartProps) {
                     <CardTitle>Listado de Partidas</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <GanttTable tasks={tasks} onEditTask={openTaskDialog} onDeleteTask={openDeleteDialog} onLogProgress={openProgressDialog}/>
+                  <GanttTable tasks={filteredTasks} onEditTask={openTaskDialog} onDeleteTask={openDeleteDialog} onLogProgress={openProgressDialog}/>
                 </CardContent>
             </Card>
         </div>
@@ -492,5 +530,3 @@ export function GanttChart({ obra }: GanttChartProps) {
     </div>
   );
 }
-
-    

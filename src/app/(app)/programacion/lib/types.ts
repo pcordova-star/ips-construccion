@@ -19,6 +19,7 @@ export type Task = {
   progress: number; // This will store the LATEST progress
   status: TaskStatus;
   cost: number;
+  isAdditional?: boolean;
   dailyProgress?: DailyProgress[];
 };
 
@@ -72,14 +73,14 @@ export const getTaskStatus = (task: Omit<Task, "status" | "id" | "obraId">): Tas
 
   // If the task is for today or in the past and not completed, check its progress.
   const duration = differenceInDays(endDate, startDate) + 1;
-  const daysPassed = differenceInDays(today, startDate) + 1;
+  const daysPassed = differenceInDays(today, startDate);
   
   // If the task hasn't started or duration is invalid, but it's not upcoming or delayed, it's on track by default for today.
   if (duration <= 0) return "on-track"; 
-  if (daysPassed <= 0) return "on-track"; // Should be caught by "upcoming" but as a safeguard.
+  if (daysPassed < 0) return "upcoming";
 
 
-  const expectedProgress = (daysPassed / duration) * 100;
+  const expectedProgress = (daysPassed / (duration-1)) * 100;
 
   if (task.progress < expectedProgress - 20) return "at-risk";
   if (task.progress < expectedProgress - 10) return "at-risk";

@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label';
 import type { Task } from '../lib/types';
 import { DatePicker } from '@/components/shared/date-picker';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Switch } from '@/components/ui/switch';
 
 
 interface GanttTaskDialogProps {
@@ -63,7 +64,7 @@ export function GanttTaskDialog({
             <DialogTrigger asChild>
                 {children}
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
+            <DialogContent className="sm:max-w-2xl">
                 <DialogHeader>
                     <DialogTitle>
                         {editingTask ? "Editar Tarea" : "Agregar Nueva Tarea"}
@@ -76,46 +77,49 @@ export function GanttTaskDialog({
                 </DialogHeader>
                 <ScrollArea className="max-h-[70vh] p-1">
                 <form key={formKey} onSubmit={onFormSubmit} className="p-4">
-                    <div className="grid gap-4 py-4">
-                        <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="name" className="text-right">
-                                Nombre
+                    <div className="grid gap-6 py-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="name">
+                                Nombre de la Partida
                             </Label>
                             <Input
                                 id="name"
                                 name="name"
-                                className="col-span-3"
                                 required
                                 defaultValue={editingTask?.name}
                             />
                         </div>
-                        <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="start" className="text-right">
-                                Inicio
-                            </Label>
-                            <DatePicker
-                                name="start"
-                                defaultDate={editingTask?.start.toDate()}
-                                onSelect={setStartDate}
-                                className="col-span-3"
-                                disabled={{ before: obraStartDate, after: obraEndDate }}
-                            />
-                        </div>
-                        <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="end" className="text-right">
-                                Fin
-                            </Label>
-                            <DatePicker
-                                name="end"
-                                defaultDate={editingTask?.end.toDate()}
-                                onSelect={setEndDate}
-                                className="col-span-3"
-                                disabled={{ before: obraStartDate, after: obraEndDate }}
-                            />
-                        </div>
-                        <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="cost" className="text-right">
-                                Costo (CLP)
+
+                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="start">
+                                    Fecha de Inicio
+                                </Label>
+                                <DatePicker
+                                    name="start"
+                                    defaultDate={editingTask?.start.toDate()}
+                                    onSelect={setStartDate}
+                                    className="w-full"
+                                    disabled={{ before: obraStartDate, after: obraEndDate }}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="end">
+                                    Fecha de Fin
+                                </Label>
+                                <DatePicker
+                                    name="end"
+                                    defaultDate={editingTask?.end.toDate()}
+                                    onSelect={setEndDate}
+                                    className="w-full"
+                                    disabled={{ before: obraStartDate, after: obraEndDate }}
+                                />
+                            </div>
+                         </div>
+                       
+                        <div className="space-y-2">
+                            <Label htmlFor="cost">
+                                Costo Directo (CLP)
                             </Label>
                             <Input
                                 id="cost"
@@ -123,9 +127,13 @@ export function GanttTaskDialog({
                                 type="number"
                                 min="0"
                                 defaultValue={editingTask?.cost || 0}
-                                className="col-span-3"
                                 required
                             />
+                        </div>
+
+                        <div className="flex items-center space-x-2 border-t pt-4">
+                            <Switch id="isAdditional" name="isAdditional" defaultChecked={editingTask?.isAdditional}/>
+                            <Label htmlFor="isAdditional">Marcar como Obra Adicional</Label>
                         </div>
                     </div>
                     <DialogFooter className="mt-4">
