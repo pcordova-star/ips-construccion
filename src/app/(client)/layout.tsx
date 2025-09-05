@@ -61,12 +61,12 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
             <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
                 <div className="container flex h-14 items-center">
                     <div className="mr-4 flex">
-                        <Link href="/portal" className="mr-6 flex items-center space-x-2">
-                            <Icons.logo width={48} height={48} />
+                        <a href="https://www.ipsconstruccion.cl" target="_blank" rel="noopener noreferrer" className="mr-6 flex items-center space-x-2">
+                            <Icons.logo width={96} height={96} />
                             <span className="font-bold sm:inline-block">
                                 IPS Constructora
                             </span>
-                        </Link>
+                        </a>
                     </div>
                     <div className="flex flex-1 items-center justify-end space-x-2">
                          <Button onClick={handleLogout} variant="outline" size="sm">

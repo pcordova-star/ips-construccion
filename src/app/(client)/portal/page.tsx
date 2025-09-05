@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { collection, getDocs, query, where, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy, limit } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { Task, DailyProgress } from '@/app/(app)/programacion/lib/types';
-import { getTaskStatus, statusConfig } from '@/app/(app)/programacion/lib/types';
+import { getTaskStatus, statusConfig } from '@/app/(app//programacion/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { format, differenceInDays, eachDayOfInterval } from 'date-fns';
@@ -16,6 +16,7 @@ import { es } from 'date-fns/locale';
 import { ProgressChart } from '@/components/shared/progress-chart';
 import { Badge } from '@/components/ui/badge';
 import { Icons } from '@/components/icons';
+import { CheckCircle, Edit, FileWarning, XCircle } from 'lucide-react';
 
 type DateHistoryItem = {
     changeDate: Timestamp;
@@ -34,15 +35,33 @@ type Obra = {
     endDate: Timestamp;
 }
 
+type PaymentStatusType = "Generado" | "Aprobado" | "Observado" | "Cancelado";
+
+type PaymentStatus = {
+    id: string;
+    correlative: number;
+    cutoffDate: Timestamp;
+    totalAmount: number;
+    status: PaymentStatusType;
+}
+
 type ChartDataPoint = {
   date: string;
   projected: number | null;
   real: number | null;
 };
 
+const paymentStatusVariant: { [key in PaymentStatusType]: { variant: "default" | "secondary" | "destructive" | "outline", icon: React.ElementType } } = {
+  "Generado": { variant: "outline", icon: FileWarning },
+  "Aprobado": { variant: "default", icon: CheckCircle },
+  "Observado": { variant: "destructive", icon: Edit },
+  "Cancelado": { variant: "secondary", icon: XCircle },
+};
+
 export default function ClientPortalPage() {
     const [tasks, setTasks] = React.useState<Task[]>([]);
     const [obra, setObra] = React.useState<Obra | null>(null);
+    const [paymentStatuses, setPaymentStatuses] = React.useState<PaymentStatus[]>([]);
     const [dateHistory, setDateHistory] = React.useState<DateHistoryItem[]>([]);
     const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
     const [loading, setLoading] = React.useState(true);
@@ -86,6 +105,7 @@ export default function ClientPortalPage() {
                 const obraData = { id: obraDoc.id, ...obraDoc.data() } as Obra;
                 setObra(obraData);
                 
+                // Fetch Tasks
                 const tasksCol = collection(db, "tasks");
                 const q = query(tasksCol, where("obraId", "==", obraData.id), orderBy("start"));
                 const taskSnapshot = await getDocs(q);
@@ -96,7 +116,7 @@ export default function ClientPortalPage() {
 
                         const progressHistoryQuery = query(
                             collection(db, "tasks", doc.id, "dailyProgress"),
-                            orderBy("date", "asc") // Important: sort ascending for correct interpolation
+                            orderBy("date", "asc")
                         );
                         const progressHistorySnapshot = await getDocs(progressHistoryQuery);
                         const dailyProgress = progressHistorySnapshot.docs.map(
@@ -126,6 +146,16 @@ export default function ClientPortalPage() {
                     generateChartData(obraData, fetchedTasks);
                 }
                 
+                // Fetch Payment Statuses
+                const paymentStatusCol = collection(db, "estadosDePago");
+                const paymentStatusQuery = query(paymentStatusCol, where("obraId", "==", obraData.id), orderBy("correlative", "asc"));
+                const paymentStatusSnapshot = await getDocs(paymentStatusQuery);
+                const statusesList = paymentStatusSnapshot.docs.map(
+                  (d) => ({ id: d.id, ...d.data() })
+                ) as PaymentStatus[];
+                setPaymentStatuses(statusesList);
+                
+                // Fetch Date History
                 const dateHistoryCol = collection(db, "obras", obraData.id, "dateHistory");
                 const historySnapshot = await getDocs(query(dateHistoryCol, orderBy("changeDate", "desc")));
                 const historyList = historySnapshot.docs.map(d => d.data() as DateHistoryItem);
@@ -183,7 +213,6 @@ export default function ClientPortalPage() {
             allTasks.forEach(task => {
                 let taskRealProgress = 0;
                 if (task.dailyProgress && task.dailyProgress.length > 0) {
-                    // Find the last progress entry on or before the current date
                     const relevantProgress = task.dailyProgress.filter(p => p.date.toDate() <= date).pop();
                     if(relevantProgress) {
                         taskRealProgress = relevantProgress.progress;
@@ -196,7 +225,7 @@ export default function ClientPortalPage() {
             return {
                 date: dateString,
                 projected: projectedProgress,
-                real: realProgress > 0 ? realProgress : null, // Show null if no progress yet
+                real: realProgress > 0 ? realProgress : null, 
             };
         });
 
@@ -280,6 +309,51 @@ export default function ClientPortalPage() {
                     </Table>
                 </CardContent>
             </Card>
+            
+             <Card>
+                <CardHeader>
+                    <CardTitle>Resumen de Estados de Pago</CardTitle>
+                    <CardDescription>Historial de los estados de pago emitidos para la obra.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>N°</TableHead>
+                                <TableHead>Fecha de Corte</TableHead>
+                                <TableHead>Monto</TableHead>
+                                <TableHead>Estado</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                             {paymentStatuses.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
+                                        Aún no se han generado estados de pago para esta obra.
+                                    </TableCell>
+                                </TableRow>
+                            ) : (
+                                paymentStatuses.map(status => {
+                                    const statusInfo = paymentStatusVariant[status.status];
+                                    return (
+                                    <TableRow key={status.id}>
+                                        <TableCell className="font-medium">{status.correlative.toString().padStart(4, '0')}</TableCell>
+                                        <TableCell>{format(status.cutoffDate.toDate(), 'PPP', { locale: es })}</TableCell>
+                                        <TableCell>${status.totalAmount.toLocaleString('es-CL')}</TableCell>
+                                        <TableCell>
+                                             <Badge variant={statusInfo.variant}>
+                                                <statusInfo.icon className="mr-1 h-3 w-3" />
+                                                {status.status}
+                                            </Badge>
+                                        </TableCell>
+                                    </TableRow>
+                                )})
+                            )}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+
 
              <div className="grid gap-4 md:grid-cols-1 lg:grid-cols-2">
                 
