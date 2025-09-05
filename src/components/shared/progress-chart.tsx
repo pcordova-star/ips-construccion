@@ -1,3 +1,4 @@
+
 "use client"
 
 import {
@@ -32,6 +33,7 @@ const formatTooltipLabel = (label: string) => {
 
 
 export function ProgressChart({ data }: ProgressChartProps) {
+  const todayFormatted = format(new Date(), "yyyy-MM-dd");
   return (
     <ResponsiveContainer width="100%" height={300}>
       <LineChart
@@ -56,13 +58,20 @@ export function ProgressChart({ data }: ProgressChartProps) {
         />
         <Tooltip
             labelFormatter={formatTooltipLabel}
-            formatter={(value: number, name: string) => [`${value.toFixed(2)}%`, name === 'projected' ? 'Avance Proyectado' : 'Avance Real']}
+            formatter={(value: number, name: string) => {
+              const label = name === 'projected' ? 'Avance Proyectado' : 'Avance Real';
+              return [`${value.toFixed(2)}%`, label];
+            }}
         />
         <Legend 
             verticalAlign="top" 
             align="right"
             wrapperStyle={{paddingBottom: '20px'}}
-            formatter={(value) => value === 'projected' ? 'Avance Proyectado' : 'Avance Real'}
+            payload={[
+                { value: 'Avance Proyectado', type: 'line', color: '#8884d8' },
+                { value: 'Avance Real', type: 'line', color: '#ff7300' },
+                { value: 'Hoy', type: 'line', color: 'hsl(var(--destructive))', id: 'today-legend' }
+            ]}
         />
         <Line
           type="monotone"
@@ -82,9 +91,7 @@ export function ProgressChart({ data }: ProgressChartProps) {
           name="Avance Real"
           connectNulls
         />
-         <ReferenceLine x={format(new Date(), "yyyy-MM-dd")} stroke="hsl(var(--destructive))" strokeDasharray="3 3">
-            <Legend payload={[{ value: 'Hoy', type: 'line', color: 'hsl(var(--destructive))' }]} />
-        </ReferenceLine>
+         <ReferenceLine x={todayFormatted} stroke="hsl(var(--destructive))" strokeDasharray="3 3" />
       </LineChart>
     </ResponsiveContainer>
   )

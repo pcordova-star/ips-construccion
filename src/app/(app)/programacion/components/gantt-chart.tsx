@@ -72,7 +72,7 @@ export function GanttChart({ obra }: GanttChartProps) {
   const [endDate, setEndDate] = React.useState<Date | undefined>();
   const [progressDate, setProgressDate] = React.useState<Date | undefined>(new Date());
 
-  const generateChartData = (currentObra: Obra, allTasks: Task[]) => {
+  const generateChartData = React.useCallback((currentObra: Obra, allTasks: Task[]) => {
     if (!currentObra.startDate || !currentObra.endDate || allTasks.length === 0) {
       setChartData([]);
       return;
@@ -115,9 +115,11 @@ export function GanttChart({ obra }: GanttChartProps) {
         allTasks.forEach(task => {
             let taskRealProgress = 0;
             if (task.dailyProgress && task.dailyProgress.length > 0) {
-                const relevantProgress = task.dailyProgress.filter(p => p.date.toDate() <= date).pop();
-                if(relevantProgress) {
-                    taskRealProgress = relevantProgress.progress;
+                // Find the last progress entry on or before the current date
+                const relevantProgressEntries = task.dailyProgress.filter(p => p.date.toDate() <= date);
+                if(relevantProgressEntries.length > 0) {
+                    // Get the latest one
+                    taskRealProgress = relevantProgressEntries.sort((a,b) => b.date.toMillis() - a.date.toMillis())[0].progress;
                 }
             }
             cumulativeRealValue += task.cost * (taskRealProgress / 100);
@@ -132,7 +134,7 @@ export function GanttChart({ obra }: GanttChartProps) {
     });
 
     setChartData(data);
-  }
+  }, []);
 
   const fetchTasks = React.useCallback(async (obraId: string) => {
     const tasksCol = collection(db, "tasks");
@@ -179,7 +181,7 @@ export function GanttChart({ obra }: GanttChartProps) {
     if(obra){
       generateChartData(obra, tasksList);
     }
-  }, [obra]);
+  }, [obra, generateChartData]);
 
 
   React.useEffect(() => {
