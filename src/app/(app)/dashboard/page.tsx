@@ -129,6 +129,15 @@ export default function Dashboard() {
                 </p>
             </Card>
         </Link>
+        <Link href="/precios" className="block">
+            <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+                <DollarSign className="h-8 w-8 mb-3 text-primary" />
+                <div className="text-xl font-bold">Maestro de Precios</div>
+                <p className="text-xs text-muted-foreground mt-1">
+                Base de datos histórica de costos.
+                </p>
+            </Card>
+        </Link>
         <Link href="/calidad" className="block">
            <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
              <BadgeCheck className="h-8 w-8 mb-3 text-primary" />
@@ -273,3 +282,4 @@ export default function Dashboard() {
     
 
     
+
