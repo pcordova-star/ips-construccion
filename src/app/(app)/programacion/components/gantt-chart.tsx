@@ -81,13 +81,26 @@ export function GanttChart({ obra }: GanttChartProps) {
 
     const totalProjectCost = allTasks.reduce((sum, task) => sum + task.cost, 0);
     if (totalProjectCost === 0) {
-        setChartData([]);
-        return;
+      setChartData([]);
+      return;
     }
-    
+
     const projectInterval = eachDayOfInterval({
-        start: startOfDay(currentObra.startDate.toDate()),
-        end: startOfDay(currentObra.endDate.toDate()),
+      start: startOfDay(currentObra.startDate.toDate()),
+      end: startOfDay(currentObra.endDate.toDate()),
+    });
+
+    // Get all unique progress dates to mark them on the chart
+    const allProgressEntries: { date: Date, value: number }[] = [];
+    allTasks.forEach(task => {
+        if (task.dailyProgress) {
+            task.dailyProgress.forEach(p => {
+                allProgressEntries.push({
+                    date: startOfDay(p.date.toDate()),
+                    value: task.cost * (p.progress / 100)
+                });
+            });
+        }
     });
 
     const data = projectInterval.map(date => {
@@ -100,38 +113,53 @@ export function GanttChart({ obra }: GanttChartProps) {
             const taskEnd = startOfDay(task.end.toDate());
             
             let taskPlannedProgress = 0;
-            if (date >= taskStart) {
-                const duration = differenceInDays(taskEnd, taskStart) + 1;
-                const daysPassed = differenceInDays(date, taskStart);
-                taskPlannedProgress = duration > 0 ? (daysPassed / (duration-1)) * 100 : (date >= taskEnd ? 100 : 0);
+            const duration = differenceInDays(taskEnd, taskStart) + 1;
+            const daysPassed = differenceInDays(date, taskStart);
+
+            if (date >= taskStart && duration > 0) {
+                if (date >= taskEnd) {
+                    taskPlannedProgress = 100;
+                } else {
+                    taskPlannedProgress = (daysPassed / (duration -1) * 100);
+                }
             }
-             if(taskPlannedProgress < 0) taskPlannedProgress = 0;
-             if(taskPlannedProgress > 100) taskPlannedProgress = 100;
+
+            if(taskPlannedProgress < 0) taskPlannedProgress = 0;
+            if(taskPlannedProgress > 100) taskPlannedProgress = 100;
             cumulativeProjectedValue += task.cost * (taskPlannedProgress / 100);
         });
         const projectedProgress = (cumulativeProjectedValue / totalProjectCost) * 100;
 
         // --- Real Progress Calculation ---
+        let realProgress: number | null = null;
         let cumulativeRealValue = 0;
+
         allTasks.forEach(task => {
-            let taskRealProgress = 0;
             if (task.dailyProgress && task.dailyProgress.length > 0) {
                 const relevantProgressEntries = task.dailyProgress
                     .filter(p => startOfDay(p.date.toDate()) <= date)
-                    .sort((a,b) => b.date.toMillis() - a.date.toMillis());
+                    .sort((a, b) => b.date.toMillis() - a.date.toMillis());
                 
                 if(relevantProgressEntries.length > 0) {
-                    taskRealProgress = relevantProgressEntries[0].progress;
+                    cumulativeRealValue += task.cost * (relevantProgressEntries[0].progress / 100);
                 }
             }
-            cumulativeRealValue += task.cost * (taskRealProgress / 100);
         });
-        const realProgress = (cumulativeRealValue / totalProjectCost) * 100;
+        
+        // Check if there was any actual progress reported *on this specific day*
+        const hasProgressToday = allTasks.some(task => 
+            task.dailyProgress?.some(p => startOfDay(p.date.toDate()).getTime() === date.getTime())
+        );
+
+        if (hasProgressToday) {
+             realProgress = (cumulativeRealValue / totalProjectCost) * 100;
+        }
+
 
         return {
             date: dateString,
             projected: projectedProgress > 100 ? 100 : projectedProgress,
-            real: realProgress > 0 ? (realProgress > 100 ? 100 : realProgress) : null,
+            real: realProgress !== null && realProgress > 100 ? 100 : realProgress,
         };
     });
 
