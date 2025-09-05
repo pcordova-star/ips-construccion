@@ -144,7 +144,7 @@ export function GanttChart({ obra }: GanttChartProps) {
       const projectedProgress = (cumulativeProjectedValue / totalProjectCost) * 100;
   
       // --- Real Progress Calculation ---
-      cumulativeRealValue = 0; // Reset for each day to recalculate from scratch
+      cumulativeRealValue = 0; 
       tasksToChart.forEach(task => {
         let taskRealProgress = 0;
         if (task.dailyProgress && task.dailyProgress.length > 0) {
@@ -160,7 +160,6 @@ export function GanttChart({ obra }: GanttChartProps) {
       });
 
       const realProgress = (cumulativeRealValue / totalProjectCost) * 100;
-
   
       return {
         date: dateString,
@@ -201,6 +200,8 @@ export function GanttChart({ obra }: GanttChartProps) {
                     end: data.end as Timestamp,
                     progress: data.progress,
                     cost: data.cost,
+                    quantity: data.quantity || 0,
+                    unit: data.unit || '',
                     isAdditional: data.isAdditional || false,
                     dailyProgress: dailyProgress,
                 };
@@ -260,9 +261,11 @@ export function GanttChart({ obra }: GanttChartProps) {
     const formData = new FormData(form);
     const name = formData.get("name") as string;
     const cost = Number(formData.get("cost") as string);
+    const quantity = Number(formData.get("quantity") as string);
+    const unit = formData.get("unit") as string;
     const isAdditional = formData.get("isAdditional") === 'on';
 
-    if (!name || !startDate || !endDate || cost === null) {
+    if (!name || !startDate || !endDate || cost === null || quantity === null || !unit) {
       toast({ title: "Error", description: "Por favor complete todos los campos requeridos, incluyendo las fechas.", variant: "destructive" });
       return;
     };
@@ -275,26 +278,26 @@ export function GanttChart({ obra }: GanttChartProps) {
     const startTimestamp = Timestamp.fromDate(startDate);
     const endTimestamp = Timestamp.fromDate(endDate);
 
+    const taskData = {
+        name,
+        start: startTimestamp,
+        end: endTimestamp,
+        cost,
+        quantity,
+        unit,
+        isAdditional
+    };
+
     try {
       if (editingTask) {
         const taskRef = doc(db, "tasks", editingTask.id);
-        await updateDoc(taskRef, {
-          name,
-          start: startTimestamp,
-          end: endTimestamp,
-          cost,
-          isAdditional
-        });
+        await updateDoc(taskRef, taskData);
          toast({ title: "Éxito", description: "Tarea actualizada correctamente." });
       } else {
         const newTaskData = {
           obraId: obra.id,
-          name,
-          start: startTimestamp,
-          end: endTimestamp,
+          ...taskData,
           progress: 0,
-          cost,
-          isAdditional,
         };
         await addDoc(collection(db, "tasks"), newTaskData);
         toast({ title: "Éxito", description: "Nueva tarea creada correctamente." });

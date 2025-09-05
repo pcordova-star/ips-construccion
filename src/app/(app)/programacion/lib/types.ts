@@ -19,6 +19,8 @@ export type Task = {
   progress: number; // This will store the LATEST progress
   status: TaskStatus;
   cost: number;
+  quantity: number;
+  unit: string;
   isAdditional?: boolean;
   dailyProgress?: DailyProgress[];
 };

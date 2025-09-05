@@ -46,21 +46,24 @@ type Task = {
   name: string;
   start: Timestamp;
   cost: number;
+  quantity: number;
+  unit: string;
 };
 
 type PriceHistory = {
   obraId: string;
   obraName: string;
-  cost: number;
+  unitPrice: number;
   date: Timestamp;
 };
 
 type MasterPriceItem = {
   name: string;
+  unit: string;
   history: PriceHistory[];
-  latestPrice: number;
+  latestUnitPrice: number;
   latestDate: Timestamp;
-  averagePrice: number;
+  averageUnitPrice: number;
   priceStdDev: number;
 };
 
@@ -97,37 +100,42 @@ export default function MaestroPreciosPage() {
         const priceData = new Map<string, PriceHistory[]>();
 
         tasksList.forEach((task) => {
-          if (!task.name || task.cost <= 0) return;
+          if (!task.name || task.cost <= 0 || !task.quantity || task.quantity <= 0 || !task.unit) return;
+
+          const unitPrice = task.cost / task.quantity;
+          const key = `${task.name}#${task.unit}`;
 
           const historyEntry: PriceHistory = {
             obraId: task.obraId,
             obraName: obrasMap.get(task.obraId) || "Obra Desconocida",
-            cost: task.cost,
+            unitPrice,
             date: task.start,
           };
 
-          if (priceData.has(task.name)) {
-            priceData.get(task.name)!.push(historyEntry);
+          if (priceData.has(key)) {
+            priceData.get(key)!.push(historyEntry);
           } else {
-            priceData.set(task.name, [historyEntry]);
+            priceData.set(key, [historyEntry]);
           }
         });
 
         const masterPriceList: MasterPriceItem[] = [];
-        priceData.forEach((history, name) => {
+        priceData.forEach((history, key) => {
+          const [name, unit] = key.split('#');
           history.sort((a, b) => b.date.toMillis() - a.date.toMillis());
           const latest = history[0];
           
-          const costs = history.map(h => h.cost);
-          const averagePrice = costs.reduce((sum, cost) => sum + cost, 0) / costs.length;
-          const priceStdDev = Math.sqrt(costs.map(x => Math.pow(x - averagePrice, 2)).reduce((a, b) => a + b) / costs.length);
+          const unitPrices = history.map(h => h.unitPrice);
+          const averageUnitPrice = unitPrices.reduce((sum, price) => sum + price, 0) / unitPrices.length;
+          const priceStdDev = Math.sqrt(unitPrices.map(x => Math.pow(x - averageUnitPrice, 2)).reduce((a, b) => a + b) / unitPrices.length);
 
           masterPriceList.push({
             name,
+            unit,
             history,
-            latestPrice: latest.cost,
+            latestUnitPrice: latest.unitPrice,
             latestDate: latest.date,
-            averagePrice,
+            averageUnitPrice,
             priceStdDev
           });
         });
@@ -194,9 +202,10 @@ export default function MaestroPreciosPage() {
               <TableRow>
                 <TableHead className="w-12"></TableHead>
                 <TableHead>Nombre de la Partida</TableHead>
-                <TableHead>Último Precio Registrado</TableHead>
+                <TableHead>Unidad</TableHead>
+                <TableHead>Último Precio Unitario</TableHead>
                 <TableHead>Fecha Último Precio</TableHead>
-                <TableHead>Precio Promedio Histórico</TableHead>
+                <TableHead>Precio Promedio</TableHead>
                 <TableHead>Variación</TableHead>
               </TableRow>
             </TableHeader>
@@ -206,6 +215,7 @@ export default function MaestroPreciosPage() {
                     <TableRow key={i}>
                         <TableCell><Skeleton className="h-6 w-6" /></TableCell>
                         <TableCell><Skeleton className="h-4 w-48" /></TableCell>
+                        <TableCell><Skeleton className="h-4 w-12" /></TableCell>
                         <TableCell><Skeleton className="h-4 w-24" /></TableCell>
                         <TableCell><Skeleton className="h-4 w-24" /></TableCell>
                         <TableCell><Skeleton className="h-4 w-24" /></TableCell>
@@ -214,25 +224,27 @@ export default function MaestroPreciosPage() {
                 ))
               ) : filteredPrices.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-24 text-center">
+                  <TableCell colSpan={7} className="h-24 text-center">
                     No se encontraron partidas.
                   </TableCell>
                 </TableRow>
               ) : (
                 filteredPrices.map((item) => {
-                  const isExpanded = expandedRows.has(item.name);
-                  const priceVariation = ((item.latestPrice - item.averagePrice) / item.averagePrice) * 100;
+                  const key = `${item.name}#${item.unit}`;
+                  const isExpanded = expandedRows.has(key);
+                  const priceVariation = ((item.latestUnitPrice - item.averageUnitPrice) / item.averageUnitPrice) * 100;
 
                   return (
-                    <React.Fragment key={item.name}>
-                      <TableRow className="cursor-pointer hover:bg-muted/50" onClick={() => toggleRow(item.name)}>
+                    <React.Fragment key={key}>
+                      <TableRow className="cursor-pointer hover:bg-muted/50" onClick={() => toggleRow(key)}>
                         <TableCell className="px-2">
                            {isExpanded ? <ChevronDown className="h-4 w-4"/> : <ChevronRight className="h-4 w-4"/>}
                         </TableCell>
                         <TableCell className="font-medium">{item.name}</TableCell>
-                        <TableCell className="font-bold">${item.latestPrice.toLocaleString("es-CL")}</TableCell>
+                        <TableCell>{item.unit}</TableCell>
+                        <TableCell className="font-bold">${item.latestUnitPrice.toLocaleString("es-CL", {maximumFractionDigits: 0})}</TableCell>
                         <TableCell>{format(item.latestDate.toDate(), "dd-MM-yyyy")}</TableCell>
-                        <TableCell>${Math.round(item.averagePrice).toLocaleString("es-CL")}</TableCell>
+                        <TableCell>${Math.round(item.averageUnitPrice).toLocaleString("es-CL")}</TableCell>
                         <TableCell>
                            { !isNaN(priceVariation) &&
                              <Badge variant={Math.abs(priceVariation) > 15 ? 'destructive' : 'secondary'}>
@@ -243,7 +255,7 @@ export default function MaestroPreciosPage() {
                       </TableRow>
                       {isExpanded && (
                         <TableRow>
-                          <TableCell colSpan={6} className="p-0">
+                          <TableCell colSpan={7} className="p-0">
                             <div className="bg-muted/30 p-4">
                               <h4 className="font-semibold mb-2 text-sm">Historial de Precios para "{item.name}"</h4>
                               <Table>
@@ -251,7 +263,7 @@ export default function MaestroPreciosPage() {
                                      <TableRow>
                                          <TableHead>Obra</TableHead>
                                          <TableHead>Fecha</TableHead>
-                                         <TableHead>Precio</TableHead>
+                                         <TableHead>Precio Unitario</TableHead>
                                      </TableRow>
                                  </TableHeader>
                                  <TableBody>
@@ -259,7 +271,7 @@ export default function MaestroPreciosPage() {
                                         <TableRow key={index}>
                                             <TableCell>{h.obraName}</TableCell>
                                             <TableCell>{format(h.date.toDate(), 'dd-MM-yyyy')}</TableCell>
-                                            <TableCell>${h.cost.toLocaleString('es-CL')}</TableCell>
+                                            <TableCell>${h.unitPrice.toLocaleString('es-CL', {maximumFractionDigits: 0})}</TableCell>
                                         </TableRow>
                                      ))}
                                  </TableBody>

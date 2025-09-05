@@ -117,18 +117,45 @@ export function GanttTaskDialog({
                             </div>
                          </div>
                        
-                        <div className="space-y-2">
-                            <Label htmlFor="cost">
-                                Costo Directo (CLP)
-                            </Label>
-                            <Input
-                                id="cost"
-                                name="cost"
-                                type="number"
-                                min="0"
-                                defaultValue={editingTask?.cost || 0}
-                                required
-                            />
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="quantity">
+                                    Cantidad
+                                </Label>
+                                <Input
+                                    id="quantity"
+                                    name="quantity"
+                                    type="number"
+                                    min="0"
+                                    defaultValue={editingTask?.quantity || 0}
+                                    required
+                                />
+                            </div>
+                             <div className="space-y-2">
+                                <Label htmlFor="unit">
+                                    Unidad
+                                </Label>
+                                <Input
+                                    id="unit"
+                                    name="unit"
+                                    defaultValue={editingTask?.unit || ''}
+                                    required
+                                    placeholder="m2, m3, kg, un"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="cost">
+                                    Costo Directo (CLP)
+                                </Label>
+                                <Input
+                                    id="cost"
+                                    name="cost"
+                                    type="number"
+                                    min="0"
+                                    defaultValue={editingTask?.cost || 0}
+                                    required
+                                />
+                            </div>
                         </div>
 
                         <div className="flex items-center space-x-2 border-t pt-4">

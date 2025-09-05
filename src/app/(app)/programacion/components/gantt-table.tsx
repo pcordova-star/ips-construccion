@@ -29,6 +29,8 @@ export function GanttTable({ tasks, onEditTask, onDeleteTask, onLogProgress }: G
                     <TableHead className="px-2 py-3">Partida</TableHead>
                     <TableHead className="px-2 py-3">Inicio</TableHead>
                     <TableHead className="px-2 py-3">Fin</TableHead>
+                    <TableHead className="px-2 py-3">Cantidad</TableHead>
+                    <TableHead className="px-2 py-3">Unidad</TableHead>
                     <TableHead className="px-2 py-3">Av. Físico</TableHead>
                     <TableHead className="px-2 py-3">Estado</TableHead>
                     <TableHead className="px-2 py-3">Costo</TableHead>
@@ -46,6 +48,8 @@ export function GanttTable({ tasks, onEditTask, onDeleteTask, onLogProgress }: G
                         </TableCell>
                         <TableCell className="px-2 py-2">{format(task.start.toDate(), "dd-MMM-yy", { locale: es })}</TableCell>
                         <TableCell className="px-2 py-2">{format(task.end.toDate(), "dd-MMM-yy", { locale: es })}</TableCell>
+                        <TableCell className="px-2 py-2">{task.quantity}</TableCell>
+                        <TableCell className="px-2 py-2">{task.unit}</TableCell>
                         <TableCell className="px-2 py-2">{task.progress}%</TableCell>
                         <TableCell className="px-2 py-2">
                             <Badge variant={statusConfig[task.status].badgeVariant}>{statusConfig[task.status].label}</Badge>
