@@ -146,72 +146,57 @@ export function GanttChart({ obra }: GanttChartProps) {
     const tasksCol = collection(db, "tasks");
     const q = query(tasksCol, where("obraId", "==", obraId));
     
-    // Use onSnapshot for real-time updates
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-        const tasksListPromises = snapshot.docs.map(
-            async (doc: QueryDocumentSnapshot<DocumentData>) => {
-                const data = doc.data();
-                
-                const progressHistoryQuery = query(
-                    collection(db, "tasks", doc.id, "dailyProgress"),
-                    orderBy("date", "desc")
-                );
+    const snapshot = await getDocs(q);
+    const tasksListPromises = snapshot.docs.map(
+        async (doc: QueryDocumentSnapshot<DocumentData>) => {
+            const data = doc.data();
+            
+            const progressHistoryQuery = query(
+                collection(db, "tasks", doc.id, "dailyProgress"),
+                orderBy("date", "desc")
+            );
 
-                const progressHistorySnapshot = await getDocs(progressHistoryQuery);
-                const dailyProgress = progressHistorySnapshot.docs.map(
-                    (progressDoc) => progressDoc.data() as DailyProgress
-                );
+            const progressHistorySnapshot = await getDocs(progressHistoryQuery);
+            const dailyProgress = progressHistorySnapshot.docs.map(
+                (progressDoc) => progressDoc.data() as DailyProgress
+            );
 
-                const taskData = {
-                    id: doc.id,
-                    obraId: data.obraId,
-                    name: data.name,
-                    start: data.start as Timestamp,
-                    end: data.end as Timestamp,
-                    progress: data.progress,
-                    cost: data.cost,
-                    dailyProgress: dailyProgress,
-                };
-                
-                const status = getTaskStatus(taskData);
-                
-                return {
-                    ...taskData,
-                    status: status,
-                } as Task;
-            }
-        );
+            const taskData = {
+                id: doc.id,
+                obraId: data.obraId,
+                name: data.name,
+                start: data.start as Timestamp,
+                end: data.end as Timestamp,
+                progress: data.progress,
+                cost: data.cost,
+                dailyProgress: dailyProgress,
+            };
+            
+            const status = getTaskStatus(taskData);
+            
+            return {
+                ...taskData,
+                status: status,
+            } as Task;
+        }
+    );
 
-        Promise.all(tasksListPromises).then(tasksList => {
-            const sortedTasks = tasksList.sort((a, b) => a.start.toMillis() - b.start.toMillis());
-            setTasks(sortedTasks);
-            if (obra) {
-                generateChartData(obra, sortedTasks);
-            }
-        });
-    }, (error) => {
-        console.error("Error fetching tasks with onSnapshot:", error);
-        toast({ title: "Error de Sincronización", description: "No se pudieron obtener las tareas en tiempo real.", variant: "destructive"});
-    });
-
-    return unsubscribe;
-  }, [obra, generateChartData, toast]);
+    const tasksList = await Promise.all(tasksListPromises);
+    const sortedTasks = tasksList.sort((a, b) => a.start.toMillis() - b.start.toMillis());
+    setTasks(sortedTasks);
+    if (obra) {
+        generateChartData(obra, sortedTasks);
+    }
+  }, [obra, generateChartData]);
 
 
   React.useEffect(() => {
-    let unsubscribe: (() => void) | undefined;
     if (obra?.id) {
-      fetchTasks(obra.id).then(unsub => unsubscribe = unsub);
+      fetchTasks(obra.id);
     } else {
       setTasks([]);
       setChartData([]);
     }
-    // Cleanup subscription on component unmount or when obra changes
-    return () => {
-        if (unsubscribe) {
-            unsubscribe();
-        }
-    };
   }, [obra?.id, fetchTasks]);
 
 
@@ -280,14 +265,14 @@ export function GanttChart({ obra }: GanttChartProps) {
         toast({ title: "Éxito", description: "Nueva tarea creada correctamente." });
       }
       
-      // No need to call fetchTasks here, onSnapshot will handle it.
+      await fetchTasks(obra.id);
       setIsTaskDialogOpen(false);
       setEditingTask(null);
     } catch (error) {
       console.error("Error saving task:", error);
       toast({ title: "Error", description: "Hubo un error al guardar la tarea. Inténtalo de nuevo.", variant: "destructive" });
     }
-  }, [editingTask, obra, startDate, endDate, toast]);
+  }, [editingTask, obra, startDate, endDate, toast, fetchTasks]);
 
   const handleProgressFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -320,14 +305,14 @@ export function GanttChart({ obra }: GanttChartProps) {
     try {
         await batch.commit();
         toast({ title: "Éxito", description: "Avance diario registrado correctamente." });
-        // No need to call fetchTasks here, onSnapshot will handle it.
+        await fetchTasks(obra.id);
         setIsProgressDialogOpen(false);
         setEditingTask(null);
     } catch (error) {
         console.error("Error saving daily progress:", error);
         toast({ title: "Error", description: "Hubo un error al guardar el avance.", variant: "destructive" });
     }
-  }, [editingTask, progressDate, toast, obra]);
+  }, [editingTask, progressDate, toast, obra, fetchTasks]);
 
 
   const handleDeleteTask = async () => {
@@ -335,7 +320,7 @@ export function GanttChart({ obra }: GanttChartProps) {
     try {
       await deleteDoc(doc(db, "tasks", deletingTaskId));
       toast({ title: "Éxito", description: "La tarea ha sido eliminada." });
-       // No need to call fetchTasks here, onSnapshot will handle it.
+       await fetchTasks(obra.id);
     } catch (error) {
        console.error("Error deleting task:", error);
        toast({ title: "Error", description: "No se pudo eliminar la tarea.", variant: "destructive" });
@@ -461,5 +446,7 @@ export function GanttChart({ obra }: GanttChartProps) {
     </div>
   );
 }
+
+    
 
     
