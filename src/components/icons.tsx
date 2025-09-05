@@ -8,6 +8,7 @@ export const Icons = {
       alt="Logo de IPS Constructora"
       width={props.width || 64}
       height={props.height || 64}
+      unoptimized
       {...props}
       // Si el logo es oscuro y no se ve bien sobre fondo oscuro,
       // se puede descomentar la siguiente línea en modo 'dark'
