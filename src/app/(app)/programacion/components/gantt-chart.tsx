@@ -89,6 +89,8 @@ export function GanttChart({ obra }: GanttChartProps) {
         end: currentObra.endDate.toDate(),
     });
     
+    let cumulativeRealValue = 0;
+
     const data = projectInterval.map(date => {
         const normalizedDate = startOfDay(date);
         const dateString = format(normalizedDate, "yyyy-MM-dd");
@@ -111,27 +113,26 @@ export function GanttChart({ obra }: GanttChartProps) {
             cumulativeProjectedValue += task.cost * (taskPlannedProgress / 100);
         });
         const projectedProgress = (cumulativeProjectedValue / totalProjectCost) * 100;
-
-        let cumulativeRealValue = 0;
+        
+        let dailyRealValue = 0;
         allTasks.forEach(task => {
-            let taskRealProgress = 0;
             if (task.dailyProgress && task.dailyProgress.length > 0) {
                 const relevantProgressEntries = task.dailyProgress
                     .filter(p => startOfDay(p.date.toDate()) <= normalizedDate)
                     .sort((a,b) => b.date.toMillis() - a.date.toMillis());
                 
                 if(relevantProgressEntries.length > 0) {
-                    taskRealProgress = relevantProgressEntries[0].progress;
+                    dailyRealValue += task.cost * (relevantProgressEntries[0].progress / 100);
                 }
             }
-            cumulativeRealValue += task.cost * (taskRealProgress / 100);
         });
-        const realProgress = (cumulativeRealValue / totalProjectCost) * 100;
+        
+        const realProgress = dailyRealValue > 0 ? (dailyRealValue / totalProjectCost) * 100 : null;
 
         return {
             date: dateString,
             projected: projectedProgress,
-            real: realProgress > 0 ? realProgress : null,
+            real: realProgress,
         };
     });
 
