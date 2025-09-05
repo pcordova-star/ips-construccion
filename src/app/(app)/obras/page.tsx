@@ -56,6 +56,7 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import Link from "next/link";
 
 type ObraStatus = "En Estudio" | "Presupuestada" | "Adjudicada";
 
@@ -403,7 +404,9 @@ export default function ObrasPage() {
                     </div>
                 </CardContent>
                 <CardFooter className="flex justify-between items-center">
-                    <Button className="w-full" disabled={obra.status !== 'Adjudicada'}>Ir a la Obra</Button>
+                    <Button asChild className="w-full" disabled={obra.status !== 'Adjudicada'}>
+                        <Link href={`/programacion?obraId=${obra.id}`}>Ir a la Obra</Link>
+                    </Button>
                     {obra.dateHistory && obra.dateHistory.length > 0 && (
                         <Tooltip>
                             <TooltipTrigger asChild>

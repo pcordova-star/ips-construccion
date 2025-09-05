@@ -2,6 +2,7 @@
 "use client";
 
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, getDocs } from "firebase/firestore";
@@ -21,8 +22,11 @@ export type Obra = {
 export default function ProgramacionPage() {
   const [obras, setObras] = React.useState<Obra[]>([]);
   const [selectedObraId, setSelectedObraId] = React.useState<string | null>(null);
+  const searchParams = useSearchParams();
 
   React.useEffect(() => {
+    const obraIdFromUrl = searchParams.get("obraId");
+
     const fetchObras = async () => {
         const obrasCol = collection(db, "obras");
         const q = query(obrasCol, orderBy("name"));
@@ -35,12 +39,14 @@ export default function ProgramacionPage() {
         ) as Obra[];
         setObras(obrasList);
 
-        if (obrasList.length > 0 && !selectedObraId) {
+        if (obraIdFromUrl) {
+            setSelectedObraId(obraIdFromUrl);
+        } else if (obrasList.length > 0 && !selectedObraId) {
             setSelectedObraId(obrasList[0].id);
         }
     };
     fetchObras();
-  }, [selectedObraId]);
+  }, [searchParams, selectedObraId]);
 
   const selectedObra = React.useMemo(() => {
     return obras.find(o => o.id === selectedObraId) || null;
