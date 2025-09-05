@@ -67,7 +67,7 @@ export default function ProgramacionPage() {
            <Button variant="outline" asChild>
                 <Link href="/programacion/estado-pago">
                     <FileText className="mr-2 h-4 w-4" />
-                    <span>Generar Estado de Pago</span>
+                    <span>Gestión de Estados de Pago</span>
                 </Link>
             </Button>
             <span className="text-sm font-medium text-muted-foreground">Seleccionar Obra:</span>

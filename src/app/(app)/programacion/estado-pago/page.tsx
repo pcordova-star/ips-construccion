@@ -9,7 +9,6 @@ import {
   CardHeader,
   CardTitle,
   CardDescription,
-  CardFooter,
 } from "@/components/ui/card";
 import {
   Table,
@@ -18,8 +17,35 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  TableFooter
 } from "@/components/ui/table";
+import {
+    PlusCircle,
+    MoreVertical,
+    Eye,
+    Edit,
+    XCircle,
+    CheckCircle,
+    FileWarning,
+    History,
+} from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -37,257 +63,237 @@ import {
   DocumentData,
   QueryDocumentSnapshot,
   Timestamp,
-  getCountFromServer,
+  updateDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { Label } from "@/components/ui/label";
-import { DatePicker } from "@/components/shared/date-picker";
 import { useToast } from "@/hooks/use-toast";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { Obra } from "../page";
-import type { Task } from "../lib/types";
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
-import { Icons } from "@/components/icons";
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { Badge } from "@/components/ui/badge";
 
-const IVA_RATE = 0.19;
+type PaymentStatusType = "Generado" | "Aprobado" | "Observado" | "Cancelado";
 
-export default function EstadoDePagoPage() {
-  const [obras, setObras] = React.useState<Obra[]>([]);
-  const [selectedObraId, setSelectedObraId] = React.useState<string | undefined>();
-  const [tasks, setTasks] = React.useState<Task[]>([]);
-  const [loading, setLoading] = React.useState(false);
-  const [cutoffDate, setCutoffDate] = React.useState<Date | undefined>(new Date());
-  const [correlative, setCorrelative] = React.useState<number>(0);
-  const { toast } = useToast();
-  const pdfRef = React.useRef<HTMLDivElement>(null);
+type PaymentStatus = {
+    id: string;
+    obraId: string;
+    correlative: number;
+    cutoffDate: Timestamp;
+    totalAmount: number;
+    status: PaymentStatusType;
+}
 
-  React.useEffect(() => {
-    const fetchObras = async () => {
-      const obrasCol = collection(db, "obras");
-      const q = query(obrasCol, orderBy("name"));
-      const obrasSnapshot = await getDocs(q);
-      const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Obra[];
-      setObras(obrasList);
-    };
-    fetchObras();
-  }, []);
-
-  const handleFetchTasks = async (obraId: string) => {
-    setSelectedObraId(obraId);
-    setLoading(true);
-    try {
-        // Fetch tasks
-        const tasksCol = collection(db, "tasks");
-        const q = query(tasksCol, where("obraId", "==", obraId), orderBy("start"));
-        const taskSnapshot = await getDocs(q);
-        const tasksList = taskSnapshot.docs.map(
-            (doc: QueryDocumentSnapshot<DocumentData>) => ({
-            id: doc.id,
-            ...doc.data(),
-            })
-        ) as Task[];
-        setTasks(tasksList);
-        
-        // Fetch correlative number
-        const paymentStatusCol = collection(db, "estadosDePago");
-        const paymentStatusQuery = query(paymentStatusCol, where("obraId", "==", obraId));
-        const snapshot = await getCountFromServer(paymentStatusQuery);
-        setCorrelative(snapshot.data().count + 1);
-
-    } catch (error) {
-        console.error("Error fetching tasks:", error);
-        toast({ title: "Error", description: "No se pudieron cargar los datos de la obra.", variant: "destructive" });
-    } finally {
-        setLoading(false);
-    }
-  };
-  
-  const handleExportPDF = async () => {
-    const input = pdfRef.current;
-    if (!input) {
-        toast({ title: "Error", description: "No se encontró la tabla para exportar.", variant: "destructive" });
-        return;
-    }
-
-    try {
-        const canvas = await html2canvas(input, { scale: 2, useCORS: true, windowWidth: 800 });
-        const imgData = canvas.toDataURL('image/png');
-        
-        const pdf = new jsPDF('p', 'mm', 'a4');
-        const pdfWidth = pdf.internal.pageSize.getWidth();
-        const pdfHeight = pdf.internal.pageSize.getHeight();
-        const imgWidth = canvas.width;
-        const imgHeight = canvas.height;
-        const ratio = imgWidth / imgHeight;
-        
-        let newImgWidth = pdfWidth;
-        let newImgHeight = newImgWidth / ratio;
-
-        if (newImgHeight > pdfHeight) {
-            newImgHeight = pdfHeight;
-            newImgWidth = newImgHeight * ratio;
-        }
-
-        const x = (pdfWidth - newImgWidth) / 2;
-
-        pdf.addImage(imgData, 'PNG', x, 0, newImgWidth, newImgHeight);
-        pdf.save(`Estado_de_Pago_N${correlative}.pdf`);
-    } catch (error) {
-        console.error("Error generando el PDF:", error);
-        toast({ title: "Error", description: "No se pudo generar el PDF.", variant: "destructive" });
-    }
+type EnrichedPaymentStatus = PaymentStatus & {
+    obraName: string;
 };
 
-  const totals = React.useMemo(() => {
-    const totalNeto = tasks.reduce((sum, task) => sum + task.cost, 0);
-    const totalAvance = tasks.reduce((sum, task) => sum + (task.cost * (task.progress / 100)), 0);
-    const totalIva = totalAvance * IVA_RATE;
-    const totalGeneral = totalAvance + totalIva;
+const statusVariant: { [key in PaymentStatusType]: { variant: "default" | "secondary" | "destructive" | "outline", icon: React.ElementType } } = {
+  "Generado": { variant: "outline", icon: FileWarning },
+  "Aprobado": { variant: "default", icon: CheckCircle },
+  "Observado": { variant: "destructive", icon: Edit },
+  "Cancelado": { variant: "secondary", icon: XCircle },
+};
 
-    return { totalNeto, totalAvance, totalIva, totalGeneral };
-  }, [tasks]);
+export default function EstadoDePagoListPage() {
+  const [obras, setObras] = React.useState<Pick<Obra, 'id' | 'name'>[]>([]);
+  const [paymentStatuses, setPaymentStatuses] = React.useState<EnrichedPaymentStatus[]>([]);
+  const [filteredStatuses, setFilteredStatuses] = React.useState<EnrichedPaymentStatus[]>([]);
+  const [selectedObraId, setSelectedObraId] = React.useState<string | "all">("all");
+  const [isCancelDialogOpen, setIsCancelDialogOpen] = React.useState(false);
+  const [selectedStatus, setSelectedStatus] = React.useState<PaymentStatus | null>(null);
 
-  const selectedObra = React.useMemo(() => {
-    return obras.find(o => o.id === selectedObraId);
-  }, [selectedObraId, obras]);
+  const { toast } = useToast();
+  const router = useRouter();
+  
+  const fetchAllData = React.useCallback(async () => {
+    try {
+        const obrasCol = collection(db, "obras");
+        const obrasQuery = query(obrasCol, orderBy("name"));
+        const obrasSnapshot = await getDocs(obrasQuery);
+        const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, name: doc.data().name })) as Pick<Obra, 'id' | 'name'>[];
+        setObras(obrasList);
+
+        const paymentStatusCol = collection(db, "estadosDePago");
+        const paymentStatusQuery = query(paymentStatusCol, orderBy("correlative", "desc"));
+        const paymentStatusSnapshot = await getDocs(paymentStatusQuery);
+        const statusesList = paymentStatusSnapshot.docs.map((doc: QueryDocumentSnapshot<DocumentData>) => {
+            const data = doc.data();
+            const obra = obrasList.find(o => o.id === data.obraId);
+            return {
+                id: doc.id,
+                ...data,
+                obraName: obra?.name || 'N/A'
+            }
+        }) as EnrichedPaymentStatus[];
+        setPaymentStatuses(statusesList);
+        setFilteredStatuses(statusesList);
+
+    } catch (error) {
+        console.error("Error fetching data:", error);
+        toast({ title: "Error", description: "No se pudieron cargar los datos.", variant: "destructive" });
+    }
+  }, [toast]);
+
+  React.useEffect(() => {
+    fetchAllData();
+  }, [fetchAllData]);
+
+  React.useEffect(() => {
+    if (selectedObraId === "all") {
+        setFilteredStatuses(paymentStatuses);
+    } else {
+        setFilteredStatuses(paymentStatuses.filter(ps => ps.obraId === selectedObraId));
+    }
+  }, [selectedObraId, paymentStatuses]);
+
+  const openCancelDialog = (status: PaymentStatus) => {
+    setSelectedStatus(status);
+    setIsCancelDialogOpen(true);
+  };
+  
+  const handleCancelStatus = async () => {
+    if (!selectedStatus) return;
+    
+    try {
+        const statusRef = doc(db, "estadosDePago", selectedStatus.id);
+        await updateDoc(statusRef, { status: "Cancelado" });
+        
+        toast({ title: "Éxito", description: `El Estado de Pago N°${selectedStatus.correlative} ha sido cancelado.`});
+        await fetchAllData();
+
+    } catch (error) {
+        console.error("Error cancelling status:", error);
+        toast({ title: "Error", description: "No se pudo cancelar el documento.", variant: "destructive" });
+    } finally {
+        setIsCancelDialogOpen(false);
+        setSelectedStatus(null);
+    }
+  };
+
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
-      <div className="flex flex-col space-y-2">
-        <h2 className="text-3xl font-bold tracking-tight font-headline">
-          Generación de Estado de Pago
-        </h2>
-        <p className="text-muted-foreground">
-          Selecciona una obra para generar el estado de pago basado en el avance físico.
-        </p>
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between space-y-2">
+        <div>
+          <h2 className="text-3xl font-bold tracking-tight font-headline">
+            Gestión de Estados de Pago
+          </h2>
+          <p className="text-muted-foreground">
+            Visualiza, crea y administra los estados de pago de tus obras.
+          </p>
+        </div>
+        <Button asChild>
+          <Link href="/programacion/estado-pago/nuevo">
+            <PlusCircle className="mr-2 h-4 w-4" />
+            Nuevo Estado de Pago
+          </Link>
+        </Button>
       </div>
 
       <Card>
         <CardHeader>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="space-y-2">
-              <Label>Obra</Label>
-              <Select onValueChange={handleFetchTasks} value={selectedObraId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Seleccionar una obra" />
-                </SelectTrigger>
-                <SelectContent>
-                  {obras.map((obra) => (
-                    <SelectItem key={obra.id} value={obra.id}>
-                      {obra.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-             <div className="space-y-2">
-              <Label>Fecha de Corte</Label>
-              <DatePicker name="cutoffDate" defaultDate={cutoffDate} onSelect={setCutoffDate}/>
-            </div>
+          <CardTitle>Listado Maestro</CardTitle>
+          <CardDescription>
+            Historial de todos los estados de pago generados.
+          </CardDescription>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4">
+              <div className="space-y-2">
+                <Select onValueChange={setSelectedObraId} value={selectedObraId}>
+                    <SelectTrigger>
+                    <SelectValue placeholder="Filtrar por obra..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                    <SelectItem value="all">Todas las Obras</SelectItem>
+                    {obras.map((obra) => (
+                        <SelectItem key={obra.id} value={obra.id}>
+                        {obra.name}
+                        </SelectItem>
+                    ))}
+                    </SelectContent>
+                </Select>
+              </div>
           </div>
         </CardHeader>
         <CardContent>
-            {/* Contenedor para la exportación a PDF */}
-            <div ref={pdfRef} className="p-8 bg-white text-black">
-                {/* Encabezado del PDF */}
-                <div className="mb-8">
-                    <div className="flex justify-between items-start mb-4">
-                        <div className="flex items-center gap-3">
-                            <Icons.logo className="w-12 h-12 text-primary" />
-                            <div>
-                                <h1 className="text-2xl font-bold text-primary">Constructora IPS</h1>
-                                <p className="text-xs">Los Limoneros 7480 – Cerrillos – Santiago</p>
-                                <p className="text-xs">www.ipsconstruccion.cl</p>
-                            </div>
-                        </div>
-                        <div className="text-right">
-                            <h2 className="text-xl font-bold">ESTADO DE PAGO</h2>
-                            <p className="text-sm font-semibold">N°: {correlative.toString().padStart(4, '0')}</p>
-                            <p className="text-sm">Fecha: {format(cutoffDate || new Date(), 'PPP', { locale: es })}</p>
-                        </div>
-                    </div>
-                    <div className="border-t border-b py-2 px-4 bg-gray-50 rounded-md">
-                        <div className="grid grid-cols-2 gap-4 text-sm">
-                            <div>
-                                <p className="font-semibold">Cliente:</p>
-                                <p>{selectedObra?.clientName || 'No seleccionado'}</p>
-                            </div>
-                            <div>
-                                <p className="font-semibold">Obra:</p>
-                                <p>{selectedObra?.name || 'No seleccionada'}</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Tabla de Partidas */}
-                <div className="border rounded-lg overflow-hidden">
-                    <Table>
-                    <TableHeader className="bg-gray-100">
-                        <TableRow>
-                        <TableHead className="w-[40%] text-black font-semibold">Actividad / Partida</TableHead>
-                        <TableHead className="text-black font-semibold">Costo Total Partida</TableHead>
-                        <TableHead className="text-black font-semibold">Avance Físico</TableHead>
-                        <TableHead className="text-right text-black font-semibold">Monto a Cobrar</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {loading ? (
-                        <TableRow>
-                            <TableCell colSpan={4} className="h-24 text-center">
-                            Cargando partidas...
-                            </TableCell>
-                        </TableRow>
-                        ) : tasks.length > 0 ? (
-                        tasks.map((task) => (
-                            <TableRow key={task.id}>
-                            <TableCell className="font-medium">{task.name}</TableCell>
-                            <TableCell>${task.cost.toLocaleString("es-CL")}</TableCell>
-                            <TableCell>{task.progress}%</TableCell>
-                            <TableCell className="text-right font-semibold">
-                                ${(task.cost * (task.progress / 100)).toLocaleString("es-CL")}
-                            </TableCell>
-                            </TableRow>
-                        ))
-                        ) : (
-                        <TableRow>
-                            <TableCell colSpan={4} className="h-24 text-center">
-                            Selecciona una obra para ver sus partidas.
-                            </TableCell>
-                        </TableRow>
-                        )}
-                    </TableBody>
-                    {tasks.length > 0 && (
-                        <TableFooter>
-                        <TableRow>
-                            <TableCell colSpan={3} className="text-right font-medium">Subtotal Neto</TableCell>
-                            <TableCell className="text-right font-bold">${totals.totalAvance.toLocaleString("es-CL")}</TableCell>
-                        </TableRow>
-                        <TableRow>
-                            <TableCell colSpan={3} className="text-right font-medium">IVA (19%)</TableCell>
-                            <TableCell className="text-right font-bold">${totals.totalIva.toLocaleString("es-CL")}</TableCell>
-                        </TableRow>
-                        <TableRow className="text-base bg-gray-100">
-                            <TableCell colSpan={3} className="text-right font-bold">TOTAL ESTADO DE PAGO</TableCell>
-                            <TableCell className="text-right font-extrabold">${totals.totalGeneral.toLocaleString("es-CL")}</TableCell>
-                        </TableRow>
-                        </TableFooter>
-                    )}
-                    </Table>
-                </div>
-                 {/* Pie de página del PDF */}
-                 <div className="mt-12 text-center text-xs text-gray-500">
-                    <p>Agradecemos su preferencia y confianza en nuestros servicios.</p>
-                    <p>Constructora IPS - Comprometidos con la Calidad y la Excelencia.</p>
-                </div>
-            </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>N°</TableHead>
+                <TableHead>Obra</TableHead>
+                <TableHead>Fecha de Corte</TableHead>
+                <TableHead>Monto Total</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead className="text-right">Acciones</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredStatuses.map((status) => {
+                const statusInfo = statusVariant[status.status];
+                return (
+                    <TableRow key={status.id}>
+                        <TableCell className="font-medium">{status.correlative.toString().padStart(4, '0')}</TableCell>
+                        <TableCell>{status.obraName}</TableCell>
+                        <TableCell>{format(status.cutoffDate.toDate(), 'dd-MM-yyyy', { locale: es })}</TableCell>
+                        <TableCell>${status.totalAmount.toLocaleString('es-CL')}</TableCell>
+                        <TableCell>
+                            <Badge variant={statusInfo.variant}>
+                                <statusInfo.icon className="mr-1 h-3 w-3" />
+                                {status.status}
+                            </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                           <DropdownMenu>
+                               <DropdownMenuTrigger asChild>
+                                   <Button variant="ghost" className="h-8 w-8 p-0">
+                                       <span className="sr-only">Abrir menú</span>
+                                       <MoreVertical className="h-4 w-4"/>
+                                   </Button>
+                               </DropdownMenuTrigger>
+                               <DropdownMenuContent align="end">
+                                   <DropdownMenuLabel>Acciones</DropdownMenuLabel>
+                                   <DropdownMenuItem onSelect={() => router.push(`/programacion/estado-pago/nuevo?id=${status.id}`)}>
+                                     <Eye className="mr-2 h-4 w-4" /> Ver / Imprimir
+                                   </DropdownMenuItem>
+                                   <DropdownMenuItem 
+                                        onSelect={() => router.push(`/programacion/estado-pago/nuevo?id=${status.id}&edit=true`)}
+                                        disabled={status.status === 'Cancelado' || status.status === 'Aprobado'}
+                                    >
+                                     <Edit className="mr-2 h-4 w-4" /> Editar
+                                   </DropdownMenuItem>
+                                   <DropdownMenuItem
+                                        onSelect={() => openCancelDialog(status)}
+                                        disabled={status.status === 'Cancelado' || status.status === 'Aprobado'}
+                                        className="text-destructive focus:text-destructive"
+                                    >
+                                     <XCircle className="mr-2 h-4 w-4" /> Cancelar
+                                   </DropdownMenuItem>
+                               </DropdownMenuContent>
+                           </DropdownMenu>
+                        </TableCell>
+                    </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
         </CardContent>
-        <CardFooter className="flex justify-end">
-            <Button onClick={handleExportPDF} disabled={tasks.length === 0}>Exportar como PDF</Button>
-        </CardFooter>
       </Card>
+      
+       <AlertDialog open={isCancelDialogOpen} onOpenChange={setIsCancelDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Estás seguro de que quieres cancelar este documento?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta acción marcará el Estado de Pago N° <span className="font-bold">{selectedStatus?.correlative.toString().padStart(4, '0')}</span> como "Cancelado". El número de correlativo quedará disponible para un futuro documento. Esta acción no se puede deshacer.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setSelectedStatus(null)}>Cerrar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleCancelStatus}>Confirmar Cancelación</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
