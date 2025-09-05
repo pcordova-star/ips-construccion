@@ -44,7 +44,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { Obra } from "../page";
 import { GanttDailyProgressDialog } from "./gantt-daily-progress-dialog";
 import { ProgressChart } from "@/components/shared/progress-chart";
-import { eachDayOfInterval, differenceInDays, format } from "date-fns";
+import { eachDayOfInterval, differenceInDays, format, startOfDay } from "date-fns";
 
 interface GanttChartProps {
   obra: Obra | null;
@@ -90,20 +90,21 @@ export function GanttChart({ obra }: GanttChartProps) {
     });
     
     const data = projectInterval.map(date => {
-        const dateString = format(date, "yyyy-MM-dd");
+        const normalizedDate = startOfDay(date);
+        const dateString = format(normalizedDate, "yyyy-MM-dd");
 
         let cumulativeProjectedValue = 0;
         allTasks.forEach(task => {
-            const taskStart = task.start.toDate();
-            const taskEnd = task.end.toDate();
+            const taskStart = startOfDay(task.start.toDate());
+            const taskEnd = startOfDay(task.end.toDate());
             
             let taskPlannedProgress = 0;
-            if (date >= taskStart) {
+            if (normalizedDate >= taskStart) {
                 const duration = differenceInDays(taskEnd, taskStart) + 1;
-                if (date >= taskEnd) {
+                if (normalizedDate >= taskEnd) {
                     taskPlannedProgress = 100;
                 } else if (duration > 0) {
-                    const daysPassed = differenceInDays(date, taskStart) + 1;
+                    const daysPassed = differenceInDays(normalizedDate, taskStart) + 1;
                     taskPlannedProgress = (daysPassed / duration) * 100;
                 }
             }
@@ -115,9 +116,8 @@ export function GanttChart({ obra }: GanttChartProps) {
         allTasks.forEach(task => {
             let taskRealProgress = 0;
             if (task.dailyProgress && task.dailyProgress.length > 0) {
-                // Find the last progress entry on or before the current date
                 const relevantProgressEntries = task.dailyProgress
-                    .filter(p => p.date.toDate() <= date)
+                    .filter(p => startOfDay(p.date.toDate()) <= normalizedDate)
                     .sort((a,b) => b.date.toMillis() - a.date.toMillis());
                 
                 if(relevantProgressEntries.length > 0) {
@@ -442,3 +442,5 @@ export function GanttChart({ obra }: GanttChartProps) {
     </div>
   );
 }
+
+    
