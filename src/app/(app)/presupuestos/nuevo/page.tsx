@@ -538,11 +538,9 @@ export default function NuevoPresupuestoPage() {
                             </TableCell>
                              <TableCell className="p-1 text-right">
                                 <div className="flex gap-1">
-                                {!item.isParent && 
                                     <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleRemoveItem(item.id)}>
                                         <Trash2 className="h-3 w-3 text-destructive"/>
                                     </Button>
-                                }
                                 {item.isParent &&
                                     <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => handleAddItem(false, item.id)}>
                                         <Plus className="h-3 w-3"/>
