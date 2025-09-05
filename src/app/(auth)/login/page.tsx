@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -139,7 +140,7 @@ export default function LoginPage() {
 
   return (
     <div className="flex flex-col items-center gap-4 text-center">
-      <Icons.logo className="w-12 h-12 text-primary" />
+      <Icons.logo width={48} height={48} />
       <h1 className="text-2xl font-bold text-foreground">Bienvenido a IPS Construcción</h1>
       <TooltipProvider>
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full max-w-sm">

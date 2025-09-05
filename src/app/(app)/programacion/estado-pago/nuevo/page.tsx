@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -291,7 +292,7 @@ export default function NuevoEstadoDePagoPage() {
                 <div className="mb-8">
                     <div className="flex justify-between items-start mb-4">
                         <div className="flex items-center gap-3">
-                            <Icons.logo className="w-12 h-12 text-primary" />
+                            <Icons.logo width={48} height={48} />
                             <div>
                                 <h1 className="text-2xl font-bold text-primary">Constructora IPS</h1>
                                 <p className="text-xs">Los Limoneros 7480 – Cerrillos – Santiago</p>
@@ -358,27 +359,27 @@ export default function NuevoEstadoDePagoPage() {
                         <TableFooter className="text-sm">
                             <TableRow>
                                 <TableCell colSpan={3} className="text-right font-medium">Subtotal Neto</TableCell>
-                                <TableCell className="text-right font-bold">${totals.subtotalNeto.toLocaleString("es-CL")}</TableCell>
+                                <TableCell className="text-right font-bold">${totals.subtotalNeto.toLocaleString("es-CL", {maximumFractionDigits: 0})}</TableCell>
                             </TableRow>
                             {selectedObra?.solicitaAnticipo && (
                                 <>
                                     <TableRow>
                                         <TableCell colSpan={3} className="text-right font-medium text-red-600">Descuento Anticipo ({selectedObra.anticipoPorcentaje}%)</TableCell>
-                                        <TableCell className="text-right font-bold text-red-600">-${totals.descuentoAnticipo.toLocaleString("es-CL")}</TableCell>
+                                        <TableCell className="text-right font-bold text-red-600">-${totals.descuentoAnticipo.toLocaleString("es-CL", {maximumFractionDigits: 0})}</TableCell>
                                     </TableRow>
                                      <TableRow>
                                         <TableCell colSpan={3} className="text-right font-medium">Monto Imponible</TableCell>
-                                        <TableCell className="text-right font-bold">${totals.montoImponible.toLocaleString("es-CL")}</TableCell>
+                                        <TableCell className="text-right font-bold">${totals.montoImponible.toLocaleString("es-CL", {maximumFractionDigits: 0})}</TableCell>
                                     </TableRow>
                                 </>
                             )}
                             <TableRow>
                                 <TableCell colSpan={3} className="text-right font-medium">IVA (19%)</TableCell>
-                                <TableCell className="text-right font-bold">${totals.totalIva.toLocaleString("es-CL")}</TableCell>
+                                <TableCell className="text-right font-bold">${totals.totalIva.toLocaleString("es-CL", {maximumFractionDigits: 0})}</TableCell>
                             </TableRow>
                             <TableRow className="bg-gray-100">
                                 <TableCell colSpan={3} className="text-right font-bold text-base">TOTAL ESTADO DE PAGO</TableCell>
-                                <TableCell className="text-right font-bold text-base">${totals.totalGeneral.toLocaleString("es-CL")}</TableCell>
+                                <TableCell className="text-right font-bold text-base">${totals.totalGeneral.toLocaleString("es-CL", {maximumFractionDigits: 0})}</TableCell>
                             </TableRow>
                         </TableFooter>
                     )}

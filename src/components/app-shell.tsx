@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import Link from "next/link";
@@ -133,7 +134,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <>
       <SidebarHeader className="flex items-center justify-between">
         <Link href="/dashboard" className="flex items-center gap-2">
-          <Icons.logo className="w-8 h-8 text-primary" />
+          <Icons.logo width={32} height={32} />
           <span className="text-xl font-bold font-headline text-sidebar-foreground group-data-[collapsible=icon]:hidden">
             IPS Constructora
           </span>

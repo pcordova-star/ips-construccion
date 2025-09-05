@@ -1,22 +1,18 @@
 
+import Image from 'next/image';
+
 export const Icons = {
-  logo: (props: React.SVGProps<SVGSVGElement>) => (
-    <svg
+  logo: (props: Omit<React.ComponentProps<typeof Image>, 'src' | 'alt'>) => (
+    <Image
+      src="/logo.png"
+      alt="Logo de IPS Constructora"
+      width={props.width || 64}
+      height={props.height || 64}
       {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M12 2L2 7l10 5 10-5-10-5z" />
-      <path d="M2 17l10 5 10-5" />
-      <path d="M2 12l10 5 10-5" />
-    </svg>
+      // Si el logo es oscuro y no se ve bien sobre fondo oscuro,
+      // se puede descomentar la siguiente línea en modo 'dark'
+      // className="dark:invert"
+    />
   ),
   google: (props: React.SVGProps<SVGSVGElement>) => (
     <svg
