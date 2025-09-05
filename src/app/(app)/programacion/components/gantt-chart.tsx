@@ -102,12 +102,8 @@ export function GanttChart({ obra }: GanttChartProps) {
             let taskPlannedProgress = 0;
             if (date >= taskStart) {
                 const duration = differenceInDays(taskEnd, taskStart) + 1;
-                if (date >= taskEnd) {
-                    taskPlannedProgress = 100;
-                } else if (duration > 0) {
-                    const daysPassed = differenceInDays(date, taskStart);
-                    taskPlannedProgress = (daysPassed / (duration-1)) * 100;
-                }
+                const daysPassed = differenceInDays(date, taskStart);
+                taskPlannedProgress = duration > 0 ? (daysPassed / (duration-1)) * 100 : (date >= taskEnd ? 100 : 0);
             }
              if(taskPlannedProgress < 0) taskPlannedProgress = 0;
              if(taskPlannedProgress > 100) taskPlannedProgress = 100;
@@ -134,8 +130,8 @@ export function GanttChart({ obra }: GanttChartProps) {
 
         return {
             date: dateString,
-            projected: projectedProgress,
-            real: realProgress > 0 ? realProgress : null,
+            projected: projectedProgress > 100 ? 100 : projectedProgress,
+            real: realProgress > 0 ? (realProgress > 100 ? 100 : realProgress) : null,
         };
     });
 
