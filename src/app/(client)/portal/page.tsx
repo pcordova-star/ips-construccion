@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { collection, getDocs, query, where, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy, limit } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { Task, DailyProgress } from '@/app/(app)/programacion/lib/types';
-import { getTaskStatus, statusConfig } from '@/app/(app//programacion/lib/types';
+import { getTaskStatus, statusConfig } from '@/app/(app)/programacion/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { format, differenceInDays, eachDayOfInterval } from 'date-fns';
