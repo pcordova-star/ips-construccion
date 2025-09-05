@@ -36,7 +36,8 @@ import {
   doc,
   DocumentData,
   QueryDocumentSnapshot,
-  Timestamp
+  Timestamp,
+  getCountFromServer,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Label } from "@/components/ui/label";
@@ -58,6 +59,7 @@ export default function EstadoDePagoPage() {
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [cutoffDate, setCutoffDate] = React.useState<Date | undefined>(new Date());
+  const [correlative, setCorrelative] = React.useState<number>(0);
   const { toast } = useToast();
   const pdfRef = React.useRef<HTMLDivElement>(null);
 
@@ -76,6 +78,7 @@ export default function EstadoDePagoPage() {
     setSelectedObraId(obraId);
     setLoading(true);
     try {
+        // Fetch tasks
         const tasksCol = collection(db, "tasks");
         const q = query(tasksCol, where("obraId", "==", obraId), orderBy("start"));
         const taskSnapshot = await getDocs(q);
@@ -86,9 +89,16 @@ export default function EstadoDePagoPage() {
             })
         ) as Task[];
         setTasks(tasksList);
+        
+        // Fetch correlative number
+        const paymentStatusCol = collection(db, "estadosDePago");
+        const paymentStatusQuery = query(paymentStatusCol, where("obraId", "==", obraId));
+        const snapshot = await getCountFromServer(paymentStatusQuery);
+        setCorrelative(snapshot.data().count + 1);
+
     } catch (error) {
         console.error("Error fetching tasks:", error);
-        toast({ title: "Error", description: "No se pudieron cargar las partidas de la obra.", variant: "destructive" });
+        toast({ title: "Error", description: "No se pudieron cargar los datos de la obra.", variant: "destructive" });
     } finally {
         setLoading(false);
     }
@@ -123,7 +133,7 @@ export default function EstadoDePagoPage() {
         const x = (pdfWidth - newImgWidth) / 2;
 
         pdf.addImage(imgData, 'PNG', x, 0, newImgWidth, newImgHeight);
-        pdf.save("Estado_de_Pago.pdf");
+        pdf.save(`Estado_de_Pago_N${correlative}.pdf`);
     } catch (error) {
         console.error("Error generando el PDF:", error);
         toast({ title: "Error", description: "No se pudo generar el PDF.", variant: "destructive" });
@@ -188,11 +198,13 @@ export default function EstadoDePagoPage() {
                             <Icons.logo className="w-12 h-12 text-primary" />
                             <div>
                                 <h1 className="text-2xl font-bold text-primary">Constructora IPS</h1>
-                                <p className="text-xs">Av. Ejemplo 123, Santiago, Chile</p>
+                                <p className="text-xs">Los Limoneros 7480 – Cerrillos – Santiago</p>
+                                <p className="text-xs">www.ipsconstruccion.cl</p>
                             </div>
                         </div>
                         <div className="text-right">
                             <h2 className="text-xl font-bold">ESTADO DE PAGO</h2>
+                            <p className="text-sm font-semibold">N°: {correlative.toString().padStart(4, '0')}</p>
                             <p className="text-sm">Fecha: {format(cutoffDate || new Date(), 'PPP', { locale: es })}</p>
                         </div>
                     </div>
