@@ -595,10 +595,10 @@ export default function NuevoPresupuestoPage() {
                 <div className="mt-20">
                     <p className="font-bold">SALUDOS CORDIALES</p>
                     <div className="mt-16 border-t border-black w-64 pt-2">
-                        <p>Paula Cárdenas</p>
+                        <p>Paulo Córdova</p>
                         <p>Gerente General</p>
-                        <p>541245316</p>
-                        <p>paula@ipsconstruccional.cl</p>
+                        <p>+56 9 41245316</p>
+                        <p>paulo@ipsconstruccion.cl</p>
                     </div>
                 </div>
 
