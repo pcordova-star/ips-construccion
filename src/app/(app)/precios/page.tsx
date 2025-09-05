@@ -46,8 +46,8 @@ type Task = {
   name: string;
   start: Timestamp;
   cost: number;
-  quantity: number;
-  unit: string;
+  quantity?: number;
+  unit?: string;
 };
 
 type PriceHistory = {
@@ -100,22 +100,22 @@ export default function MaestroPreciosPage() {
         const priceData = new Map<string, PriceHistory[]>();
 
         tasksList.forEach((task) => {
-          if (!task.name || task.cost <= 0 || !task.quantity || task.quantity <= 0 || !task.unit) return;
+          if (task.cost > 0 && task.quantity && task.quantity > 0 && task.unit) {
+            const unitPrice = task.cost / task.quantity;
+            const key = `${task.name}#${task.unit}`;
 
-          const unitPrice = task.cost / task.quantity;
-          const key = `${task.name}#${task.unit}`;
+            const historyEntry: PriceHistory = {
+              obraId: task.obraId,
+              obraName: obrasMap.get(task.obraId) || "Obra Desconocida",
+              unitPrice,
+              date: task.start,
+            };
 
-          const historyEntry: PriceHistory = {
-            obraId: task.obraId,
-            obraName: obrasMap.get(task.obraId) || "Obra Desconocida",
-            unitPrice,
-            date: task.start,
-          };
-
-          if (priceData.has(key)) {
-            priceData.get(key)!.push(historyEntry);
-          } else {
-            priceData.set(key, [historyEntry]);
+            if (priceData.has(key)) {
+              priceData.get(key)!.push(historyEntry);
+            } else {
+              priceData.set(key, [historyEntry]);
+            }
           }
         });
 
@@ -225,7 +225,7 @@ export default function MaestroPreciosPage() {
               ) : filteredPrices.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={7} className="h-24 text-center">
-                    No se encontraron partidas.
+                    No se encontraron partidas con datos suficientes para calcular precios unitarios.
                   </TableCell>
                 </TableRow>
               ) : (
