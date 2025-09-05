@@ -113,22 +113,21 @@ export function GanttChart({ obra }: GanttChartProps) {
         });
         const projectedProgress = (cumulativeProjectedValue / totalProjectCost) * 100;
 
-        // Calculate Real Cumulative Progress for the current date
         let cumulativeRealValue = 0;
         allTasks.forEach(task => {
-            let taskRealProgress = 0; // Default to 0
             if (task.dailyProgress && task.dailyProgress.length > 0) {
                 const relevantProgressEntries = task.dailyProgress
-                    .filter(p => startOfDay(p.date.toDate()) <= date)
-                    .sort((a,b) => b.date.toMillis() - a.date.toMillis());
-                
-                if(relevantProgressEntries.length > 0) {
-                    taskRealProgress = relevantProgressEntries[0].progress;
+                    .filter(p => startOfDay(p.date.toDate()) <= date);
+
+                if (relevantProgressEntries.length > 0) {
+                     relevantProgressEntries.sort(
+                        (a, b) => a.date.toMillis() - b.date.toMillis()
+                     );
+                    const latestProgress = relevantProgressEntries[relevantProgressEntries.length - 1].progress;
+                    cumulativeRealValue += task.cost * (latestProgress / 100);
                 }
             }
-            cumulativeRealValue += task.cost * (taskRealProgress / 100);
         });
-        
         const realProgress = (cumulativeRealValue / totalProjectCost) * 100;
 
         return {
