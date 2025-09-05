@@ -357,35 +357,39 @@ export default function NuevoPresupuestoPage() {
         const canvas = await html2canvas(input, {
             scale: 2,
             useCORS: true,
-            windowWidth: input.scrollWidth,
-            windowHeight: input.scrollHeight,
         });
+        
         const imgData = canvas.toDataURL("image/png");
-
         const pdf = new jsPDF({
             orientation: "portrait",
             unit: "mm",
             format: "a4",
         });
-
+        
         const pdfWidth = pdf.internal.pageSize.getWidth();
         const pdfHeight = pdf.internal.pageSize.getHeight();
-        const canvasWidth = canvas.width;
-        const canvasHeight = canvas.height;
-        const ratio = canvasWidth / canvasHeight;
         
-        let imgWidth = pdfWidth - 20; // with margin
-        let imgHeight = imgWidth / ratio;
+        const imgProps = pdf.getImageProperties(imgData);
+        const imgWidth = imgProps.width;
+        const imgHeight = imgProps.height;
+
+        const ratio = imgWidth / imgHeight;
+        let newImgWidth = pdfWidth;
+        let newImgHeight = newImgWidth / ratio;
         
-        if (imgHeight > pdfHeight - 20) {
-            imgHeight = pdfHeight - 20;
-            imgWidth = imgHeight * ratio;
+        let heightLeft = newImgHeight;
+        let position = 0;
+
+        pdf.addImage(imgData, 'PNG', 0, position, newImgWidth, newImgHeight);
+        heightLeft -= pdfHeight;
+
+        while (heightLeft > 0) {
+            position = heightLeft - newImgHeight;
+            pdf.addPage();
+            pdf.addImage(imgData, 'PNG', 0, position, newImgWidth, newImgHeight);
+            heightLeft -= pdfHeight;
         }
 
-        const x = (pdfWidth - imgWidth) / 2;
-        const y = 10;
-
-        pdf.addImage(imgData, "PNG", x, y, imgWidth, imgHeight);
         pdf.save(`Presupuesto_${name.replace(/ /g, "_")}_V${version}.pdf`);
 
     } catch (error) {
