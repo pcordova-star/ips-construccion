@@ -57,6 +57,7 @@ import { es } from "date-fns/locale";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 import { Textarea } from "@/components/ui/textarea";
+import { Combobox } from "@/components/shared/combobox";
 
 
 const IVA_RATE = 0.19;
@@ -77,6 +78,14 @@ type BudgetItem = {
   parentId: string | null;
   itemNumber: string;
 };
+
+type MasterPriceItem = {
+    value: string; // name
+    label: string; // name
+    unit: string;
+    unitPrice: number;
+};
+
 
 export default function NuevoPresupuestoPage() {
   const [obras, setObras] = React.useState<Obra[]>([]);
@@ -106,21 +115,47 @@ export default function NuevoPresupuestoPage() {
 
   const editId = searchParams.get('id');
 
-  const [masterPrices, setMasterPrices] = React.useState<Map<string, number>>(new Map());
+  const [masterPrices, setMasterPrices] = React.useState<MasterPriceItem[]>([]);
 
   React.useEffect(() => {
     const fetchMasterPrices = async () => {
-        const budgetItemsQuery = query(collectionGroup(db, 'items'));
+        const budgetItemsQuery = query(collectionGroup(db, 'items'), orderBy('name'));
         const budgetItemsSnapshot = await getDocs(budgetItemsQuery);
-        const prices = new Map<string, number>();
+        
+        const prices = new Map<string, { unit: string, unitPrice: number, date: Timestamp }>();
 
         for (const itemDoc of budgetItemsSnapshot.docs) {
-             const item = itemDoc.data() as {name: string, unitPrice: number};
-             if (item.name && item.unitPrice > 0) {
-                 prices.set(item.name.toLowerCase(), item.unitPrice);
+             const item = itemDoc.data() as {name: string, unit: string, unitPrice: number, quantity: number};
+             const budgetDocRef = itemDoc.ref.parent.parent;
+             if (budgetDocRef) {
+                 const budgetDocSnap = await getDoc(budgetDocRef);
+                 const budgetData = budgetDocSnap.data();
+
+                 if (item.name && item.unitPrice > 0 && budgetData && budgetData.createdAt) {
+                     const key = `${item.name.toLowerCase()}#${item.unit.toLowerCase()}`;
+                     const existing = prices.get(key);
+                     if (!existing || budgetData.createdAt.toMillis() > existing.date.toMillis()) {
+                         prices.set(key, { 
+                             unit: item.unit, 
+                             unitPrice: item.unitPrice, 
+                             date: budgetData.createdAt 
+                         });
+                     }
+                 }
              }
         }
-        setMasterPrices(prices);
+        
+        const masterPriceList = Array.from(prices.entries()).map(([key, value]) => {
+            const [name] = key.split('#');
+            return {
+                value: name,
+                label: name.charAt(0).toUpperCase() + name.slice(1),
+                unit: value.unit,
+                unitPrice: value.unitPrice
+            };
+        });
+
+        setMasterPrices(masterPriceList);
     };
     fetchMasterPrices();
   }, []);
@@ -196,18 +231,11 @@ export default function NuevoPresupuestoPage() {
     setItems(prevItems => [...prevItems, newItem]);
   };
 
-  const handleItemChange = (index: number, field: keyof BudgetItem, value: string | number | boolean) => {
+  const handleItemChange = (index: number, field: keyof BudgetItem, value: any) => {
     const newItems = [...items];
     const currentItem = newItems[index];
     
     (currentItem[field] as any) = value;
-
-    if (field === 'name' && !currentItem.isParent) {
-        const suggestedPrice = masterPrices.get((value as string).toLowerCase());
-        if (suggestedPrice) {
-            currentItem.unitPrice = suggestedPrice;
-        }
-    }
     
     if (field === 'quantity' || field === 'unitPrice') {
         currentItem.total = currentItem.quantity * currentItem.unitPrice;
@@ -216,6 +244,22 @@ export default function NuevoPresupuestoPage() {
     setItems(newItems);
   };
   
+  const handleItemSelect = (index: number, value: string) => {
+      const newItems = [...items];
+      const currentItem = newItems[index];
+      
+      const selectedMasterItem = masterPrices.find(mp => mp.value === value);
+
+      currentItem.name = value;
+      if (selectedMasterItem) {
+          currentItem.unit = selectedMasterItem.unit;
+          currentItem.unitPrice = selectedMasterItem.unitPrice;
+          currentItem.total = currentItem.quantity * currentItem.unitPrice;
+      }
+
+      setItems(newItems);
+  };
+
   const handleRemoveItem = (id: string) => {
     setItems(prevItems => prevItems.filter(i => i.id !== id && i.parentId !== id));
   }
@@ -468,7 +512,17 @@ export default function NuevoPresupuestoPage() {
                         <TableRow key={item.id}>
                             <TableCell className="border border-black font-bold p-1 text-center">{item.itemNumber}</TableCell>
                             <TableCell className={`border border-black p-0 ${item.isParent ? 'font-bold bg-gray-200' : ''}`}>
-                                <Input className="h-full w-full bg-transparent p-1" value={item.name} onChange={e => handleItemChange(index, 'name', e.target.value)} placeholder="Descripción..."/>
+                                {item.isParent ? (
+                                    <Input className="h-full w-full bg-transparent p-1 font-bold" value={item.name} onChange={e => handleItemChange(index, 'name', e.target.value)} placeholder="Título de la Actividad..."/>
+                                ) : (
+                                    <Combobox
+                                        options={masterPrices}
+                                        value={item.name}
+                                        onChange={(value) => handleItemSelect(index, value)}
+                                        placeholder="Selecciona o crea una actividad..."
+                                        className="bg-transparent h-full"
+                                    />
+                                )}
                             </TableCell>
                             <TableCell className="border border-black p-0">
                                 <Input disabled={item.isParent} className="h-full w-full bg-transparent p-1 text-center" value={item.unit} onChange={e => handleItemChange(index, 'unit', e.target.value)}/>
@@ -556,5 +610,3 @@ export default function NuevoPresupuestoPage() {
     </div>
   );
 }
-
-    
