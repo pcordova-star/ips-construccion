@@ -105,7 +105,7 @@ export function GanttChart({ obra }: GanttChartProps) {
                 if (date >= taskEnd) {
                     taskPlannedProgress = 100;
                 } else if (duration > 0) {
-                    const daysPassed = differenceInDays(date, taskStart); // No +1, progress happens after a day
+                    const daysPassed = differenceInDays(date, taskStart);
                     taskPlannedProgress = (daysPassed / (duration-1)) * 100;
                 }
             }
@@ -490,5 +490,3 @@ export function GanttChart({ obra }: GanttChartProps) {
     </div>
   );
 }
-
-    

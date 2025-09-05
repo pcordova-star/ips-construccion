@@ -79,7 +79,7 @@ export function ProgressChart({ data }: ProgressChartProps) {
           stroke="#8884d8"
           strokeWidth={2}
           dot={false}
-          name="Avance Proyectado"
+          name="projected"
           connectNulls
         />
         <Line
@@ -88,7 +88,7 @@ export function ProgressChart({ data }: ProgressChartProps) {
           stroke="#ff7300"
           strokeWidth={2}
           dot={false}
-          name="Avance Real"
+          name="real"
           connectNulls
         />
          <ReferenceLine x={todayFormatted} stroke="hsl(var(--destructive))" strokeDasharray="3 3" />
