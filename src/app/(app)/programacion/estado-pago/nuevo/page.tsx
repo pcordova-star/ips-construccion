@@ -44,7 +44,6 @@ import { db } from "@/lib/firebase";
 import { Label } from "@/components/ui/label";
 import { DatePicker } from "@/components/shared/date-picker";
 import { useToast } from "@/hooks/use-toast";
-import type { Obra } from "../../page";
 import type { Task } from "../../lib/types";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
@@ -55,6 +54,14 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
 const IVA_RATE = 0.19;
+
+type Obra = {
+  id: string;
+  name: string;
+  clientName: string;
+  solicitaAnticipo?: boolean;
+  anticipoPorcentaje?: number;
+}
 
 type PaymentStatus = {
     id: string;
@@ -213,18 +220,25 @@ export default function NuevoEstadoDePagoPage() {
     }
   }
 
-  const calculateTotals = React.useCallback(() => {
-    const totalNeto = tasks.reduce((sum, task) => sum + task.cost, 0);
-    const totalAvance = tasks.reduce((sum, task) => sum + (task.cost * (task.progress / 100)), 0);
-    const totalIva = totalAvance * IVA_RATE;
-    const totalGeneral = totalAvance + totalIva;
-
-    return { totalNeto, totalAvance, totalIva, totalGeneral };
-  }, [tasks]);
-
   const selectedObra = React.useMemo(() => {
     return obras.find(o => o.id === selectedObraId);
   }, [selectedObraId, obras]);
+
+  const calculateTotals = React.useCallback(() => {
+    const subtotalNeto = tasks.reduce((sum, task) => sum + (task.cost * (task.progress / 100)), 0);
+    
+    let descuentoAnticipo = 0;
+    if (selectedObra?.solicitaAnticipo && selectedObra.anticipoPorcentaje) {
+        descuentoAnticipo = subtotalNeto * (selectedObra.anticipoPorcentaje / 100);
+    }
+    
+    const montoImponible = subtotalNeto - descuentoAnticipo;
+    const totalIva = montoImponible * IVA_RATE;
+    const totalGeneral = montoImponible + totalIva;
+
+    return { subtotalNeto, descuentoAnticipo, montoImponible, totalIva, totalGeneral };
+  }, [tasks, selectedObra]);
+
 
   if (loading && editId) {
       return (
@@ -233,6 +247,8 @@ export default function NuevoEstadoDePagoPage() {
           </div>
       );
   }
+
+  const totals = calculateTotals();
 
 
   return (
@@ -292,7 +308,7 @@ export default function NuevoEstadoDePagoPage() {
                         <div className="grid grid-cols-2 gap-4 text-sm">
                             <div>
                                 <p className="font-semibold">Cliente:</p>
-                                <p>{(selectedObra as any)?.clientName || 'No seleccionado'}</p>
+                                <p>{selectedObra?.clientName || 'No seleccionado'}</p>
                             </div>
                             <div>
                                 <p className="font-semibold">Obra:</p>
@@ -340,18 +356,30 @@ export default function NuevoEstadoDePagoPage() {
                     </TableBody>
                     {tasks.length > 0 && (
                         <TableFooter>
-                        <TableRow>
-                            <TableCell colSpan={3} className="text-right font-medium">Subtotal Neto</TableCell>
-                            <TableCell className="text-right font-bold">${calculateTotals().totalAvance.toLocaleString("es-CL")}</TableCell>
-                        </TableRow>
-                        <TableRow>
-                            <TableCell colSpan={3} className="text-right font-medium">IVA (19%)</TableCell>
-                            <TableCell className="text-right font-bold">${calculateTotals().totalIva.toLocaleString("es-CL")}</TableCell>
-                        </TableRow>
-                        <TableRow className="text-base bg-gray-100">
-                            <TableCell colSpan={3} className="text-right font-bold">TOTAL ESTADO DE PAGO</TableCell>
-                            <TableCell className="text-right font-extrabold">${calculateTotals().totalGeneral.toLocaleString("es-CL")}</TableCell>
-                        </TableRow>
+                            <TableRow>
+                                <TableCell colSpan={3} className="text-right font-medium">Subtotal Neto</TableCell>
+                                <TableCell className="text-right font-bold">${totals.subtotalNeto.toLocaleString("es-CL")}</TableCell>
+                            </TableRow>
+                            {selectedObra?.solicitaAnticipo && (
+                                <>
+                                    <TableRow>
+                                        <TableCell colSpan={3} className="text-right font-medium text-red-600">Descuento Anticipo ({selectedObra.anticipoPorcentaje}%)</TableCell>
+                                        <TableCell className="text-right font-bold text-red-600">-${totals.descuentoAnticipo.toLocaleString("es-CL")}</TableCell>
+                                    </TableRow>
+                                     <TableRow>
+                                        <TableCell colSpan={3} className="text-right font-medium">Monto Imponible</TableCell>
+                                        <TableCell className="text-right font-bold">${totals.montoImponible.toLocaleString("es-CL")}</TableCell>
+                                    </TableRow>
+                                </>
+                            )}
+                            <TableRow>
+                                <TableCell colSpan={3} className="text-right font-medium">IVA (19%)</TableCell>
+                                <TableCell className="text-right font-bold">${totals.totalIva.toLocaleString("es-CL")}</TableCell>
+                            </TableRow>
+                            <TableRow className="text-base bg-gray-100">
+                                <TableCell colSpan={3} className="text-right font-bold">TOTAL ESTADO DE PAGO</TableCell>
+                                <TableCell className="text-right font-extrabold">${totals.totalGeneral.toLocaleString("es-CL")}</TableCell>
+                            </TableRow>
                         </TableFooter>
                     )}
                     </Table>
@@ -374,4 +402,3 @@ export default function NuevoEstadoDePagoPage() {
     </div>
   );
 }
-

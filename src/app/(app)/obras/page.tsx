@@ -57,6 +57,7 @@ import { es } from "date-fns/locale";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import Link from "next/link";
+import { Switch } from "@/components/ui/switch";
 
 type ObraStatus = "En Estudio" | "Presupuestada" | "Adjudicada";
 
@@ -80,6 +81,8 @@ type Obra = {
   startDate?: Timestamp;
   endDate?: Timestamp;
   status: ObraStatus;
+  solicitaAnticipo?: boolean;
+  anticipoPorcentaje?: number;
   dateHistory?: DateHistoryItem[];
 };
 
@@ -102,6 +105,7 @@ export default function ObrasPage() {
   // State for form dates
   const [startDate, setStartDate] = React.useState<Date | undefined>();
   const [endDate, setEndDate] = React.useState<Date | undefined>();
+  const [solicitaAnticipo, setSolicitaAnticipo] = React.useState(false);
   
   const hasDateChanged = React.useMemo(() => {
     if (!selectedObra) return false;
@@ -154,7 +158,9 @@ export default function ObrasPage() {
     const amount = Number(formData.get("amount") as string);
     const status = formData.get("status") as ObraStatus;
     const reason = formData.get("reason") as string;
-    
+    const solicitaAnticipoValue = formData.get("solicitaAnticipo") === 'on';
+    const anticipoPorcentaje = Number(formData.get("anticipoPorcentaje") as string);
+
     if (!name || !description || !clientName || !clientEmail || isNaN(amount) || !status ) {
         alert("Por favor complete todos los campos requeridos.");
         return;
@@ -172,6 +178,8 @@ export default function ObrasPage() {
       clientEmail,
       amount,
       status,
+      solicitaAnticipo: solicitaAnticipoValue,
+      anticipoPorcentaje: solicitaAnticipoValue ? anticipoPorcentaje : 0,
       ...(startDate && { startDate: Timestamp.fromDate(startDate) }),
       ...(endDate && { endDate: Timestamp.fromDate(endDate) }),
     };
@@ -242,6 +250,7 @@ export default function ObrasPage() {
     setSelectedObra(obra);
     setStartDate(obra?.startDate?.toDate());
     setEndDate(obra?.endDate?.toDate());
+    setSolicitaAnticipo(obra?.solicitaAnticipo || false);
     setIsFormDialogOpen(true);
   }
 
@@ -272,7 +281,7 @@ export default function ObrasPage() {
               Agregar Obra
             </Button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-2xl">
+          <DialogContent className="sm:max-w-3xl">
             <DialogHeader>
               <DialogTitle>{selectedObra ? 'Editar Obra' : 'Agregar Nueva Obra'}</DialogTitle>
               <DialogDescription>
@@ -321,17 +330,37 @@ export default function ObrasPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="startDate">Fecha de Inicio</Label>
-                    <DatePicker name="startDate" className="w-full" onSelect={setStartDate} defaultDate={startDate} />
+                    <DatePicker name="startDate" className="w-full" onSelect={setStartDate} defaultDate={selectedObra?.startDate?.toDate()} />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="endDate">Fecha de Término</Label>
-                    <DatePicker name="endDate" className="w-full" onSelect={setEndDate} defaultDate={endDate} />
+                    <DatePicker name="endDate" className="w-full" onSelect={setEndDate} defaultDate={selectedObra?.endDate?.toDate()} />
                   </div>
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="amount">Monto Bruto (CLP)</Label>
                     <Input id="amount" name="amount" type="number" required placeholder="250000000" defaultValue={selectedObra?.amount}/>
                 </div>
+                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center border-t pt-4">
+                    <div className="flex items-center space-x-2">
+                        <Switch id="solicitaAnticipo" name="solicitaAnticipo" checked={solicitaAnticipo} onCheckedChange={setSolicitaAnticipo}/>
+                        <Label htmlFor="solicitaAnticipo">¿Se solicitó anticipo para esta obra?</Label>
+                    </div>
+                    {solicitaAnticipo && (
+                         <div className="space-y-2">
+                            <Label htmlFor="anticipoPorcentaje">% de Anticipo</Label>
+                            <Input 
+                                id="anticipoPorcentaje" 
+                                name="anticipoPorcentaje" 
+                                type="number"
+                                min="0" max="100"
+                                required 
+                                placeholder="Ej: 10" 
+                                defaultValue={selectedObra?.anticipoPorcentaje}
+                            />
+                        </div>
+                    )}
+                 </div>
 
                 {hasDateChanged && selectedObra && (
                     <div className="space-y-2">
@@ -382,6 +411,12 @@ export default function ObrasPage() {
                     </div>
                 </CardHeader>
                 <CardContent className="grid gap-2 text-sm flex-grow">
+                     {obra.solicitaAnticipo && (
+                        <div className="grid grid-cols-2 gap-x-4 text-accent-foreground font-semibold">
+                            <p>Anticipo Solicitado:</p>
+                            <p className="text-right">{obra.anticipoPorcentaje}%</p>
+                        </div>
+                    )}
                     <div className="grid grid-cols-2 gap-x-4">
                         <p className="text-muted-foreground">Inicio:</p> 
                         <p className="font-semibold text-right">{obra.startDate ? format(obra.startDate.toDate(), "dd-MM-yyyy", { locale: es }) : "N/A"}</p>
