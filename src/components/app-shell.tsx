@@ -23,6 +23,7 @@ import {
   Building2,
   ListChecks,
   Loader2,
+  DollarSign,
 } from "lucide-react";
 import {
   SidebarProvider,
@@ -58,6 +59,7 @@ const menuItems = [
   { href: "/dashboard", label: "Panel de Control", icon: LayoutDashboard },
   { href: "/obras", label: "Obras", icon: Building2 },
   { href: "/programacion", label: "Programación", icon: GanttChartSquare },
+  { href: "/precios", label: "Maestro de Precios", icon: DollarSign },
   { 
     label: "Calidad", 
     icon: BadgeCheck,
