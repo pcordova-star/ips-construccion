@@ -4,7 +4,7 @@ import Image from 'next/image';
 export const Icons = {
   logo: (props: Omit<React.ComponentProps<typeof Image>, 'src' | 'alt'>) => (
     <Image
-      src="/logo.png"
+      src="/logoips.png"
       alt="Logo de IPS Constructora"
       width={props.width || 64}
       height={props.height || 64}
