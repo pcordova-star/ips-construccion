@@ -318,7 +318,7 @@ export default function NuevoEstadoDePagoPage() {
                     </div>
                 </div>
 
-                <div className="border rounded-lg overflow-hidden">
+                <div className="border rounded-lg overflow-hidden text-sm">
                     <Table>
                     <TableHeader className="bg-gray-100">
                         <TableRow>
@@ -355,7 +355,7 @@ export default function NuevoEstadoDePagoPage() {
                         )}
                     </TableBody>
                     {tasks.length > 0 && (
-                        <TableFooter>
+                        <TableFooter className="text-sm">
                             <TableRow>
                                 <TableCell colSpan={3} className="text-right font-medium">Subtotal Neto</TableCell>
                                 <TableCell className="text-right font-bold">${totals.subtotalNeto.toLocaleString("es-CL")}</TableCell>
@@ -376,9 +376,9 @@ export default function NuevoEstadoDePagoPage() {
                                 <TableCell colSpan={3} className="text-right font-medium">IVA (19%)</TableCell>
                                 <TableCell className="text-right font-bold">${totals.totalIva.toLocaleString("es-CL")}</TableCell>
                             </TableRow>
-                            <TableRow className="text-base bg-gray-100">
-                                <TableCell colSpan={3} className="text-right font-bold">TOTAL ESTADO DE PAGO</TableCell>
-                                <TableCell className="text-right font-extrabold">${totals.totalGeneral.toLocaleString("es-CL")}</TableCell>
+                            <TableRow className="bg-gray-100">
+                                <TableCell colSpan={3} className="text-right font-bold text-base">TOTAL ESTADO DE PAGO</TableCell>
+                                <TableCell className="text-right font-bold text-base">${totals.totalGeneral.toLocaleString("es-CL")}</TableCell>
                             </TableRow>
                         </TableFooter>
                     )}
