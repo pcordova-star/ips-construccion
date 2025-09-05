@@ -60,6 +60,7 @@ export function ProgressChart({ data }: ProgressChartProps) {
             labelFormatter={formatTooltipLabel}
             formatter={(value: number, name: string) => {
               const label = name === 'projected' ? 'Avance Proyectado' : 'Avance Real';
+              if (value === null) return null;
               return [`${value.toFixed(2)}%`, label];
             }}
         />
@@ -69,7 +70,7 @@ export function ProgressChart({ data }: ProgressChartProps) {
             wrapperStyle={{paddingBottom: '20px'}}
             payload={[
                 { value: 'Avance Proyectado', type: 'line', color: '#8884d8' },
-                { value: 'Avance Real', type: 'line', color: '#ff7300' },
+                { value: 'Avance Real', type: 'circle', color: '#ff7300' },
                 { value: 'Hoy', type: 'line', color: 'hsl(var(--destructive))', id: 'today-legend' }
             ]}
         />
@@ -85,11 +86,12 @@ export function ProgressChart({ data }: ProgressChartProps) {
         <Line
           type="monotone"
           dataKey="real"
-          stroke="#ff7300"
+          stroke="transparent"
           strokeWidth={2}
-          dot={false}
+          dot={{ stroke: '#ff7300', strokeWidth: 2, r: 4, fill: '#ff7300' }}
+          activeDot={{ r: 8 }}
           name="real"
-          connectNulls
+          connectNulls={false}
         />
          <ReferenceLine x={todayFormatted} stroke="hsl(var(--destructive))" strokeDasharray="3 3" />
       </LineChart>
