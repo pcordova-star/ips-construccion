@@ -116,10 +116,12 @@ export function GanttChart({ obra }: GanttChartProps) {
             let taskRealProgress = 0;
             if (task.dailyProgress && task.dailyProgress.length > 0) {
                 // Find the last progress entry on or before the current date
-                const relevantProgressEntries = task.dailyProgress.filter(p => p.date.toDate() <= date);
+                const relevantProgressEntries = task.dailyProgress
+                    .filter(p => p.date.toDate() <= date)
+                    .sort((a,b) => b.date.toMillis() - a.date.toMillis());
+                
                 if(relevantProgressEntries.length > 0) {
-                    // Get the latest one
-                    taskRealProgress = relevantProgressEntries.sort((a,b) => b.date.toMillis() - a.date.toMillis())[0].progress;
+                    taskRealProgress = relevantProgressEntries[0].progress;
                 }
             }
             cumulativeRealValue += task.cost * (taskRealProgress / 100);
