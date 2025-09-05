@@ -262,8 +262,16 @@ export default function NuevoPresupuestoPage() {
   };
 
   const handleRemoveItem = (id: string) => {
-    setItems(prevItems => prevItems.filter(i => i.id !== id && i.parentId !== id));
+    setItems(prevItems => {
+        const itemToRemove = prevItems.find(i => i.id === id);
+        if (itemToRemove && itemToRemove.isParent) {
+            // Also remove children
+            return prevItems.filter(i => i.id !== id && i.parentId !== id);
+        }
+        return prevItems.filter(i => i.id !== id);
+    });
   }
+
 
   const handleSave = async () => {
     if (!selectedObraId || !name) {
@@ -442,7 +450,7 @@ export default function NuevoPresupuestoPage() {
             <div ref={pdfRef} className="p-8 bg-white text-black text-xs">
                 <header className="flex justify-between items-start mb-4">
                     <div className="flex items-center gap-3">
-                        <Icons.logo width={64} height={64} />
+                        <Icons.logo width={96} height={96} />
                         <h1 className="text-xl font-bold text-primary">IPS Constructora</h1>
                     </div>
                      <table className="w-1/4 border-collapse text-xs">

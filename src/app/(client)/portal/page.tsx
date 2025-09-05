@@ -15,6 +15,7 @@ import { format, differenceInDays, eachDayOfInterval } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { ProgressChart } from '@/components/shared/progress-chart';
 import { Badge } from '@/components/ui/badge';
+import { Icons } from '@/components/icons';
 
 type DateHistoryItem = {
     changeDate: Timestamp;
