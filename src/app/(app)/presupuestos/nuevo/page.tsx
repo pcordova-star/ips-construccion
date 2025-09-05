@@ -219,7 +219,7 @@ export default function NuevoPresupuestoPage() {
     }
 
     const newItem: BudgetItem = {
-      id: `new-${Date.now()}`,
+      id: `new-${Date.now()}-${Math.random()}`,
       name: '',
       unit: '',
       quantity: 0,
