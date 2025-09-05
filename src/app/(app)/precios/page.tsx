@@ -25,6 +25,7 @@ import {
   QueryDocumentSnapshot,
   DocumentData,
   orderBy,
+  collectionGroup,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { format } from "date-fns";
@@ -40,18 +41,15 @@ type Obra = {
   name: string;
 };
 
-type Task = {
+type BudgetItem = {
   id: string;
-  obraId: string;
   name: string;
-  start: Timestamp;
-  cost: number;
-  quantity?: number;
-  unit?: string;
+  unit: string;
+  quantity: number;
+  unitPrice: number;
 };
 
 type PriceHistory = {
-  obraId: string;
   obraName: string;
   unitPrice: number;
   date: Timestamp;
@@ -78,46 +76,43 @@ export default function MaestroPreciosPage() {
       setLoading(true);
       try {
         const obrasCol = collection(db, "obras");
-        const tasksCol = collection(db, "tasks");
+        const budgetItemsQuery = query(collectionGroup(db, 'items'), orderBy('name'));
 
-        const [obrasSnapshot, tasksSnapshot] = await Promise.all([
+        const [obrasSnapshot, budgetItemsSnapshot] = await Promise.all([
           getDocs(query(obrasCol, orderBy("name"))),
-          getDocs(query(tasksCol)),
+          getDocs(budgetItemsQuery),
         ]);
 
-        const obrasList = obrasSnapshot.docs.map(
-          (doc) => ({ id: doc.id, ...doc.data() } as Obra)
+        const obrasMap = new Map(
+          obrasSnapshot.docs.map((doc) => [doc.id, doc.data().name as string])
         );
-        const obrasMap = new Map(obrasList.map((o) => [o.id, o.name]));
-
-        const tasksList = tasksSnapshot.docs.map(
-          (doc: QueryDocumentSnapshot<DocumentData>) => ({
-            id: doc.id,
-            ...doc.data(),
-          })
-        ) as Task[];
 
         const priceData = new Map<string, PriceHistory[]>();
 
-        tasksList.forEach((task) => {
-          if (task.cost > 0 && task.quantity && task.quantity > 0 && task.unit) {
-            const unitPrice = task.cost / task.quantity;
-            const key = `${task.name}#${task.unit}`;
+        for (const itemDoc of budgetItemsSnapshot.docs) {
+          const item = itemDoc.data() as BudgetItem;
+          const budgetDocRef = itemDoc.ref.parent.parent;
 
-            const historyEntry: PriceHistory = {
-              obraId: task.obraId,
-              obraName: obrasMap.get(task.obraId) || "Obra Desconocida",
-              unitPrice,
-              date: task.start,
-            };
+          if (item.unitPrice > 0 && item.unit && budgetDocRef) {
+            const budgetDoc = await getDocs(query(collection(db, "budgets"), where('__name__', '==', budgetDocRef.id)));
+            
+            if(!budgetDoc.empty){
+                const budgetData = budgetDoc.docs[0].data();
+                const key = `${item.name}#${item.unit}`;
+                const historyEntry: PriceHistory = {
+                    obraName: obrasMap.get(budgetData.obraId) || "Obra Desconocida",
+                    unitPrice: item.unitPrice,
+                    date: budgetData.createdAt,
+                };
 
-            if (priceData.has(key)) {
-              priceData.get(key)!.push(historyEntry);
-            } else {
-              priceData.set(key, [historyEntry]);
+                if (priceData.has(key)) {
+                    priceData.get(key)!.push(historyEntry);
+                } else {
+                    priceData.set(key, [historyEntry]);
+                }
             }
           }
-        });
+        }
 
         const masterPriceList: MasterPriceItem[] = [];
         priceData.forEach((history, key) => {

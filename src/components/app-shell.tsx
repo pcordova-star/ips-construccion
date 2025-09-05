@@ -24,6 +24,7 @@ import {
   ListChecks,
   Loader2,
   DollarSign,
+  Banknote,
 } from "lucide-react";
 import {
   SidebarProvider,
@@ -58,6 +59,7 @@ import { useToast } from "@/hooks/use-toast";
 const menuItems = [
   { href: "/dashboard", label: "Panel de Control", icon: LayoutDashboard },
   { href: "/obras", label: "Obras", icon: Building2 },
+  { href: "/presupuestos", label: "Presupuestos", icon: Banknote },
   { href: "/programacion", label: "Programación", icon: GanttChartSquare },
   { href: "/precios", label: "Maestro de Precios", icon: DollarSign },
   { 

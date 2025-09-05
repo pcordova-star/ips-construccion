@@ -41,7 +41,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { PlusCircle, MoreVertical, Edit, Trash2, FileClock } from "lucide-react";
+import { PlusCircle, MoreVertical, Edit, Trash2, FileClock, Banknote } from "lucide-react";
 import { collection, getDocs, query, addDoc, updateDoc, deleteDoc, doc, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy, serverTimestamp, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import {
@@ -49,6 +49,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/shared/date-picker";
@@ -401,8 +402,22 @@ export default function ObrasPage() {
                               </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                              <DropdownMenuItem onSelect={() => openFormDialog(obra)}><Edit className="mr-2 h-4 w-4" /> Editar</DropdownMenuItem>
-                              <DropdownMenuItem onSelect={() => openDeleteDialog(obra)} className="text-destructive focus:text-destructive focus:bg-destructive/10"><Trash2 className="mr-2 h-4 w-4" /> Eliminar</DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => openFormDialog(obra)}><Edit className="mr-2 h-4 w-4" /> Editar Obra</DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                               <DropdownMenuItem asChild>
+                                  <Link href={`/presupuestos?obraId=${obra.id}`}>
+                                    <Banknote className="mr-2 h-4 w-4" />
+                                    Ver Presupuestos
+                                  </Link>
+                               </DropdownMenuItem>
+                               <DropdownMenuItem asChild>
+                                <Link href={`/programacion?obraId=${obra.id}`}>
+                                  <Banknote className="mr-2 h-4 w-4" />
+                                  Ver Programación
+                                </Link>
+                               </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem onSelect={() => openDeleteDialog(obra)} className="text-destructive focus:text-destructive focus:bg-destructive/10"><Trash2 className="mr-2 h-4 w-4" /> Eliminar Obra</DropdownMenuItem>
                           </DropdownMenuContent>
                       </DropdownMenu>
                       <Badge variant={statusInfo.variant}>
@@ -481,7 +496,7 @@ export default function ObrasPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>¿Estás seguro de que quieres eliminar esta obra?</AlertDialogTitle>
             <AlertDialogDescription>
-              Esta acción no se puede deshacer. Esto eliminará permanentemente la obra <span className="font-bold">{selectedObra?.name}</span> y todos sus datos asociados.
+              Esta acción no se puede deshacer. Esto eliminará permanentemente la obra <span className="font-bold">{selectedObra?.name}</span> y todos sus datos asociados (presupuestos, programación, etc).
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
