@@ -450,7 +450,7 @@ export default function NuevoPresupuestoPage() {
             <div ref={pdfRef} className="p-8 bg-white text-black text-xs">
                 <header className="flex justify-between items-start mb-4">
                     <div className="flex items-center gap-3">
-                        <Icons.logo width={96} height={96} />
+                        <Icons.logo width={192} height={192} />
                         <h1 className="text-xl font-bold text-primary">IPS Constructora</h1>
                     </div>
                      <table className="w-1/4 border-collapse text-xs">

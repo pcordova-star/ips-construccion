@@ -140,7 +140,7 @@ export default function LoginPage() {
 
   return (
     <div className="flex flex-col items-center gap-4 text-center">
-      <Icons.logo width={96} height={96} />
+      <Icons.logo width={192} height={192} />
       <h1 className="text-2xl font-bold text-foreground">Bienvenido a IPS Construcción</h1>
       <TooltipProvider>
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full max-w-sm">
