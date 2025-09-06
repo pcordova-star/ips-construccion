@@ -10,12 +10,47 @@ import { collection, getDocs, query, where, Timestamp, DocumentData, QueryDocume
 import { db } from '@/lib/firebase';
 import { differenceInDays } from 'date-fns';
 import { Progress } from '@/components/ui/progress';
+import { AppTour, TourStep } from '@/components/shared/app-tour';
 
 type ObraCompliance = {
   id: string;
   name: string;
   compliance: number;
 }
+
+const tourSteps: TourStep[] = [
+  {
+    title: "¡Bienvenido al Panel de Control!",
+    description: (
+      <p>Este es tu centro de operaciones. Desde aquí puedes acceder a todos los módulos principales de la aplicación. ¡Demos un vistazo rápido!</p>
+    ),
+  },
+  {
+    title: "Gestión de Obras",
+    description: (
+      <p>En la sección de <strong className="text-primary">Obras</strong>, puedes crear y administrar todos tus proyectos. Es el punto de partida para todo lo demás.</p>
+    ),
+  },
+  {
+    title: "Creación de Presupuestos",
+    description: (
+       <p>El módulo de <strong className="text-primary">Presupuestos</strong> te permite generar cotizaciones detalladas para tus clientes. Estos presupuestos alimentarán tu base de datos de precios.</p>
+    ),
+  },
+  {
+    title: "Programación y Avance",
+    description
+: (
+      <p>En <strong className="text-primary">Programación</strong>, podrás crear la carta Gantt de tus proyectos, registrar avances diarios y visualizar la "Curva S" de progreso.</p>
+    ),
+  },
+   {
+    title: "¡Todo Listo!",
+    description: (
+      <p>Has completado el recorrido inicial. Explora los demás módulos para descubrir todo el potencial de la plataforma. ¡Éxito en tus proyectos!</p>
+    ),
+  },
+];
 
 export default function Dashboard() {
   const [programCompliance, setProgramCompliance] = React.useState<ObraCompliance[]>([]);
@@ -97,6 +132,7 @@ export default function Dashboard() {
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
+      <AppTour steps={tourSteps} storageKey="dashboardTourCompleted" />
       <div className="flex items-center justify-between space-y-2">
         <h2 className="text-3xl font-bold tracking-tight font-headline">Panel de Control</h2>
       </div>
