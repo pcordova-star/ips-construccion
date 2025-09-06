@@ -7,10 +7,12 @@ import { DollarSign, Package, GanttChartSquare, AlertTriangle, ClipboardList, Ba
 import Link from "next/link";
 import { RecentActivity } from "./components/recent-activity";
 import { collection, getDocs, query, where, Timestamp, DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { db, auth } from '@/lib/firebase';
+import { onAuthStateChanged, User } from 'firebase/auth';
 import { differenceInDays } from 'date-fns';
 import { Progress } from '@/components/ui/progress';
 import { AppTour, TourStep } from '@/components/shared/app-tour';
+import { Icons } from '@/components/icons';
 
 type ObraCompliance = {
   id: string;
@@ -53,10 +55,18 @@ const tourSteps: TourStep[] = [
 ];
 
 export default function Dashboard() {
+  const [user, setUser] = React.useState<User | null>(null);
   const [programCompliance, setProgramCompliance] = React.useState<ObraCompliance[]>([]);
   const [openRisks, setOpenRisks] = React.useState(0);
   const [totalBudget, setTotalBudget] = React.useState(0);
   const [stockStatus, setStockStatus] = React.useState({ percentage: 100, label: "Niveles normales" });
+
+  React.useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+        setUser(currentUser);
+    });
+    return () => unsubscribe();
+  }, []);
 
   React.useEffect(() => {
     const fetchDashboardData = async () => {
@@ -134,10 +144,20 @@ export default function Dashboard() {
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
       <AppTour steps={tourSteps} storageKey="dashboardTourCompleted" />
       <div className="flex items-center justify-between space-y-2">
-        <h2 className="text-3xl font-bold tracking-tight font-headline">Panel de Control</h2>
+        <div className="flex items-center gap-4">
+            <Icons.logo width={48} height={48} />
+            <div>
+                <h2 className="text-2xl font-bold tracking-tight font-headline">
+                    ¡Bienvenido, {user?.displayName || user?.email || 'Usuario'}!
+                </h2>
+                <p className="text-muted-foreground">
+                    Este es el panel de control. Desde aquí puedes acceder a todos los módulos.
+                </p>
+            </div>
+        </div>
       </div>
-
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 pt-4">
         <Link href="/obras" className="block">
             <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
                 <Building2 className="h-8 w-8 mb-3 text-primary" />
