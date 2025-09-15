@@ -8,8 +8,9 @@ import { db } from "@/lib/firebase";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertTriangle, MessageSquare } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { AlertTriangle } from "lucide-react";
+import { CommunicationChannel } from "./components/communication-channel";
+import { useAuth } from "@/hooks/use-auth";
 
 type Obra = {
   id: string;
@@ -24,6 +25,8 @@ export default function ObraDashboardPage() {
   const [obra, setObra] = React.useState<Obra | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const { user } = useAuth();
+
 
   React.useEffect(() => {
     if (!obraId) {
@@ -60,9 +63,7 @@ export default function ObraDashboardPage() {
             <Skeleton className="h-8 w-1/2" />
             <Skeleton className="h-6 w-3/4" />
             <div className="grid gap-4 mt-6 md:grid-cols-2 lg:grid-cols-3">
-                <Card><CardContent className="p-6"><Skeleton className="h-24 w-full"/></CardContent></Card>
-                <Card><CardContent className="p-6"><Skeleton className="h-24 w-full"/></CardContent></Card>
-                <Card><CardContent className="p-6"><Skeleton className="h-24 w-full"/></CardContent></Card>
+                <Card><CardContent className="p-6"><Skeleton className="h-64 w-full"/></CardContent></Card>
             </div>
         </div>
     );
@@ -97,18 +98,18 @@ export default function ObraDashboardPage() {
             </p>
             </div>
         </div>
-        <div className="grid gap-6 mt-8 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-6 mt-8">
              <Card>
                 <CardHeader>
-                    <CardTitle>Comunicaciones con el Cliente</CardTitle>
-                    <CardDescription>Gestiona solicitudes, documentos y mensajes del cliente.</CardDescription>
+                    <CardTitle>Canal de Comunicación con {obra.clientName}</CardTitle>
+                    <CardDescription>Gestiona solicitudes, documentos y mensajes con el cliente.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <p className="text-sm text-muted-foreground mb-4">Aquí podrás ver y responder a las solicitudes de tu cliente.</p>
-                    <Button>
-                        <MessageSquare className="mr-2 h-4 w-4" />
-                        Ir al Canal de Comunicación
-                    </Button>
+                    <CommunicationChannel 
+                        obraId={obra.id} 
+                        userType="internal" 
+                        userName={user?.displayName || user?.email || "Usuario IPS"} 
+                    />
                 </CardContent>
             </Card>
         </div>

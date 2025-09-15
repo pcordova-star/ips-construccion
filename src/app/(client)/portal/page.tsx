@@ -18,6 +18,8 @@ import { Badge } from '@/components/ui/badge';
 import { Icons } from '@/components/icons';
 import { CheckCircle, Edit, FileWarning, XCircle, MessageSquare } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { CommunicationChannel } from '@/app/(app)/obras/[obraId]/components/communication-channel';
+
 
 type DateHistoryItem = {
     changeDate: Timestamp;
@@ -32,6 +34,7 @@ type DateHistoryItem = {
 type Obra = {
     id: string;
     name: string;
+    clientName: string;
     startDate: Timestamp;
     endDate: Timestamp;
 }
@@ -312,12 +315,12 @@ export default function ClientPortalPage() {
                         <CardTitle>Canal de Comunicación</CardTitle>
                         <CardDescription>Realiza solicitudes y mantente en contacto con el equipo de IPS.</CardDescription>
                     </CardHeader>
-                    <CardContent className="flex flex-col gap-4">
-                       <p className="text-sm text-muted-foreground">Utiliza este canal para solicitar documentos, informar de nuevos trabajos o comunicarte con el jefe de proyecto.</p>
-                       <Button>
-                           <MessageSquare className="mr-2 h-4 w-4"/>
-                           Iniciar una Nueva Solicitud
-                       </Button>
+                    <CardContent>
+                        <CommunicationChannel 
+                            obraId={obra.id} 
+                            userType="client" 
+                            userName={obra.clientName || "Cliente"} 
+                        />
                     </CardContent>
                 </Card>
             </div>
