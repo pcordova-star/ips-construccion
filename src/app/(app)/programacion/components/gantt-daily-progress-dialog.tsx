@@ -29,6 +29,8 @@ interface GanttDailyProgressDialogProps {
     editingProgress: DailyProgress | null;
     onFormSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
     onEditProgress: (task: Task, progress: DailyProgress) => void;
+    progressDate: Date | undefined;
+    setProgressDate: (date: Date | undefined) => void;
 }
 
 export function GanttDailyProgressDialog({ 
@@ -37,10 +39,11 @@ export function GanttDailyProgressDialog({
     task,
     editingProgress,
     onFormSubmit,
-    onEditProgress
+    onEditProgress,
+    progressDate,
+    setProgressDate,
 }: GanttDailyProgressDialogProps) {
     
-    const [progressDate, setProgressDate] = React.useState<Date | undefined>();
     const [progress, setProgress] = React.useState<number>(0);
     const [notes, setNotes] = React.useState<string>('');
 
@@ -56,7 +59,7 @@ export function GanttDailyProgressDialog({
                 setNotes('');
             }
         }
-    }, [isOpen, editingProgress, task]);
+    }, [isOpen, editingProgress, task, setProgressDate]);
 
 
     return (

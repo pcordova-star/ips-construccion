@@ -334,8 +334,12 @@ export function GanttChart({ obra }: GanttChartProps) {
         return;
     }
     
+    // Use the date from the form data, which is the most up-to-date
+    const dateString = formData.get("date") as string;
+    const finalDate = dateString ? new Date(dateString) : progressDate;
+
     const progressData = {
-        date: Timestamp.fromDate(progressDate),
+        date: Timestamp.fromDate(finalDate),
         progress,
         notes: notes || ""
     };
@@ -533,6 +537,8 @@ export function GanttChart({ obra }: GanttChartProps) {
         editingProgress={editingProgress}
         onFormSubmit={handleProgressFormSubmit}
         onEditProgress={handleEditProgress}
+        progressDate={progressDate}
+        setProgressDate={setProgressDate}
       />
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
