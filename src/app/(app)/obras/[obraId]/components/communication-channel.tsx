@@ -22,7 +22,7 @@ import {
   getDownloadURL,
 } from "firebase/storage";
 import { db, storage } from "@/lib/firebase";
-import { formatDistanceToNow, format } from "date-fns";
+import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -95,43 +95,43 @@ export function CommunicationChannel({
 
     setIsSending(true);
 
-    let fileUrl: string | undefined = undefined;
-    let fileName: string | undefined = undefined;
-
-    if (file) {
-      const storageRef = ref(storage, `communications/${obraId}/${Date.now()}_${file.name}`);
-      const uploadTask = uploadBytesResumable(storageRef, file);
-
-      await new Promise<void>((resolve, reject) => {
-         uploadTask.on(
-            "state_changed",
-            (snapshot) => {
-              const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-              setUploadProgress(progress);
-            },
-            (error) => {
-              console.error("Upload failed", error);
-              toast({
-                title: "Error de Subida",
-                description: "No se pudo adjuntar el archivo.",
-                variant: "destructive",
-              });
-              setIsSending(false);
-              setUploadProgress(null);
-              reject(error);
-            },
-            async () => {
-              fileUrl = await getDownloadURL(uploadTask.snapshot.ref);
-              fileName = file.name;
-              setFile(null);
-              setUploadProgress(null);
-              resolve();
-            }
-          );
-      });
-    }
-
     try {
+        let fileUrl: string | undefined = undefined;
+        let fileName: string | undefined = undefined;
+
+        if (file) {
+            const storageRef = ref(storage, `communications/${obraId}/${Date.now()}_${file.name}`);
+            const uploadTask = uploadBytesResumable(storageRef, file);
+
+            fileUrl = await new Promise<string>((resolve, reject) => {
+                uploadTask.on(
+                    "state_changed",
+                    (snapshot) => {
+                        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                        setUploadProgress(progress);
+                    },
+                    (error) => {
+                        console.error("Upload failed", error);
+                        toast({
+                            title: "Error de Subida",
+                            description: "No se pudo adjuntar el archivo.",
+                            variant: "destructive",
+                        });
+                        reject(error);
+                    },
+                    async () => {
+                        try {
+                            const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+                            resolve(downloadURL);
+                        } catch (error) {
+                            reject(error);
+                        }
+                    }
+                );
+            });
+            fileName = file.name;
+        }
+
         const messagesCol = collection(db, "obras", obraId, "communications");
         await addDoc(messagesCol, {
             text: newMessage,
@@ -141,16 +141,20 @@ export function CommunicationChannel({
             ...(fileUrl && { fileUrl }),
             ...(fileName && { fileName }),
         });
+
         setNewMessage("");
+        setFile(null);
+
     } catch (error) {
-         console.error("Error sending message", error);
-         toast({
+        console.error("Error sending message", error);
+        toast({
             title: "Error",
             description: "No se pudo enviar el mensaje.",
             variant: "destructive",
-          });
+        });
     } finally {
         setIsSending(false);
+        setUploadProgress(null);
     }
   };
 
@@ -158,7 +162,7 @@ export function CommunicationChannel({
     <div className="flex flex-col h-[600px] border rounded-lg">
       <ScrollArea className="flex-1 p-4" ref={scrollAreaRef}>
         <div className="space-y-6">
-          {messages.map((msg, index) => {
+          {messages.map((msg) => {
             const isSender = msg.sender === userType;
             return (
               <div
@@ -244,15 +248,16 @@ export function CommunicationChannel({
             ref={fileInputRef}
             onChange={handleFileChange}
             className="hidden"
+            disabled={isSending}
           />
           <Button type="submit" size="icon" disabled={isSending || (!newMessage.trim() && !file)}>
             {isSending ? <Loader2 className="animate-spin"/> : <Send className="h-5 w-5" />}
             <span className="sr-only">Enviar</span>
           </Button>
         </form>
-         {file && (
-            <div className="mt-2 text-sm text-muted-foreground">
-                Archivo adjunto: {file.name}{" "}
+         {file && !isSending && (
+            <div className="mt-2 text-sm text-muted-foreground flex items-center justify-between">
+                <span>Archivo adjunto: {file.name}</span>
                 <Button variant="ghost" size="sm" onClick={() => setFile(null)}>Quitar</Button>
             </div>
         )}
