@@ -16,7 +16,8 @@ import { es } from 'date-fns/locale';
 import { ProgressChart } from '@/components/shared/progress-chart';
 import { Badge } from '@/components/ui/badge';
 import { Icons } from '@/components/icons';
-import { CheckCircle, Edit, FileWarning, XCircle } from 'lucide-react';
+import { CheckCircle, Edit, FileWarning, XCircle, MessageSquare } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 type DateHistoryItem = {
     changeDate: Timestamp;
@@ -277,38 +278,50 @@ export default function ClientPortalPage() {
                 </CardContent>
             </Card>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Detalle de Avance por Partida</CardTitle>
-                    <CardDescription>Listado de todas las partidas del proyecto y su estado actual.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead className="w-[40%]">Partida</TableHead>
-                                <TableHead>Fecha Inicio</TableHead>
-                                <TableHead>Fecha Fin</TableHead>
-                                <TableHead>Avance</TableHead>
-                                <TableHead>Estado</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {tasks.map(task => (
-                                <TableRow key={task.id}>
-                                    <TableCell className="font-medium">{task.name}</TableCell>
-                                    <TableCell>{format(task.start.toDate(), 'dd-MM-yyyy')}</TableCell>
-                                    <TableCell>{format(task.end.toDate(), 'dd-MM-yyyy')}</TableCell>
-                                    <TableCell>{task.progress}%</TableCell>
-                                    <TableCell>
-                                         <Badge variant={statusConfig[task.status].badgeVariant}>{statusConfig[task.status].label}</Badge>
-                                    </TableCell>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                 <Card>
+                    <CardHeader>
+                        <CardTitle>Detalle de Avance por Partida</CardTitle>
+                        <CardDescription>Listado de todas las partidas del proyecto y su estado actual.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead className="w-[40%]">Partida</TableHead>
+                                    <TableHead>Avance</TableHead>
+                                    <TableHead>Estado</TableHead>
                                 </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
+                            </TableHeader>
+                            <TableBody>
+                                {tasks.map(task => (
+                                    <TableRow key={task.id}>
+                                        <TableCell className="font-medium">{task.name}</TableCell>
+                                        <TableCell>{task.progress}%</TableCell>
+                                        <TableCell>
+                                            <Badge variant={statusConfig[task.status].badgeVariant}>{statusConfig[task.status].label}</Badge>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </CardContent>
+                </Card>
+                 <Card>
+                    <CardHeader>
+                        <CardTitle>Canal de Comunicación</CardTitle>
+                        <CardDescription>Realiza solicitudes y mantente en contacto con el equipo de IPS.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="flex flex-col gap-4">
+                       <p className="text-sm text-muted-foreground">Utiliza este canal para solicitar documentos, informar de nuevos trabajos o comunicarte con el jefe de proyecto.</p>
+                       <Button>
+                           <MessageSquare className="mr-2 h-4 w-4"/>
+                           Iniciar una Nueva Solicitud
+                       </Button>
+                    </CardContent>
+                </Card>
+            </div>
+
             
              <Card>
                 <CardHeader>

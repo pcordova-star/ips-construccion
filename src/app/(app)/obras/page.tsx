@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -455,7 +456,7 @@ export default function ObrasPage() {
                 </CardContent>
                 <CardFooter className="flex justify-between items-center">
                     <Button asChild className="w-full" disabled={obra.status !== 'Adjudicada'}>
-                        <Link href={`/programacion?obraId=${obra.id}`}>Ir a la Obra</Link>
+                        <Link href={`/obras/${obra.id}`}>Ir a la Obra</Link>
                     </Button>
                     {obra.dateHistory && obra.dateHistory.length > 0 && (
                         <Tooltip>
