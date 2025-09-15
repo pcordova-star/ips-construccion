@@ -114,21 +114,19 @@ export function CommunicationChannel({
             const task = uploadBytesResumable(storageRef, file);
             setUploadTask(task);
 
-            await new Promise<void>((resolve, reject) => {
+            fileUrl = await new Promise<string>((resolve, reject) => {
                 task.on('state_changed', 
                     (snapshot) => {
                         const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
                         setUploadProgress(progress);
                     }, 
                     (error) => {
-                        console.error("Upload error:", error);
                         reject(error);
                     }, 
                     async () => {
                         try {
                             const downloadUrl = await getDownloadURL(task.snapshot.ref);
-                            fileUrl = downloadUrl;
-                            resolve();
+                            resolve(downloadUrl);
                         } catch(urlError) {
                             reject(urlError);
                         }
