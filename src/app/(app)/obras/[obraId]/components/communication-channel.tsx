@@ -96,7 +96,6 @@ export function CommunicationChannel({
     if (uploadTask) {
         uploadTask.cancel();
     }
-    // El onSnapshot del error se encargará de resetear los estados
   }
 
   const handleSendMessage = async (e: React.FormEvent) => {
