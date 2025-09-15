@@ -11,7 +11,7 @@ import type { Task, DailyProgress } from '@/app/(app)/programacion/lib/types';
 import { getTaskStatus, statusConfig } from '@/app/(app)/programacion/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { format, differenceInDays, eachDayOfInterval } from 'date-fns';
+import { format, differenceInDays, eachDayOfInterval, startOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { ProgressChart } from '@/components/shared/progress-chart';
 import { Badge } from '@/components/ui/badge';
@@ -185,8 +185,8 @@ export default function ClientPortalPage() {
         if (totalProjectCost === 0) return;
 
         const projectInterval = eachDayOfInterval({
-            start: currentObra.startDate.toDate(),
-            end: currentObra.endDate.toDate(),
+            start: startOfDay(currentObra.startDate.toDate()),
+            end: startOfDay(currentObra.endDate.toDate()),
         });
         
         const data = projectInterval.map(date => {
@@ -195,8 +195,8 @@ export default function ClientPortalPage() {
             // Calculate Projected Progress
             let cumulativeProjectedValue = 0;
             allTasks.forEach(task => {
-                const taskStart = task.start.toDate();
-                const taskEnd = task.end.toDate();
+                const taskStart = startOfDay(task.start.toDate());
+                const taskEnd = startOfDay(task.end.toDate());
                 
                 let taskPlannedProgress = 0;
                 if (date >= taskStart) {
@@ -208,6 +208,8 @@ export default function ClientPortalPage() {
                         taskPlannedProgress = (daysPassed / duration) * 100;
                     }
                 }
+                 if(taskPlannedProgress < 0) taskPlannedProgress = 0;
+                 if(taskPlannedProgress > 100) taskPlannedProgress = 100;
                 cumulativeProjectedValue += task.cost * (taskPlannedProgress / 100);
             });
             const projectedProgress = (cumulativeProjectedValue / totalProjectCost) * 100;
@@ -217,9 +219,11 @@ export default function ClientPortalPage() {
             allTasks.forEach(task => {
                 let taskRealProgress = 0;
                 if (task.dailyProgress && task.dailyProgress.length > 0) {
-                    const relevantProgress = task.dailyProgress.filter(p => p.date.toDate() <= date).pop();
-                    if(relevantProgress) {
-                        taskRealProgress = relevantProgress.progress;
+                     const relevantProgressEntry = task.dailyProgress
+                      .filter(p => startOfDay(p.date.toDate()) <= date)
+                      .sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
+                    if(relevantProgressEntry) {
+                        taskRealProgress = relevantProgressEntry.progress;
                     }
                 }
                 cumulativeRealValue += task.cost * (taskRealProgress / 100);
@@ -228,8 +232,8 @@ export default function ClientPortalPage() {
 
             return {
                 date: dateString,
-                projected: projectedProgress,
-                real: realProgress > 0 ? realProgress : null, 
+                projected: projectedProgress > 100 ? 100 : projectedProgress,
+                real: realProgress > 0 ? (realProgress > 100 ? 100 : realProgress) : null, 
             };
         });
 

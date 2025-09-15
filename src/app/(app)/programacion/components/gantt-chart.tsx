@@ -116,7 +116,6 @@ export function GanttChart({ obra }: GanttChartProps) {
       end: startOfDay(currentObra.endDate.toDate()),
     });
   
-    let cumulativeRealValue = 0;
     const data = projectInterval.map(date => {
       const dateString = format(date, "yyyy-MM-dd");
   
@@ -128,13 +127,13 @@ export function GanttChart({ obra }: GanttChartProps) {
   
         let taskPlannedProgress = 0;
         const duration = differenceInDays(taskEnd, taskStart) + 1;
-        const daysPassed = differenceInDays(date, taskStart);
+        const daysPassed = differenceInDays(date, taskStart) + 1;
   
         if (date >= taskStart && duration > 0) {
           if (date >= taskEnd) {
             taskPlannedProgress = 100;
           } else {
-             taskPlannedProgress = (daysPassed / (duration-1) * 100);
+             taskPlannedProgress = (daysPassed / duration * 100);
           }
         }
         if(taskPlannedProgress < 0) taskPlannedProgress = 0;
@@ -144,16 +143,16 @@ export function GanttChart({ obra }: GanttChartProps) {
       const projectedProgress = (cumulativeProjectedValue / totalProjectCost) * 100;
   
       // --- Real Progress Calculation ---
-      cumulativeRealValue = 0; 
+      let cumulativeRealValue = 0; 
       tasksToChart.forEach(task => {
         let taskRealProgress = 0;
         if (task.dailyProgress && task.dailyProgress.length > 0) {
-          const relevantProgressEntries = task.dailyProgress
+          const relevantProgressEntry = task.dailyProgress
               .filter(p => startOfDay(p.date.toDate()) <= date)
-              .sort((a,b) => b.date.toMillis() - a.date.toMillis());
+              .sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
           
-          if(relevantProgressEntries.length > 0) {
-              taskRealProgress = relevantProgressEntries[0].progress;
+          if(relevantProgressEntry) {
+              taskRealProgress = relevantProgressEntry.progress;
           }
         }
         cumulativeRealValue += task.cost * (taskRealProgress / 100);
