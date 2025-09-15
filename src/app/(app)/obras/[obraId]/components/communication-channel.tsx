@@ -95,11 +95,8 @@ export function CommunicationChannel({
   const handleCancelUpload = () => {
     if (uploadTask) {
         uploadTask.cancel();
-        setUploadTask(null);
-        setUploadProgress(null);
-        setIsSending(false);
-        toast({ title: "Cancelado", description: "La subida del archivo ha sido cancelada."});
     }
+    // El onSnapshot del error se encargará de resetear los estados
   }
 
   const handleSendMessage = async (e: React.FormEvent) => {
@@ -108,75 +105,68 @@ export function CommunicationChannel({
 
     setIsSending(true);
 
-    let fileUrl: string | undefined = undefined;
-    let fileName: string | undefined = undefined;
-
     try {
-      if (file) {
-        fileName = file.name;
-        const storageRef = ref(storage, `communications/${obraId}/${Date.now()}_${file.name}`);
-        const task = uploadBytesResumable(storageRef, file);
-        setUploadTask(task);
+        let fileUrl: string | undefined = undefined;
+        let fileName: string | undefined = undefined;
 
-        fileUrl = await new Promise<string>((resolve, reject) => {
-            task.on('state_changed', 
-                (snapshot) => {
-                    const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-                    setUploadProgress(progress);
-                }, 
-                (error) => {
-                    if (error.code !== 'storage/canceled') {
-                        console.error("Upload failed", error);
-                        toast({
-                            title: "Error de Subida",
-                            description: "No se pudo adjuntar el archivo.",
-                            variant: "destructive",
-                        });
-                    }
-                    reject(error);
-                }, 
-                () => {
-                    getDownloadURL(task.snapshot.ref).then(downloadURL => {
-                        resolve(downloadURL);
-                    }).catch(error => {
+        if (file) {
+            fileName = file.name;
+            const storageRef = ref(storage, `communications/${obraId}/${Date.now()}_${file.name}`);
+            const task = uploadBytesResumable(storageRef, file);
+            setUploadTask(task);
+
+            fileUrl = await new Promise<string>((resolve, reject) => {
+                task.on('state_changed', 
+                    (snapshot) => {
+                        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                        setUploadProgress(progress);
+                    }, 
+                    (error) => {
                         reject(error);
-                    });
-                }
-            );
+                    }, 
+                    () => {
+                        getDownloadURL(task.snapshot.ref).then(resolve).catch(reject);
+                    }
+                );
+            });
+        }
+        
+        const messagesCol = collection(db, "obras", obraId, "communications");
+        await addDoc(messagesCol, {
+            text: newMessage,
+            sender: userType,
+            senderName: userName,
+            createdAt: serverTimestamp(),
+            ...(fileUrl && { fileUrl }),
+            ...(fileName && { fileName }),
         });
-      }
 
-      const messagesCol = collection(db, "obras", obraId, "communications");
-      await addDoc(messagesCol, {
-        text: newMessage,
-        sender: userType,
-        senderName: userName,
-        createdAt: serverTimestamp(),
-        ...(fileUrl && { fileUrl }),
-        ...(fileName && { fileName }),
-      });
-
-      setNewMessage("");
-      setFile(null);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
+        setNewMessage("");
+        setFile(null);
+        if (fileInputRef.current) {
+            fileInputRef.current.value = "";
+        }
 
     } catch (error: any) {
-      if (error.code !== 'storage/canceled') {
-        console.error("Error sending message:", error);
-        toast({
-          title: "Error",
-          description: "No se pudo enviar el mensaje.",
-          variant: "destructive",
-        });
-      }
+        if (error.code === 'storage/canceled') {
+            toast({ title: "Cancelado", description: "La subida del archivo ha sido cancelada."});
+        } else {
+            console.error("Error sending message:", error);
+            toast({
+                title: "Error",
+                description: "No se pudo enviar el mensaje.",
+                variant: "destructive",
+            });
+        }
     } finally {
-      setIsSending(false);
-      setUploadProgress(null);
-      setUploadTask(null);
+        setIsSending(false);
+        setUploadProgress(null);
+        setUploadTask(null);
+        setFile(null);
+        if(fileInputRef.current) fileInputRef.current.value = "";
     }
   };
+
 
   return (
     <div className="flex flex-col h-[600px] border rounded-lg">
@@ -271,7 +261,7 @@ export function CommunicationChannel({
             disabled={isSending}
           />
           <Button type="submit" size="icon" disabled={isSending || (!newMessage.trim() && !file)}>
-            {isSending && uploadProgress === null ? <Loader2 className="animate-spin"/> : <Send className="h-5 w-5" />}
+            {isSending && !uploadProgress ? <Loader2 className="animate-spin"/> : <Send className="h-5 w-5" />}
             <span className="sr-only">Enviar</span>
           </Button>
         </form>
