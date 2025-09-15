@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Paperclip, Send, Loader2, File } from "lucide-react";
+import { Paperclip, Send, Loader2, File, X } from "lucide-react";
 import {
   collection,
   addDoc,
@@ -20,6 +20,7 @@ import {
   ref,
   uploadBytesResumable,
   getDownloadURL,
+  UploadTask,
 } from "firebase/storage";
 import { db, storage } from "@/lib/firebase";
 import { formatDistanceToNow } from "date-fns";
@@ -54,6 +55,8 @@ export function CommunicationChannel({
   const [file, setFile] = React.useState<File | null>(null);
   const [uploadProgress, setUploadProgress] = React.useState<number | null>(null);
   const [isSending, setIsSending] = React.useState(false);
+  const [uploadTask, setUploadTask] = React.useState<UploadTask | null>(null);
+
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const scrollAreaRef = React.useRef<HTMLDivElement>(null);
   const { toast } = useToast();
@@ -88,6 +91,16 @@ export function CommunicationChannel({
       setFile(e.target.files[0]);
     }
   };
+  
+  const handleCancelUpload = () => {
+    if (uploadTask) {
+        uploadTask.cancel();
+        setUploadTask(null);
+        setUploadProgress(null);
+        setIsSending(false);
+        toast({ title: "Cancelado", description: "La subida del archivo ha sido cancelada."});
+    }
+  }
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,33 +108,37 @@ export function CommunicationChannel({
 
     setIsSending(true);
 
-    try {
-        let fileUrl: string | undefined = undefined;
-        let fileName: string | undefined = undefined;
+    let fileUrl: string | undefined = undefined;
+    let fileName: string | undefined = undefined;
 
+    try {
         if (file) {
+            fileName = file.name;
             const storageRef = ref(storage, `communications/${obraId}/${Date.now()}_${file.name}`);
-            const uploadTask = uploadBytesResumable(storageRef, file);
+            const task = uploadBytesResumable(storageRef, file);
+            setUploadTask(task);
 
             fileUrl = await new Promise<string>((resolve, reject) => {
-                uploadTask.on(
+                task.on(
                     "state_changed",
                     (snapshot) => {
                         const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
                         setUploadProgress(progress);
                     },
                     (error) => {
-                        console.error("Upload failed", error);
-                        toast({
-                            title: "Error de Subida",
-                            description: "No se pudo adjuntar el archivo.",
-                            variant: "destructive",
-                        });
+                        if (error.code !== 'storage/canceled') {
+                             console.error("Upload failed", error);
+                             toast({
+                                title: "Error de Subida",
+                                description: "No se pudo adjuntar el archivo.",
+                                variant: "destructive",
+                            });
+                        }
                         reject(error);
                     },
                     async () => {
                         try {
-                            const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+                            const downloadURL = await getDownloadURL(task.snapshot.ref);
                             resolve(downloadURL);
                         } catch (error) {
                             reject(error);
@@ -129,9 +146,8 @@ export function CommunicationChannel({
                     }
                 );
             });
-            fileName = file.name;
         }
-
+        
         const messagesCol = collection(db, "obras", obraId, "communications");
         await addDoc(messagesCol, {
             text: newMessage,
@@ -145,16 +161,19 @@ export function CommunicationChannel({
         setNewMessage("");
         setFile(null);
 
-    } catch (error) {
-        console.error("Error sending message", error);
-        toast({
-            title: "Error",
-            description: "No se pudo enviar el mensaje.",
-            variant: "destructive",
-        });
+    } catch (error: any) {
+        if (error.code !== 'storage/canceled') {
+            console.error("Error sending message", error);
+            toast({
+                title: "Error",
+                description: "No se pudo enviar el mensaje.",
+                variant: "destructive",
+            });
+        }
     } finally {
         setIsSending(false);
         setUploadProgress(null);
+        setUploadTask(null);
     }
   };
 
@@ -251,7 +270,7 @@ export function CommunicationChannel({
             disabled={isSending}
           />
           <Button type="submit" size="icon" disabled={isSending || (!newMessage.trim() && !file)}>
-            {isSending ? <Loader2 className="animate-spin"/> : <Send className="h-5 w-5" />}
+            {isSending && !uploadProgress ? <Loader2 className="animate-spin"/> : <Send className="h-5 w-5" />}
             <span className="sr-only">Enviar</span>
           </Button>
         </form>
@@ -262,9 +281,14 @@ export function CommunicationChannel({
             </div>
         )}
         {uploadProgress !== null && (
-            <div className="mt-2">
+            <div className="mt-2 space-y-1">
                 <Progress value={uploadProgress} className="h-2" />
-                <p className="text-xs text-center text-muted-foreground mt-1">Subiendo archivo...</p>
+                <div className="flex justify-between items-center">
+                    <p className="text-xs text-muted-foreground">Subiendo archivo... {Math.round(uploadProgress)}%</p>
+                    <Button variant="link" size="sm" className="text-xs h-auto p-0 text-destructive" onClick={handleCancelUpload}>
+                        Cancelar
+                    </Button>
+                </div>
             </div>
         )}
       </div>
