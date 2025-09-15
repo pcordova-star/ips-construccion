@@ -114,17 +114,24 @@ export function CommunicationChannel({
             const task = uploadBytesResumable(storageRef, file);
             setUploadTask(task);
 
-            fileUrl = await new Promise<string>((resolve, reject) => {
+            await new Promise<void>((resolve, reject) => {
                 task.on('state_changed', 
                     (snapshot) => {
                         const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
                         setUploadProgress(progress);
                     }, 
                     (error) => {
+                        console.error("Upload error:", error);
                         reject(error);
                     }, 
-                    () => {
-                        getDownloadURL(task.snapshot.ref).then(resolve).catch(reject);
+                    async () => {
+                        try {
+                            const downloadUrl = await getDownloadURL(task.snapshot.ref);
+                            fileUrl = downloadUrl;
+                            resolve();
+                        } catch(urlError) {
+                            reject(urlError);
+                        }
                     }
                 );
             });
@@ -141,11 +148,7 @@ export function CommunicationChannel({
         });
 
         setNewMessage("");
-        setFile(null);
-        if (fileInputRef.current) {
-            fileInputRef.current.value = "";
-        }
-
+        
     } catch (error: any) {
         if (error.code === 'storage/canceled') {
             toast({ title: "Cancelado", description: "La subida del archivo ha sido cancelada."});
@@ -260,14 +263,17 @@ export function CommunicationChannel({
             disabled={isSending}
           />
           <Button type="submit" size="icon" disabled={isSending || (!newMessage.trim() && !file)}>
-            {isSending && !uploadProgress ? <Loader2 className="animate-spin"/> : <Send className="h-5 w-5" />}
+            {isSending && uploadProgress === null ? <Loader2 className="animate-spin"/> : <Send className="h-5 w-5" />}
             <span className="sr-only">Enviar</span>
           </Button>
         </form>
          {file && !isSending && (
             <div className="mt-2 text-sm text-muted-foreground flex items-center justify-between">
                 <span>Archivo adjunto: {file.name}</span>
-                <Button variant="ghost" size="sm" onClick={() => setFile(null)}>Quitar</Button>
+                <Button variant="ghost" size="sm" onClick={() => {
+                  setFile(null);
+                  if (fileInputRef.current) fileInputRef.current.value = "";
+                }}>Quitar</Button>
             </div>
         )}
         {uploadProgress !== null && (
