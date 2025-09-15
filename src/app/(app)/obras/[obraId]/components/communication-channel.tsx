@@ -112,68 +112,69 @@ export function CommunicationChannel({
     let fileName: string | undefined = undefined;
 
     try {
-        if (file) {
-            fileName = file.name;
-            const storageRef = ref(storage, `communications/${obraId}/${Date.now()}_${file.name}`);
-            const task = uploadBytesResumable(storageRef, file);
-            setUploadTask(task);
+      if (file) {
+        fileName = file.name;
+        const storageRef = ref(storage, `communications/${obraId}/${Date.now()}_${file.name}`);
+        const task = uploadBytesResumable(storageRef, file);
+        setUploadTask(task);
 
-            fileUrl = await new Promise<string>((resolve, reject) => {
-                task.on(
-                    "state_changed",
-                    (snapshot) => {
-                        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-                        setUploadProgress(progress);
-                    },
-                    (error) => {
-                        if (error.code !== 'storage/canceled') {
-                             console.error("Upload failed", error);
-                             toast({
-                                title: "Error de Subida",
-                                description: "No se pudo adjuntar el archivo.",
-                                variant: "destructive",
-                            });
-                        }
-                        reject(error);
-                    },
-                    async () => {
-                        try {
-                            const downloadURL = await getDownloadURL(task.snapshot.ref);
-                            resolve(downloadURL);
-                        } catch (error) {
-                            reject(error);
-                        }
+        fileUrl = await new Promise<string>((resolve, reject) => {
+            task.on('state_changed', 
+                (snapshot) => {
+                    const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                    setUploadProgress(progress);
+                }, 
+                (error) => {
+                    if (error.code !== 'storage/canceled') {
+                        console.error("Upload failed", error);
+                        toast({
+                            title: "Error de Subida",
+                            description: "No se pudo adjuntar el archivo.",
+                            variant: "destructive",
+                        });
                     }
-                );
-            });
-        }
-        
-        const messagesCol = collection(db, "obras", obraId, "communications");
-        await addDoc(messagesCol, {
-            text: newMessage,
-            sender: userType,
-            senderName: userName,
-            createdAt: serverTimestamp(),
-            ...(fileUrl && { fileUrl }),
-            ...(fileName && { fileName }),
+                    reject(error);
+                }, 
+                () => {
+                    getDownloadURL(task.snapshot.ref).then(downloadURL => {
+                        resolve(downloadURL);
+                    }).catch(error => {
+                        reject(error);
+                    });
+                }
+            );
         });
+      }
 
-        setNewMessage("");
-        setFile(null);
+      const messagesCol = collection(db, "obras", obraId, "communications");
+      await addDoc(messagesCol, {
+        text: newMessage,
+        sender: userType,
+        senderName: userName,
+        createdAt: serverTimestamp(),
+        ...(fileUrl && { fileUrl }),
+        ...(fileName && { fileName }),
+      });
+
+      setNewMessage("");
+      setFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
 
     } catch (error: any) {
-        if (error.code !== 'storage/canceled') {
-            console.error("Error sending message", error);
-            toast({
-                title: "Error",
-                description: "No se pudo enviar el mensaje.",
-                variant: "destructive",
-            });
-        }
+      if (error.code !== 'storage/canceled') {
+        console.error("Error sending message:", error);
+        toast({
+          title: "Error",
+          description: "No se pudo enviar el mensaje.",
+          variant: "destructive",
+        });
+      }
     } finally {
-        setIsSending(false);
-        setUploadProgress(null);
-        setUploadTask(null);
+      setIsSending(false);
+      setUploadProgress(null);
+      setUploadTask(null);
     }
   };
 
@@ -270,7 +271,7 @@ export function CommunicationChannel({
             disabled={isSending}
           />
           <Button type="submit" size="icon" disabled={isSending || (!newMessage.trim() && !file)}>
-            {isSending && !uploadProgress ? <Loader2 className="animate-spin"/> : <Send className="h-5 w-5" />}
+            {isSending && uploadProgress === null ? <Loader2 className="animate-spin"/> : <Send className="h-5 w-5" />}
             <span className="sr-only">Enviar</span>
           </Button>
         </form>
