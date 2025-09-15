@@ -5,6 +5,7 @@ import { differenceInDays } from "date-fns";
 export type TaskStatus = "completed" | "on-track" | "at-risk" | "delayed" | "upcoming";
 
 export type DailyProgress = {
+  id: string;
   date: Timestamp;
   progress: number;
   notes?: string;

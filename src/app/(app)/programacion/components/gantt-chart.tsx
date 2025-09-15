@@ -71,6 +71,7 @@ export function GanttChart({ obra }: GanttChartProps) {
   const [isTaskDialogOpen, setIsTaskDialogOpen] = React.useState(false);
   const [isProgressDialogOpen, setIsProgressDialogOpen] = React.useState(false);
   const [editingTask, setEditingTask] = React.useState<Task | null>(null);
+  const [editingProgress, setEditingProgress] = React.useState<DailyProgress | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [deletingTaskId, setDeletingTaskId] = React.useState<string | null>(null);
   const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
@@ -188,7 +189,7 @@ export function GanttChart({ obra }: GanttChartProps) {
 
                 const progressHistorySnapshot = await getDocs(progressHistoryQuery);
                 const dailyProgress = progressHistorySnapshot.docs.map(
-                    (progressDoc) => progressDoc.data() as DailyProgress
+                    (progressDoc) => ({ id: progressDoc.id, ...progressDoc.data() } as DailyProgress)
                 );
 
                 const taskData = {
@@ -241,7 +242,15 @@ export function GanttChart({ obra }: GanttChartProps) {
   
   const openProgressDialog = (task: Task) => {
     setEditingTask(task);
+    setEditingProgress(null);
     setProgressDate(new Date());
+    setIsProgressDialogOpen(true);
+  }
+
+  const handleEditProgress = (task: Task, progressEntry: DailyProgress) => {
+    setEditingTask(task);
+    setEditingProgress(progressEntry);
+    setProgressDate(progressEntry.date.toDate());
     setIsProgressDialogOpen(true);
   }
 
@@ -323,31 +332,41 @@ export function GanttChart({ obra }: GanttChartProps) {
         toast({ title: "Error", description: "El porcentaje de avance debe estar entre 0 y 100.", variant: "destructive" });
         return;
     }
-
-    const batch = writeBatch(db);
-
-    // 1. Add to subcollection
-    const dailyProgressRef = doc(collection(db, "tasks", editingTask.id, "dailyProgress"));
-    batch.set(dailyProgressRef, {
+    
+    const progressData = {
         date: Timestamp.fromDate(progressDate),
         progress,
         notes: notes || ""
-    });
-
-    // 2. Update latest progress on parent task
-    const taskRef = doc(db, "tasks", editingTask.id);
-    batch.update(taskRef, { progress });
+    };
 
     try {
-        await batch.commit();
-        toast({ title: "Éxito", description: "Avance diario registrado correctamente." });
+        const taskRef = doc(db, "tasks", editingTask.id);
+        
+        if (editingProgress) {
+            // Editing existing progress
+            const dailyProgressRef = doc(db, "tasks", editingTask.id, "dailyProgress", editingProgress.id);
+            await updateDoc(dailyProgressRef, progressData);
+        } else {
+            // Adding new progress
+            await addDoc(collection(taskRef, "dailyProgress"), progressData);
+        }
+
+        // After adding/editing, find the latest progress and update the parent task
+        const progressCol = collection(db, "tasks", editingTask.id, "dailyProgress");
+        const q = query(progressCol, orderBy("date", "desc"), limit(1));
+        const snapshot = await getDocs(q);
+        const latestProgress = snapshot.empty ? 0 : snapshot.docs[0].data().progress;
+        await updateDoc(taskRef, { progress: latestProgress });
+
+        toast({ title: "Éxito", description: "Avance guardado correctamente." });
         setIsProgressDialogOpen(false);
         setEditingTask(null);
+        setEditingProgress(null);
     } catch (error) {
         console.error("Error saving daily progress:", error);
         toast({ title: "Error", description: "Hubo un error al guardar el avance.", variant: "destructive" });
     }
-  }, [editingTask, progressDate, toast, obra]);
+  }, [editingTask, editingProgress, progressDate, toast, obra]);
 
 
   const handleDeleteTask = async () => {
@@ -510,9 +529,9 @@ export function GanttChart({ obra }: GanttChartProps) {
         isOpen={isProgressDialogOpen}
         onOpenChange={setIsProgressDialogOpen}
         task={editingTask}
+        editingProgress={editingProgress}
         onFormSubmit={handleProgressFormSubmit}
-        progressDate={progressDate}
-        setProgressDate={setProgressDate}
+        onEditProgress={handleEditProgress}
       />
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
