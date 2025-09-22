@@ -35,10 +35,11 @@ import {
 import { collection, getDocs, query, DocumentData, QueryDocumentSnapshot, orderBy, addDoc, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
+import autoTable from "jspdf-autotable";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
-
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
 
 type Obra = {
   id: string;
@@ -126,6 +127,10 @@ export default function ChecklistPavimentosAsfalticosPage() {
   const selectedObra = React.useMemo(() => {
     return obras.find(o => o.id === selectedObraId) || null;
   }, [selectedObraId, obras]);
+  
+  const elaboradoPorData = React.useMemo(() => {
+      return personnel.find(p => p.id === elaboradoPor) || null;
+  }, [elaboradoPor, personnel]);
 
   React.useEffect(() => {
     const fetchObrasAndPersonnel = async () => {
@@ -157,52 +162,76 @@ export default function ChecklistPavimentosAsfalticosPage() {
   }, [toast]);
 
 
-  const handleExportPDF = async () => {
-    const input = checklistRef.current;
-    if (!input) return;
-
-    try {
-        const canvas = await html2canvas(input, {
-            scale: 2,
-            useCORS: true,
-        });
-        const imgData = canvas.toDataURL("image/png");
-
-        const pdf = new jsPDF({
-            orientation: "portrait",
-            unit: "mm",
-            format: "a4",
-        });
-
-        const pdfWidth = pdf.internal.pageSize.getWidth();
-        const pdfHeight = pdf.internal.pageSize.getHeight();
-        const canvasWidth = canvas.width;
-        const canvasHeight = canvas.height;
-        const ratio = canvasWidth / canvasHeight;
-        
-        let imgWidth = pdfWidth - 20; // with margin
-        let imgHeight = imgWidth / ratio;
-        
-        if (imgHeight > pdfHeight - 20) {
-            imgHeight = pdfHeight - 20;
-            imgWidth = imgHeight * ratio;
-        }
-
-        const x = (pdfWidth - imgWidth) / 2;
-        const y = 10;
-
-        pdf.addImage(imgData, "PNG", x, y, imgWidth, imgHeight);
-        pdf.save("Checklist_Pavimentos_Asfalticos.pdf");
-
-    } catch (error) {
-        console.error("Error generating PDF", error);
-        toast({ title: "Error", description: "No se pudo generar el PDF.", variant: "destructive" });
+  const handleExportPDF = () => {
+    if (!selectedObra || !fecha || !elaboradoPorData) {
+        toast({ title: "Datos incompletos", description: "Completa la información de la obra, fecha y responsable antes de exportar.", variant: "destructive"});
+        return;
     }
+
+    const doc = new jsPDF();
+    
+    doc.setFontSize(14);
+    doc.text("Checklist: Pavimentos Asfálticos – Revisión y Aceptación", 14, 22);
+
+    autoTable(doc, {
+        startY: 30,
+        head: [['Obra', 'Mandante', 'Fecha', 'Elaborado por']],
+        body: [[
+            selectedObra.name,
+            selectedObra.clientName,
+            format(fecha, "dd/MM/yyyy", { locale: es }),
+            elaboradoPorData.name
+        ]],
+        theme: 'grid'
+    });
+    
+    const tableBody = checklistData.flatMap(group => 
+        group.criterios.map((criterio, index) => {
+            const status = criterio.cumple ? 'Sí' : (criterio.noCumple ? 'No' : 'N/A');
+            if (index === 0) {
+                return [{ content: group.variable, rowSpan: group.criterios.length, styles: { valign: 'middle', fontStyle: 'bold' } }, criterio.text, status, criterio.observacion];
+            }
+            return [criterio.text, status, criterio.observacion];
+        })
+    );
+
+    autoTable(doc, {
+        head: [['Variable', 'Criterio', 'Cumple', 'Observaciones']],
+        body: tableBody,
+        theme: 'striped',
+        didParseCell: function (data) {
+            if (data.row.raw.length > 0 && typeof data.row.raw[0] === 'object' && data.row.raw[0] !== null) {
+                if (data.column.index === 0) {
+                     data.cell.styles.fontStyle = 'bold';
+                }
+            }
+        }
+    });
+
+    if (observacionesGenerales) {
+        const finalY = (doc as any).lastAutoTable.finalY;
+        doc.setFontSize(12);
+        doc.text("Observaciones Generales", 14, finalY + 10);
+        doc.setFontSize(10);
+        const splitText = doc.splitTextToSize(observacionesGenerales, 180);
+        doc.text(splitText, 14, finalY + 16);
+    }
+    
+    doc.save("Checklist_Pavimentos_Asfalticos.pdf");
   };
 
   const handleChecklistChange = (groupIndex: number, criterioIndex: number, field: string, value: any) => {
     const newData = [...checklistData];
-    (newData[groupIndex].criterios[criterioIndex] as any)[field] = value;
+    const criterio = newData[groupIndex].criterios[criterioIndex];
+    if (field === 'cumple' && value === true) {
+        criterio.cumple = true;
+        criterio.noCumple = false;
+    } else if (field === 'noCumple' && value === true) {
+        criterio.cumple = false;
+        criterio.noCumple = true;
+    } else {
+        (criterio as any)[field] = value;
+    }
     setChecklistData(newData);
   };
   
