@@ -42,8 +42,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { PlusCircle, MoreVertical, Edit, Trash2, FileClock, Banknote, GanttChartSquare } from "lucide-react";
-import { collection, getDocs, query, addDoc, updateDoc, deleteDoc, doc, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy, serverTimestamp, writeBatch } from "firebase/firestore";
+import { PlusCircle, MoreVertical, Edit, Trash2, FileClock, Banknote, GanttChartSquare, Loader2 } from "lucide-react";
+import { collection, getDocs, query, addDoc, updateDoc, deleteDoc, doc, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy, serverTimestamp, writeBatch, where, limit } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import {
   DropdownMenu,
@@ -60,6 +60,8 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import Link from "next/link";
 import { Switch } from "@/components/ui/switch";
+import { useRouter } from "next/navigation";
+import { useToast } from "@/hooks/use-toast";
 
 type ObraStatus = "En Estudio" | "Presupuestada" | "Adjudicada";
 
@@ -103,12 +105,16 @@ export default function ObrasPage() {
   const [isFormDialogOpen, setIsFormDialogOpen] = React.useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [selectedObra, setSelectedObra] = React.useState<Obra | null>(null);
+  const [isNavigating, setIsNavigating] = React.useState<string | null>(null);
   
   // State for form dates
   const [startDate, setStartDate] = React.useState<Date | undefined>();
   const [endDate, setEndDate] = React.useState<Date | undefined>();
   const [solicitaAnticipo, setSolicitaAnticipo] = React.useState(false);
   
+  const router = useRouter();
+  const { toast } = useToast();
+
   const hasDateChanged = React.useMemo(() => {
     if (!selectedObra) return false;
     const startChanged = startDate?.getTime() !== selectedObra.startDate?.toDate().getTime();
@@ -261,6 +267,39 @@ export default function ObrasPage() {
     setIsDeleteDialogOpen(true);
   }
 
+  const handleViewBudget = async (obraId: string) => {
+      setIsNavigating(obraId);
+      try {
+          const budgetsCol = collection(db, "budgets");
+          const q = query(
+              budgetsCol,
+              where("obraId", "==", obraId),
+              orderBy("createdAt", "desc"),
+              limit(1)
+          );
+          const snapshot = await getDocs(q);
+
+          if (!snapshot.empty) {
+              const latestBudgetId = snapshot.docs[0].id;
+              router.push(`/presupuestos/nuevo?id=${latestBudgetId}`);
+          } else {
+              toast({
+                  title: "Sin Presupuestos",
+                  description: "No se encontraron presupuestos para esta obra. Redirigiendo para crear uno nuevo.",
+              });
+              router.push(`/presupuestos/nuevo?obraId=${obraId}`);
+          }
+      } catch (error) {
+          console.error("Error finding latest budget:", error);
+          toast({
+              title: "Error",
+              description: "No se pudo encontrar el presupuesto.",
+              variant: "destructive",
+          });
+          setIsNavigating(null);
+      }
+  };
+
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -399,17 +438,15 @@ export default function ObrasPage() {
                           <DropdownMenuTrigger asChild>
                               <Button variant="ghost" className="h-8 w-8 p-0">
                               <span className="sr-only">Abrir menú</span>
-                              <MoreVertical className="h-4 w-4" />
+                              {isNavigating === obra.id ? <Loader2 className="h-4 w-4 animate-spin"/> : <MoreVertical className="h-4 w-4" />}
                               </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                               <DropdownMenuItem onSelect={() => openFormDialog(obra)}><Edit className="mr-2 h-4 w-4" /> Editar Obra</DropdownMenuItem>
                               <DropdownMenuSeparator />
-                               <DropdownMenuItem asChild>
-                                  <Link href={`/presupuestos?obraId=${obra.id}`}>
+                               <DropdownMenuItem onSelect={() => handleViewBudget(obra.id)}>
                                     <Banknote className="mr-2 h-4 w-4" />
-                                    Ver Presupuestos
-                                  </Link>
+                                    Ver Presupuesto
                                </DropdownMenuItem>
                                <DropdownMenuItem asChild>
                                 <Link href={`/programacion?obraId=${obra.id}`}>
