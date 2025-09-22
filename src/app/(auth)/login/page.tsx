@@ -3,6 +3,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   createUserWithEmailAndPassword,
@@ -24,7 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2 } from "lucide-react";
+import { Loader2, ArrowLeft } from "lucide-react";
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 
 function getFirebaseErrorMessage(error: AuthError): string {
@@ -243,6 +244,12 @@ export default function LoginPage() {
         </TabsContent>
       </Tabs>
       </TooltipProvider>
+      <Button variant="link" asChild className="mt-4">
+          <Link href="/">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Volver al Inicio
+          </Link>
+      </Button>
     </div>
   );
 }
