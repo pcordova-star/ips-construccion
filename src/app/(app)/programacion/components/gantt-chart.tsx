@@ -4,7 +4,7 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, FilePlus, DollarSign, ListFilter, FileInput } from "lucide-react";
+import { PlusCircle, FilePlus, DollarSign, ListFilter, FileInput, RefreshCcw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   AlertDialog,
@@ -104,6 +104,7 @@ export function GanttChart({ obra }: GanttChartProps) {
   const [isTaskDialogOpen, setIsTaskDialogOpen] = React.useState(false);
   const [isProgressDialogOpen, setIsProgressDialogOpen] = React.useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = React.useState(false);
+  const [isUpdateDialogOpen, setIsUpdateDialogOpen] = React.useState(false);
   const [approvedBudgets, setApprovedBudgets] = React.useState<ApprovedBudget[]>([]);
   const [selectedBudgetId, setSelectedBudgetId] = React.useState<string | undefined>();
   const [editingTask, setEditingTask] = React.useState<Task | null>(null);
@@ -403,6 +404,63 @@ export function GanttChart({ obra }: GanttChartProps) {
 
   };
 
+  const handleUpdateFromBudget = async () => {
+    const latestBudget = approvedBudgets.sort((a,b) => b.version - a.version)[0];
+    if (!latestBudget || !obra?.id) {
+        toast({ title: "Error", description: "No se encontró un presupuesto aprobado para esta obra.", variant: "destructive" });
+        return;
+    }
+
+    try {
+        const itemsQuery = query(collection(db, "budgets", latestBudget.id, "items"));
+        const itemsSnapshot = await getDocs(itemsQuery);
+        const budgetItems = itemsSnapshot.docs.map(d => d.data() as BudgetItem).filter(item => !item.isParent);
+        
+        const existingTasksMap = new Map(tasks.map(t => [t.name.toLowerCase(), t]));
+
+        const batch = writeBatch(db);
+
+        budgetItems.forEach(item => {
+            const existingTask = existingTasksMap.get(item.name.toLowerCase());
+            if (existingTask) {
+                // Update existing task, keeping dates
+                const taskRef = doc(db, "tasks", existingTask.id);
+                batch.update(taskRef, {
+                    cost: item.total,
+                    quantity: item.quantity,
+                    unit: item.unit,
+                });
+                existingTasksMap.delete(item.name.toLowerCase()); // Mark as processed
+            } else {
+                // Add new task
+                const taskRef = doc(collection(db, "tasks"));
+                batch.set(taskRef, {
+                    obraId: obra.id,
+                    name: item.name,
+                    start: obra.startDate,
+                    end: obra.endDate,
+                    progress: 0,
+                    cost: item.total,
+                    quantity: item.quantity,
+                    unit: item.unit,
+                    isAdditional: false, // Assume not additional, could be changed
+                });
+            }
+        });
+        
+        // Optional: you could decide what to do with tasks that are no longer in the budget
+        // For now, we are not deleting them. `existingTasksMap` contains the remaining tasks.
+
+        await batch.commit();
+        toast({ title: "Éxito", description: `Programación actualizada desde el presupuesto v${latestBudget.version}.`});
+        setIsUpdateDialogOpen(false);
+
+    } catch (error) {
+        console.error("Error updating from budget:", error);
+        toast({ title: "Error", description: "No se pudo actualizar la programación desde el presupuesto.", variant: "destructive"});
+    }
+  }
+
   const handleProgressFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!editingTask || !progressDate || !obra?.id) return;
@@ -470,6 +528,7 @@ export function GanttChart({ obra }: GanttChartProps) {
   }
 
   const hasTasks = tasks.length > 0;
+  const latestBudget = approvedBudgets.sort((a,b) => b.version - a.version)[0];
 
   return (
     <div className="space-y-4">
@@ -599,6 +658,27 @@ export function GanttChart({ obra }: GanttChartProps) {
                      <DialogFooter>
                         <Button variant="outline" onClick={() => setIsImportDialogOpen(false)}>Cancelar</Button>
                         <Button onClick={handleImportFromBudget} disabled={!selectedBudgetId}>Importar Partidas</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+             <Dialog open={isUpdateDialogOpen} onOpenChange={setIsUpdateDialogOpen}>
+                <DialogTrigger asChild>
+                     <Button variant="secondary" disabled={!hasTasks || !latestBudget}>
+                        <RefreshCcw className="mr-2 h-4 w-4" />
+                        Actualizar desde Presupuesto
+                    </Button>
+                </DialogTrigger>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Actualizar Programación</DialogTitle>
+                        <DialogDescription>
+                           Se actualizarán los costos, cantidades y unidades de las tareas existentes según el último presupuesto aprobado: <span className="font-bold">{latestBudget?.name} (v{latestBudget?.version})</span>. Las fechas no se modificarán. Las nuevas partidas del presupuesto se agregarán al final.
+                        </DialogDescription>
+                    </DialogHeader>
+                     <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsUpdateDialogOpen(false)}>Cancelar</Button>
+                        <Button onClick={handleUpdateFromBudget}>Confirmar Actualización</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
