@@ -34,22 +34,11 @@ import {
 } from "@/components/ui/card";
 import {
   PlusCircle,
-  MoreVertical,
   Download,
   Filter,
   Upload,
-  FileCheck,
-  AlertCircle,
   Loader2,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -60,44 +49,19 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { DatePicker } from "@/components/shared/date-picker";
-import { format, differenceInDays } from "date-fns";
+import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Progress } from "@/components/ui/progress";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 
-
-type DocumentStatus = "Vigente" | "Próximo a Vencer" | "Vencido";
 
 type LegalDocument = {
   id: string;
-  name: string;
-  type: string;
-  entity: string;
-  issueDate: Timestamp;
-  expiryDate?: Timestamp;
-  status: DocumentStatus;
-  fileUrl?: string;
-  fileName?: string;
-};
-
-const getStatus = (doc: Omit<LegalDocument, 'status' | 'id'>): DocumentStatus => {
-    if (!doc.expiryDate) return "Vigente";
-
-    const daysUntilExpiry = differenceInDays(doc.expiryDate.toDate(), new Date());
-
-    if (daysUntilExpiry < 0) return "Vencido";
-    if (daysUntilExpiry <= 30) return "Próximo a Vencer";
-    
-    return "Vigente";
-}
-
-const statusVariant: { [key in DocumentStatus]: { variant: "default" | "destructive" | "outline", icon: React.ElementType } } = {
-  "Vigente": { variant: "default", icon: FileCheck },
-  "Próximo a Vencer": { variant: "outline", icon: AlertCircle },
-  "Vencido": { variant: "destructive", icon: AlertCircle },
+  fileUrl: string;
+  fileName: string;
+  createdAt: Timestamp;
 };
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
@@ -119,20 +83,18 @@ export default function LegalPage() {
   const [fileName, setFileName] = React.useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = React.useState<number | null>(null);
   const { toast } = useToast();
-  const [documentType, setDocumentType] = React.useState("");
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const fetchDocuments = React.useCallback(async () => {
     try {
       const docsCol = collection(db, "legalDocuments");
-      const docSnapshot = await getDocs(query(docsCol, orderBy("issueDate", "desc")));
+      const docSnapshot = await getDocs(query(docsCol, orderBy("createdAt", "desc")));
       const docsList = docSnapshot.docs.map(
         (d: QueryDocumentSnapshot<DocumentData>) => {
-            const data = d.data() as Omit<LegalDocument, 'id' | 'status'>;
+            const data = d.data() as Omit<LegalDocument, 'id'>;
             return {
                 id: d.id,
                 ...data,
-                status: getStatus(data),
             };
         }
       ) as LegalDocument[];
@@ -157,17 +119,11 @@ export default function LegalPage() {
   
   const handleAddDocument = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = event.currentTarget;
     
-    const name = (form.elements.namedItem("name") as HTMLInputElement)?.value;
-    const type = documentType;
-    const entity = (form.elements.namedItem("entity") as HTMLInputElement)?.value;
-    const issueDateStr = (form.elements.namedItem("issueDate") as HTMLInputElement)?.value;
-    const expiryDateStr = (form.elements.namedItem("expiryDate") as HTMLInputElement)?.value;
     const file = fileInputRef.current?.files?.[0];
 
-    if (!name || !type || !entity || !issueDateStr || !file) {
-        toast({ title: "Campos incompletos", description: "Por favor, complete todos los campos y seleccione un archivo.", variant: "destructive" });
+    if (!file) {
+        toast({ title: "Archivo no seleccionado", description: "Por favor, seleccione un archivo para subir.", variant: "destructive" });
         return;
     }
     
@@ -201,29 +157,20 @@ export default function LegalPage() {
             );
         });
 
-        const newDocData: Omit<LegalDocument, 'id' | 'status'> = {
-            name,
-            type,
-            entity,
-            issueDate: Timestamp.fromDate(new Date(issueDateStr)),
+        const newDocData: Omit<LegalDocument, 'id'> = {
             fileUrl,
             fileName: file.name,
+            createdAt: Timestamp.now(),
         };
         
-        if (expiryDateStr) {
-            newDocData.expiryDate = Timestamp.fromDate(new Date(expiryDateStr));
-        }
-
         await addDoc(collection(db, "legalDocuments"), newDocData);
         await fetchDocuments();
         
         toast({ title: "Éxito", description: "Documento legal guardado correctamente." });
         
         setIsAddDialogOpen(false);
-        form.reset();
         if (fileInputRef.current) fileInputRef.current.value = "";
         setFileName(null);
-        setDocumentType("");
 
     } catch (e) {
         console.error("Error adding document: ", e);
@@ -253,12 +200,11 @@ export default function LegalPage() {
             <div className="flex flex-col md:flex-row md:items-center gap-2">
                 <div className="relative">
                     <Filter className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input placeholder="Filtrar por nombre o entidad..." className="pl-8 w-full md:w-64"/>
+                    <Input placeholder="Filtrar por nombre de archivo..." className="pl-8 w-full md:w-64"/>
                 </div>
                 <Dialog open={isAddDialogOpen} onOpenChange={(isOpen) => {
                   if (!isOpen) {
                     setFileName(null);
-                    setDocumentType("");
                   }
                   setIsAddDialogOpen(isOpen);
                 }}>
@@ -268,50 +214,18 @@ export default function LegalPage() {
                             Agregar Documento
                         </Button>
                     </DialogTrigger>
-                    <DialogContent className="sm:max-w-2xl">
+                    <DialogContent className="sm:max-w-md">
                         <form onSubmit={handleAddDocument}>
                             <DialogHeader>
                                 <DialogTitle>Agregar Documento Legal</DialogTitle>
                                 <DialogDescription>
-                                    Completa los detalles para subir un nuevo documento.
+                                    Selecciona un archivo para subir al sistema.
                                 </DialogDescription>
                             </DialogHeader>
                             <ScrollArea className="max-h-[70vh] p-1">
                             <div className="p-4">
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
-                                    <div className="space-y-2 md:col-span-2">
-                                        <Label htmlFor="name">Nombre del Documento</Label>
-                                        <Input id="name" name="name" required placeholder="Ej: Contrato de Arriendo de Maquinaria"/>
-                                    </div>
+                                <div className="grid grid-cols-1 gap-4 py-4">
                                     <div className="space-y-2">
-                                        <Label htmlFor="type">Tipo de Documento</Label>
-                                        <Select onValueChange={setDocumentType} value={documentType}>
-                                            <SelectTrigger id="type">
-                                                <SelectValue placeholder="Selecciona un tipo" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="Contrato">Contrato</SelectItem>
-                                                <SelectItem value="Póliza de Seguro">Póliza de Seguro</SelectItem>
-                                                <SelectItem value="Permiso Municipal">Permiso Municipal</SelectItem>
-                                                <SelectItem value="Certificado">Certificado</SelectItem>
-                                                <SelectItem value="Boleta de Garantía">Boleta de Garantía</SelectItem>
-                                                <SelectItem value="Otro">Otro</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <Label htmlFor="entity">Empresa / Persona Asociada</Label>
-                                        <Input id="entity" name="entity" required placeholder="Ej: Maquinarias A&G"/>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <Label htmlFor="issueDate">Fecha de Emisión</Label>
-                                        <DatePicker name="issueDate" className="w-full"/>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <Label htmlFor="expiryDate">Fecha de Vencimiento (Opcional)</Label>
-                                        <DatePicker name="expiryDate" className="w-full"/>
-                                    </div>
-                                    <div className="space-y-2 md:col-span-2">
                                     <Label htmlFor="file-upload">Archivo del Documento</Label>
                                     <div className="flex items-center gap-2">
                                         <Label htmlFor="file-upload" className="w-full">
@@ -325,7 +239,7 @@ export default function LegalPage() {
                                     {fileName && <p className="text-xs text-muted-foreground mt-1">Archivo seleccionado: {fileName}</p>}
                                     </div>
                                     {uploadProgress !== null && (
-                                        <div className="md:col-span-2">
+                                        <div>
                                             <Progress value={uploadProgress} />
                                             <p className="text-xs text-center mt-1 text-muted-foreground">Subiendo archivo...</p>
                                         </div>
@@ -349,51 +263,23 @@ export default function LegalPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Documento</TableHead>
-                <TableHead>Entidad</TableHead>
-                <TableHead>Tipo</TableHead>
-                <TableHead>Fecha Emisión</TableHead>
-                <TableHead>Fecha Vencimiento</TableHead>
-                <TableHead>Estado</TableHead>
+                <TableHead>Nombre del Archivo</TableHead>
+                <TableHead>Fecha de Subida</TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {documents.map((doc) => {
-                const statusInfo = statusVariant[doc.status];
                 return (
                     <TableRow key={doc.id}>
-                        <TableCell className="font-medium">{doc.name}</TableCell>
-                        <TableCell>{doc.entity}</TableCell>
-                        <TableCell>
-                            <Badge variant="secondary">{doc.type}</Badge>
-                        </TableCell>
-                        <TableCell>{format(doc.issueDate.toDate(), "dd-MM-yyyy", { locale: es })}</TableCell>
-                        <TableCell>{doc.expiryDate ? format(doc.expiryDate.toDate(), "dd-MM-yyyy", { locale: es }) : 'N/A'}</TableCell>
-                        <TableCell>
-                         <Badge variant={statusInfo.variant}>
-                            <statusInfo.icon className="mr-2 h-4 w-4" />
-                            {doc.status}
-                        </Badge>
-                        </TableCell>
+                        <TableCell className="font-medium">{doc.fileName}</TableCell>
+                        <TableCell>{format(doc.createdAt.toDate(), "dd-MM-yyyy HH:mm", { locale: es })}</TableCell>
                         <TableCell className="text-right">
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
-                                <span className="sr-only">Abrir menú</span>
-                                <MoreVertical className="h-4 w-4" />
-                            </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                             <DropdownMenuItem asChild>
+                            <Button asChild variant="outline" size="sm">
                                 <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer">
-                                <Download className="mr-2 h-4 w-4"/>Descargar
+                                    <Download className="mr-2 h-4 w-4"/>Descargar
                                 </a>
-                              </DropdownMenuItem>
-                            <DropdownMenuItem>Editar</DropdownMenuItem>
-                            <DropdownMenuItem>Ver Historial</DropdownMenuItem>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
+                            </Button>
                         </TableCell>
                     </TableRow>
                 )
@@ -405,5 +291,3 @@ export default function LegalPage() {
     </div>
   );
 }
-
-    
