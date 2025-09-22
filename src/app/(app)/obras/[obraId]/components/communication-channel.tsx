@@ -56,6 +56,7 @@ export function CommunicationChannel({
   const [uploadProgress, setUploadProgress] = React.useState<number | null>(null);
   const [isSending, setIsSending] = React.useState(false);
   const [uploadTask, setUploadTask] = React.useState<UploadTask | null>(null);
+  const [highlightedMessageId, setHighlightedMessageId] = React.useState<string | null>(null);
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const scrollAreaRef = React.useRef<HTMLDivElement>(null);
@@ -66,15 +67,32 @@ export function CommunicationChannel({
     const q = query(messagesCol, orderBy("createdAt", "asc"));
 
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const msgs = querySnapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      })) as Message[];
-      setMessages(msgs);
+        const isFirstLoad = messages.length === 0;
+        const newMsgs = querySnapshot.docs.map((doc) => ({
+            id: doc.id,
+            ...doc.data(),
+        })) as Message[];
+
+        if (!isFirstLoad && newMsgs.length > messages.length) {
+            const latestMsg = newMsgs[newMsgs.length - 1];
+            if (latestMsg.sender !== userType) {
+                 setHighlightedMessageId(latestMsg.id);
+                 setTimeout(() => setHighlightedMessageId(null), 3000);
+                 
+                if (scrollAreaRef.current) {
+                    const scrollContainer = scrollAreaRef.current.querySelector('div[data-radix-scroll-area-viewport]');
+                    if (scrollContainer) {
+                        scrollContainer.scrollTop = scrollContainer.scrollHeight;
+                    }
+                }
+            }
+        }
+        setMessages(newMsgs);
     });
 
     return () => unsubscribe();
-  }, [obraId]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [obraId, userType]);
 
   React.useEffect(() => {
     if (scrollAreaRef.current) {
@@ -178,8 +196,9 @@ export function CommunicationChannel({
               <div
                 key={msg.id}
                 className={cn(
-                  "flex items-end gap-2",
-                  isSender ? "justify-end" : "justify-start"
+                  "flex items-end gap-2 transition-all duration-500",
+                  isSender ? "justify-end" : "justify-start",
+                  msg.id === highlightedMessageId && 'animate-pulse'
                 )}
               >
                 {!isSender && (
