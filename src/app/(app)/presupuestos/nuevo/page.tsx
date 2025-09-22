@@ -287,8 +287,12 @@ export default function NuevoPresupuestoPage() {
 
 
   const handleSave = async () => {
-    if (!selectedObraId || !name) {
-        toast({ title: "Faltan datos", description: "Debe seleccionar una obra y asignar un nombre al presupuesto.", variant: "destructive"});
+    if (!selectedObraId) {
+        toast({ title: "Error", description: "Debe seleccionar una obra.", variant: "destructive" });
+        return;
+    }
+    if (!name) {
+        toast({ title: "Faltan datos", description: "Debe asignar un nombre al presupuesto.", variant: "destructive"});
         return;
     }
     
@@ -339,11 +343,6 @@ export default function NuevoPresupuestoPage() {
             await batch.commit();
 
         } else {
-             if (!selectedObraId) {
-                toast({ title: "Error", description: "Debe seleccionar una obra.", variant: "destructive" });
-                setIsSaving(false);
-                return;
-            }
             await runTransaction(db, async (transaction) => {
                 const budgetsCol = collection(db, "budgets");
                 const q = query(budgetsCol, where("obraId", "==", selectedObraId));
