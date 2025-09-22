@@ -207,7 +207,7 @@ export default function NuevoPresupuestoPage() {
             setSelectedObraId(obraIdFromUrl);
             const obra = obrasList.find(o => o.id === obraIdFromUrl);
             if (obra) {
-                setDireccion(obra.clientName); // Placeholder, assuming address is needed
+                 setDireccion(obra.clientName); // Placeholder, assuming client name is the address
             }
             handleAddItem(true); // Add initial parent item
         } else {
@@ -298,7 +298,7 @@ export default function NuevoPresupuestoPage() {
     
     setIsSaving(true);
     
-    const totalAmount = items.reduce((sum, item) => sum + item.total, 0);
+    const totalAmount = items.reduce((sum, item) => sum + (item.total || 0), 0);
     const budgetData = {
         obraId: selectedObraId,
         name,
@@ -316,8 +316,14 @@ export default function NuevoPresupuestoPage() {
 
     try {
         if (editId) {
-            const budgetRef = doc(db, "budgets", editId);
             const batch = writeBatch(db);
+            
+            // 1. Update Obra amount
+            const obraRef = doc(db, "obras", selectedObraId);
+            batch.update(obraRef, { amount: totalAmount });
+            
+            // 2. Update Budget and its items
+            const budgetRef = doc(db, "budgets", editId);
             batch.update(budgetRef, { ...budgetData, version: version + 1 });
 
             // Sync items
@@ -343,13 +349,16 @@ export default function NuevoPresupuestoPage() {
             await batch.commit();
 
         } else {
-            // This is the correct logic as per your instructions
+            // New budget
             const budgetsCol = collection(db, "budgets");
             const q = query(budgetsCol, where("obraId", "==", selectedObraId));
             const snapshot = await getDocs(q);
             const newCorrelative = snapshot.size + 1;
 
             await runTransaction(db, async (transaction) => {
+                const obraRef = doc(db, "obras", selectedObraId);
+                transaction.update(obraRef, { amount: totalAmount });
+
                 const newBudgetRef = doc(budgetsCol);
                 transaction.set(newBudgetRef, { 
                     ...budgetData, 
@@ -365,7 +374,7 @@ export default function NuevoPresupuestoPage() {
             });
         }
 
-        toast({ title: "Éxito", description: "Presupuesto guardado correctamente." });
+        toast({ title: "Éxito", description: "Presupuesto guardado y monto de obra actualizado." });
         router.push("/presupuestos");
 
     } catch (error) {
@@ -426,7 +435,7 @@ export default function NuevoPresupuestoPage() {
   };
 
   const totals = React.useMemo(() => {
-    const subtotal = items.reduce((sum, item) => sum + item.total, 0);
+    const subtotal = items.reduce((sum, item) => sum + (item.total || 0), 0);
     const iva = subtotal * IVA_RATE;
     const totalGeneral = subtotal + iva;
     return { subtotal, iva, totalGeneral };
@@ -473,7 +482,7 @@ export default function NuevoPresupuestoPage() {
                         setSelectedObraId(value);
                         const obra = obras.find(o => o.id === value);
                         if (obra) {
-                            setDireccion(obra.clientName); // Assuming client name is the address for now
+                             setDireccion(obra.clientName); // Placeholder
                         }
                      }} value={selectedObraId} disabled={!!editId}>
                         <SelectTrigger>
