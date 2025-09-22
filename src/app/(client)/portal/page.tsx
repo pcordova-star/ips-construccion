@@ -362,12 +362,12 @@ export default function ClientPortalPage() {
         <>
         <div className="relative h-64 md:h-80 w-full">
             <Image
-                src="https://picsum.photos/seed/project/1600/400"
-                alt="Banner de proyecto"
+                src="https://picsum.photos/seed/excavator/1600/400"
+                alt="Banner de maquinaria de construcción"
                 layout="fill"
                 objectFit="cover"
                 className="brightness-50"
-                data-ai-hint="construction site"
+                data-ai-hint="excavator"
             />
             <div className="absolute inset-0 flex flex-col justify-center items-center text-center text-white p-4">
                  <h1 className="text-4xl md:text-5xl font-bold tracking-tight font-headline shadow-lg">Portal de Cliente</h1>
