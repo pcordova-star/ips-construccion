@@ -3,13 +3,12 @@
 
 import * as React from "react";
 import {
-  listAll,
-  ref,
-  getDownloadURL,
-  getMetadata,
-  StorageReference,
-} from "firebase/storage";
-import { db, storage } from "@/lib/firebase";
+  getFunctions,
+  httpsCallable,
+  Functions,
+} from "firebase/functions";
+import { addDoc, collection, serverTimestamp } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 import {
   Table,
   TableBody,
@@ -29,65 +28,120 @@ import {
 import {
   Download,
   Filter,
-  RefreshCw,
+  PlusCircle,
+  File,
+  Loader2,
 } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
-import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
-type StorageFile = {
-  name: string;
-  url: string;
-  createdAt: Date;
+type LegalDocument = {
+  id: string;
+  fileName: string;
+  fileUrl: string;
+  createdAt: string;
 };
 
 export default function LegalPage() {
-  const [files, setFiles] = React.useState<StorageFile[]>([]);
+  const [documents, setDocuments] = React.useState<LegalDocument[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
+  const [isUploading, setIsUploading] = React.useState(false);
   const [filter, setFilter] = React.useState("");
+  const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
   
   const { toast } = useToast();
 
-  const fetchDocumentsFromStorage = React.useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const storageRef = ref(storage, "legalDocuments");
-      const res = await listAll(storageRef);
-
-      const filesPromises = res.items.map(async (itemRef: StorageReference) => {
-        const [downloadUrl, metadata] = await Promise.all([
-          getDownloadURL(itemRef),
-          getMetadata(itemRef),
-        ]);
-        return {
-          name: itemRef.name,
-          url: downloadUrl,
-          createdAt: new Date(metadata.timeCreated),
-        };
-      });
-
-      const fetchedFiles = await Promise.all(filesPromises);
-      fetchedFiles.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-      setFiles(fetchedFiles);
-
-    } catch (error) {
-      console.error("Error fetching files from Storage:", error);
-      toast({ title: "Error", description: "No se pudieron cargar los documentos desde Firebase Storage.", variant: "destructive" });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [toast]);
+  const fetchDocuments = React.useCallback(async () => {
+    // This part can be re-enabled if you want to show documents from Firestore
+    // For now, it's just a placeholder as upload will add to the list manually.
+    setIsLoading(false);
+  }, []);
 
   React.useEffect(() => {
-    fetchDocumentsFromStorage();
-  }, [fetchDocumentsFromStorage]);
+    fetchDocuments();
+  }, [fetchDocuments]);
+
+  const handleAddDocument = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fileInput = form.elements.namedItem("documentFile") as HTMLInputElement;
+
+    if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+      toast({ title: "Error", description: "Por favor, selecciona un archivo.", variant: "destructive" });
+      return;
+    }
+    
+    const file = fileInput.files[0];
+    const reader = new FileReader();
+
+    reader.onload = async (e) => {
+        if (!e.target?.result) return;
+        
+        setIsUploading(true);
+        
+        const fileContent = e.target.result as string;
+        const base64Content = fileContent.split(",")[1];
+
+        try {
+            const functions = getFunctions();
+            const uploadFile = httpsCallable(functions, 'uploadFile');
+
+            const result = await uploadFile({
+                fileName: file.name,
+                fileBuffer: base64Content,
+                contentType: file.type,
+            });
+
+            const data = result.data as { fileUrl: string, fileName: string };
+
+            // Store metadata in Firestore
+            await addDoc(collection(db, "legalDocuments"), {
+                fileName: data.fileName,
+                fileUrl: data.fileUrl,
+                createdAt: serverTimestamp(),
+            });
+
+             // Add to local state to show immediately
+            setDocuments(prev => [
+                {
+                    id: `local-${Date.now()}`,
+                    fileName: data.fileName,
+                    fileUrl: data.fileUrl,
+                    createdAt: format(new Date(), "dd-MM-yyyy HH:mm", { locale: es }),
+                },
+                ...prev
+            ]);
+            
+            toast({ title: "Éxito", description: "Documento subido y registrado correctamente." });
+            setIsAddDialogOpen(false);
+
+        } catch (error) {
+            console.error("Error uploading file:", error);
+            toast({ title: "Error de Subida", description: `No se pudo subir el archivo. ${error}`, variant: "destructive" });
+        } finally {
+            setIsUploading(false);
+        }
+    };
+    
+    reader.readAsDataURL(file);
+  };
   
   const filteredFiles = React.useMemo(() => {
-    if (!filter) return files;
-    return files.filter(file => file.name.toLowerCase().includes(filter.toLowerCase()));
-  }, [files, filter]);
+    if (!filter) return documents;
+    return documents.filter(file => file.fileName.toLowerCase().includes(filter.toLowerCase()));
+  }, [documents, filter]);
 
 
   return (
@@ -97,7 +151,7 @@ export default function LegalPage() {
           Documentación Legal
         </h2>
         <p className="text-muted-foreground">
-          Visualización de contratos, pólizas y permisos subidos a Firebase Storage.
+          Gestión de contratos, pólizas, permisos y otros documentos legales.
         </p>
       </div>
 
@@ -105,7 +159,7 @@ export default function LegalPage() {
         <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
                  <CardTitle>Listado de Documentos Legales</CardTitle>
-                 <CardDescription>Archivos detectados en la carpeta `legalDocuments` de tu Storage.</CardDescription>
+                 <CardDescription>Archivos subidos al repositorio seguro del proyecto.</CardDescription>
             </div>
             <div className="flex flex-col md:flex-row md:items-center gap-2">
                 <div className="relative">
@@ -117,10 +171,37 @@ export default function LegalPage() {
                         onChange={(e) => setFilter(e.target.value)}
                     />
                 </div>
-                <Button onClick={fetchDocumentsFromStorage} disabled={isLoading}>
-                    <RefreshCw className={`mr-2 h-4 w-4 ${isLoading ? 'animate-spin' : ''}`}/>
-                    Refrescar
-                </Button>
+                 <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+                    <DialogTrigger asChild>
+                        <Button>
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Agregar Documento
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                         <form onSubmit={handleAddDocument}>
+                            <DialogHeader>
+                                <DialogTitle>Subir Nuevo Documento</DialogTitle>
+                                <DialogDescription>
+                                    Selecciona un archivo para subir al repositorio seguro.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <div className="py-4">
+                                <Label htmlFor="documentFile">Archivo</Label>
+                                <Input id="documentFile" name="documentFile" type="file" required />
+                            </div>
+                            <DialogFooter>
+                                <Button variant="outline" type="button" onClick={() => setIsAddDialogOpen(false)} disabled={isUploading}>
+                                    Cancelar
+                                </Button>
+                                <Button type="submit" disabled={isUploading}>
+                                    {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <File className="mr-2 h-4 w-4"/>}
+                                    Subir
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </DialogContent>
+                </Dialog>
             </div>
         </CardHeader>
         <CardContent>
@@ -136,23 +217,23 @@ export default function LegalPage() {
               {isLoading ? (
                 <TableRow>
                     <TableCell colSpan={3} className="h-24 text-center">
-                        Cargando documentos desde Storage...
+                        Cargando documentos...
                     </TableCell>
                 </TableRow>
               ) : filteredFiles.length === 0 ? (
                  <TableRow>
                     <TableCell colSpan={3} className="h-24 text-center">
-                       No se encontraron archivos en la carpeta `legalDocuments`.
+                       No se han subido documentos.
                     </TableCell>
                 </TableRow>
               ) : (
                 filteredFiles.map((file) => (
-                    <TableRow key={file.name}>
-                        <TableCell className="font-medium">{file.name}</TableCell>
-                        <TableCell>{format(file.createdAt, "dd-MM-yyyy HH:mm", { locale: es })}</TableCell>
+                    <TableRow key={file.id}>
+                        <TableCell className="font-medium">{file.fileName}</TableCell>
+                        <TableCell>{file.createdAt}</TableCell>
                         <TableCell className="text-right">
                             <Button asChild variant="outline" size="sm">
-                                <a href={file.url} target="_blank" rel="noopener noreferrer">
+                                <a href={file.fileUrl} target="_blank" rel="noopener noreferrer">
                                     <Download className="mr-2 h-4 w-4"/>Descargar
                                 </a>
                             </Button>
@@ -167,3 +248,4 @@ export default function LegalPage() {
     </div>
   );
 }
+
