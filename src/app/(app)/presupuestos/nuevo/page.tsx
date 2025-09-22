@@ -343,13 +343,14 @@ export default function NuevoPresupuestoPage() {
             await batch.commit();
 
         } else {
+            // This is the correct logic as per your instructions
+            const budgetsCol = collection(db, "budgets");
+            const q = query(budgetsCol, where("obraId", "==", selectedObraId));
+            const snapshot = await getDocs(q);
+            const newCorrelative = snapshot.size + 1;
+
             await runTransaction(db, async (transaction) => {
-                const budgetsCol = collection(db, "budgets");
-                const q = query(budgetsCol, where("obraId", "==", selectedObraId));
-                const snapshot = await transaction.get(q);
-                const newCorrelative = snapshot.size + 1;
-                
-                const newBudgetRef = doc(collection(db, "budgets"));
+                const newBudgetRef = doc(budgetsCol);
                 transaction.set(newBudgetRef, { 
                     ...budgetData, 
                     correlative: newCorrelative,
