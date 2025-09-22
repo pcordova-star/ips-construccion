@@ -291,14 +291,14 @@ export default function LegalPage() {
                                 <div className="space-y-2 md:col-span-2">
                                   <Label htmlFor="file-upload">Archivo del Documento</Label>
                                   <div className="flex items-center gap-2">
-                                    <Label htmlFor="file-upload" className="w-full">
-                                        <Button asChild variant="outline" className="w-full justify-start font-normal cursor-pointer">
-                                            <div>
+                                    <Button asChild variant="outline" className="w-full justify-start font-normal cursor-pointer">
+                                        <Label htmlFor="file-upload" className="w-full cursor-pointer">
+                                            <div className="flex items-center">
                                                 <Upload className="mr-2 h-4 w-4"/>
                                                 {selectedFile ? 'Cambiar archivo' : 'Seleccionar archivo (PDF, DOCX, etc.)'}
                                             </div>
-                                        </Button>
-                                    </Label>
+                                        </Label>
+                                    </Button>
                                     <Input id="file-upload" type="file" className="hidden" onChange={handleFileChange} required/>
                                   </div>
                                    {selectedFile && <p className="text-xs text-muted-foreground mt-1">Archivo seleccionado: {selectedFile.name}</p>}
