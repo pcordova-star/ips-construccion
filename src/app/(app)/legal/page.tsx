@@ -15,8 +15,8 @@ import {
   orderBy,
   updateDoc,
 } from "firebase/firestore";
-import { ref, uploadBytesResumable, getDownloadURL, UploadTask } from "firebase/storage";
-import { db, storage } from "@/lib/firebase";
+import { getFunctions, httpsCallable } from "firebase/functions";
+import { db } from "@/lib/firebase";
 import {
   Table,
   TableBody,
@@ -40,6 +40,7 @@ import {
   Upload,
   Loader2,
   File,
+  Check,
 } from "lucide-react";
 import {
   Dialog,
@@ -51,33 +52,46 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { format } from "date-fns";
+import { format, differenceInDays } from "date-fns";
 import { es } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 
+type LegalDocumentStatus = "Vigente" | "Próximo a Vencer" | "Vencido";
 
 type LegalDocument = {
   id: string;
+  name: string;
+  type: string;
+  entity: string;
+  issueDate: Timestamp;
+  expiryDate?: Timestamp;
   fileUrl: string;
   fileName: string;
-  createdAt: Timestamp;
+  status: LegalDocumentStatus;
 };
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
-const ALLOWED_FILE_TYPES = [
-  'application/pdf',
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.ms-excel',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-];
+const getStatus = (doc: Omit<LegalDocument, 'status'>): LegalDocumentStatus => {
+    if (!doc.expiryDate) {
+        return "Vigente";
+    }
+    const daysUntilExpiry = differenceInDays(doc.expiryDate.toDate(), new Date());
+    if (daysUntilExpiry < 0) {
+        return "Vencido";
+    }
+    if (daysUntilExpiry <= 30) {
+        return "Próximo a Vencer";
+    }
+    return "Vigente";
+};
+
+const statusVariant: { [key in LegalDocumentStatus]: { variant: "default" | "destructive" | "outline" } } = {
+  "Vigente": { variant: "default" },
+  "Próximo a Vencer": { variant: "outline" },
+  "Vencido": { variant: "destructive" },
+};
 
 
 export default function LegalPage() {
@@ -85,19 +99,21 @@ export default function LegalPage() {
   const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
   const [fileName, setFileName] = React.useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = React.useState<number | null>(null);
+  
   const { toast } = useToast();
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const fetchDocuments = React.useCallback(async () => {
     try {
       const docsCol = collection(db, "legalDocuments");
-      const docSnapshot = await getDocs(query(docsCol, orderBy("createdAt", "desc")));
+      const docSnapshot = await getDocs(query(docsCol, orderBy("issueDate", "desc")));
       const docsList = docSnapshot.docs.map(
         (d: QueryDocumentSnapshot<DocumentData>) => {
-            const data = d.data() as Omit<LegalDocument, 'id'>;
+            const data = d.data() as Omit<LegalDocument, 'id' | 'status'>;
             return {
                 id: d.id,
                 ...data,
+                status: getStatus(data),
             };
         }
       ) as LegalDocument[];
@@ -130,54 +146,60 @@ export default function LegalPage() {
         return;
     }
     
-    if (file.size > MAX_FILE_SIZE) {
-      toast({ title: "Archivo demasiado grande", description: `El archivo no puede superar las 5MB.`, variant: "destructive"});
-      return;
-    }
-
-    if (!ALLOWED_FILE_TYPES.includes(file.type)) {
-      toast({ title: "Tipo de archivo no permitido", description: `Por favor, sube un documento (PDF, Word, Excel) o una imagen.`, variant: "destructive"});
-      return;
-    }
-
     setUploadProgress(0);
-    const uploadTask = uploadBytesResumable(ref(storage, `legalDocuments/${Date.now()}_${file.name}`), file);
 
-    uploadTask.on('state_changed', 
-      (snapshot) => {
-        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-        setUploadProgress(progress);
-      }, 
-      (error) => {
-        console.error("Upload error:", error);
-        setUploadProgress(null);
-        if (error.code === 'storage/unauthorized') {
-            toast({
-                title: "Error de Permisos (CORS)",
-                description: "La subida de archivos falló. Es muy probable que necesites configurar CORS en tu bucket de Firebase Storage. Revisa la consola para más detalles.",
-                variant: "destructive",
-                duration: 10000,
-            });
-        } else {
-             toast({ title: "Error al subir", description: `No se pudo subir el archivo: ${error.message}`, variant: "destructive"});
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = async () => {
+        const base64File = reader.result?.toString().split(',')[1];
+        if (!base64File) {
+             toast({ title: "Error de Archivo", description: "No se pudo leer el archivo seleccionado.", variant: "destructive"});
+             return;
         }
-      }, 
-      async () => {
-        const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-        const newDocData: Omit<LegalDocument, 'id'> = {
-            fileUrl: downloadURL,
-            fileName: file.name,
-            createdAt: Timestamp.now(),
-        };
-        await addDoc(collection(db, "legalDocuments"), newDocData);
-        await fetchDocuments();
-        toast({ title: "Éxito", description: "Documento legal guardado correctamente." });
-        setIsAddDialogOpen(false);
-        if (fileInputRef.current) fileInputRef.current.value = "";
-        setFileName(null);
+
+        try {
+            const functions = getFunctions();
+            const uploadFile = httpsCallable(functions, 'uploadFile');
+            const result: any = await uploadFile({ 
+                fileBuffer: base64File, 
+                fileName: file.name,
+                contentType: file.type 
+            });
+
+            const newDocData: Omit<LegalDocument, 'id' | 'status'> = {
+                fileUrl: result.data.fileUrl,
+                fileName: result.data.fileName,
+                name: 'Documento Legal', // Placeholder
+                type: 'Varios', // Placeholder
+                entity: 'N/A', // Placeholder
+                issueDate: Timestamp.now(),
+            };
+            
+            await addDoc(collection(db, "legalDocuments"), newDocData);
+            
+            await fetchDocuments();
+            toast({ title: "Éxito", description: "Documento legal guardado correctamente." });
+            setIsAddDialogOpen(false);
+            if (fileInputRef.current) fileInputRef.current.value = "";
+            setFileName(null);
+        } catch(error) {
+             console.error("Function call error:", error);
+             toast({ title: "Error al subir", description: `No se pudo subir el archivo.`, variant: "destructive"});
+        } finally {
+            setUploadProgress(null);
+        }
+    };
+     reader.onprogress = (event) => {
+        if (event.lengthComputable) {
+            const progress = (event.loaded / event.total) * 100;
+            setUploadProgress(progress);
+        }
+    };
+    reader.onerror = (error) => {
+        console.error("FileReader error:", error);
+        toast({ title: "Error de Lectura", description: "No se pudo procesar el archivo.", variant: "destructive" });
         setUploadProgress(null);
-      }
-    );
+    };
   };
 
   return (
@@ -221,7 +243,7 @@ export default function LegalPage() {
                             <DialogHeader>
                                 <DialogTitle>Agregar Documento Legal</DialogTitle>
                                 <DialogDescription>
-                                    Selecciona un archivo para subir al sistema. Tamaño máximo: 5MB.
+                                    Selecciona un archivo para subir al sistema.
                                 </DialogDescription>
                             </DialogHeader>
                             <div className="p-4">
@@ -273,7 +295,7 @@ export default function LegalPage() {
                 return (
                     <TableRow key={doc.id}>
                         <TableCell className="font-medium">{doc.fileName}</TableCell>
-                        <TableCell>{format(doc.createdAt.toDate(), "dd-MM-yyyy HH:mm", { locale: es })}</TableCell>
+                        <TableCell>{format(doc.issueDate.toDate(), "dd-MM-yyyy HH:mm", { locale: es })}</TableCell>
                         <TableCell className="text-right">
                             <Button asChild variant="outline" size="sm">
                                 <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer">
