@@ -1,0 +1,365 @@
+
+"use client";
+
+import * as React from "react";
+import {
+  collection,
+  getDocs,
+  query,
+  Timestamp,
+  QueryDocumentSnapshot,
+  addDoc,
+  doc,
+  DocumentData,
+  orderBy,
+  updateDoc,
+} from "firebase/firestore";
+import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+import { db, storage } from "@/lib/firebase";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  PlusCircle,
+  MoreVertical,
+  Download,
+  Filter,
+  Upload,
+  FileCheck,
+  AlertCircle,
+  Loader2,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { DatePicker } from "@/components/shared/date-picker";
+import { format, differenceInDays } from "date-fns";
+import { es } from "date-fns/locale";
+import { useToast } from "@/hooks/use-toast";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Progress } from "@/components/ui/progress";
+
+type DocumentStatus = "Vigente" | "Próximo a Vencer" | "Vencido";
+
+type LegalDocument = {
+  id: string;
+  name: string;
+  type: string;
+  entity: string;
+  issueDate: Timestamp;
+  expiryDate?: Timestamp;
+  status: DocumentStatus;
+  fileUrl?: string;
+  fileName?: string;
+};
+
+const getStatus = (doc: Omit<LegalDocument, 'status' | 'id'>): DocumentStatus => {
+    if (!doc.expiryDate) return "Vigente";
+
+    const daysUntilExpiry = differenceInDays(doc.expiryDate.toDate(), new Date());
+
+    if (daysUntilExpiry < 0) return "Vencido";
+    if (daysUntilExpiry <= 30) return "Próximo a Vencer";
+    
+    return "Vigente";
+}
+
+const statusVariant: { [key in DocumentStatus]: { variant: "default" | "destructive" | "outline", icon: React.ElementType } } = {
+  "Vigente": { variant: "default", icon: FileCheck },
+  "Próximo a Vencer": { variant: "outline", icon: AlertCircle },
+  "Vencido": { variant: "destructive", icon: AlertCircle },
+};
+
+export default function LegalPage() {
+  const [documents, setDocuments] = React.useState<LegalDocument[]>([]);
+  const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
+  const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
+  const [uploadProgress, setUploadProgress] = React.useState<number | null>(null);
+  const { toast } = useToast();
+
+  const fetchDocuments = React.useCallback(async () => {
+    try {
+      const docsCol = collection(db, "legalDocuments");
+      const docSnapshot = await getDocs(query(docsCol, orderBy("issueDate", "desc")));
+      const docsList = docSnapshot.docs.map(
+        (d: QueryDocumentSnapshot<DocumentData>) => {
+            const data = d.data() as Omit<LegalDocument, 'id' | 'status'>;
+            return {
+                id: d.id,
+                ...data,
+                status: getStatus(data),
+            };
+        }
+      ) as LegalDocument[];
+      setDocuments(docsList);
+    } catch (error) {
+      console.error("Error fetching legal documents:", error);
+      toast({ title: "Error", description: "No se pudieron cargar los documentos.", variant: "destructive" });
+    }
+  }, [toast]);
+
+  React.useEffect(() => {
+    fetchDocuments();
+  }, [fetchDocuments]);
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files && event.target.files.length > 0) {
+      setSelectedFile(event.target.files[0]);
+    } else {
+      setSelectedFile(null);
+    }
+  };
+  
+  const handleAddDocument = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const name = formData.get("name") as string;
+    const type = formData.get("type") as string;
+    const entity = formData.get("entity") as string;
+    const issueDateStr = formData.get("issueDate") as string;
+    const expiryDateStr = formData.get("expiryDate") as string;
+
+    if (!name || !type || !entity || !issueDateStr || !selectedFile) {
+        toast({ title: "Campos incompletos", description: "Por favor, complete todos los campos y seleccione un archivo.", variant: "destructive" });
+        return;
+    }
+    
+    setUploadProgress(0);
+
+    try {
+        // Upload file to Firebase Storage
+        const storageRef = ref(storage, `legalDocuments/${Date.now()}_${selectedFile.name}`);
+        const uploadTask = uploadBytesResumable(storageRef, selectedFile);
+        
+        const fileUrl = await new Promise<string>((resolve, reject) => {
+            uploadTask.on('state_changed', 
+                (snapshot) => {
+                    const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                    setUploadProgress(progress);
+                }, 
+                (error) => {
+                    reject(error);
+                }, 
+                async () => {
+                    const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+                    resolve(downloadURL);
+                }
+            );
+        });
+
+        const newDocData: Omit<LegalDocument, 'id' | 'status'> = {
+            name,
+            type,
+            entity,
+            issueDate: Timestamp.fromDate(new Date(issueDateStr)),
+            fileUrl,
+            fileName: selectedFile.name,
+        };
+        
+        if (expiryDateStr) {
+            newDocData.expiryDate = Timestamp.fromDate(new Date(expiryDateStr));
+        }
+
+        await addDoc(collection(db, "legalDocuments"), newDocData);
+        await fetchDocuments();
+        
+        toast({ title: "Éxito", description: "Documento legal guardado correctamente." });
+        
+        setIsAddDialogOpen(false);
+        form.reset();
+        setSelectedFile(null);
+
+    } catch (e) {
+        console.error("Error adding document: ", e);
+        toast({ title: "Error", description: "No se pudo guardar el documento.", variant: "destructive"});
+    } finally {
+        setUploadProgress(null);
+    }
+  };
+
+  return (
+    <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
+      <div className="flex flex-col space-y-2">
+        <h2 className="text-3xl font-bold tracking-tight font-headline">
+          Documentación Legal
+        </h2>
+        <p className="text-muted-foreground">
+          Gestión centralizada de contratos, pólizas y permisos.
+        </p>
+      </div>
+
+      <Card>
+        <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+                 <CardTitle>Listado de Documentos Legales</CardTitle>
+                 <CardDescription>Registro de toda la documentación legal del proyecto y la empresa.</CardDescription>
+            </div>
+            <div className="flex flex-col md:flex-row md:items-center gap-2">
+                <div className="relative">
+                    <Filter className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input placeholder="Filtrar por nombre o entidad..." className="pl-8 w-full md:w-64"/>
+                </div>
+                <Dialog open={isAddDialogOpen} onOpenChange={(isOpen) => {
+                  if (!isOpen) setSelectedFile(null);
+                  setIsAddDialogOpen(isOpen);
+                }}>
+                    <DialogTrigger asChild>
+                        <Button>
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Agregar Documento
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-2xl">
+                        <DialogHeader>
+                            <DialogTitle>Agregar Documento Legal</DialogTitle>
+                            <DialogDescription>
+                                Completa los detalles para subir un nuevo documento.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <ScrollArea className="max-h-[70vh] p-1">
+                        <form onSubmit={handleAddDocument} className="p-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
+                                <div className="space-y-2 md:col-span-2">
+                                    <Label htmlFor="name">Nombre del Documento</Label>
+                                    <Input id="name" name="name" required placeholder="Ej: Contrato de Arriendo de Maquinaria"/>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="type">Tipo de Documento</Label>
+                                    <Input id="type" name="type" required placeholder="Ej: Contrato, Póliza, Permiso..."/>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="entity">Empresa / Persona Asociada</Label>
+                                    <Input id="entity" name="entity" required placeholder="Ej: Maquinarias A&G"/>
+                                </div>
+                                 <div className="space-y-2">
+                                    <Label htmlFor="issueDate">Fecha de Emisión</Label>
+                                    <DatePicker name="issueDate" className="w-full"/>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="expiryDate">Fecha de Vencimiento (Opcional)</Label>
+                                    <DatePicker name="expiryDate" className="w-full"/>
+                                </div>
+                                <div className="space-y-2 md:col-span-2">
+                                  <Label htmlFor="file">Archivo del Documento</Label>
+                                  <div className="flex items-center gap-2">
+                                    <Button asChild variant="outline" className="w-full justify-start font-normal">
+                                        <Label htmlFor="file-upload" className="cursor-pointer">
+                                            <Upload className="mr-2 h-4 w-4"/>
+                                            {selectedFile ? 'Cambiar archivo' : 'Seleccionar archivo (PDF, DOCX, etc.)'}
+                                        </Label>
+                                    </Button>
+                                    <Input id="file-upload" type="file" className="hidden" onChange={handleFileChange} required/>
+                                  </div>
+                                   {selectedFile && <p className="text-xs text-muted-foreground mt-1">Archivo seleccionado: {selectedFile.name}</p>}
+                                </div>
+                                {uploadProgress !== null && (
+                                    <div className="md:col-span-2">
+                                        <Progress value={uploadProgress} />
+                                        <p className="text-xs text-center mt-1 text-muted-foreground">Subiendo archivo...</p>
+                                    </div>
+                                )}
+                            </div>
+                            <DialogFooter className="mt-4">
+                                <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>Cancelar</Button>
+                                <Button type="submit" disabled={uploadProgress !== null}>
+                                    {uploadProgress !== null ? <Loader2 className="animate-spin mr-2"/> : null}
+                                    Guardar Documento
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                        </ScrollArea>
+                    </DialogContent>
+                </Dialog>
+            </div>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Documento</TableHead>
+                <TableHead>Entidad</TableHead>
+                <TableHead>Tipo</TableHead>
+                <TableHead>Fecha Emisión</TableHead>
+                <TableHead>Fecha Vencimiento</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead className="text-right">Acciones</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {documents.map((doc) => {
+                const statusInfo = statusVariant[doc.status];
+                return (
+                    <TableRow key={doc.id}>
+                        <TableCell className="font-medium">{doc.name}</TableCell>
+                        <TableCell>{doc.entity}</TableCell>
+                        <TableCell>
+                            <Badge variant="secondary">{doc.type}</Badge>
+                        </TableCell>
+                        <TableCell>{format(doc.issueDate.toDate(), "dd-MM-yyyy", { locale: es })}</TableCell>
+                        <TableCell>{doc.expiryDate ? format(doc.expiryDate.toDate(), "dd-MM-yyyy", { locale: es }) : 'N/A'}</TableCell>
+                        <TableCell>
+                         <Badge variant={statusInfo.variant}>
+                            <statusInfo.icon className="mr-2 h-4 w-4" />
+                            {doc.status}
+                        </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="h-8 w-8 p-0">
+                                <span className="sr-only">Abrir menú</span>
+                                <MoreVertical className="h-4 w-4" />
+                            </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                             <DropdownMenuItem asChild>
+                                <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer">
+                                <Download className="mr-2 h-4 w-4"/>Descargar
+                                </a>
+                              </DropdownMenuItem>
+                            <DropdownMenuItem>Editar</DropdownMenuItem>
+                            <DropdownMenuItem>Ver Historial</DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                        </TableCell>
+                    </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+    

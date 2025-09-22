@@ -26,6 +26,7 @@ import {
   Loader2,
   DollarSign,
   Banknote,
+  Landmark,
 } from "lucide-react";
 import {
   SidebarProvider,
@@ -89,6 +90,7 @@ const menuItems = [
   },
   { href: "/equipos", label: "Equipos", icon: Wrench },
   { href: "/personal", label: "Control de Personal", icon: Users },
+  { href: "/legal", label: "Doc. Legal", icon: Landmark },
   { href: "/capacitacion", label: "Capacitación", icon: GraduationCap },
 ];
 
@@ -267,3 +269,5 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </SidebarProvider>
   );
 }
+
+    
