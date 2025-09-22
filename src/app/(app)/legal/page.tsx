@@ -120,6 +120,7 @@ export default function LegalPage() {
   const [uploadProgress, setUploadProgress] = React.useState<number | null>(null);
   const { toast } = useToast();
   const [documentType, setDocumentType] = React.useState("");
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const fetchDocuments = React.useCallback(async () => {
     try {
@@ -164,9 +165,10 @@ export default function LegalPage() {
     const entity = formData.get("entity") as string;
     const issueDateStr = formData.get("issueDate") as string;
     const expiryDateStr = formData.get("expiryDate") as string;
-    const file = formData.get("file") as File;
+    
+    const file = fileInputRef.current?.files?.[0];
 
-    if (!name || !type || !entity || !issueDateStr || !(file instanceof File) || file.size === 0) {
+    if (!name || !type || !entity || !issueDateStr || !file) {
         toast({ title: "Campos incompletos", description: "Por favor, complete todos los campos y seleccione un archivo.", variant: "destructive" });
         return;
     }
@@ -221,6 +223,7 @@ export default function LegalPage() {
         
         setIsAddDialogOpen(false);
         form.reset();
+        if (fileInputRef.current) fileInputRef.current.value = "";
         setFileName(null);
         setDocumentType("");
 
@@ -318,7 +321,7 @@ export default function LegalPage() {
                                             <span>{fileName ? 'Cambiar archivo' : 'Seleccionar archivo...'}</span>
                                         </div>
                                     </Label>
-                                    <Input id="file-upload" name="file" type="file" className="hidden" onChange={handleFileChange}/>
+                                    <Input id="file-upload" name="file" type="file" className="hidden" onChange={handleFileChange} ref={fileInputRef}/>
                                   </div>
                                    {fileName && <p className="text-xs text-muted-foreground mt-1">Archivo seleccionado: {fileName}</p>}
                                 </div>
@@ -402,5 +405,7 @@ export default function LegalPage() {
     </div>
   );
 }
+
+    
 
     
