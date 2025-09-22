@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { DollarSign, Package, GanttChartSquare, AlertTriangle, ClipboardList, BadgeCheck, ShieldCheck, Wrench, Users, GraduationCap, Building2, ListChecks, FileText, Banknote, Landmark } from 'lucide-react';
+import { DollarSign, Package, GanttChartSquare, AlertTriangle, ClipboardList, BadgeCheck, ShieldCheck, Wrench, Users, GraduationCap, Building2, ListChecks, FileText, Banknote, Landmark, HeartHandshake } from 'lucide-react';
 import Link from "next/link";
 import { RecentActivity } from "./components/recent-activity";
 import { collection, getDocs, query, where, Timestamp, DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
@@ -230,6 +230,15 @@ export default function Dashboard() {
             </p>
           </Card>
         </Link>
+         <Link href="/ley-karin" className="block">
+          <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+            <HeartHandshake className="h-8 w-8 mb-3 text-primary" />
+            <div className="text-xl font-bold">Convivencia Laboral</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Protocolos y gestión de Ley Karin.
+            </p>
+          </Card>
+        </Link>
          <Link href="/inventario" className="block">
           <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
             <Package className="h-8 w-8 mb-3 text-primary" />
@@ -352,5 +361,3 @@ export default function Dashboard() {
     </div>
   );
 }
-
-    
