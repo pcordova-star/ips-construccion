@@ -4,13 +4,13 @@
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { collection, getDocs, query, where, orderBy, Timestamp, addDoc, serverTimestamp, getDoc, doc } from 'firebase/firestore';
+import { collection, getDocs, query, where, orderBy, Timestamp, addDoc, serverTimestamp, getDoc, doc, limit } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import { Skeleton } from '@/components/ui/skeleton';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { Building2, PlusCircle, Send, Loader2, ArrowRight, Bell, FileText, Download } from 'lucide-react';
+import { Building2, PlusCircle, Send, Loader2, ArrowRight, Bell, FileText, Download, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -65,6 +65,14 @@ type PaymentStatus = {
     totalAmount: number;
     status: "Generado" | "Aprobado" | "Observado" | "Cancelado";
     tasks: PaymentStatusTask[];
+}
+
+type CompletedTask = {
+    id: string;
+    name: string;
+    obraId: string;
+    obraName: string;
+    end: Timestamp;
 }
 
 const IVA_RATE = 0.19;
@@ -277,6 +285,7 @@ export default function ClientPortalPage() {
     const [obras, setObras] = React.useState<Obra[]>([]);
     const [requests, setRequests] = React.useState<ClientRequest[]>([]);
     const [paymentStatuses, setPaymentStatuses] = React.useState<PaymentStatus[]>([]);
+    const [completedTasks, setCompletedTasks] = React.useState<CompletedTask[]>([]);
     const [loading, setLoading] = React.useState(true);
     const [user, setUser] = React.useState<User | null>(null);
     const [isPaymentDetailOpen, setIsPaymentDetailOpen] = React.useState(false);
@@ -312,9 +321,10 @@ export default function ClientPortalPage() {
                 const requestsList = requestsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ClientRequest));
                 setRequests(requestsList);
 
-                // Fetch Payment Statuses
+                // Fetch Payment Statuses and Completed Tasks
                 if (obrasList.length > 0) {
                     const obraIds = obrasList.map(o => o.id);
+                    
                     const paymentStatusQuery = query(collection(db, "estadosDePago"), where("obraId", "in", obraIds), orderBy("createdAt", "desc"));
                     const paymentStatusSnapshot = await getDocs(paymentStatusQuery);
                     const paymentStatusList = paymentStatusSnapshot.docs.map(doc => {
@@ -323,6 +333,21 @@ export default function ClientPortalPage() {
                         return { ...data, obraName, id: doc.id };
                     });
                     setPaymentStatuses(paymentStatusList);
+                    
+                    const tasksQuery = query(
+                        collection(db, "tasks"),
+                        where("obraId", "in", obraIds),
+                        where("progress", "==", 100),
+                        orderBy("end", "desc"),
+                        limit(5)
+                    );
+                    const tasksSnapshot = await getDocs(tasksQuery);
+                    const completedTasksList = tasksSnapshot.docs.map(doc => {
+                         const data = doc.data() as Omit<CompletedTask, 'obraName'>;
+                         const obraName = obrasList.find(o => o.id === data.obraId)?.name || "N/A";
+                         return { ...data, obraName, id: doc.id };
+                    });
+                    setCompletedTasks(completedTasksList);
                 }
                 
             } catch (error) {
@@ -549,6 +574,40 @@ export default function ClientPortalPage() {
                             </CardContent>
                         </Card>
 
+                        <Card className="bg-card/90 backdrop-blur-sm">
+                            <CardHeader>
+                                <CardTitle>Avances de Obra Recientes</CardTitle>
+                                <CardDescription>Últimas partidas completadas en tus proyectos.</CardDescription>
+                            </CardHeader>
+                             <CardContent>
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Fecha Fin</TableHead>
+                                            <TableHead>Partida Completada</TableHead>
+                                            <TableHead>Obra</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {completedTasks.length > 0 ? completedTasks.map(task => (
+                                            <TableRow key={task.id}>
+                                                <TableCell>{format(task.end.toDate(), 'dd-MM-yyyy')}</TableCell>
+                                                <TableCell className="font-medium">{task.name}</TableCell>
+                                                <TableCell><Badge variant="secondary">{task.obraName}</Badge></TableCell>
+                                            </TableRow>
+                                        )) : (
+                                            <TableRow>
+                                                <TableCell colSpan={3} className="text-center h-24 text-muted-foreground">
+                                                    Aún no hay tareas completadas para mostrar.
+                                                </TableCell>
+                                            </TableRow>
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            </CardContent>
+                        </Card>
+
+
                     </div>
 
                      <div className="lg:sticky lg:top-24 space-y-8">
@@ -651,3 +710,4 @@ export default function ClientPortalPage() {
         </>
     );
 }
+
