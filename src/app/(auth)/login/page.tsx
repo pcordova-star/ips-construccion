@@ -142,21 +142,21 @@ export default function LoginPage() {
 
   return (
     <div className="flex flex-col items-center gap-4 text-center">
-      <Icons.logo width={192} height={192} />
-      <h1 className="text-2xl font-bold text-foreground">Bienvenido a IPS Construcción</h1>
+      <Icons.logo width={96} height={96} />
+      <h1 className="text-2xl font-bold text-foreground">Acceso a la Plataforma PCG</h1>
+      <p className="text-muted-foreground">Selecciona tu tipo de acceso.</p>
       <TooltipProvider>
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full max-w-sm">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="login">Personal</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="login">Personal Interno (IPS)</TabsTrigger>
           <Tooltip>
             <TooltipTrigger asChild>
-                <TabsTrigger value="client" className="text-accent-foreground font-semibold">Acceso a Clientes</TabsTrigger>
+                <TabsTrigger value="client" className="text-accent-foreground font-semibold">Portal de Clientes</TabsTrigger>
             </TooltipTrigger>
             <TooltipContent>
                 <p>Acceso exclusivo para mandantes (clientes) para ver el avance de su proyecto.</p>
             </TooltipContent>
           </Tooltip>
-          <TabsTrigger value="register">Registrarse</TabsTrigger>
         </TabsList>
         
         {/* Pestaña de Login para Personal Interno */}
@@ -165,7 +165,7 @@ export default function LoginPage() {
             <CardHeader>
               <CardTitle className="text-2xl">Acceso Personal</CardTitle>
               <CardDescription>
-                Ingresa tus credenciales para acceder al sistema.
+                Ingresa tus credenciales para acceder al sistema de gestión.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -175,7 +175,7 @@ export default function LoginPage() {
                   <Input
                     id="email-login"
                     type="email"
-                    placeholder="usuario@ejemplo.com"
+                    placeholder="usuario@ipsconstruccion.cl"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -194,6 +194,9 @@ export default function LoginPage() {
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading ? <Loader2 className="animate-spin" /> : "Iniciar Sesión"}
                 </Button>
+                 <p className="px-8 text-center text-sm text-muted-foreground">
+                    ¿No tienes una cuenta? Habla con el administrador del sistema.
+                 </p>
               </form>
             </CardContent>
           </Card>
@@ -205,7 +208,7 @@ export default function LoginPage() {
             <CardHeader>
               <CardTitle className="text-2xl">Portal de Seguimiento</CardTitle>
               <CardDescription>
-                Ingresa con las credenciales que te hemos proporcionado.
+                Ingresa con las credenciales que te hemos proporcionado para ver el avance de tu obra.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -215,7 +218,7 @@ export default function LoginPage() {
                   <Input
                     id="email-client"
                     type="email"
-                    placeholder="cliente@ejemplo.com"
+                    placeholder="cliente@email.com"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -233,46 +236,6 @@ export default function LoginPage() {
                 </div>
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading ? <Loader2 className="animate-spin" /> : "Acceder al Portal"}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Pestaña de Registro para Personal Interno */}
-        <TabsContent value="register">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-2xl">Registrarse</CardTitle>
-              <CardDescription>
-                Crea una cuenta de personal para usar la aplicación.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleRegister} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="email-register">Correo Electrónico</Label>
-                  <Input
-                    id="email-register"
-                    type="email"
-                    placeholder="usuario@ejemplo.com"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="password-register">Contraseña</Label>
-                  <Input
-                    id="password-register"
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </div>
-                <Button type="submit" className="w-full" disabled={loading}>
-                 {loading ? <Loader2 className="animate-spin" /> : "Crear Cuenta"}
                 </Button>
               </form>
             </CardContent>
