@@ -66,6 +66,8 @@ import { es } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Progress } from "@/components/ui/progress";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
 
 type DocumentStatus = "Vigente" | "Próximo a Vencer" | "Vencido";
 
@@ -254,7 +256,19 @@ export default function LegalPage() {
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="type">Tipo de Documento</Label>
-                                    <Input id="type" name="type" required placeholder="Ej: Contrato, Póliza, Permiso..."/>
+                                    <Select name="type" required>
+                                        <SelectTrigger id="type">
+                                            <SelectValue placeholder="Selecciona un tipo" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="Contrato">Contrato</SelectItem>
+                                            <SelectItem value="Póliza de Seguro">Póliza de Seguro</SelectItem>
+                                            <SelectItem value="Permiso Municipal">Permiso Municipal</SelectItem>
+                                            <SelectItem value="Certificado">Certificado</SelectItem>
+                                            <SelectItem value="Boleta de Garantía">Boleta de Garantía</SelectItem>
+                                            <SelectItem value="Otro">Otro</SelectItem>
+                                        </SelectContent>
+                                    </Select>
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="entity">Empresa / Persona Asociada</Label>
@@ -271,12 +285,14 @@ export default function LegalPage() {
                                 <div className="space-y-2 md:col-span-2">
                                   <Label htmlFor="file-upload">Archivo del Documento</Label>
                                   <div className="flex items-center gap-2">
-                                    <Button asChild variant="outline" className="w-full justify-start font-normal">
-                                        <Label htmlFor="file-upload" className="cursor-pointer">
-                                            <Upload className="mr-2 h-4 w-4"/>
-                                            {selectedFile ? 'Cambiar archivo' : 'Seleccionar archivo (PDF, DOCX, etc.)'}
-                                        </Label>
-                                    </Button>
+                                    <Label htmlFor="file-upload" className="w-full">
+                                        <Button asChild variant="outline" className="w-full justify-start font-normal cursor-pointer">
+                                            <div>
+                                                <Upload className="mr-2 h-4 w-4"/>
+                                                {selectedFile ? 'Cambiar archivo' : 'Seleccionar archivo (PDF, DOCX, etc.)'}
+                                            </div>
+                                        </Button>
+                                    </Label>
                                     <Input id="file-upload" type="file" className="hidden" onChange={handleFileChange} required/>
                                   </div>
                                    {selectedFile && <p className="text-xs text-muted-foreground mt-1">Archivo seleccionado: {selectedFile.name}</p>}
