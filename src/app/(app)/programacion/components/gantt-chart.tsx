@@ -95,6 +95,8 @@ type BudgetItem = {
   unit: string;
   quantity: number;
   unitPrice: number;
+  total: number;
+  isParent: boolean;
 };
 
 export function GanttChart({ obra }: GanttChartProps) {
