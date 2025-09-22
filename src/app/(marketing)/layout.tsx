@@ -3,15 +3,8 @@
 
 import Link from "next/link";
 import { Icons } from "@/components/icons";
-import { usePathname } from "next/navigation";
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
-    const pathname = usePathname();
-    
-    // Only apply this layout to the root marketing page
-    if (pathname !== '/') {
-        return <>{children}</>;
-    }
 
     return (
         <div className="flex flex-col min-h-screen">
