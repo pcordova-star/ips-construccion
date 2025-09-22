@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -56,6 +57,7 @@ import Link from "next/link";
 import { DatePicker } from "@/components/shared/date-picker";
 import { format } from 'date-fns';
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { formatCurrency, parseCurrency } from "@/lib/utils";
 
 type InventoryItem = {
   id: string;
@@ -94,6 +96,7 @@ export default function InventarioPage() {
   const [items, setItems] = React.useState<InventoryItem[]>([]);
   const [isItemDialogOpen, setIsItemDialogOpen] = React.useState(false);
   const [selectedCategory, setSelectedCategory] = React.useState<string>("");
+  const [unitCost, setUnitCost] = React.useState("");
 
   const fetchAllData = React.useCallback(async () => {
     const itemsCol = collection(db, "inventoryItems");
@@ -124,11 +127,12 @@ export default function InventarioPage() {
     const machineType = formData.get("machineType") as string | undefined;
     const initialStock = Number(formData.get("stock") as string);
     const unit = formData.get("unit") as string;
-    const unitCost = Number(formData.get("unitCost") as string);
+    const parsedUnitCost = parseCurrency(formData.get("unitCost") as string);
+    
     const lastMaintenanceString = formData.get("lastMaintenance") as string;
     const nextMaintenanceString = formData.get("nextMaintenance") as string;
     
-    if (!category || !detail || isNaN(initialStock) || !unit || isNaN(unitCost)) {
+    if (!category || !detail || isNaN(initialStock) || !unit || isNaN(parsedUnitCost)) {
         alert("Por favor, completa todos los campos requeridos.");
         return;
     }
@@ -138,7 +142,7 @@ export default function InventarioPage() {
         detail,
         stock: initialStock,
         unit,
-        unitCost,
+        unitCost: parsedUnitCost,
         createdAt: Timestamp.now(),
     };
     
@@ -163,6 +167,7 @@ export default function InventarioPage() {
         setIsItemDialogOpen(false);
         form.reset();
         setSelectedCategory("");
+        setUnitCost("");
     } catch (error) {
         console.error("Error adding item: ", error);
         alert("Hubo un error al registrar el item.");
@@ -214,7 +219,10 @@ export default function InventarioPage() {
             <Link href="/inventario/movimientos">Asignar Recursos a Obra</Link>
          </Button>
          <Dialog open={isItemDialogOpen} onOpenChange={(isOpen) => {
-            if(!isOpen) setSelectedCategory("");
+            if(!isOpen) {
+                setSelectedCategory("");
+                setUnitCost("");
+            }
             setIsItemDialogOpen(isOpen);
          }}>
             <DialogTrigger asChild>
@@ -317,7 +325,14 @@ export default function InventarioPage() {
                         
                          <div className="space-y-2 md:col-span-2">
                             <Label htmlFor="unitCost">Costo Unitario (CLP)</Label>
-                            <Input id="unitCost" name="unitCost" type="number" required placeholder="Ej: 15000" min="0"/>
+                            <Input 
+                                id="unitCost" 
+                                name="unitCost" 
+                                value={unitCost} 
+                                onChange={(e) => setUnitCost(formatCurrency(e.target.value))}
+                                required 
+                                placeholder="15.000"
+                            />
                         </div>
 
                     </div>

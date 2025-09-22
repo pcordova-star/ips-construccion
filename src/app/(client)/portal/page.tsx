@@ -24,6 +24,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { DatePicker } from '@/components/shared/date-picker';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
+import { formatCurrency, parseCurrency } from '@/lib/utils';
+import { communes } from '@/lib/communes';
 
 type Obra = {
     id: string;
@@ -41,6 +43,7 @@ type ChartDataPoint = {
 
 const NewRequestForm = ({ obra, user }: { obra: Obra, user: User }) => {
     const [isSubmitting, setIsSubmitting] = React.useState(false);
+    const [montoAprox, setMontoAprox] = React.useState("");
     const { toast } = useToast();
 
     const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -60,12 +63,12 @@ const NewRequestForm = ({ obra, user }: { obra: Obra, user: User }) => {
                 commune: data.commune,
                 address: data.address,
                 estimatedDeadline: data.estimatedDeadline,
-                estimatedAmount: Number(data.estimatedAmount),
+                estimatedAmount: parseCurrency(data.estimatedAmount as string),
                 status: "Recibido",
                 createdAt: serverTimestamp(),
             };
 
-            if (data.visitDate) {
+            if (data.visitDate && data.visitDate.toString().length > 0) {
                 requestData.visitDate = Timestamp.fromDate(new Date(data.visitDate as string));
             }
 
@@ -96,6 +99,7 @@ const NewRequestForm = ({ obra, user }: { obra: Obra, user: User }) => {
                 description: "Hemos recibido tu requerimiento. Nos pondremos en contacto a la brevedad.",
             });
             (event.target as HTMLFormElement).reset();
+            setMontoAprox("");
         } catch (error) {
             console.error("Error submitting request:", error);
             toast({
@@ -141,7 +145,16 @@ const NewRequestForm = ({ obra, user }: { obra: Obra, user: User }) => {
                         </div>
                          <div className="space-y-1">
                             <Label htmlFor="commune">Comuna</Label>
-                            <Input name="commune" required placeholder="Ej: Las Condes" />
+                            <Select name="commune" required>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Selecciona una comuna" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {communes.map(commune => (
+                                        <SelectItem key={commune} value={commune}>{commune}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
                     </div>
                     <div className="space-y-1">
@@ -159,7 +172,12 @@ const NewRequestForm = ({ obra, user }: { obra: Obra, user: User }) => {
                         </div>
                          <div className="space-y-1">
                             <Label htmlFor="estimatedAmount">Monto Aprox. (CLP)</Label>
-                            <Input name="estimatedAmount" type="number" placeholder="Ej: 5000000" />
+                             <Input 
+                                name="estimatedAmount" 
+                                value={montoAprox} 
+                                onChange={(e) => setMontoAprox(formatCurrency(e.target.value))} 
+                                placeholder="5.000.000" 
+                            />
                         </div>
                     </div>
                     <Button type="submit" className="w-full" disabled={isSubmitting}>
@@ -365,7 +383,7 @@ export default function ClientPortalPage() {
         <>
         <div className="relative h-64 md:h-80 w-full">
             <Image
-                src="https://picsum.photos/seed/construction-site/1600/400"
+                src="https://picsum.photos/seed/excavator/1600/400"
                 alt="Banner de maquinaria de construcción"
                 layout="fill"
                 objectFit="cover"

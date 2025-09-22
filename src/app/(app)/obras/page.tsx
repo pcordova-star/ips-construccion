@@ -62,6 +62,7 @@ import Link from "next/link";
 import { Switch } from "@/components/ui/switch";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
+import { formatCurrency, parseCurrency } from "@/lib/utils";
 
 type ObraStatus = "En Estudio" | "Presupuestada" | "Adjudicada";
 
@@ -107,10 +108,11 @@ export default function ObrasPage() {
   const [selectedObra, setSelectedObra] = React.useState<Obra | null>(null);
   const [isNavigating, setIsNavigating] = React.useState<string | null>(null);
   
-  // State for form dates
+  // State for form dates and amounts
   const [startDate, setStartDate] = React.useState<Date | undefined>();
   const [endDate, setEndDate] = React.useState<Date | undefined>();
   const [solicitaAnticipo, setSolicitaAnticipo] = React.useState(false);
+  const [montoBruto, setMontoBruto] = React.useState("");
   
   const router = useRouter();
   const { toast } = useToast();
@@ -163,7 +165,7 @@ export default function ObrasPage() {
     const description = formData.get("description") as string;
     const clientName = formData.get("clientName") as string;
     const clientEmail = formData.get("clientEmail") as string;
-    const amount = Number(formData.get("amount") as string);
+    const amount = parseCurrency(formData.get("amount") as string);
     const status = formData.get("status") as ObraStatus;
     const reason = formData.get("reason") as string;
     const solicitaAnticipoValue = formData.get("solicitaAnticipo") === 'on';
@@ -259,6 +261,7 @@ export default function ObrasPage() {
     setStartDate(obra?.startDate?.toDate());
     setEndDate(obra?.endDate?.toDate());
     setSolicitaAnticipo(obra?.solicitaAnticipo || false);
+    setMontoBruto(obra ? formatCurrency(obra.amount.toString()) : "");
     setIsFormDialogOpen(true);
   }
 
@@ -380,7 +383,14 @@ export default function ObrasPage() {
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="amount">Monto Bruto (CLP)</Label>
-                    <Input id="amount" name="amount" type="number" required placeholder="250000000" defaultValue={selectedObra?.amount}/>
+                    <Input 
+                      id="amount" 
+                      name="amount"
+                      value={montoBruto}
+                      onChange={(e) => setMontoBruto(formatCurrency(e.target.value))}
+                      required 
+                      placeholder="250.000.000"
+                    />
                 </div>
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center border-t pt-4">
                     <div className="flex items-center space-x-2">
