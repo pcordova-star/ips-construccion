@@ -269,7 +269,7 @@ export default function LegalPage() {
                                     <DatePicker name="expiryDate" className="w-full"/>
                                 </div>
                                 <div className="space-y-2 md:col-span-2">
-                                  <Label htmlFor="file">Archivo del Documento</Label>
+                                  <Label htmlFor="file-upload">Archivo del Documento</Label>
                                   <div className="flex items-center gap-2">
                                     <Button asChild variant="outline" className="w-full justify-start font-normal">
                                         <Label htmlFor="file-upload" className="cursor-pointer">
