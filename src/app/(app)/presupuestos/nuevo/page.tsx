@@ -56,7 +56,7 @@ import { Icons } from "@/components/icons";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
+import autoTable from "jspdf-autotable";
 import { Textarea } from "@/components/ui/textarea";
 import { Combobox } from "@/components/shared/combobox";
 
@@ -320,7 +320,7 @@ export default function NuevoPresupuestoPage() {
             
             // 1. Update Obra amount
             const obraRef = doc(db, "obras", selectedObraId);
-            batch.update(obraRef, { amount: totalAmount });
+            batch.update(obraRef, { amount: totalAmount * (1 + IVA_RATE) });
             
             // 2. Update Budget and its items
             const budgetRef = doc(db, "budgets", editId);
@@ -350,14 +350,21 @@ export default function NuevoPresupuestoPage() {
 
         } else {
             // New budget
+            if (!selectedObraId) {
+                toast({ title: "Seleccione una Obra", description: "Debe seleccionar una obra para crear un presupuesto.", variant: "destructive"});
+                setIsSaving(false);
+                return;
+            }
+
             const budgetsCol = collection(db, "budgets");
             const q = query(budgetsCol, where("obraId", "==", selectedObraId));
-            const snapshot = await getDocs(q);
-            const newCorrelative = snapshot.size + 1;
-
+            
             await runTransaction(db, async (transaction) => {
+                const snapshot = await getDocs(q); // getDocs, not transaction.get
+                const newCorrelative = snapshot.size + 1;
+                
                 const obraRef = doc(db, "obras", selectedObraId);
-                transaction.update(obraRef, { amount: totalAmount });
+                transaction.update(obraRef, { amount: totalAmount * (1 + IVA_RATE) });
 
                 const newBudgetRef = doc(budgetsCol);
                 transaction.set(newBudgetRef, { 
@@ -386,52 +393,122 @@ export default function NuevoPresupuestoPage() {
   }
 
   const handleExportPDF = async () => {
-    const input = pdfRef.current;
-    if (!input) return;
+    const doc = new jsPDF({
+      orientation: 'p',
+      unit: 'mm',
+      format: 'a4'
+    });
 
-    try {
-        const canvas = await html2canvas(input, {
-            scale: 2,
-            useCORS: true,
+    const logoImg = new Image();
+    logoImg.src = '/logoips.png'; // Make sure the logo is in the public folder
+    
+    logoImg.onload = () => {
+        doc.addImage(logoImg, 'PNG', 15, 15, 30, 30);
+        
+        doc.setFontSize(18);
+        doc.setFont("helvetica", "bold");
+        doc.text("IPS Constructora", 50, 30);
+
+        doc.setFontSize(10);
+        autoTable(doc, {
+            body: [
+                [{content: `Versión: ${version}`, styles: {halign: 'center'}}],
+                [{content: `Fecha: ${format(new Date(), 'dd-MM-yyyy')}`, styles: {halign: 'center'}}]
+            ],
+            startY: 15,
+            tableWidth: 40,
+            margin: { left: 155 },
+            theme: 'grid'
         });
         
-        const imgData = canvas.toDataURL("image/png");
-        const pdf = new jsPDF({
-            orientation: "portrait",
-            unit: "mm",
-            format: "a4",
+        autoTable(doc, {
+             body: [[`Att: ${attn}`]],
+             startY: 40,
+             theme: 'grid'
+        });
+
+        autoTable(doc, {
+            body: [
+                ['OFERTA PRESUPUESTO DETALLADO', oferta],
+                ['CLIENTE', selectedObra?.clientName || ''],
+                ['DIRECCIÓN', direccion],
+                ['PLAZO DE EJECUCIÓN', plazo],
+                ['CONDICIÓN COMERCIAL', condicion]
+            ],
+            startY: (doc as any).lastAutoTable.finalY + 2,
+            theme: 'grid',
+            styles: {
+                fontStyle: 'bold',
+                cellPadding: 1.5,
+            },
+             columnStyles: {
+                0: { fontStyle: 'bold' },
+                1: { fontStyle: 'normal' }
+            }
+        });
+
+        const tableBody = items.map(item => {
+            if(item.isParent) {
+                return [{ content: item.itemNumber, styles: {fontStyle: 'bold'}}, {content: item.name, colSpan: 5, styles: {fontStyle: 'bold', fillColor: '#E0E0E0'}}];
+            }
+            return [
+                item.itemNumber,
+                item.name,
+                item.unit,
+                item.quantity,
+                `$${item.unitPrice.toLocaleString('es-CL')}`,
+                `$${item.total.toLocaleString('es-CL')}`,
+            ];
         });
         
-        const pdfWidth = pdf.internal.pageSize.getWidth();
-        const pdfHeight = pdf.internal.pageSize.getHeight();
+        autoTable(doc, {
+            head: [['ITEM', 'ACTIVIDAD', 'UNIDAD', 'CANTIDAD', 'P.U. $', 'P. TOTAL $']],
+            body: tableBody,
+            startY: (doc as any).lastAutoTable.finalY + 5,
+            theme: 'grid',
+            headStyles: { fillColor: '#333', textColor: '#FFF' },
+            columnStyles: {
+                0: {halign: 'center'},
+                2: {halign: 'center'},
+                3: {halign: 'right'},
+                4: {halign: 'right'},
+                5: {halign: 'right'}
+            }
+        });
         
-        const imgProps = pdf.getImageProperties(imgData);
-        const imgWidth = imgProps.width;
-        const imgHeight = imgProps.height;
+        const totalsBody = [
+            ['TOTALES NETO', `$${totals.subtotal.toLocaleString("es-CL")}`],
+            ['IVA (19%)', `$${totals.iva.toLocaleString("es-CL")}`],
+            ['TOTAL', `$${totals.totalGeneral.toLocaleString("es-CL")}`]
+        ];
 
-        const ratio = imgWidth / imgHeight;
-        let newImgWidth = pdfWidth;
-        let newImgHeight = newImgWidth / ratio;
-        
-        let heightLeft = newImgHeight;
-        let position = 0;
+        autoTable(doc, {
+            body: totalsBody,
+            startY: (doc as any).lastAutoTable.finalY,
+            tableWidth: 80,
+            margin: { left: doc.internal.pageSize.getWidth() - 95 },
+            theme: 'grid',
+            styles: { fontStyle: 'bold' },
+            columnStyles: { 1: { halign: 'right' }}
+        });
 
-        pdf.addImage(imgData, 'PNG', 0, position, newImgWidth, newImgHeight);
-        heightLeft -= pdfHeight;
+        autoTable(doc, {
+            body: [['Notas', notas]],
+            startY: (doc as any).lastAutoTable.finalY + 5,
+            theme: 'grid',
+            styles: { cellPadding: 1.5 },
+        });
 
-        while (heightLeft > 0) {
-            position = heightLeft - newImgHeight;
-            pdf.addPage();
-            pdf.addImage(imgData, 'PNG', 0, position, newImgWidth, newImgHeight);
-            heightLeft -= pdfHeight;
-        }
+        const finalY = (doc as any).lastAutoTable.finalY;
+        doc.setFontSize(10);
+        doc.text("SALUDOS CORDIALES", 15, finalY + 15);
+        doc.text("Paulo Córdova", 15, finalY + 30);
+        doc.text("Gerente General", 15, finalY + 35);
+        doc.text("+56 9 41245316", 15, finalY + 40);
+        doc.text("paulo@ipsconstruccion.cl", 15, finalY + 45);
 
-        pdf.save(`Presupuesto_${name.replace(/ /g, "_")}_V${version}.pdf`);
-
-    } catch (error) {
-        console.error("Error generating PDF", error);
-        toast({ title: "Error", description: "No se pudo generar el PDF.", variant: "destructive" });
-    }
+        doc.save(`Presupuesto_${name.replace(/ /g, "_")}_V${version}.pdf`);
+    };
   };
 
   const totals = React.useMemo(() => {
@@ -476,13 +553,18 @@ export default function NuevoPresupuestoPage() {
          </CardHeader>
          <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-                <div className="space-y-2">
+                 <div className="space-y-2">
+                    <Label>Nombre del Presupuesto</Label>
+                    <Input value={name} onChange={e => setName(e.target.value)} placeholder="Ej: Presupuesto Inicial, Adicional N°1..."/>
+                 </div>
+                 <div className="space-y-2">
                     <Label>Obra</Label>
                      <Select onValueChange={(value) => {
                         setSelectedObraId(value);
                         const obra = obras.find(o => o.id === value);
                         if (obra) {
-                             setDireccion(obra.clientName); // Placeholder
+                             setDireccion(obra.name);
+                             setAttn(obra.clientName);
                         }
                      }} value={selectedObraId} disabled={!!editId}>
                         <SelectTrigger>
@@ -497,10 +579,6 @@ export default function NuevoPresupuestoPage() {
                         </SelectContent>
                     </Select>
                 </div>
-                 <div className="space-y-2">
-                    <Label>Nombre del Presupuesto</Label>
-                    <Input value={name} onChange={e => setName(e.target.value)} placeholder="Ej: Presupuesto Inicial, Adicional N°1..."/>
-                 </div>
                  <div className="space-y-2">
                     <Label>Estado</Label>
                      <Select onValueChange={(value) => setStatus(value as any)} value={status}>
@@ -517,73 +595,50 @@ export default function NuevoPresupuestoPage() {
                  </div>
             </div>
 
-            <div ref={pdfRef} className="p-8 bg-white text-black text-xs">
-                <header className="flex justify-between items-start mb-4">
-                    <div className="flex items-center gap-3">
-                        <Icons.logo width={192} height={192} />
-                        <h1 className="text-xl font-bold text-primary">IPS Constructora</h1>
-                    </div>
-                     <table className="w-1/4 border-collapse text-xs">
-                        <tbody>
-                           <tr className="border">
-                             <td className="border px-2 py-1 font-bold">Versión</td>
-                             <td className="border px-2 py-1 text-center">{version}</td>
-                           </tr>
-                           <tr className="border">
-                             <td className="border px-2 py-1 font-bold">Fecha</td>
-                             <td className="border px-2 py-1 text-center">{format(new Date(), 'dd-MM-yyyy')}</td>
-                           </tr>
-                        </tbody>
-                     </table>
-                </header>
-                <div className="border border-black p-2 mb-4">
-                    <p>Att: <Input className="inline-block w-auto h-6 p-1 border-b border-gray-400 focus:border-b-2" value={attn} onChange={e => setAttn(e.target.value)} placeholder="MARCO LEIVA"/></p>
-                </div>
+            <div className="border rounded-lg p-4">
+                <h3 className="text-lg font-semibold mb-4">Información del Presupuesto (para PDF)</h3>
+                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                     <div className="space-y-2">
+                        <Label>Att:</Label>
+                        <Input value={attn} onChange={e => setAttn(e.target.value)} placeholder="MARCO LEIVA"/>
+                     </div>
+                     <div className="space-y-2">
+                        <Label>Oferta Presupuesto Detallado:</Label>
+                        <Input value={oferta} onChange={e => setOferta(e.target.value)} placeholder="MOVIMIENTO DE TIERRA / ASFALTO" />
+                     </div>
+                     <div className="space-y-2">
+                        <Label>Dirección:</Label>
+                        <Input value={direccion} onChange={e => setDireccion(e.target.value)} placeholder="MANQUEHUE ORIENTE 2481, LO BARNECHEA"/>
+                     </div>
+                     <div className="space-y-2">
+                        <Label>Plazo de Ejecución:</Label>
+                        <Input value={plazo} onChange={e => setPlazo(e.target.value)} placeholder="15 Días, a coordinar..."/>
+                     </div>
+                      <div className="space-y-2 md:col-span-2">
+                        <Label>Condición Comercial:</Label>
+                        <Input value={condicion} onChange={e => setCondicion(e.target.value)} placeholder="POR ACORDAR"/>
+                     </div>
+                 </div>
+            </div>
 
-                <table className="w-full border-collapse border border-black mb-4 text-xs">
-                    <tbody>
-                        <tr>
-                            <td className="border border-black p-1 font-bold w-1/4">OFERTA PRESUPUESTO DETALLADO</td>
-                            <td className="border border-black p-1"><Input className="w-full h-6 p-1" value={oferta} onChange={e => setOferta(e.target.value)} placeholder="MOVIMIENTO DE TIERRA / ASFALTO" /></td>
-                        </tr>
-                        <tr>
-                            <td className="border border-black p-1 font-bold">CLIENTE</td>
-                            <td className="border border-black p-1">
-                                <Input className="w-full h-6 p-1" value={selectedObra?.clientName || ''} disabled placeholder="Seleccione una obra para ver el cliente"/>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td className="border border-black p-1 font-bold">DIRECCIÓN</td>
-                            <td className="border border-black p-1"><Input className="w-full h-6 p-1" value={direccion} onChange={e => setDireccion(e.target.value)} placeholder="MANQUEHUE ORIENTE 2481, LO BARNECHEA"/></td>
-                        </tr>
-                        <tr>
-                            <td className="border border-black p-1 font-bold">PLAZO DE EJECUCIÓN</td>
-                            <td className="border border-black p-1"><Input className="w-full h-6 p-1" value={plazo} onChange={e => setPlazo(e.target.value)} placeholder="15 Días, a coordinar según la interrupción de accesos."/></td>
-                        </tr>
-                        <tr>
-                            <td className="border border-black p-1 font-bold">CONDICIÓN COMERCIAL</td>
-                            <td className="border border-black p-1"><Input className="w-full h-6 p-1" value={condicion} onChange={e => setCondicion(e.target.value)} placeholder="POR ACORDAR"/></td>
-                        </tr>
-                    </tbody>
-                </table>
-                
-                <Table className="border border-black text-xs">
-                  <TableHeader className="bg-gray-800 text-white">
+            <div className="mt-6">
+                <Table>
+                  <TableHeader>
                       <TableRow>
-                          <TableHead className="border border-black text-white w-16 text-center">ITEM</TableHead>
-                          <TableHead className="border border-black text-white w-2/5">ACTIVIDAD</TableHead>
-                          <TableHead className="border border-black text-white text-center">UNIDAD</TableHead>
-                          <TableHead className="border border-black text-white text-center">CANTIDAD</TableHead>
-                          <TableHead className="border border-black text-white text-right">P.U. $</TableHead>
-                          <TableHead className="border border-black text-white text-right">P. TOTAL $</TableHead>
-                          <TableHead className="border-r border-black"></TableHead>
+                          <TableHead className="w-16">ITEM</TableHead>
+                          <TableHead className="w-2/5">ACTIVIDAD</TableHead>
+                          <TableHead>UNIDAD</TableHead>
+                          <TableHead>CANTIDAD</TableHead>
+                          <TableHead>P.U. $</TableHead>
+                          <TableHead>P. TOTAL $</TableHead>
+                          <TableHead></TableHead>
                       </TableRow>
                   </TableHeader>
                   <TableBody>
                      {items.map((item, index) => (
                         <TableRow key={item.id}>
-                            <TableCell className="border border-black font-bold p-1 text-center">{item.itemNumber}</TableCell>
-                            <TableCell className={`border border-black p-0 ${item.isParent ? 'font-bold bg-gray-200' : ''}`}>
+                            <TableCell className="font-bold p-1">{item.itemNumber}</TableCell>
+                            <TableCell className={`p-0 ${item.isParent ? 'font-bold bg-muted/50' : ''}`}>
                                 {item.isParent ? (
                                     <Input className="h-full w-full bg-transparent p-1 font-bold" value={item.name} onChange={e => handleItemChange(index, 'name', e.target.value)} placeholder="Título de la Actividad..."/>
                                 ) : (
@@ -596,16 +651,16 @@ export default function NuevoPresupuestoPage() {
                                     />
                                 )}
                             </TableCell>
-                            <TableCell className="border border-black p-0">
+                            <TableCell className="p-0">
                                 <Input disabled={item.isParent} className="h-full w-full bg-transparent p-1 text-center" value={item.unit} onChange={e => handleItemChange(index, 'unit', e.target.value)}/>
                             </TableCell>
-                            <TableCell className="border border-black p-0">
+                            <TableCell className="p-0">
                                 <Input disabled={item.isParent} type="number" className="h-full w-full bg-transparent p-1 text-right" value={item.quantity} onChange={e => handleItemChange(index, 'quantity', Number(e.target.value))}/>
                             </TableCell>
-                             <TableCell className="border border-black p-0">
+                             <TableCell className="p-0">
                                 <Input disabled={item.isParent} type="number" className="h-full w-full bg-transparent p-1 text-right" value={item.unitPrice} onChange={e => handleItemChange(index, 'unitPrice', Number(e.target.value))}/>
                             </TableCell>
-                            <TableCell className="border border-black font-bold p-1 text-right">
+                            <TableCell className="font-bold p-1 text-right">
                                 {!item.isParent && item.total > 0 ? `$${item.total.toLocaleString("es-CL")}`: ''}
                             </TableCell>
                              <TableCell className="p-1 text-right">
@@ -634,49 +689,41 @@ export default function NuevoPresupuestoPage() {
                     </TableRow>
                    </TableFooter>
                 </Table>
+            </div>
                 
-                <div className="flex justify-end mt-4">
-                     <table className="w-1/3 border-collapse text-xs">
-                        <tbody>
-                           <tr className="border border-black">
-                             <td className="border-r border-black p-1 font-bold">TOTALES NETO</td>
-                             <td className="p-1 text-right font-bold">${totals.subtotal.toLocaleString("es-CL")}</td>
-                           </tr>
-                           <tr className="border border-black">
-                             <td className="border-r border-black p-1 font-bold">IVA</td>
-                             <td className="p-1 text-right font-bold">${totals.iva.toLocaleString("es-CL")}</td>
-                           </tr>
-                             <tr className="border border-black">
-                             <td className="border-r border-black p-1 font-bold">TOTAL</td>
-                             <td className="p-1 text-right font-bold">${totals.totalGeneral.toLocaleString("es-CL")}</td>
-                           </tr>
-                        </tbody>
-                     </table>
-                </div>
+            <div className="flex justify-end mt-4">
+                 <div className="w-full md:w-1/3">
+                    <Table>
+                        <TableBody>
+                            <TableRow>
+                                <TableCell className="font-medium">Subtotal Neto</TableCell>
+                                <TableCell className="text-right font-bold">${totals.subtotal.toLocaleString("es-CL")}</TableCell>
+                            </TableRow>
+                             <TableRow>
+                                <TableCell className="font-medium">IVA (19%)</TableCell>
+                                <TableCell className="text-right font-bold">${totals.iva.toLocaleString("es-CL")}</TableCell>
+                            </TableRow>
+                            <TableRow className="bg-muted/80">
+                                <TableCell className="font-bold text-base">TOTAL</TableCell>
+                                <TableCell className="text-right font-bold text-base">${totals.totalGeneral.toLocaleString("es-CL")}</TableCell>
+                            </TableRow>
+                        </TableBody>
+                    </Table>
+                 </div>
+            </div>
 
-                <div className="mt-4 border border-black p-2">
-                    <Label className="font-bold text-black">Notas</Label>
-                    <Textarea 
-                        className="w-full text-xs bg-transparent border-none p-1 focus-visible:ring-0"
-                        value={notas}
-                        onChange={e => setNotas(e.target.value)}
-                        rows={5}
-                    />
-                </div>
-
-                <div className="mt-20">
-                    <p className="font-bold">SALUDOS CORDIALES</p>
-                    <div className="mt-16 border-t border-black w-64 pt-2">
-                        <p>Paulo Córdova</p>
-                        <p>Gerente General</p>
-                        <p>+56 9 41245316</p>
-                        <p>paulo@ipsconstruccion.cl</p>
-                    </div>
-                </div>
-
+            <div className="mt-4">
+                <Label className="font-semibold">Notas</Label>
+                <Textarea 
+                    className="w-full text-sm mt-2"
+                    value={notas}
+                    onChange={e => setNotas(e.target.value)}
+                    rows={5}
+                />
             </div>
          </CardContent>
        </Card>
     </div>
   );
 }
+
