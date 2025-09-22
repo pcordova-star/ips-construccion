@@ -259,7 +259,7 @@ export function GanttChart({ obra }: GanttChartProps) {
         const budgetsQuery = query(
             collection(db, "budgets"),
             where("obraId", "==", obra.id),
-            where("status", "==", "Aprobado")
+            where("status", "in", ["Aprobado", "Presentado"])
         );
         const budgetsSnapshot = await getDocs(budgetsQuery);
         const budgetsList = budgetsSnapshot.docs.map(doc => ({id: doc.id, ...doc.data()})) as ApprovedBudget[];
