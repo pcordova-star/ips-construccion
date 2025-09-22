@@ -51,7 +51,7 @@ const NewRequestForm = ({ obra, user }: { obra: Obra, user: User }) => {
         const data = Object.fromEntries(formData.entries());
 
         try {
-            const requestData = {
+            const requestData: any = {
                 clientId: user.email,
                 clientName: obra.clientName,
                 requestType: data.requestType,
@@ -59,12 +59,15 @@ const NewRequestForm = ({ obra, user }: { obra: Obra, user: User }) => {
                 region: data.region,
                 commune: data.commune,
                 address: data.address,
-                visitDate: Timestamp.fromDate(new Date(data.visitDate as string)),
                 estimatedDeadline: data.estimatedDeadline,
                 estimatedAmount: Number(data.estimatedAmount),
                 status: "Recibido",
                 createdAt: serverTimestamp(),
             };
+
+            if (data.visitDate) {
+                requestData.visitDate = Timestamp.fromDate(new Date(data.visitDate as string));
+            }
 
             const requestsCol = collection(db, "clientRequests");
             await addDoc(requestsCol, requestData);
@@ -81,7 +84,7 @@ const NewRequestForm = ({ obra, user }: { obra: Obra, user: User }) => {
                         <li><strong>Tipo de Solicitud:</strong> ${data.requestType}</li>
                         <li><strong>Descripción:</strong> ${data.description}</li>
                         <li><strong>Ubicación:</strong> ${data.address}, ${data.commune}, ${data.region}</li>
-                        <li><strong>Fecha de Visita Solicitada:</strong> ${format(new Date(data.visitDate as string), 'PPP', {locale: es})}</li>
+                        ${data.visitDate ? `<li><strong>Fecha de Visita Solicitada:</strong> ${format(new Date(data.visitDate as string), 'PPP', {locale: es})}</li>` : ''}
                     </ul>
                     <p>Por favor, ingrese a la plataforma para revisar y gestionar esta solicitud.</p>
                   `,
@@ -367,7 +370,7 @@ export default function ClientPortalPage() {
                 layout="fill"
                 objectFit="cover"
                 className="brightness-50"
-                data-ai-hint="construction site"
+                data-ai-hint="excavator machinery"
             />
             <div className="absolute inset-0 flex flex-col justify-center items-center text-center text-white p-4">
                  <h1 className="text-4xl md:text-5xl font-bold tracking-tight font-headline shadow-lg">Portal de Cliente</h1>
@@ -436,3 +439,5 @@ export default function ClientPortalPage() {
         </>
     );
 }
+
+    
