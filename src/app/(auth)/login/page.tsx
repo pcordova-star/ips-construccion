@@ -148,7 +148,7 @@ export default function LoginPage() {
       <TooltipProvider>
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full max-w-sm">
         <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="login">Personal Interno (IPS)</TabsTrigger>
+          <TabsTrigger value="login">Usuarios</TabsTrigger>
           <Tooltip>
             <TooltipTrigger asChild>
                 <TabsTrigger value="client" className="text-accent-foreground font-semibold">Portal de Clientes</TabsTrigger>
@@ -163,7 +163,7 @@ export default function LoginPage() {
         <TabsContent value="login">
           <Card>
             <CardHeader>
-              <CardTitle className="text-2xl">Acceso Personal</CardTitle>
+              <CardTitle className="text-2xl">Acceso Usuarios</CardTitle>
               <CardDescription>
                 Ingresa tus credenciales para acceder al sistema de gestión.
               </CardDescription>
