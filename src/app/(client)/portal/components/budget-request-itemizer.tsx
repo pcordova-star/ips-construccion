@@ -19,27 +19,21 @@ type Item = {
     quantity: number;
 }
 
-type Obra = {
-    id: string;
-    name: string;
+interface BudgetRequestItemizerProps {
+    user: User;
     clientName: string;
 }
 
-interface BudgetRequestItemizerProps {
-    obra: Obra;
-    user: User;
-}
-
-export function BudgetRequestItemizer({ obra, user }: BudgetRequestItemizerProps) {
+export function BudgetRequestItemizer({ user, clientName }: BudgetRequestItemizerProps) {
     const [items, setItems] = React.useState<Item[]>([]);
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const { toast } = useToast();
 
     React.useEffect(() => {
-        // Start with one empty item
         if (items.length === 0) {
             handleAddItem();
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const handleAddItem = () => {
@@ -75,10 +69,10 @@ export function BudgetRequestItemizer({ obra, user }: BudgetRequestItemizerProps
         try {
             const requestData = {
                 clientId: user.email,
-                clientName: obra.clientName,
+                clientName: clientName,
                 requestType: "Cotización Detallada",
                 description: `Solicitud de presupuesto con ${validItems.length} partidas desde el portal.`,
-                region: "", // Fields from the other form are not relevant here
+                region: "",
                 commune: "",
                 address: "",
                 estimatedDeadline: "",
@@ -129,7 +123,7 @@ export function BudgetRequestItemizer({ obra, user }: BudgetRequestItemizerProps
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {items.map((item, index) => (
+                            {items.map((item) => (
                                 <TableRow key={item.id}>
                                     <TableCell className="p-1">
                                         <Input 

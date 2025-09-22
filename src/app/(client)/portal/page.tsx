@@ -2,21 +2,15 @@
 "use client";
 
 import * as React from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { collection, getDocs, query, where, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy, limit, addDoc, serverTimestamp } from 'firebase/firestore';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
+import { collection, getDocs, query, where, orderBy, Timestamp, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
-import type { Task, DailyProgress } from '@/app/(app)/programacion/lib/types';
-import { getTaskStatus, statusConfig } from '@/app/(app)/programacion/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { format, differenceInDays, eachDayOfInterval, startOfDay } from 'date-fns';
+import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { ProgressChart } from '@/components/shared/progress-chart';
-import { Badge } from '@/components/ui/badge';
-import { CheckCircle, Edit, FileWarning, XCircle, MessageSquare, MapPin, Calendar, Clipboard, DollarSign, Send, Loader2 } from 'lucide-react';
+import { Building2, PlusCircle, Send, Loader2, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { CommunicationChannel } from '@/app/(app)/obras/[obraId]/components/communication-channel';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -27,22 +21,19 @@ import Image from 'next/image';
 import { formatCurrency, parseCurrency } from '@/lib/utils';
 import { communes } from '@/lib/communes';
 import { BudgetRequestItemizer } from './components/budget-request-itemizer';
+import Link from 'next/link';
 
 type Obra = {
     id: string;
     name: string;
+    description: string;
     clientName: string;
-    startDate: Timestamp;
-    endDate: Timestamp;
+    status: string;
+    startDate?: Timestamp;
+    endDate?: Timestamp;
 }
 
-type ChartDataPoint = {
-  date: string;
-  projected: number | null;
-  real: number | null;
-};
-
-const NewRequestForm = ({ obra, user }: { obra: Obra, user: User }) => {
+const NewRequestForm = ({ user, clientName }: { user: User, clientName: string }) => {
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [montoAprox, setMontoAprox] = React.useState("");
     const { toast } = useToast();
@@ -57,7 +48,7 @@ const NewRequestForm = ({ obra, user }: { obra: Obra, user: User }) => {
         try {
             const requestData: any = {
                 clientId: user.email,
-                clientName: obra.clientName,
+                clientName: clientName,
                 requestType: data.requestType,
                 description: data.description,
                 region: data.region,
@@ -84,7 +75,7 @@ const NewRequestForm = ({ obra, user }: { obra: Obra, user: User }) => {
                     <h1>Nueva Solicitud de Cliente Recibida</h1>
                     <p>Se ha recibido una nueva solicitud desde el portal de clientes.</p>
                     <ul>
-                        <li><strong>Cliente:</strong> ${obra.clientName} (${user.email})</li>
+                        <li><strong>Cliente:</strong> ${clientName} (${user.email})</li>
                         <li><strong>Tipo de Solicitud:</strong> ${data.requestType}</li>
                         <li><strong>Descripción:</strong> ${data.description}</li>
                         <li><strong>Ubicación:</strong> ${data.address}, ${data.commune}, ${data.region}</li>
@@ -193,12 +184,9 @@ const NewRequestForm = ({ obra, user }: { obra: Obra, user: User }) => {
 
 
 export default function ClientPortalPage() {
-    const [tasks, setTasks] = React.useState<Task[]>([]);
-    const [obra, setObra] = React.useState<Obra | null>(null);
-    const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
+    const [obras, setObras] = React.useState<Obra[]>([]);
     const [loading, setLoading] = React.useState(true);
     const [user, setUser] = React.useState<User | null>(null);
-
 
     React.useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -215,68 +203,23 @@ export default function ClientPortalPage() {
             }
 
             const clientEmail = user.email;
-
             try {
                 setLoading(true);
-                 const obrasQuery = query(
+                const obrasQuery = query(
                     collection(db, "obras"),
                     where("clientEmail", "==", clientEmail),
-                    where("status", "==", "Adjudicada"),
-                    orderBy("name"),
-                    limit(1)
+                    orderBy("name")
                 );
                 const obraSnapshot = await getDocs(obrasQuery);
 
                 if (obraSnapshot.empty) {
-                    console.log("No awarded project found for this client email.");
+                    console.log("No projects found for this client email.");
                     setLoading(false);
                     return;
                 }
 
-                const obraDoc = obraSnapshot.docs[0];
-                const obraData = { id: obraDoc.id, ...obraDoc.data() } as Obra;
-                setObra(obraData);
-                
-                // Fetch Tasks
-                const tasksCol = collection(db, "tasks");
-                const q = query(tasksCol, where("obraId", "==", obraData.id), orderBy("start"));
-                const taskSnapshot = await getDocs(q);
-                
-                const tasksListPromises = taskSnapshot.docs.map(
-                    async (doc: QueryDocumentSnapshot<DocumentData>) => {
-                        const data = doc.data();
-
-                        const progressHistoryQuery = query(
-                            collection(db, "tasks", doc.id, "dailyProgress"),
-                            orderBy("date", "asc")
-                        );
-                        const progressHistorySnapshot = await getDocs(progressHistoryQuery);
-                        const dailyProgress = progressHistorySnapshot.docs.map(
-                            (progressDoc) => progressDoc.data() as DailyProgress
-                        );
-
-                        const taskData = {
-                            id: doc.id,
-                            obraId: data.obraId,
-                            name: data.name,
-                            start: data.start as Timestamp,
-                            end: data.end as Timestamp,
-                            progress: data.progress,
-                            cost: data.cost,
-                            dailyProgress: dailyProgress,
-                        };
-                        return {
-                            ...taskData,
-                            status: getTaskStatus(taskData),
-                        } as Task;
-                    }
-                );
-                const fetchedTasks = await Promise.all(tasksListPromises);
-                setTasks(fetchedTasks.sort((a, b) => a.start.toMillis() - b.start.toMillis()));
-
-                if (obraData && fetchedTasks.length > 0) {
-                    generateChartData(obraData, fetchedTasks);
-                }
+                const obrasList = obraSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Obra));
+                setObras(obrasList);
                 
             } catch (error) {
                 console.error("Error fetching client data:", error);
@@ -290,68 +233,6 @@ export default function ClientPortalPage() {
         }
     }, [user]);
 
-    const generateChartData = (currentObra: Obra, allTasks: Task[]) => {
-        if (!currentObra.startDate || !currentObra.endDate) return;
-
-        const totalProjectCost = allTasks.reduce((sum, task) => sum + task.cost, 0);
-        if (totalProjectCost === 0) return;
-
-        const projectInterval = eachDayOfInterval({
-            start: startOfDay(currentObra.startDate.toDate()),
-            end: startOfDay(currentObra.endDate.toDate()),
-        });
-        
-        const data = projectInterval.map(date => {
-            const dateString = format(date, "yyyy-MM-dd");
-
-            // Calculate Projected Progress
-            let cumulativeProjectedValue = 0;
-            allTasks.forEach(task => {
-                const taskStart = startOfDay(task.start.toDate());
-                const taskEnd = startOfDay(task.end.toDate());
-                
-                let taskPlannedProgress = 0;
-                if (date >= taskStart) {
-                    const duration = differenceInDays(taskEnd, taskStart) + 1;
-                    if (date >= taskEnd) {
-                        taskPlannedProgress = 100;
-                    } else if (duration > 0) {
-                        const daysPassed = differenceInDays(date, taskStart) + 1;
-                        taskPlannedProgress = (daysPassed / duration) * 100;
-                    }
-                }
-                 if(taskPlannedProgress < 0) taskPlannedProgress = 0;
-                 if(taskPlannedProgress > 100) taskPlannedProgress = 100;
-                cumulativeProjectedValue += task.cost * (taskPlannedProgress / 100);
-            });
-            const projectedProgress = (cumulativeProjectedValue / totalProjectCost) * 100;
-
-            // Calculate Real Progress
-            let cumulativeRealValue = 0;
-            allTasks.forEach(task => {
-                let taskRealProgress = 0;
-                if (task.dailyProgress && task.dailyProgress.length > 0) {
-                     const relevantProgressEntry = task.dailyProgress
-                      .filter(p => startOfDay(p.date.toDate()) <= date)
-                      .sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
-                    if(relevantProgressEntry) {
-                        taskRealProgress = relevantProgressEntry.progress;
-                    }
-                }
-                cumulativeRealValue += task.cost * (taskRealProgress / 100);
-            });
-            const realProgress = (cumulativeRealValue / totalProjectCost) * 100;
-
-            return {
-                date: dateString,
-                projected: projectedProgress > 100 ? 100 : projectedProgress,
-                real: realProgress > 0 ? (realProgress > 100 ? 100 : realProgress) : null, 
-            };
-        });
-
-        setChartData(data);
-    }
-
     if (loading) {
         return (
             <div className="container mx-auto p-4 md:p-8">
@@ -360,102 +241,79 @@ export default function ClientPortalPage() {
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                     <div className="lg:col-span-2 space-y-8">
                         <Skeleton className="h-80 w-full" />
-                        <Skeleton className="h-96 w-full" />
                     </div>
                     <div className="space-y-8">
                         <Skeleton className="h-96 w-full" />
-                         <Skeleton className="h-64 w-full" />
                     </div>
                 </div>
             </div>
         );
     }
     
-     if (!obra || !user) {
-        return (
-            <div className="container flex-1 space-y-4 p-4 md:p-8 pt-6 text-center">
-                <h2 className="text-2xl font-bold">No se encontró un proyecto activo</h2>
-                <p className="text-muted-foreground">No hay una obra adjudicada y activa asociada a tu cuenta. Si crees que esto es un error, por favor contacta al administrador.</p>
-            </div>
-        )
-    }
+    if (!user) return null; // Should be handled by layout redirect
 
     return (
         <>
-        <div className="relative h-64 md:h-80 w-full">
-            <Image
-                src="https://picsum.photos/seed/construction-site/1600/400"
-                alt="Banner de maquinaria de construcción"
-                layout="fill"
-                objectFit="cover"
-                className="brightness-50"
-                data-ai-hint="construction site"
-            />
-            <div className="absolute inset-0 flex flex-col justify-center items-center text-center text-white p-4">
-                 <h1 className="text-4xl md:text-5xl font-bold tracking-tight font-headline shadow-lg">Portal de Cliente</h1>
-                 <p className="mt-4 text-lg md:text-xl max-w-2xl shadow-md">Bienvenido, {obra.clientName}. Aquí puedes seguir el pulso de tu proyecto y solicitar nuevos trabajos.</p>
+            <div className="relative h-64 md:h-80 w-full">
+                <Image
+                    src="https://picsum.photos/seed/construction-site/1600/400"
+                    alt="Banner de maquinaria de construcción"
+                    fill
+                    objectFit="cover"
+                    className="brightness-50"
+                    data-ai-hint="construction machinery"
+                />
+                <div className="absolute inset-0 flex flex-col justify-center items-center text-center text-white p-4">
+                    <h1 className="text-4xl md:text-5xl font-bold tracking-tight font-headline shadow-lg">Portal de Cliente</h1>
+                    <p className="mt-4 text-lg md:text-xl max-w-2xl shadow-md">Bienvenido, {obras.length > 0 ? obras[0].clientName : user.email}. Aquí puedes ver tus proyectos y solicitar nuevos trabajos.</p>
+                </div>
             </div>
-        </div>
 
-        <div className="container mx-auto p-4 md:p-8 -mt-24">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
-               <div className="lg:col-span-2 space-y-8">
-                   <Card className="bg-card/90 backdrop-blur-sm">
-                       <CardHeader>
-                           <CardTitle>Curva S de Avance del Proyecto: {obra.name}</CardTitle>
-                           <CardDescription>Comparación del avance físico programado versus el avance real ejecutado.</CardDescription>
-                       </CardHeader>
-                       <CardContent>
-                           <ProgressChart data={chartData} />
-                       </CardContent>
-                   </Card>
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Canal de Comunicación</CardTitle>
-                            <CardDescription>Realiza solicitudes y mantente en contacto con el equipo de IPS.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <CommunicationChannel 
-                                obraId={obra.id} 
-                                userType="client" 
-                                userName={obra.clientName || "Cliente"} 
-                            />
-                        </CardContent>
-                    </Card>
-               </div>
-               <div className="lg:sticky lg:top-24 space-y-8">
-                    <BudgetRequestItemizer obra={obra} user={user} />
-                    <NewRequestForm obra={obra} user={user} />
-                     <Card>
-                        <CardHeader>
-                            <CardTitle>Avance por Partida</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                             <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Partida</TableHead>
-                                        <TableHead>%</TableHead>
-                                        <TableHead>Estado</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {tasks.map(task => (
-                                        <TableRow key={task.id}>
-                                            <TableCell className="font-medium max-w-48 truncate">{task.name}</TableCell>
-                                            <TableCell>{task.progress}%</TableCell>
-                                            <TableCell>
-                                                <Badge variant={statusConfig[task.status].badgeVariant}>{statusConfig[task.status].label}</Badge>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </CardContent>
-                    </Card>
-               </div>
+            <div className="container mx-auto p-4 md:p-8 -mt-24">
+                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+                    <div className="lg:col-span-2 space-y-8">
+                        <Card className="bg-card/90 backdrop-blur-sm">
+                            <CardHeader>
+                                <CardTitle>Mis Proyectos</CardTitle>
+                                <CardDescription>Listado de todos tus proyectos con IPS Constructora.</CardDescription>
+                            </CardHeader>
+                            <CardContent className="grid gap-6 md:grid-cols-2">
+                                {obras.length > 0 ? obras.map(obra => (
+                                    <Card key={obra.id} className="flex flex-col">
+                                        <CardHeader>
+                                            <CardTitle className="flex items-center gap-2">
+                                                <Building2 className="h-6 w-6 text-primary"/>
+                                                {obra.name}
+                                            </CardTitle>
+                                            <CardDescription>{obra.description}</CardDescription>
+                                        </CardHeader>
+                                        <CardContent className="flex-grow space-y-2 text-sm">
+                                            <p><span className="font-semibold">Estado:</span> {obra.status}</p>
+                                            <p><span className="font-semibold">Inicio:</span> {obra.startDate ? format(obra.startDate.toDate(), 'PPP', { locale: es }) : 'Por definir'}</p>
+                                            <p><span className="font-semibold">Término:</span> {obra.endDate ? format(obra.endDate.toDate(), 'PPP', { locale: es }) : 'Por definir'}</p>
+                                        </CardContent>
+                                        <CardFooter>
+                                            <Button asChild className="w-full" disabled={obra.status !== 'Adjudicada'}>
+                                                <Link href={`/portal/${obra.id}`}>
+                                                    Ver Panel de la Obra
+                                                    <ArrowRight className="ml-2 h-4 w-4"/>
+                                                </Link>
+                                            </Button>
+                                        </CardFooter>
+                                    </Card>
+                                )) : (
+                                    <p className="text-muted-foreground md:col-span-2 text-center p-8">Aún no tienes proyectos registrados.</p>
+                                )}
+                            </CardContent>
+                        </Card>
+                    </div>
+
+                     <div className="lg:sticky lg:top-24 space-y-8">
+                         <BudgetRequestItemizer user={user} clientName={obras.length > 0 ? obras[0].clientName : user.email!} />
+                         <NewRequestForm user={user} clientName={obras.length > 0 ? obras[0].clientName : user.email!} />
+                    </div>
+                </div>
             </div>
-        </div>
         </>
     );
 }
