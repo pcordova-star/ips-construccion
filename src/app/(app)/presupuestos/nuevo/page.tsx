@@ -339,6 +339,11 @@ export default function NuevoPresupuestoPage() {
             await batch.commit();
 
         } else {
+             if (!selectedObraId) {
+                toast({ title: "Error", description: "Debe seleccionar una obra.", variant: "destructive" });
+                setIsSaving(false);
+                return;
+            }
             await runTransaction(db, async (transaction) => {
                 const budgetsCol = collection(db, "budgets");
                 const q = query(budgetsCol, where("obraId", "==", selectedObraId));
@@ -464,7 +469,13 @@ export default function NuevoPresupuestoPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
                 <div className="space-y-2">
                     <Label>Obra</Label>
-                     <Select onValueChange={setSelectedObraId} value={selectedObraId} disabled={!!editId}>
+                     <Select onValueChange={(value) => {
+                        setSelectedObraId(value);
+                        const obra = obras.find(o => o.id === value);
+                        if (obra) {
+                            setDireccion(obra.clientName); // Assuming client name is the address for now
+                        }
+                     }} value={selectedObraId} disabled={!!editId}>
                         <SelectTrigger>
                         <SelectValue placeholder="Seleccionar una obra" />
                         </SelectTrigger>
