@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import Link from 'next/link';
 import Image from 'next/image';
+import { Progress } from '@/components/ui/progress';
 
 const features = [
   {
@@ -41,52 +42,78 @@ const features = [
 ];
 
 const AnimatedCurveS = () => (
-  <div className="aspect-[4/3] w-full rounded-lg bg-gray-800 p-6 flex flex-col justify-between shadow-2xl border border-gray-700">
-    <div className="flex justify-between items-center text-gray-400 text-xs">
-      <span>Avance del Proyecto</span>
-      <div className="flex gap-4">
-        <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-blue-500"></div><span>Proyectado</span></div>
-        <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-green-500"></div><span>Real</span></div>
-      </div>
+    <div className="aspect-[4/3] w-full rounded-lg bg-gray-800/80 backdrop-blur-sm p-6 flex flex-col justify-between shadow-2xl border border-gray-700">
+        <div className="flex justify-between items-center text-gray-400 text-xs">
+            <span>Curva S de Avance</span>
+            <div className="flex gap-4">
+                <div className="flex items-center gap-2"><div className="w-3 h-0.5 rounded-full bg-blue-500"></div><span>Proyectado</span></div>
+                <div className="flex items-center gap-2"><div className="w-3 h-0.5 rounded-full bg-green-500"></div><span>Real</span></div>
+            </div>
+        </div>
+        <div className="w-full h-full relative flex items-end">
+            {/* Grid Lines */}
+            <div className="absolute inset-0 grid grid-cols-6 grid-rows-4 gap-4">
+                {[...Array(6)].map((_, i) => <div key={i} className="w-full h-full border-r border-gray-700/50"></div>)}
+                {[...Array(4)].map((_, i) => <div key={i} className="w-full h-full border-t border-gray-700/50 col-span-6"></div>)}
+            </div>
+            {/* Chart Lines */}
+            <svg className="absolute inset-0" preserveAspectRatio="none" viewBox="0 0 100 100">
+                <path d="M 0 100 Q 25 80, 50 50 T 100 0" stroke="hsl(var(--primary) / 0.7)" fill="none" strokeWidth="2" className="animate-draw" style={{ strokeDasharray: 200, strokeDashoffset: 200 }} />
+                <path d="M 0 100 Q 30 90, 55 60 T 100 30" stroke="hsl(var(--accent))" fill="none" strokeWidth="2.5" className="animate-draw-delay" style={{ strokeDasharray: 200, strokeDashoffset: 200 }} />
+            </svg>
+        </div>
+        <div className="flex justify-between text-gray-400 text-xs pt-1">
+            <span>Inicio</span>
+            <span>Fecha Actual</span>
+            <span>Fin</span>
+        </div>
     </div>
-    <div className="w-full h-full relative flex items-end">
-      <svg className="absolute inset-0" preserveAspectRatio="none" viewBox="0 0 100 100">
-        <path d="M 0 100 Q 25 80, 50 50 T 100 0" stroke="hsl(var(--primary) / 0.5)" fill="none" strokeWidth="2" className="animate-draw" style={{ strokeDasharray: 200, strokeDashoffset: 200 }} />
-        <path d="M 0 100 Q 30 90, 55 60 T 100 30" stroke="hsl(var(--accent))" fill="none" strokeWidth="2.5" className="animate-draw-delay" style={{ strokeDasharray: 200, strokeDashoffset: 200 }} />
-      </svg>
-      <div className="w-full border-t border-dashed border-gray-600"></div>
-    </div>
-    <div className="flex justify-between text-gray-400 text-xs">
-      <span>Inicio</span>
-      <span>Fecha Actual</span>
-      <span>Fin</span>
-    </div>
-  </div>
 );
 
+
 const AnimatedClientDashboard = () => (
-    <div className="aspect-[4/3] w-full rounded-lg bg-gray-800 p-4 flex flex-col gap-4 shadow-2xl border border-gray-700 overflow-hidden">
+    <div className="aspect-[4/3] w-full rounded-lg bg-gray-800/80 backdrop-blur-sm p-4 flex flex-col gap-4 shadow-2xl border border-gray-700 overflow-hidden">
         <div className="flex justify-between items-center animate-slide-in-up animation-delay-100">
-            <h3 className="text-white font-bold">Portal Cliente: Obra Central</h3>
+            <h3 className="text-white font-bold">Panel de Cliente: Obra Central</h3>
             <div className="flex items-center gap-2">
                 <div className="w-6 h-6 rounded-full bg-gray-600"></div>
                 <div className="w-20 h-4 rounded-md bg-gray-600"></div>
             </div>
         </div>
         <div className="grid grid-cols-2 gap-4">
-            <div className="p-4 rounded-lg bg-gray-700/50 animate-slide-in-up animation-delay-200">
-                <div className="w-3/4 h-4 rounded-md bg-gray-600 mb-2"></div>
-                <div className="w-1/2 h-6 rounded-md bg-gray-500"></div>
+            <div className="p-3 rounded-lg bg-gray-700/50 animate-slide-in-up animation-delay-200 space-y-2">
+                <div className="flex items-center justify-between text-xs text-gray-400">
+                    <span>Progreso General</span>
+                    <TrendingUp className="h-4 w-4" />
+                </div>
+                <div className="text-xl font-bold text-white">72.5%</div>
+                <Progress value={72.5} className="h-1.5" />
             </div>
-             <div className="p-4 rounded-lg bg-gray-700/50 animate-slide-in-up animation-delay-300">
-                <div className="w-3/4 h-4 rounded-md bg-gray-600 mb-2"></div>
-                <div className="w-1/2 h-6 rounded-md bg-gray-500"></div>
+             <div className="p-3 rounded-lg bg-gray-700/50 animate-slide-in-up animation-delay-300 space-y-2">
+                 <div className="flex items-center justify-between text-xs text-gray-400">
+                    <span>Días Restantes</span>
+                    <ShieldCheck className="h-4 w-4" />
+                </div>
+                <div className="text-xl font-bold text-white">42</div>
+                <div className="w-full h-1.5 rounded-full bg-gray-600"></div>
             </div>
         </div>
-         <div className="p-4 rounded-lg bg-gray-700/50 flex-grow animate-slide-in-up animation-delay-400">
-             <div className="w-full h-4 rounded-md bg-gray-600 mb-3"></div>
-             <div className="w-full h-4 rounded-md bg-gray-600/80 mb-3"></div>
-             <div className="w-full h-4 rounded-md bg-gray-600/60"></div>
+         <div className="p-3 rounded-lg bg-gray-700/50 flex-grow animate-slide-in-up animation-delay-400">
+             <div className="text-xs text-gray-400 mb-2">Avance por Partida</div>
+             <div className="space-y-2">
+                <div className="flex justify-between items-center text-sm">
+                    <span className="text-gray-300">Fundaciones</span>
+                    <span className="text-xs font-mono py-0.5 px-1.5 rounded bg-green-500/20 text-green-400">100%</span>
+                </div>
+                 <div className="flex justify-between items-center text-sm">
+                    <span className="text-gray-300">Obra Gruesa</span>
+                    <span className="text-xs font-mono py-0.5 px-1.5 rounded bg-blue-500/20 text-blue-400">80%</span>
+                </div>
+                 <div className="flex justify-between items-center text-sm">
+                    <span className="text-gray-300">Terminaciones</span>
+                    <span className="text-xs font-mono py-0.5 px-1.5 rounded bg-orange-500/20 text-orange-400">35%</span>
+                </div>
+             </div>
         </div>
     </div>
 );
@@ -145,28 +172,22 @@ export default function MarketingHomePage() {
             
             <div className="space-y-20">
                 {/* Simulación 1: Curva S */}
-                <div className="grid md:grid-cols-2 gap-10 items-center">
+                <div className="grid md:grid-cols-2 gap-10 lg:gap-20 items-center">
                     <div>
                         <h3 className="text-2xl font-bold font-headline mb-4">Curva S de Avance en Tiempo Real</h3>
                         <p className="text-muted-foreground mb-6">Compara el avance programado con el avance real de tu obra de un solo vistazo. Detecta desviaciones a tiempo y toma decisiones informadas para mantener tu proyecto en curso y dentro del presupuesto.</p>
-                        <Button variant="outline" asChild>
-                            <Link href="/login">Explorar Programación <ArrowRight className="ml-2 h-4 w-4"/></Link>
-                        </Button>
                     </div>
                      <AnimatedCurveS />
                 </div>
 
                 {/* Simulación 2: Portal de Cliente */}
-                 <div className="grid md:grid-cols-2 gap-10 items-center">
+                 <div className="grid md:grid-cols-2 gap-10 lg:gap-20 items-center">
                      <div className="order-last md:order-first">
                         <AnimatedClientDashboard />
                     </div>
                     <div className="md:pl-8">
                         <h3 className="text-2xl font-bold font-headline mb-4">Portal de Clientes Transparente</h3>
                         <p className="text-muted-foreground mb-6">Ofrece a tus mandantes un dashboard exclusivo donde pueden seguir el progreso, ver informes, revisar estados de pago y comunicarse directamente contigo. Transparencia que genera confianza.</p>
-                         <Button variant="outline" asChild>
-                            <Link href="/login">Ver Portal de Ejemplo <ArrowRight className="ml-2 h-4 w-4"/></Link>
-                        </Button>
                     </div>
                 </div>
             </div>
