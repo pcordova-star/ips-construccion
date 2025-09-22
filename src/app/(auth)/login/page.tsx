@@ -77,10 +77,12 @@ export default function LoginPage() {
         if (querySnapshot.empty) {
             throw new Error("Acceso Denegado: No se encontró una obra activa para este correo.");
         }
+         await signInWithEmailAndPassword(auth, email, password);
+         router.push('/portal');
+      } else {
+        await signInWithEmailAndPassword(auth, email, password);
+        router.push('/dashboard');
       }
-
-      await signInWithEmailAndPassword(auth, email, password);
-      router.push(target);
 
     } catch (error: any) {
       const firebaseError = error as AuthError;
