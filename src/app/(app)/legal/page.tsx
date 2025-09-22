@@ -14,8 +14,9 @@ import {
   orderBy,
   updateDoc,
 } from "firebase/firestore";
-import { getStorage, ref, uploadBytesResumable, getDownloadURL, UploadTask } from "firebase/storage";
-import { db, storage } from "@/lib/firebase";
+import { getFunctions, httpsCallable } from "firebase/functions";
+
+import { db } from "@/lib/firebase";
 import {
   Table,
   TableBody,
@@ -39,8 +40,6 @@ import {
   Upload,
   Loader2,
   File,
-  Check,
-  X,
 } from "lucide-react";
 import {
   Dialog,
@@ -98,8 +97,7 @@ export default function LegalPage() {
   const [documents, setDocuments] = React.useState<LegalDocument[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
   const [fileToUpload, setFileToUpload] = React.useState<File | null>(null);
-  const [uploadTask, setUploadTask] = React.useState<UploadTask | null>(null);
-  const [uploadProgress, setUploadProgress] = React.useState<number | null>(null);
+  const [isUploading, setIsUploading] = React.useState(false);
   
   const { toast } = useToast();
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -140,18 +138,10 @@ export default function LegalPage() {
   const resetDialogState = () => {
       setIsAddDialogOpen(false);
       setFileToUpload(null);
-      setUploadProgress(null);
-      setUploadTask(null);
+      setIsUploading(false);
       if (fileInputRef.current) {
           fileInputRef.current.value = "";
       }
-  }
-  
-  const handleCancelUpload = () => {
-      if (uploadTask) {
-          uploadTask.cancel();
-      }
-      resetDialogState();
   }
 
   const handleAddDocument = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -162,44 +152,51 @@ export default function LegalPage() {
         return;
     }
     
-    const storageRef = ref(storage, `legalDocuments/${Date.now()}_${fileToUpload.name}`);
-    const task = uploadBytesResumable(storageRef, fileToUpload);
-    setUploadTask(task);
+    setIsUploading(true);
 
-    task.on('state_changed', 
-        (snapshot) => {
-            const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-            setUploadProgress(progress);
-        },
-        (error) => {
-             console.error("Upload error:", error);
-             toast({ title: "Error al subir", description: `No se pudo subir el archivo: ${error.message}`, variant: "destructive"});
-             resetDialogState();
-        },
-        async () => {
-            try {
-                const downloadURL = await getDownloadURL(task.snapshot.ref);
-                const newDocData: Omit<LegalDocument, 'id' | 'status'> = {
-                    fileUrl: downloadURL,
-                    fileName: fileToUpload.name,
-                    name: 'Documento Legal', // Placeholder
-                    type: 'Varios', // Placeholder
-                    entity: 'N/A', // Placeholder
-                    issueDate: Timestamp.now(),
-                };
-                
-                await addDoc(collection(db, "legalDocuments"), newDocData);
-                
-                await fetchDocuments();
-                toast({ title: "Éxito", description: "Documento legal guardado correctamente." });
-                resetDialogState();
-            } catch (dbError) {
-                 console.error("Firestore error:", dbError);
-                 toast({ title: "Error de Base de Datos", description: "El archivo se subió, pero no se pudo guardar el registro.", variant: "destructive"});
-                 resetDialogState();
+    try {
+        const reader = new FileReader();
+        reader.readAsDataURL(fileToUpload);
+        reader.onload = async () => {
+            const base64File = reader.result?.toString().split(',')[1];
+            if (!base64File) {
+                throw new Error("Could not read file for upload.");
             }
+
+            const functions = getFunctions();
+            const uploadFile = httpsCallable(functions, 'uploadFile');
+
+            const result: any = await uploadFile({ 
+                fileBuffer: base64File,
+                fileName: fileToUpload.name,
+                contentType: fileToUpload.type,
+             });
+             
+            const newDocData: Omit<LegalDocument, 'id' | 'status'> = {
+                fileUrl: result.data.fileUrl,
+                fileName: result.data.fileName,
+                name: result.data.fileName, // Use filename as name for now
+                type: 'Varios', // Placeholder
+                entity: 'N/A', // Placeholder
+                issueDate: Timestamp.now(),
+            };
+            
+            await addDoc(collection(db, "legalDocuments"), newDocData);
+            
+            await fetchDocuments();
+            toast({ title: "Éxito", description: "Documento legal guardado correctamente." });
+            resetDialogState();
+        };
+
+        reader.onerror = (error) => {
+            throw error;
         }
-    );
+
+    } catch (error: any) {
+        console.error("Function call error:", error);
+        toast({ title: "Error al subir", description: `No se pudo subir el archivo: ${error.message}`, variant: "destructive"});
+        setIsUploading(false);
+    }
   };
 
   return (
@@ -253,27 +250,17 @@ export default function LegalPage() {
                                                     <span>{fileToUpload ? 'Cambiar archivo' : 'Seleccionar archivo...'}</span>
                                                 </div>
                                             </Label>
-                                            <Input id="file-upload" name="file" type="file" className="hidden" onChange={handleFileChange} ref={fileInputRef} disabled={uploadProgress !== null}/>
+                                            <Input id="file-upload" name="file" type="file" className="hidden" onChange={handleFileChange} ref={fileInputRef} disabled={isUploading}/>
                                         </div>
                                         {fileToUpload && <div className="flex items-center gap-2 text-sm text-muted-foreground"><File className="h-4 w-4"/><span>{fileToUpload.name}</span></div>}
                                     </div>
-                                    {uploadProgress !== null && (
-                                        <div className="space-y-1">
-                                            <Progress value={uploadProgress} />
-                                            <div className="flex justify-between items-center">
-                                                <p className="text-xs text-muted-foreground">Subiendo archivo... {Math.round(uploadProgress)}%</p>
-                                                <Button type="button" variant="link" size="sm" className="text-xs h-auto p-0 text-destructive" onClick={handleCancelUpload}>
-                                                    Cancelar
-                                                </Button>
-                                            </div>
-                                        </div>
-                                    )}
+                                    
                                 </div>
                             </div>
                             <DialogFooter className="mt-4 p-4 pt-0">
                                 <Button type="button" variant="outline" onClick={resetDialogState}>Cancelar</Button>
-                                <Button type="submit" disabled={uploadProgress !== null || !fileToUpload}>
-                                    {uploadProgress !== null ? <Loader2 className="animate-spin mr-2"/> : null}
+                                <Button type="submit" disabled={isUploading || !fileToUpload}>
+                                    {isUploading ? <Loader2 className="animate-spin mr-2"/> : null}
                                     Guardar Documento
                                 </Button>
                             </DialogFooter>
@@ -314,5 +301,3 @@ export default function LegalPage() {
     </div>
   );
 }
-
-    
