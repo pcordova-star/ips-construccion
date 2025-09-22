@@ -18,7 +18,9 @@ import { CommunicationChannel } from '@/app/(app)/obras/[obraId]/components/comm
 import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Target, Hourglass, Bell } from 'lucide-react';
+import { Progress } from '@/components/ui/progress';
+
 
 type Obra = {
     id: string;
@@ -43,6 +45,12 @@ type ChartDataPoint = {
   projected: number | null;
   real: number | null;
 };
+
+type AlertItem = {
+    message: string;
+    date: Date;
+    type: 'warning' | 'info';
+}
 
 
 export default function ClientObraDashboardPage() {
@@ -181,7 +189,44 @@ export default function ClientObraDashboardPage() {
         });
 
         setChartData(data);
-    }
+    };
+
+    const projectSummary = React.useMemo(() => {
+        if (!obra || tasks.length === 0) {
+            return {
+                totalProgress: 0,
+                daysRemaining: 0,
+                delayedTasks: 0,
+                alerts: [],
+            };
+        }
+
+        const totalCost = tasks.reduce((sum, task) => sum + task.cost, 0);
+        const weightedProgress = tasks.reduce((sum, task) => sum + (task.cost * (task.progress / 100)), 0);
+        const totalProgress = totalCost > 0 ? (weightedProgress / totalCost) * 100 : 0;
+
+        const daysRemaining = obra.endDate ? differenceInDays(obra.endDate.toDate(), new Date()) : 0;
+        
+        const delayedTasks = tasks.filter(t => t.status === 'delayed').length;
+        
+        const alerts: AlertItem[] = tasks
+            .filter(t => t.status === 'delayed' || t.status === 'at-risk')
+            .map(t => ({
+                message: `La tarea "${t.name}" está ${t.status === 'delayed' ? 'retrasada' : 'en riesgo'}.`,
+                date: t.end.toDate(),
+                type: 'warning'
+            }))
+            .sort((a,b) => a.date.getTime() - b.date.getTime())
+            .slice(0, 3);
+            
+        return {
+            totalProgress,
+            daysRemaining: Math.max(0, daysRemaining),
+            delayedTasks,
+            alerts
+        };
+
+    }, [obra, tasks]);
 
     if (loading) {
         return (
@@ -221,12 +266,12 @@ export default function ClientObraDashboardPage() {
         <>
             <div className="relative h-64 md:h-80 w-full">
                 <Image
-                    src="https://picsum.photos/seed/construction-machinery/1600/400"
+                    src="https://picsum.photos/seed/construction-site/1600/400"
                     alt="Banner de maquinaria de construcción"
                     fill
                     objectFit="cover"
                     className="brightness-50"
-                    data-ai-hint="construction machinery"
+                    data-ai-hint="construction site"
                 />
                 <div className="absolute inset-0 flex flex-col justify-center items-center text-center text-white p-4">
                      <h1 className="text-4xl md:text-5xl font-bold tracking-tight font-headline shadow-lg">{obra.name}</h1>
@@ -235,9 +280,61 @@ export default function ClientObraDashboardPage() {
             </div>
 
             <div className="container mx-auto p-4 md:p-8 -mt-24">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                     <Card className="bg-card/90 backdrop-blur-sm">
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Progreso General</CardTitle>
+                            <Target className="h-4 w-4 text-muted-foreground" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold">{projectSummary.totalProgress.toFixed(1)}%</div>
+                             <Progress value={projectSummary.totalProgress} className="h-2 mt-2" />
+                        </CardContent>
+                    </Card>
+                     <Card className="bg-card/90 backdrop-blur-sm">
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Días Restantes</CardTitle>
+                            <Hourglass className="h-4 w-4 text-muted-foreground" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold">{projectSummary.daysRemaining}</div>
+                            <p className="text-xs text-muted-foreground">Para la fecha de término.</p>
+                        </CardContent>
+                    </Card>
+                    <Card className="bg-card/90 backdrop-blur-sm">
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Tareas Críticas</CardTitle>
+                            <AlertTriangle className="h-4 w-4 text-destructive" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold">{projectSummary.delayedTasks}</div>
+                            <p className="text-xs text-muted-foreground">Tareas actualmente retrasadas.</p>
+                        </CardContent>
+                    </Card>
+                     <Card className="bg-card/90 backdrop-blur-sm">
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Alertas y Notificaciones</CardTitle>
+                            <Bell className="h-4 w-4 text-muted-foreground" />
+                        </CardHeader>
+                        <CardContent className="pt-2">
+                            {projectSummary.alerts.length > 0 ? (
+                                <ul className="space-y-2 text-xs">
+                                    {projectSummary.alerts.map((alert, i) => (
+                                        <li key={i} className="flex items-start gap-2">
+                                            <AlertTriangle className="h-3.5 w-3.5 mt-0.5 text-orange-500 flex-shrink-0"/>
+                                            <span>{alert.message}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : (
+                                <p className="text-sm text-muted-foreground text-center pt-4">No hay alertas importantes.</p>
+                            )}
+                        </CardContent>
+                    </Card>
+                </div>
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
                    <div className="lg:col-span-2 space-y-8">
-                       <Card className="bg-card/90 backdrop-blur-sm">
+                       <Card>
                            <CardHeader>
                                <CardTitle>Curva S de Avance del Proyecto</CardTitle>
                                <CardDescription>Comparación del avance físico programado versus el avance real ejecutado.</CardDescription>
