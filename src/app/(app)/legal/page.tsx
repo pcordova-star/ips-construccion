@@ -263,7 +263,7 @@ export default function LegalPage() {
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="type">Tipo de Documento</Label>
-                                    <Select onValueChange={setDocumentType} value={documentType} required>
+                                    <Select onValueChange={setDocumentType} value={documentType}>
                                         <SelectTrigger id="type">
                                             <SelectValue placeholder="Selecciona un tipo" />
                                         </SelectTrigger>
@@ -300,8 +300,8 @@ export default function LegalPage() {
                                             </div>
                                         </Label>
                                     </Button>
+                                    <Input id="file-upload" name="file" type="file" className="hidden" onChange={handleFileChange}/>
                                   </div>
-                                  <Input id="file-upload" name="file" type="file" className="hidden" onChange={handleFileChange} required/>
                                    {fileName && <p className="text-xs text-muted-foreground mt-1">Archivo seleccionado: {fileName}</p>}
                                 </div>
                                 {uploadProgress !== null && (
@@ -383,4 +383,4 @@ export default function LegalPage() {
       </Card>
     </div>
   );
-    
+}
