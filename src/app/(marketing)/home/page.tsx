@@ -1,11 +1,10 @@
 
 "use client";
 
-import { Building2, GanttChartSquare, BadgeCheck, DollarSign, Users, Package, ArrowRight, TrendingUp, ShieldCheck, MessageSquare } from 'lucide-react';
+import { Building2, GanttChartSquare, BadgeCheck, DollarSign, Users, Package, ArrowRight, TrendingUp, ShieldCheck, MessageSquare, Bell } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import Link from 'next/link';
-import Image from 'next/image';
 import { Progress } from '@/components/ui/progress';
 
 const features = [
@@ -42,7 +41,7 @@ const features = [
 ];
 
 const AnimatedCurveS = () => (
-    <div className="aspect-[4/3] w-full rounded-lg bg-gray-800/80 backdrop-blur-sm p-6 flex flex-col justify-between shadow-2xl border border-gray-700">
+    <div className="simulation-container group aspect-[4/3] w-full rounded-lg bg-gray-800/80 backdrop-blur-sm p-6 flex flex-col justify-between shadow-2xl border border-gray-700">
         <div className="flex justify-between items-center text-gray-400 text-xs">
             <span>Curva S de Avance</span>
             <div className="flex gap-4">
@@ -58,8 +57,8 @@ const AnimatedCurveS = () => (
             </div>
             {/* Chart Lines */}
             <svg className="absolute inset-0" preserveAspectRatio="none" viewBox="0 0 100 100">
-                <path d="M 0 100 Q 25 80, 50 50 T 100 0" stroke="hsl(var(--primary) / 0.7)" fill="none" strokeWidth="2" className="animate-draw" style={{ strokeDasharray: 200, strokeDashoffset: 200 }} />
-                <path d="M 0 100 Q 30 90, 55 60 T 100 30" stroke="hsl(var(--accent))" fill="none" strokeWidth="2.5" className="animate-draw-delay" style={{ strokeDasharray: 200, strokeDashoffset: 200 }} />
+                <path d="M 0 100 Q 25 80, 50 50 T 100 0" stroke="hsl(var(--primary) / 0.7)" fill="none" strokeWidth="2" className="draw-on-hover" style={{ strokeDasharray: 200, strokeDashoffset: 200 }} />
+                <path d="M 0 100 Q 30 90, 55 60 T 100 30" stroke="hsl(var(--accent))" fill="none" strokeWidth="2.5" className="draw-on-hover-delay" style={{ strokeDasharray: 200, strokeDashoffset: 200 }} />
             </svg>
         </div>
         <div className="flex justify-between text-gray-400 text-xs pt-1">
@@ -72,7 +71,7 @@ const AnimatedCurveS = () => (
 
 
 const AnimatedClientDashboard = () => (
-    <div className="aspect-[4/3] w-full rounded-lg bg-gray-800/80 backdrop-blur-sm p-4 flex flex-col gap-4 shadow-2xl border border-gray-700 overflow-hidden">
+    <div className="simulation-container group aspect-[4/3] w-full rounded-lg bg-gray-800/80 backdrop-blur-sm p-4 flex flex-col gap-4 shadow-2xl border border-gray-700 overflow-hidden">
         <div className="flex justify-between items-center animate-slide-in-up animation-delay-100">
             <h3 className="text-white font-bold">Panel de Cliente: Obra Central</h3>
             <div className="flex items-center gap-2">
@@ -99,19 +98,19 @@ const AnimatedClientDashboard = () => (
             </div>
         </div>
          <div className="p-3 rounded-lg bg-gray-700/50 flex-grow animate-slide-in-up animation-delay-400">
-             <div className="text-xs text-gray-400 mb-2">Avance por Partida</div>
+             <div className="text-xs text-gray-400 mb-2 flex items-center gap-2"><Bell className="h-4 w-4" />Alertas</div>
              <div className="space-y-2">
-                <div className="flex justify-between items-center text-sm">
-                    <span className="text-gray-300">Fundaciones</span>
-                    <span className="text-xs font-mono py-0.5 px-1.5 rounded bg-green-500/20 text-green-400">100%</span>
+                <div className="flex justify-between items-center text-sm opacity-0 group-hover:opacity-100 animate-alert-item animation-delay-100">
+                    <span className="text-orange-400">Partida Retrasada: H-102</span>
+                    <span className="text-xs font-mono py-0.5 px-1.5 rounded bg-orange-500/20 text-orange-400">-2d</span>
                 </div>
-                 <div className="flex justify-between items-center text-sm">
-                    <span className="text-gray-300">Obra Gruesa</span>
-                    <span className="text-xs font-mono py-0.5 px-1.5 rounded bg-blue-500/20 text-blue-400">80%</span>
+                 <div className="flex justify-between items-center text-sm opacity-0 group-hover:opacity-100 animate-alert-item animation-delay-200">
+                    <span className="text-blue-400">Nuevo Documento: EP-05</span>
+                    <span className="text-xs font-mono py-0.5 px-1.5 rounded bg-blue-500/20 text-blue-400">Hoy</span>
                 </div>
-                 <div className="flex justify-between items-center text-sm">
-                    <span className="text-gray-300">Terminaciones</span>
-                    <span className="text-xs font-mono py-0.5 px-1.5 rounded bg-orange-500/20 text-orange-400">35%</span>
+                 <div className="flex justify-between items-center text-sm opacity-0 group-hover:opacity-100 animate-alert-item animation-delay-300">
+                    <span className="text-gray-300">Próximo Hito: Entrega Obra Gruesa</span>
+                    <span className="text-xs font-mono py-0.5 px-1.5 rounded bg-gray-500/20 text-gray-400">+5d</span>
                 </div>
              </div>
         </div>
@@ -210,24 +209,12 @@ export default function MarketingHomePage() {
 
       <style jsx>{`
         @keyframes fade-in-up {
-          from {
-            opacity: 0;
-            transform: translateY(20px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
+          from { opacity: 0; transform: translateY(20px); }
+          to { opacity: 1; transform: translateY(0); }
         }
         @keyframes slide-in-up {
-            from {
-                opacity: 0;
-                transform: translateY(30px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
         }
         @keyframes gradient-bg {
             0% { background-position: 0% 50%; }
@@ -235,37 +222,31 @@ export default function MarketingHomePage() {
             100% { background-position: 0% 50%; }
         }
         @keyframes draw {
-            to {
-                stroke-dashoffset: 0;
-            }
+            to { stroke-dashoffset: 0; }
         }
-        .text-shadow-lg {
-            text-shadow: 0px 4px 6px rgba(0, 0, 0, 0.4);
-        }
-         .text-shadow-md {
-            text-shadow: 0px 2px 4px rgba(0, 0, 0, 0.3);
-        }
-        .animate-fade-in-up {
-          animation: fade-in-up 0.8s ease-out forwards;
-          opacity: 0;
-        }
-        .animate-slide-in-up {
-          animation: slide-in-up 0.6s ease-out forwards;
-          opacity: 0;
-        }
+        .text-shadow-lg { text-shadow: 0px 4px 6px rgba(0, 0, 0, 0.4); }
+        .text-shadow-md { text-shadow: 0px 2px 4px rgba(0, 0, 0, 0.3); }
+        
+        .animate-fade-in-up { animation: fade-in-up 0.8s ease-out forwards; opacity: 0; }
+        .animate-slide-in-up { animation: slide-in-up 0.6s ease-out forwards; opacity: 0; }
+        
         .animate-gradient-bg {
             background: linear-gradient(-45deg, #1a202c, #2d3748, #4a5568, #2d3748);
             background-size: 400% 400%;
             animation: gradient-bg 15s ease infinite;
         }
-        .animate-draw {
-            animation: draw 2s ease-out forwards;
-            animation-delay: 0.5s;
+
+        .simulation-container:hover .draw-on-hover {
+            animation: draw 1.5s ease-out forwards;
         }
-        .animate-draw-delay {
-            animation: draw 2.5s ease-out forwards;
-            animation-delay: 0.8s;
+        .simulation-container:hover .draw-on-hover-delay {
+            animation: draw 1.5s ease-out forwards 0.3s;
         }
+
+        .animate-alert-item {
+          animation: fade-in-up 0.5s ease-out forwards;
+        }
+
         .animation-delay-100 { animation-delay: 0.1s; }
         .animation-delay-200 { animation-delay: 0.2s; }
         .animation-delay-300 { animation-delay: 0.3s; }
