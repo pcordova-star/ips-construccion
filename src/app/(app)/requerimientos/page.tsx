@@ -113,14 +113,30 @@ export default function ClientRequestsPage() {
     fetchRequests();
   }, [fetchRequests]);
 
-  const updateStatus = async (requestId: string, newStatus: RequestStatus) => {
+  const updateStatus = async (request: ClientRequest, newStatus: RequestStatus) => {
     try {
-      const requestRef = doc(db, "clientRequests", requestId);
+      const requestRef = doc(db, "clientRequests", request.id);
       await updateDoc(requestRef, { status: newStatus });
+      
+      // Send email notification to client
+      await addDoc(collection(db, "mail"), {
+          to: [request.clientId],
+          message: {
+              subject: `Actualización de su solicitud: ${request.requestType}`,
+              html: `
+                  <h1>El estado de su solicitud ha cambiado</h1>
+                  <p>Hola ${request.clientName},</p>
+                  <p>Le informamos que el estado de su solicitud "${request.requestType}" ha sido actualizado a: <strong>${newStatus}</strong>.</p>
+                  <p>Puede ver los detalles ingresando a su portal de cliente.</p>
+                  <p>Atentamente,<br>Equipo de IPS Constructora</p>
+              `
+          }
+      });
+
       await fetchRequests();
       toast({
         title: "Estado Actualizado",
-        description: `La solicitud ha sido marcada como "${newStatus}".`,
+        description: `La solicitud ha sido marcada como "${newStatus}" y se ha notificado al cliente.`,
       });
     } catch (error) {
       console.error("Error updating status:", error);
@@ -251,10 +267,10 @@ export default function ClientRequestsPage() {
                               <Button>Acciones</Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem onSelect={() => updateStatus(req.id, "En Revisión")} disabled={req.status !== 'Recibido'}>
+                            <DropdownMenuItem onSelect={() => updateStatus(req, "En Revisión")} disabled={req.status !== 'Recibido'}>
                                <Play className="mr-2 h-4 w-4" /> Marcar En Revisión
                             </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => updateStatus(req.id, "Aprobado")} disabled={req.status === 'Aprobado'}>
+                            <DropdownMenuItem onSelect={() => updateStatus(req, "Aprobado")} disabled={req.status === 'Aprobado'}>
                                <Check className="mr-2 h-4 w-4" /> Marcar Como Aprobado
                             </DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => handleCreateObra(req)} disabled={req.status !== 'Aprobado'}>
