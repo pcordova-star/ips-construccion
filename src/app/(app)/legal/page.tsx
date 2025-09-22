@@ -261,7 +261,7 @@ export default function LegalPage() {
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="type">Tipo de Documento</Label>
-                                    <Select onValueChange={setDocumentType} value={documentType} required>
+                                    <Select onValueChange={setDocumentType} value={documentType} name="type" required>
                                         <SelectTrigger id="type">
                                             <SelectValue placeholder="Selecciona un tipo" />
                                         </SelectTrigger>
@@ -274,7 +274,6 @@ export default function LegalPage() {
                                             <SelectItem value="Otro">Otro</SelectItem>
                                         </SelectContent>
                                     </Select>
-                                    <input type="hidden" name="type" value={documentType} />
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="entity">Empresa / Persona Asociada</Label>
@@ -299,8 +298,8 @@ export default function LegalPage() {
                                             </div>
                                         </Label>
                                     </Button>
-                                    <Input id="file-upload" type="file" className="hidden" onChange={handleFileChange} required/>
                                   </div>
+                                  <Input id="file-upload" name="file" type="file" className="hidden" onChange={handleFileChange} required/>
                                    {selectedFile && <p className="text-xs text-muted-foreground mt-1">Archivo seleccionado: {selectedFile.name}</p>}
                                 </div>
                                 {uploadProgress !== null && (
@@ -382,4 +381,5 @@ export default function LegalPage() {
       </Card>
     </div>
   );
-}
+
+    
