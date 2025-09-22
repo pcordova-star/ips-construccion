@@ -12,7 +12,7 @@ const features = [
   {
     icon: Building2,
     title: 'Gestión de Obras',
-    description: 'Centraliza proyectos como la nueva Línea 7 del Metro o el Hospital de Puente Alto, todo en un solo lugar.',
+    description: 'Centraliza todos tus proyectos de construcción e ingeniería, desde la planificación hasta la entrega, en un solo lugar.',
   },
   {
     icon: DollarSign,
