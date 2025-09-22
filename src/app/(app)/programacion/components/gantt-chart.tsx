@@ -412,47 +412,37 @@ export function GanttChart({ obra }: GanttChartProps) {
     }
 
     try {
+        // 1. Get all items from the latest budget
         const itemsQuery = query(collection(db, "budgets", latestBudget.id, "items"));
         const itemsSnapshot = await getDocs(itemsQuery);
         const budgetItems = itemsSnapshot.docs.map(d => d.data() as BudgetItem).filter(item => !item.isParent);
         
-        const existingTasksMap = new Map(tasks.map(t => [t.name.toLowerCase(), t]));
-
         const batch = writeBatch(db);
 
-        budgetItems.forEach(item => {
-            const existingTask = existingTasksMap.get(item.name.toLowerCase());
-            if (existingTask) {
-                // Update existing task, keeping dates
-                const taskRef = doc(db, "tasks", existingTask.id);
-                batch.update(taskRef, {
-                    cost: item.total,
-                    quantity: item.quantity,
-                    unit: item.unit,
-                });
-                existingTasksMap.delete(item.name.toLowerCase()); // Mark as processed
-            } else {
-                // Add new task
-                const taskRef = doc(collection(db, "tasks"));
-                batch.set(taskRef, {
-                    obraId: obra.id,
-                    name: item.name,
-                    start: obra.startDate,
-                    end: obra.endDate,
-                    progress: 0,
-                    cost: item.total,
-                    quantity: item.quantity,
-                    unit: item.unit,
-                    isAdditional: false, // Assume not additional, could be changed
-                });
-            }
+        // 2. Delete all existing tasks for this project
+        tasks.forEach(task => {
+            const taskRef = doc(db, "tasks", task.id);
+            batch.delete(taskRef);
         });
         
-        // Optional: you could decide what to do with tasks that are no longer in the budget
-        // For now, we are not deleting them. `existingTasksMap` contains the remaining tasks.
+        // 3. Create new tasks from the budget items
+        budgetItems.forEach(item => {
+            const taskRef = doc(collection(db, "tasks"));
+            batch.set(taskRef, {
+                obraId: obra.id,
+                name: item.name,
+                start: obra.startDate || Timestamp.now(), // Fallback to now
+                end: obra.endDate || Timestamp.now(), // Fallback to now
+                progress: 0,
+                cost: item.total,
+                quantity: item.quantity,
+                unit: item.unit,
+                isAdditional: false, 
+            });
+        });
 
         await batch.commit();
-        toast({ title: "Éxito", description: `Programación actualizada desde el presupuesto v${latestBudget.version}.`});
+        toast({ title: "Éxito", description: `La programación ha sido completamente reemplazada con las partidas del presupuesto v${latestBudget.version}.`});
         setIsUpdateDialogOpen(false);
 
     } catch (error) {
@@ -671,14 +661,14 @@ export function GanttChart({ obra }: GanttChartProps) {
                 </DialogTrigger>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Actualizar Programación</DialogTitle>
+                        <DialogTitle>Reemplazar Programación</DialogTitle>
                         <DialogDescription>
-                           Se actualizarán los costos, cantidades y unidades de las tareas existentes según el último presupuesto aprobado: <span className="font-bold">{latestBudget?.name} (v{latestBudget?.version})</span>. Las fechas no se modificarán. Las nuevas partidas del presupuesto se agregarán al final.
+                            Esta acción <span className="font-bold text-destructive">eliminará todas las tareas actuales</span> y las reemplazará con las partidas del último presupuesto aprobado: <span className="font-bold">{latestBudget?.name} (v{latestBudget?.version})</span>. Esta acción no se puede deshacer.
                         </DialogDescription>
                     </DialogHeader>
                      <DialogFooter>
                         <Button variant="outline" onClick={() => setIsUpdateDialogOpen(false)}>Cancelar</Button>
-                        <Button onClick={handleUpdateFromBudget}>Confirmar Actualización</Button>
+                        <Button onClick={handleUpdateFromBudget} variant="destructive">Confirmar Reemplazo</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
