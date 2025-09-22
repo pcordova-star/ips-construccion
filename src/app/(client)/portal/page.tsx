@@ -26,6 +26,7 @@ import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 import { formatCurrency, parseCurrency } from '@/lib/utils';
 import { communes } from '@/lib/communes';
+import { BudgetRequestItemizer } from './components/budget-request-itemizer';
 
 type Obra = {
     id: string;
@@ -383,12 +384,12 @@ export default function ClientPortalPage() {
         <>
         <div className="relative h-64 md:h-80 w-full">
             <Image
-                src="https://picsum.photos/seed/excavator/1600/400"
+                src="https://picsum.photos/seed/construction-site/1600/400"
                 alt="Banner de maquinaria de construcción"
                 layout="fill"
                 objectFit="cover"
                 className="brightness-50"
-                data-ai-hint="excavator machinery"
+                data-ai-hint="construction site"
             />
             <div className="absolute inset-0 flex flex-col justify-center items-center text-center text-white p-4">
                  <h1 className="text-4xl md:text-5xl font-bold tracking-tight font-headline shadow-lg">Portal de Cliente</h1>
@@ -423,6 +424,7 @@ export default function ClientPortalPage() {
                     </Card>
                </div>
                <div className="lg:sticky lg:top-24 space-y-8">
+                    <BudgetRequestItemizer obra={obra} user={user} />
                     <NewRequestForm obra={obra} user={user} />
                      <Card>
                         <CardHeader>
@@ -457,5 +459,3 @@ export default function ClientPortalPage() {
         </>
     );
 }
-
-    

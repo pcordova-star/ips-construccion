@@ -34,7 +34,7 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MoreVertical, Check, Clock, Play, FilePlus } from "lucide-react";
+import { MoreVertical, Check, Clock, Play, FilePlus, List } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -47,6 +47,12 @@ import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 
 type RequestStatus = "Recibido" | "En Revisión" | "Aprobado";
+
+type ItemizedRequest = {
+    activity: string;
+    unit: string;
+    quantity: number;
+}
 
 type ClientRequest = {
   id: string;
@@ -62,6 +68,7 @@ type ClientRequest = {
   estimatedAmount: number;
   status: RequestStatus;
   createdAt: Timestamp;
+  itemizedRequest?: ItemizedRequest[];
 };
 
 const statusVariant: { [key in RequestStatus]: { variant: "secondary" | "outline" | "default"; icon: React.ElementType } } = {
@@ -178,7 +185,12 @@ export default function ClientRequestsPage() {
                     <TableRow key={req.id}>
                       <TableCell>{format(req.createdAt.toDate(), "dd-MM-yyyy")}</TableCell>
                       <TableCell className="font-medium">{req.clientName}</TableCell>
-                      <TableCell>{req.requestType}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                            <span>{req.requestType}</span>
+                            {req.itemizedRequest && <List className="h-4 w-4 text-muted-foreground" title="Contiene itemizado"/>}
+                        </div>
+                      </TableCell>
                       <TableCell className="max-w-xs truncate">{req.description}</TableCell>
                       <TableCell>{req.commune}, {req.region}</TableCell>
                       <TableCell>
