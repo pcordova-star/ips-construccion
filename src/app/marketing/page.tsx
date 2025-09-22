@@ -1,4 +1,3 @@
-
 "use client";
 
 import React from "react";
@@ -10,6 +9,8 @@ import { Button } from '@/components/ui/button';
 import { motion } from "framer-motion";
 import { Hero } from "@/components/shared/hero";
 import { FeatureCard } from "@/components/shared/feature-card";
+import Link from "next/link";
+import { Icons } from "@/components/icons";
 
 const modules = [
   { icon: Building2, title: 'Gestión de Obras', description: 'Centraliza y administra todos tus proyectos de construcción e ingeniería en un solo lugar.' },
@@ -60,7 +61,7 @@ export default function MarketingPage() {
   };
   
   return (
-    <div className="flex-1 bg-background text-foreground">
+    <>
       <Hero />
 
       <section id="modulos" className="py-20 md:py-28">
@@ -144,6 +145,6 @@ export default function MarketingPage() {
               </motion.div>
           </div>
       </section>
-    </div>
+    </>
   );
 }

@@ -1,24 +1,18 @@
-
 "use client";
 
-import { Button } from "@/components/ui/button";
-import { Icons } from "@/components/icons";
+import React from "react";
+import { 
+  Building2, GanttChartSquare, BadgeCheck, DollarSign, Users, Package, ArrowRight, ShieldCheck, 
+  MessageSquare, Banknote, ListChecks, Landmark, Wrench, GraduationCap, XCircle, BrainCircuit, TrendingUp, BarChart
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { motion } from "framer-motion";
+import { Hero } from "@/components/shared/hero";
+import { FeatureCard } from "@/components/shared/feature-card";
 import Link from "next/link";
-import { ArrowRight, Book, Users, Layers, GanttChartSquare } from "lucide-react";
-import { usePathname } from "next/navigation";
-import { cn } from "@/lib/utils";
-
+import { Icons } from "@/components/icons";
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
-    const pathname = usePathname();
-
-    const navItems = [
-      { href: "#modulos", label: "Módulos", icon: Layers },
-      { href: "#beneficios", label: "Beneficios", icon: GanttChartSquare },
-      { href: "#testimonios", label: "Clientes", icon: Users },
-      { href: "mailto:paulo@ipsconstruccion.cl", label: "Contacto", icon: Book },
-    ];
-
   return (
     <div className="flex flex-col min-h-screen bg-background">
       <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -31,17 +25,9 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
                     </span>
                 </Link>
                 <nav className="flex items-center space-x-6 text-sm font-medium">
-                   {navItems.map((item) => (
-                    <Link
-                        key={item.href}
-                        href={item.href}
-                        className={cn("transition-colors hover:text-foreground/80",
-                         pathname === item.href ? "text-foreground" : "text-foreground/60"
-                        )}
-                        >
-                        {item.label}
-                    </Link>
-                   ))}
+                   <Link href="#modulos" className="transition-colors hover:text-foreground/80 text-foreground/60">Módulos</Link>
+                   <Link href="#beneficios" className="transition-colors hover:text-foreground/80 text-foreground/60">Beneficios</Link>
+                   <Link href="mailto:paulo@ipsconstruccion.cl" className="transition-colors hover:text-foreground/80 text-foreground/60">Contacto</Link>
                 </nav>
             </div>
              <div className="flex flex-1 items-center justify-between space-x-2 md:justify-end">
@@ -58,9 +44,9 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
              </div>
         </div>
       </header>
-      <main className="flex-1">
-          {children}
-      </main>
+    <main className="flex-1">
+      {children}
+    </main>
       <footer className="py-12 bg-muted/20 border-t">
         <div className="container flex flex-col items-center justify-between gap-4 md:flex-row">
             <div className="flex items-center gap-2">
