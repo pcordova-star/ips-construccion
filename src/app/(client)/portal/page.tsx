@@ -486,9 +486,9 @@ export default function ClientPortalPage() {
         <>
             <div className="relative h-64 md:h-80 w-full">
                 <Image
-                    data-ai-hint="construction machinery"
-                    src="https://picsum.photos/seed/construction-machinery/1600/400"
-                    alt="Banner de maquinaria de construcción"
+                    data-ai-hint="cityscape architecture"
+                    src="https://picsum.photos/seed/cityscape/1600/400"
+                    alt="Banner de ciudad"
                     fill
                     objectFit="cover"
                     className="brightness-50"
