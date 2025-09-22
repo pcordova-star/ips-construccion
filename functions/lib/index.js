@@ -15,6 +15,7 @@ exports.uploadFile = (0, https_1.onCall)(async (request) => {
     }
     const bucket = storage.bucket("constructo-ips.appspot.com");
     const file = bucket.file(`legalDocuments/${Date.now()}_${fileName}`);
+    // Decode the base64 string to a Buffer
     const buffer = Buffer.from(fileBuffer, "base64");
     await file.save(buffer, {
         metadata: {
