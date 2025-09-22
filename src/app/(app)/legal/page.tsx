@@ -158,14 +158,12 @@ export default function LegalPage() {
   const handleAddDocument = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const formData = new FormData(form);
     
-    const name = formData.get("name") as string;
+    const name = (form.elements.namedItem("name") as HTMLInputElement)?.value;
     const type = documentType;
-    const entity = formData.get("entity") as string;
-    const issueDateStr = formData.get("issueDate") as string;
-    const expiryDateStr = formData.get("expiryDate") as string;
-    
+    const entity = (form.elements.namedItem("entity") as HTMLInputElement)?.value;
+    const issueDateStr = (form.elements.namedItem("issueDate") as HTMLInputElement)?.value;
+    const expiryDateStr = (form.elements.namedItem("expiryDate") as HTMLInputElement)?.value;
     const file = fileInputRef.current?.files?.[0];
 
     if (!name || !type || !entity || !issueDateStr || !file) {
@@ -271,68 +269,71 @@ export default function LegalPage() {
                         </Button>
                     </DialogTrigger>
                     <DialogContent className="sm:max-w-2xl">
-                        <DialogHeader>
-                            <DialogTitle>Agregar Documento Legal</DialogTitle>
-                            <DialogDescription>
-                                Completa los detalles para subir un nuevo documento.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <ScrollArea className="max-h-[70vh] p-1">
-                        <form onSubmit={handleAddDocument} className="p-4">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
-                                <div className="space-y-2 md:col-span-2">
-                                    <Label htmlFor="name">Nombre del Documento</Label>
-                                    <Input id="name" name="name" required placeholder="Ej: Contrato de Arriendo de Maquinaria"/>
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="type">Tipo de Documento</Label>
-                                    <Select onValueChange={setDocumentType} value={documentType}>
-                                        <SelectTrigger id="type">
-                                            <SelectValue placeholder="Selecciona un tipo" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="Contrato">Contrato</SelectItem>
-                                            <SelectItem value="Póliza de Seguro">Póliza de Seguro</SelectItem>
-                                            <SelectItem value="Permiso Municipal">Permiso Municipal</SelectItem>
-                                            <SelectItem value="Certificado">Certificado</SelectItem>
-                                            <SelectItem value="Boleta de Garantía">Boleta de Garantía</SelectItem>
-                                            <SelectItem value="Otro">Otro</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="entity">Empresa / Persona Asociada</Label>
-                                    <Input id="entity" name="entity" required placeholder="Ej: Maquinarias A&G"/>
-                                </div>
-                                 <div className="space-y-2">
-                                    <Label htmlFor="issueDate">Fecha de Emisión</Label>
-                                    <DatePicker name="issueDate" className="w-full"/>
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="expiryDate">Fecha de Vencimiento (Opcional)</Label>
-                                    <DatePicker name="expiryDate" className="w-full"/>
-                                </div>
-                                <div className="space-y-2 md:col-span-2">
-                                  <Label htmlFor="file-upload">Archivo del Documento</Label>
-                                  <div className="flex items-center gap-2">
-                                    <Label htmlFor="file-upload" className="w-full">
-                                        <div className="flex items-center w-full justify-start font-normal cursor-pointer border rounded-md p-2 h-10 hover:bg-accent hover:text-accent-foreground">
-                                            <Upload className="mr-2 h-4 w-4"/>
-                                            <span>{fileName ? 'Cambiar archivo' : 'Seleccionar archivo...'}</span>
-                                        </div>
-                                    </Label>
-                                    <Input id="file-upload" name="file" type="file" className="hidden" onChange={handleFileChange} ref={fileInputRef}/>
-                                  </div>
-                                   {fileName && <p className="text-xs text-muted-foreground mt-1">Archivo seleccionado: {fileName}</p>}
-                                </div>
-                                {uploadProgress !== null && (
-                                    <div className="md:col-span-2">
-                                        <Progress value={uploadProgress} />
-                                        <p className="text-xs text-center mt-1 text-muted-foreground">Subiendo archivo...</p>
+                        <form onSubmit={handleAddDocument}>
+                            <DialogHeader>
+                                <DialogTitle>Agregar Documento Legal</DialogTitle>
+                                <DialogDescription>
+                                    Completa los detalles para subir un nuevo documento.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <ScrollArea className="max-h-[70vh] p-1">
+                            <div className="p-4">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
+                                    <div className="space-y-2 md:col-span-2">
+                                        <Label htmlFor="name">Nombre del Documento</Label>
+                                        <Input id="name" name="name" required placeholder="Ej: Contrato de Arriendo de Maquinaria"/>
                                     </div>
-                                )}
+                                    <div className="space-y-2">
+                                        <Label htmlFor="type">Tipo de Documento</Label>
+                                        <Select onValueChange={setDocumentType} value={documentType}>
+                                            <SelectTrigger id="type">
+                                                <SelectValue placeholder="Selecciona un tipo" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="Contrato">Contrato</SelectItem>
+                                                <SelectItem value="Póliza de Seguro">Póliza de Seguro</SelectItem>
+                                                <SelectItem value="Permiso Municipal">Permiso Municipal</SelectItem>
+                                                <SelectItem value="Certificado">Certificado</SelectItem>
+                                                <SelectItem value="Boleta de Garantía">Boleta de Garantía</SelectItem>
+                                                <SelectItem value="Otro">Otro</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="entity">Empresa / Persona Asociada</Label>
+                                        <Input id="entity" name="entity" required placeholder="Ej: Maquinarias A&G"/>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="issueDate">Fecha de Emisión</Label>
+                                        <DatePicker name="issueDate" className="w-full"/>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="expiryDate">Fecha de Vencimiento (Opcional)</Label>
+                                        <DatePicker name="expiryDate" className="w-full"/>
+                                    </div>
+                                    <div className="space-y-2 md:col-span-2">
+                                    <Label htmlFor="file-upload">Archivo del Documento</Label>
+                                    <div className="flex items-center gap-2">
+                                        <Label htmlFor="file-upload" className="w-full">
+                                            <div className="flex items-center w-full justify-start font-normal cursor-pointer border rounded-md p-2 h-10 hover:bg-accent hover:text-accent-foreground">
+                                                <Upload className="mr-2 h-4 w-4"/>
+                                                <span>{fileName ? 'Cambiar archivo' : 'Seleccionar archivo...'}</span>
+                                            </div>
+                                        </Label>
+                                        <Input id="file-upload" name="file" type="file" className="hidden" onChange={handleFileChange} ref={fileInputRef}/>
+                                    </div>
+                                    {fileName && <p className="text-xs text-muted-foreground mt-1">Archivo seleccionado: {fileName}</p>}
+                                    </div>
+                                    {uploadProgress !== null && (
+                                        <div className="md:col-span-2">
+                                            <Progress value={uploadProgress} />
+                                            <p className="text-xs text-center mt-1 text-muted-foreground">Subiendo archivo...</p>
+                                        </div>
+                                    )}
+                                </div>
                             </div>
-                            <DialogFooter className="mt-4">
+                            </ScrollArea>
+                            <DialogFooter className="mt-4 p-4 pt-0">
                                 <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>Cancelar</Button>
                                 <Button type="submit" disabled={uploadProgress !== null}>
                                     {uploadProgress !== null ? <Loader2 className="animate-spin mr-2"/> : null}
@@ -340,7 +341,6 @@ export default function LegalPage() {
                                 </Button>
                             </DialogFooter>
                         </form>
-                        </ScrollArea>
                     </DialogContent>
                 </Dialog>
             </div>
@@ -405,7 +405,5 @@ export default function LegalPage() {
     </div>
   );
 }
-
-    
 
     
