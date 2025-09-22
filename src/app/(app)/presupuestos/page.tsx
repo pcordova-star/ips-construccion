@@ -109,7 +109,7 @@ export default function PresupuestosPage() {
         setObras(obrasList);
 
         const budgetsCol = collection(db, "budgets");
-        const budgetsQuery = query(budgetsCol, orderBy("createdAt", "desc"));
+        const budgetsQuery = query(budgetsCol, orderBy("name"));
         const budgetsSnapshot = await getDocs(budgetsQuery);
         const budgetsList = budgetsSnapshot.docs.map((doc: QueryDocumentSnapshot<DocumentData>) => {
             const data = doc.data() as Budget;
@@ -231,10 +231,10 @@ export default function PresupuestosPage() {
                 const statusInfo = statusVariant[budget.status];
                 return (
                     <TableRow key={budget.id}>
-                        <TableCell className="font-medium">{budget.correlative.toString().padStart(4, '0')}</TableCell>
+                        <TableCell className="font-medium">{budget.correlative?.toString().padStart(4, '0')}</TableCell>
                         <TableCell>{budget.name}</TableCell>
                         <TableCell>{budget.obraName}</TableCell>
-                        <TableCell>{format(budget.createdAt.toDate(), 'dd-MM-yyyy', { locale: es })}</TableCell>
+                        <TableCell>{budget.createdAt ? format(budget.createdAt.toDate(), 'dd-MM-yyyy', { locale: es }) : 'N/A'}</TableCell>
                         <TableCell>${budget.totalAmount.toLocaleString('es-CL')}</TableCell>
                         <TableCell>
                             <Badge variant={statusInfo.variant}>
