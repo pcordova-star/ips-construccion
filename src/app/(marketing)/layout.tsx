@@ -1,4 +1,6 @@
 
+"use client";
+
 import { Icons } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -6,17 +8,21 @@ import Link from "next/link";
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex flex-col min-h-screen bg-background">
        <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
             <div className="container flex h-16 items-center">
                 <div className="mr-4 flex">
                     <Link href="/" className="mr-6 flex items-center space-x-2">
-                        <Icons.logo width={96} height={96} />
-                        <span className="font-bold sm:inline-block">
+                        <Icons.logo width={40} height={40} />
+                        <span className="font-bold sm:inline-block text-lg">
                             PCG
                         </span>
                     </Link>
                 </div>
+                <nav className="flex-1 items-center space-x-6 hidden md:flex">
+                    <Link href="#modulos" className="text-sm font-medium text-muted-foreground transition-colors hover:text-primary">Módulos</Link>
+                    <Link href="#beneficios" className="text-sm font-medium text-muted-foreground transition-colors hover:text-primary">Beneficios</Link>
+                </nav>
                 <div className="flex flex-1 items-center justify-end space-x-2">
                      <Button asChild>
                        <Link href="/login">Acceder a la Plataforma</Link>
