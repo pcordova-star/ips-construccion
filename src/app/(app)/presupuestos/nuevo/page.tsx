@@ -356,17 +356,17 @@ export default function NuevoPresupuestoPage() {
                 return;
             }
 
+            // Query outside transaction to get correlative
             const budgetsCol = collection(db, "budgets");
             const q = query(budgetsCol, where("obraId", "==", selectedObraId));
-            
+            const snapshot = await getDocs(q);
+            const newCorrelative = snapshot.size + 1;
+
             await runTransaction(db, async (transaction) => {
-                const snapshot = await getDocs(q); // getDocs, not transaction.get
-                const newCorrelative = snapshot.size + 1;
-                
                 const obraRef = doc(db, "obras", selectedObraId);
                 transaction.update(obraRef, { amount: totalAmount * (1 + IVA_RATE) });
 
-                const newBudgetRef = doc(budgetsCol);
+                const newBudgetRef = doc(collection(db, "budgets"));
                 transaction.set(newBudgetRef, { 
                     ...budgetData, 
                     correlative: newCorrelative,
