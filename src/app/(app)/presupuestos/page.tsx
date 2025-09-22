@@ -122,26 +122,22 @@ export default function PresupuestosPage() {
         }) as EnrichedBudget[];
         setBudgets(budgetsList);
         
-        // Apply initial filtering after data is fetched
-        const obraIdFromUrl = searchParams.get('obraId');
-        const initialFilterId = obraIdFromUrl || 'all';
-        setSelectedObraId(initialFilterId);
-
-        if (initialFilterId === 'all') {
-            setFilteredBudgets(budgetsList);
-        } else {
-            setFilteredBudgets(budgetsList.filter(b => b.obraId === initialFilterId));
-        }
-
     } catch (error) {
         console.error("Error fetching data:", error);
         toast({ title: "Error", description: "No se pudieron cargar los datos.", variant: "destructive" });
     }
-  }, [toast, searchParams]);
+  }, [toast]);
 
   React.useEffect(() => {
     fetchAllData();
   }, [fetchAllData]);
+
+  React.useEffect(() => {
+    const obraIdFromUrl = searchParams.get('obraId');
+    if (obraIdFromUrl) {
+      setSelectedObraId(obraIdFromUrl);
+    }
+  }, [searchParams]);
 
   React.useEffect(() => {
     if (selectedObraId === "all") {
