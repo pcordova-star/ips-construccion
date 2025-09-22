@@ -109,7 +109,7 @@ export default function PresupuestosPage() {
         setObras(obrasList);
 
         const budgetsCol = collection(db, "budgets");
-        const budgetsQuery = query(budgetsCol, orderBy("name"));
+        const budgetsQuery = query(budgetsCol, orderBy("createdAt", "desc"));
         const budgetsSnapshot = await getDocs(budgetsQuery);
         const budgetsList = budgetsSnapshot.docs.map((doc: QueryDocumentSnapshot<DocumentData>) => {
             const data = doc.data() as Budget;
@@ -121,21 +121,23 @@ export default function PresupuestosPage() {
             }
         }) as EnrichedBudget[];
         setBudgets(budgetsList);
-        setFilteredBudgets(budgetsList);
+        
+        // Apply initial filtering after data is fetched
+        const obraIdFromUrl = searchParams.get('obraId');
+        const initialFilterId = obraIdFromUrl || 'all';
+        setSelectedObraId(initialFilterId);
+
+        if (initialFilterId === 'all') {
+            setFilteredBudgets(budgetsList);
+        } else {
+            setFilteredBudgets(budgetsList.filter(b => b.obraId === initialFilterId));
+        }
 
     } catch (error) {
         console.error("Error fetching data:", error);
         toast({ title: "Error", description: "No se pudieron cargar los datos.", variant: "destructive" });
     }
-  }, [toast]);
-  
-  React.useEffect(() => {
-    const obraIdFromUrl = searchParams.get('obraId');
-    if(obraIdFromUrl) {
-        setSelectedObraId(obraIdFromUrl);
-    }
-  }, [searchParams]);
-
+  }, [toast, searchParams]);
 
   React.useEffect(() => {
     fetchAllData();
