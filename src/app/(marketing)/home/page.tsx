@@ -40,18 +40,63 @@ const features = [
   },
 ];
 
+const AnimatedCurveS = () => (
+  <div className="aspect-[4/3] w-full rounded-lg bg-gray-800 p-6 flex flex-col justify-between shadow-2xl border border-gray-700">
+    <div className="flex justify-between items-center text-gray-400 text-xs">
+      <span>Avance del Proyecto</span>
+      <div className="flex gap-4">
+        <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-blue-500"></div><span>Proyectado</span></div>
+        <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-green-500"></div><span>Real</span></div>
+      </div>
+    </div>
+    <div className="w-full h-full relative flex items-end">
+      <svg className="absolute inset-0" preserveAspectRatio="none" viewBox="0 0 100 100">
+        <path d="M 0 100 Q 25 80, 50 50 T 100 0" stroke="hsl(var(--primary) / 0.5)" fill="none" strokeWidth="2" className="animate-draw" style={{ strokeDasharray: 200, strokeDashoffset: 200 }} />
+        <path d="M 0 100 Q 30 90, 55 60 T 100 30" stroke="hsl(var(--accent))" fill="none" strokeWidth="2.5" className="animate-draw-delay" style={{ strokeDasharray: 200, strokeDashoffset: 200 }} />
+      </svg>
+      <div className="w-full border-t border-dashed border-gray-600"></div>
+    </div>
+    <div className="flex justify-between text-gray-400 text-xs">
+      <span>Inicio</span>
+      <span>Fecha Actual</span>
+      <span>Fin</span>
+    </div>
+  </div>
+);
+
+const AnimatedClientDashboard = () => (
+    <div className="aspect-[4/3] w-full rounded-lg bg-gray-800 p-4 flex flex-col gap-4 shadow-2xl border border-gray-700 overflow-hidden">
+        <div className="flex justify-between items-center animate-slide-in-up animation-delay-100">
+            <h3 className="text-white font-bold">Portal Cliente: Obra Central</h3>
+            <div className="flex items-center gap-2">
+                <div className="w-6 h-6 rounded-full bg-gray-600"></div>
+                <div className="w-20 h-4 rounded-md bg-gray-600"></div>
+            </div>
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+            <div className="p-4 rounded-lg bg-gray-700/50 animate-slide-in-up animation-delay-200">
+                <div className="w-3/4 h-4 rounded-md bg-gray-600 mb-2"></div>
+                <div className="w-1/2 h-6 rounded-md bg-gray-500"></div>
+            </div>
+             <div className="p-4 rounded-lg bg-gray-700/50 animate-slide-in-up animation-delay-300">
+                <div className="w-3/4 h-4 rounded-md bg-gray-600 mb-2"></div>
+                <div className="w-1/2 h-6 rounded-md bg-gray-500"></div>
+            </div>
+        </div>
+         <div className="p-4 rounded-lg bg-gray-700/50 flex-grow animate-slide-in-up animation-delay-400">
+             <div className="w-full h-4 rounded-md bg-gray-600 mb-3"></div>
+             <div className="w-full h-4 rounded-md bg-gray-600/80 mb-3"></div>
+             <div className="w-full h-4 rounded-md bg-gray-600/60"></div>
+        </div>
+    </div>
+);
+
+
 export default function MarketingHomePage() {
   return (
     <div className="flex-1 bg-background">
-      <section className="relative h-[70vh] min-h-[550px] flex items-center justify-center text-center text-white overflow-hidden">
-        <Image 
-            src="https://picsum.photos/seed/santiago-chile/1800/1000"
-            alt="Skyline de Santiago de Chile al atardecer"
-            fill
-            className="object-cover brightness-[.6]"
-            data-ai-hint="Santiago chile cityscape"
-            priority
-        />
+       <section className="relative h-[70vh] min-h-[550px] flex items-center justify-center text-center text-white overflow-hidden">
+        <div className="absolute inset-0 bg-gray-900 animate-gradient-bg"></div>
         <div className="relative z-10 p-4">
           <h1 className="text-4xl md:text-6xl font-bold tracking-tight font-headline animate-fade-in-up text-shadow-lg">
             PCG: Plataforma de Gestión y Construcción
@@ -108,17 +153,13 @@ export default function MarketingHomePage() {
                             <Link href="/login">Explorar Programación <ArrowRight className="ml-2 h-4 w-4"/></Link>
                         </Button>
                     </div>
-                    <Card className="overflow-hidden shadow-lg">
-                        <Image src="https://picsum.photos/seed/gantt-chart/800/600" alt="Simulación de Curva S" width={800} height={600} className="w-full" data-ai-hint="gantt chart"/>
-                    </Card>
+                     <AnimatedCurveS />
                 </div>
 
                 {/* Simulación 2: Portal de Cliente */}
                  <div className="grid md:grid-cols-2 gap-10 items-center">
                      <div className="order-last md:order-first">
-                        <Card className="overflow-hidden shadow-lg">
-                            <Image src="https://picsum.photos/seed/client-dashboard/800/600" alt="Simulación del Portal de Clientes" width={800} height={600} className="w-full" data-ai-hint="client dashboard"/>
-                        </Card>
+                        <AnimatedClientDashboard />
                     </div>
                     <div className="md:pl-8">
                         <h3 className="text-2xl font-bold font-headline mb-4">Portal de Clientes Transparente</h3>
@@ -157,6 +198,26 @@ export default function MarketingHomePage() {
             transform: translateY(0);
           }
         }
+        @keyframes slide-in-up {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        @keyframes gradient-bg {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        @keyframes draw {
+            to {
+                stroke-dashoffset: 0;
+            }
+        }
         .text-shadow-lg {
             text-shadow: 0px 4px 6px rgba(0, 0, 0, 0.4);
         }
@@ -167,12 +228,28 @@ export default function MarketingHomePage() {
           animation: fade-in-up 0.8s ease-out forwards;
           opacity: 0;
         }
-        .animation-delay-300 {
-          animation-delay: 0.3s;
+        .animate-slide-in-up {
+          animation: slide-in-up 0.6s ease-out forwards;
+          opacity: 0;
         }
-        .animation-delay-600 {
-          animation-delay: 0.6s;
+        .animate-gradient-bg {
+            background: linear-gradient(-45deg, #1a202c, #2d3748, #4a5568, #2d3748);
+            background-size: 400% 400%;
+            animation: gradient-bg 15s ease infinite;
         }
+        .animate-draw {
+            animation: draw 2s ease-out forwards;
+            animation-delay: 0.5s;
+        }
+        .animate-draw-delay {
+            animation: draw 2.5s ease-out forwards;
+            animation-delay: 0.8s;
+        }
+        .animation-delay-100 { animation-delay: 0.1s; }
+        .animation-delay-200 { animation-delay: 0.2s; }
+        .animation-delay-300 { animation-delay: 0.3s; }
+        .animation-delay-400 { animation-delay: 0.4s; }
+        .animation-delay-600 { animation-delay: 0.6s; }
       `}</style>
     </div>
   );
