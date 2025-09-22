@@ -40,6 +40,7 @@ import {
   Timestamp,
   writeBatch,
   getDoc,
+  serverTimestamp
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Label } from "@/components/ui/label";
@@ -78,7 +79,7 @@ export default function NuevoEstadoDePagoPage() {
   const [obras, setObras] = React.useState<Obra[]>([]);
   const [selectedObraId, setSelectedObraId] = React.useState<string | undefined>();
   const [tasks, setTasks] = React.useState<Task[]>([]);
-  const [loading, setLoading] = React.useState(false);
+  const [loading, setLoading] = React.useState(true);
   const [isSaving, setIsSaving] = React.useState(false);
   const [cutoffDate, setCutoffDate] = React.useState<Date | undefined>(new Date());
   const [correlative, setCorrelative] = React.useState<number>(0);
@@ -88,39 +89,9 @@ export default function NuevoEstadoDePagoPage() {
   const router = useRouter();
 
   const editId = searchParams.get('id');
-  const isEditMode = searchParams.get('edit') === 'true';
+  const isEditMode = !!editId;
 
-  React.useEffect(() => {
-    const fetchInitialData = async () => {
-        setLoading(true);
-        const obrasCol = collection(db, "obras");
-        const q = query(obrasCol, orderBy("name"));
-        const obrasSnapshot = await getDocs(q);
-        const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Obra[];
-        setObras(obrasList);
-
-        if (editId) {
-            const docRef = doc(db, "estadosDePago", editId);
-            const docSnap = await getDoc(docRef);
-            if (docSnap.exists()) {
-                const data = docSnap.data() as PaymentStatus;
-                setSelectedObraId(data.obraId);
-                setCutoffDate(data.cutoffDate.toDate());
-                setTasks(data.tasks);
-                setCorrelative(data.correlative);
-            } else {
-                toast({ title: "Error", description: "No se encontró el estado de pago a editar.", variant: "destructive"});
-            }
-        }
-        setLoading(false);
-    };
-    fetchInitialData();
-  }, [editId, toast]);
-
-  const handleObraSelection = async (obraId: string) => {
-    if (editId) return; // Don't re-fetch if we are editing
-
-    setSelectedObraId(obraId);
+  const fetchTasksForObra = async (obraId: string) => {
     setLoading(true);
     try {
         const tasksCol = collection(db, "tasks");
@@ -140,6 +111,43 @@ export default function NuevoEstadoDePagoPage() {
     } finally {
         setLoading(false);
     }
+  }
+
+  React.useEffect(() => {
+    const fetchInitialData = async () => {
+        setLoading(true);
+        const obrasCol = collection(db, "obras");
+        const q = query(obrasCol, orderBy("name"));
+        const obrasSnapshot = await getDocs(q);
+        const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Obra[];
+        setObras(obrasList);
+
+        if (isEditMode) {
+            const docRef = doc(db, "estadosDePago", editId);
+            const docSnap = await getDoc(docRef);
+            if (docSnap.exists()) {
+                const data = docSnap.data() as PaymentStatus;
+                setSelectedObraId(data.obraId);
+                setCutoffDate(data.cutoffDate.toDate());
+                setCorrelative(data.correlative);
+                // When editing, fetch the LATEST tasks from the programming, not the snapshot
+                await fetchTasksForObra(data.obraId);
+            } else {
+                toast({ title: "Error", description: "No se encontró el estado de pago a editar.", variant: "destructive"});
+                setLoading(false);
+            }
+        } else {
+            setLoading(false);
+        }
+    };
+    fetchInitialData();
+  }, [editId, isEditMode, toast]);
+
+  const handleObraSelection = async (obraId: string) => {
+    if (isEditMode) return; // Don't re-fetch if we are editing
+
+    setSelectedObraId(obraId);
+    await fetchTasksForObra(obraId);
   };
   
   const handleExportPDF = async () => {
@@ -194,9 +202,10 @@ export default function NuevoEstadoDePagoPage() {
             totalAmount: totals.totalGeneral,
             tasks: tasks.map(({ id, name, cost, progress }) => ({ id, name, cost, progress })), // Snapshot
             status: "Generado",
+            updatedAt: serverTimestamp(),
         };
 
-        if (isEditMode && editId) {
+        if (isEditMode) {
             const docRef = doc(db, "estadosDePago", editId);
             batch.update(docRef, paymentStatusData);
         } else {
@@ -206,7 +215,7 @@ export default function NuevoEstadoDePagoPage() {
              const newCorrelative = snapshot.size + 1;
             
             const docRef = doc(collection(db, "estadosDePago"));
-            batch.set(docRef, { ...paymentStatusData, correlative: newCorrelative });
+            batch.set(docRef, { ...paymentStatusData, correlative: newCorrelative, createdAt: serverTimestamp() });
         }
 
         await batch.commit();
@@ -241,7 +250,7 @@ export default function NuevoEstadoDePagoPage() {
   }, [tasks, selectedObra]);
 
 
-  if (loading && editId) {
+  if (loading) {
       return (
           <div className="flex h-96 w-full items-center justify-center">
               <Loader2 className="h-8 w-8 animate-spin"/>
@@ -268,7 +277,7 @@ export default function NuevoEstadoDePagoPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="space-y-2">
               <Label>Obra</Label>
-              <Select onValueChange={handleObraSelection} value={selectedObraId} disabled={!!editId}>
+              <Select onValueChange={handleObraSelection} value={selectedObraId} disabled={isEditMode}>
                 <SelectTrigger>
                   <SelectValue placeholder="Seleccionar una obra" />
                 </SelectTrigger>
@@ -343,7 +352,7 @@ export default function NuevoEstadoDePagoPage() {
                             <TableCell>${task.cost.toLocaleString("es-CL")}</TableCell>
                             <TableCell>{task.progress}%</TableCell>
                             <TableCell className="text-right font-semibold">
-                                ${(task.cost * (task.progress / 100)).toLocaleString("es-CL")}
+                                ${(task.cost * (task.progress / 100)).toLocaleString("es-CL", {maximumFractionDigits: 0})}
                             </TableCell>
                             </TableRow>
                         ))
