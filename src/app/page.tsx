@@ -61,90 +61,134 @@ export default function MarketingPage() {
   };
   
   return (
-    <>
-      <Hero />
-
-      <section id="modulos" className="py-20 md:py-28">
-        <div className="container">
-          <div className="text-center mb-16 max-w-3xl mx-auto">
-            <h2 className="text-3xl md:text-4xl font-bold font-headline tracking-tight">Una Plataforma Completa para la Construcción Moderna</h2>
-            <p className="mt-4 text-lg text-muted-foreground">PCG integra cada aspecto de la gestión de obras en módulos especializados, diseñados para trabajar en conjunto y potenciar tu eficiencia.</p>
-          </div>
-          <motion.div 
-            className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-            variants={containerVariants}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.1 }}
-          >
-            {modules.map((feature, index) => (
-              <motion.div key={index} variants={itemVariants}>
-                <FeatureCard 
-                  icon={feature.icon}
-                  title={feature.title}
-                  description={feature.description}
-                />
-              </motion.div>
-            ))}
-          </motion.div>
-        </div>
-      </section>
-
-      <section id="beneficios" className="py-20 md:py-28 bg-muted/30">
-        <div className="container">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <div className="max-w-xl">
-              <h2 className="text-3xl md:text-4xl font-bold font-headline tracking-tight">Transforma tu Operación, Maximiza tu Rentabilidad</h2>
-              <p className="mt-4 text-lg text-muted-foreground">PCG no es solo un software, es un socio estratégico que impulsa el crecimiento y la eficiencia de tu constructora.</p>
-              <motion.ul 
-                className="mt-8 space-y-4"
-                variants={containerVariants}
-                initial="hidden"
-                whileInView="visible"
-                viewport={{ once: true, amount: 0.3 }}
-              >
-                {benefits.map((benefit, index) => (
-                  <motion.li key={index} className="flex items-start gap-3" variants={itemVariants}>
-                    <BadgeCheck className="h-6 w-6 text-primary flex-shrink-0 mt-1" />
-                    <span className="text-lg text-muted-foreground">{benefit}</span>
-                  </motion.li>
-                ))}
-              </motion.ul>
+    <div className="flex flex-col min-h-screen bg-background">
+          <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+            <div className="container flex h-16 items-center">
+                <div className="mr-4 hidden md:flex">
+                    <Link href="/" className="mr-6 flex items-center space-x-2">
+                        <Icons.logo width={36} height={36}/>
+                        <span className="hidden font-bold sm:inline-block">
+                            IPS Constructora
+                        </span>
+                    </Link>
+                    <nav className="flex items-center space-x-6 text-sm font-medium">
+                      <Link href="#modulos" className="transition-colors hover:text-foreground/80 text-foreground/60">Módulos</Link>
+                      <Link href="#beneficios" className="transition-colors hover:text-foreground/80 text-foreground/60">Beneficios</Link>
+                      <Link href="mailto:paulo@ipsconstruccion.cl" className="transition-colors hover:text-foreground/80 text-foreground/60">Contacto</Link>
+                    </nav>
+                </div>
+                <div className="flex flex-1 items-center justify-between space-x-2 md:justify-end">
+                    <div className="w-full flex-1 md:w-auto md:flex-none">
+                        {/* Mobile nav could go here */}
+                    </div>
+                    <nav className="flex items-center">
+                        <Button asChild>
+                          <Link href="/login">
+                            Acceder a la Plataforma <ArrowRight className="ml-2 h-4 w-4" />
+                          </Link>
+                        </Button>
+                    </nav>
+                </div>
             </div>
-            <div className="relative flex items-center justify-center h-96">
-                <motion.div
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    whileInView={{ opacity: 1, scale: 1 }}
-                    transition={{ duration: 0.7, delay: 0.2 }}
-                    viewport={{ once: true }}
-                    className="absolute w-full h-full bg-primary/10 rounded-full blur-3xl"
-                />
-                <BrainCircuit className="h-48 w-48 text-primary/80 relative" />
-            </div>
-          </div>
-        </div>
-      </section>
+          </header>
+          <main className="flex-1">
+            <Hero />
 
-      <section className="py-20 md:py-28 text-center bg-background">
-          <div className="container">
-              <h2 className="text-3xl md:text-4xl font-bold font-headline">Lleva tu Constructora al Siguiente Nivel</h2>
-              <p className="mt-4 text-lg text-muted-foreground max-w-2xl mx-auto">Descubre cómo PCG puede optimizar tus procesos, reducir costos y mejorar la relación con tus clientes.</p>
-              <motion.div 
-                className="mt-8"
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.2 }}
-                viewport={{ once: true }}
-              >
-                 <Button size="lg" asChild className="shadow-lg shadow-primary/30">
-                    <a href="mailto:paulo@ipsconstruccion.cl">
-                        Solicita una Demo Gratuita Hoy
-                        <ArrowRight className="ml-2 h-5 w-5" />
-                    </a>
-                </Button>
-              </motion.div>
-          </div>
-      </section>
-    </>
+            <section id="modulos" className="py-20 md:py-28">
+                <div className="container">
+                <div className="text-center mb-16 max-w-3xl mx-auto">
+                    <h2 className="text-3xl md:text-4xl font-bold font-headline tracking-tight">Una Plataforma Completa para la Construcción Moderna</h2>
+                    <p className="mt-4 text-lg text-muted-foreground">PCG integra cada aspecto de la gestión de obras en módulos especializados, diseñados para trabajar en conjunto y potenciar tu eficiencia.</p>
+                </div>
+                <motion.div 
+                    className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                    variants={containerVariants}
+                    initial="hidden"
+                    whileInView="visible"
+                    viewport={{ once: true, amount: 0.1 }}
+                >
+                    {modules.map((feature, index) => (
+                    <motion.div key={index} variants={itemVariants}>
+                        <FeatureCard 
+                        icon={feature.icon}
+                        title={feature.title}
+                        description={feature.description}
+                        />
+                    </motion.div>
+                    ))}
+                </motion.div>
+                </div>
+            </section>
+
+            <section id="beneficios" className="py-20 md:py-28 bg-muted/30">
+                <div className="container">
+                <div className="grid lg:grid-cols-2 gap-12 items-center">
+                    <div className="max-w-xl">
+                    <h2 className="text-3xl md:text-4xl font-bold font-headline tracking-tight">Transforma tu Operación, Maximiza tu Rentabilidad</h2>
+                    <p className="mt-4 text-lg text-muted-foreground">PCG no es solo un software, es un socio estratégico que impulsa el crecimiento y la eficiencia de tu constructora.</p>
+                    <motion.ul 
+                        className="mt-8 space-y-4"
+                        variants={containerVariants}
+                        initial="hidden"
+                        whileInView="visible"
+                        viewport={{ once: true, amount: 0.3 }}
+                    >
+                        {benefits.map((benefit, index) => (
+                        <motion.li key={index} className="flex items-start gap-3" variants={itemVariants}>
+                            <BadgeCheck className="h-6 w-6 text-primary flex-shrink-0 mt-1" />
+                            <span className="text-lg text-muted-foreground">{benefit}</span>
+                        </motion.li>
+                        ))}
+                    </motion.ul>
+                    </div>
+                    <div className="relative flex items-center justify-center h-96">
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.8 }}
+                            whileInView={{ opacity: 1, scale: 1 }}
+                            transition={{ duration: 0.7, delay: 0.2 }}
+                            viewport={{ once: true }}
+                            className="absolute w-full h-full bg-primary/10 rounded-full blur-3xl"
+                        />
+                        <BrainCircuit className="h-48 w-48 text-primary/80 relative" />
+                    </div>
+                </div>
+                </div>
+            </section>
+
+            <section className="py-20 md:py-28 text-center bg-background">
+                <div className="container">
+                    <h2 className="text-3xl md:text-4xl font-bold font-headline">Lleva tu Constructora al Siguiente Nivel</h2>
+                    <p className="mt-4 text-lg text-muted-foreground max-w-2xl mx-auto">Descubre cómo PCG puede optimizar tus procesos, reducir costos y mejorar la relación con tus clientes.</p>
+                    <motion.div 
+                        className="mt-8"
+                        initial={{ opacity: 0, y: 20 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.5, delay: 0.2 }}
+                        viewport={{ once: true }}
+                    >
+                        <Button size="lg" asChild className="shadow-lg shadow-primary/30">
+                            <a href="mailto:paulo@ipsconstruccion.cl">
+                                Solicita una Demo Gratuita Hoy
+                                <ArrowRight className="ml-2 h-5 w-5" />
+                            </a>
+                        </Button>
+                    </motion.div>
+                </div>
+            </section>
+          </main>
+          <footer className="py-12 bg-muted/20 border-t">
+            <div className="container flex flex-col items-center justify-between gap-4 md:flex-row">
+                <div className="flex items-center gap-2">
+                    <Icons.logo width={28} height={28}/>
+                    <p className="text-center text-sm leading-loose text-muted-foreground md:text-left">
+                        © {new Date().getFullYear()} Constructora IPS. Todos los derechos reservados.
+                    </p>
+                </div>
+                <p className="text-center text-sm text-muted-foreground md:text-left">
+                    Innovación y eficiencia para la construcción del futuro.
+                </p>
+            </div>
+          </footer>
+        </div>
   );
 }
