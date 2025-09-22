@@ -236,10 +236,10 @@ export default function MarketingHomePage() {
             animation: gradient-bg 15s ease infinite;
         }
 
-        .simulation-container:hover .draw-on-hover {
+        .group:hover .draw-on-hover {
             animation: draw 1.5s ease-out forwards;
         }
-        .simulation-container:hover .draw-on-hover-delay {
+        .group:hover .draw-on-hover-delay {
             animation: draw 1.5s ease-out forwards 0.3s;
         }
 
@@ -256,3 +256,4 @@ export default function MarketingHomePage() {
     </div>
   );
 }
+
