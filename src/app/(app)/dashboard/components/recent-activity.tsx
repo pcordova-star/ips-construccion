@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -15,12 +16,33 @@ interface Activity {
     action: string;
     target: string;
     time: string;
+    type: 'system' | 'user' | 'alert';
 }
 
 const fetchActivities = async (): Promise<Activity[]> => {
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
     const sevenDaysAgoTimestamp = Timestamp.fromDate(sevenDaysAgo);
+
+    // Fetch new client requests
+    const requestsQuery = query(
+        collection(db, "clientRequests"),
+        where("createdAt", ">=", sevenDaysAgoTimestamp),
+        orderBy("createdAt", "desc"),
+        limit(3)
+    );
+    const requestsSnapshot = await getDocs(requestsQuery);
+    const requestActivities: Activity[] = requestsSnapshot.docs.map(doc => {
+        const data = doc.data();
+        return {
+            user: { name: data.clientName, fallback: data.clientName.charAt(0) },
+            action: "envió la solicitud",
+            target: data.requestType,
+            time: formatDistanceToNow(data.createdAt.toDate(), { addSuffix: true, locale: es }),
+            type: 'alert'
+        };
+    });
+
 
     // Fetch new equipment
     const equipmentQuery = query(
@@ -37,7 +59,8 @@ const fetchActivities = async (): Promise<Activity[]> => {
             user: { name: "Sistema", fallback: "S" },
             action: "registró el nuevo equipo",
             target: data.detail,
-            time: formatDistanceToNow(data.createdAt.toDate(), { addSuffix: true, locale: es })
+            time: formatDistanceToNow(data.createdAt.toDate(), { addSuffix: true, locale: es }),
+            type: 'system'
         };
     });
 
@@ -59,7 +82,8 @@ const fetchActivities = async (): Promise<Activity[]> => {
             user: { name: "Alerta de Mantención", fallback: "A" },
             action: "requiere mantención preventiva",
             target: data.detail,
-            time: `el ${format(data.nextMaintenance.toDate(), 'dd-MM-yyyy')}`
+            time: `el ${format(data.nextMaintenance.toDate(), 'dd-MM-yyyy')}`,
+            type: 'alert'
         };
     });
     
@@ -77,12 +101,13 @@ const fetchActivities = async (): Promise<Activity[]> => {
             user: { name: "Jefe de Proyecto", fallback: "JP" },
             action: "completó la tarea",
             target: data.name,
-            time: formatDistanceToNow(data.end.toDate(), { addSuffix: true, locale: es })
+            time: formatDistanceToNow(data.end.toDate(), { addSuffix: true, locale: es }),
+            type: 'user'
         };
     });
 
 
-    const allActivities = [...equipmentActivities, ...maintenanceActivities, ...taskActivities];
+    const allActivities = [...requestActivities, ...equipmentActivities, ...maintenanceActivities, ...taskActivities];
     
     // In a real app you would sort by a unified timestamp
     // For now, this is a mix. We can simulate a sort if needed.
@@ -122,7 +147,7 @@ export function RecentActivity() {
       {activities.map((activity, index) => (
         <div key={index} className="flex items-start">
             <Avatar className="h-9 w-9">
-                <AvatarFallback>{activity.user.fallback}</AvatarFallback>
+                <AvatarFallback className={activity.type === 'alert' ? 'bg-destructive/20 text-destructive' : ''}>{activity.user.fallback}</AvatarFallback>
             </Avatar>
             <div className="ml-4 space-y-1">
                 <p className="text-sm font-medium leading-none">

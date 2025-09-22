@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from 'react';
@@ -44,11 +45,22 @@ const NewRequestForm = ({ user, clientName }: { user: User, clientName: string }
 
         const formData = new FormData(event.currentTarget);
         const data = Object.fromEntries(formData.entries());
+        
+        if (!data.solicitante) {
+            toast({
+                title: "Campo requerido",
+                description: "Por favor, indica quién realiza la solicitud.",
+                variant: "destructive",
+            });
+            setIsSubmitting(false);
+            return;
+        }
 
         try {
             const requestData: any = {
                 clientId: user.email,
                 clientName: clientName,
+                solicitante: data.solicitante,
                 requestType: data.requestType,
                 description: data.description,
                 region: data.region,
@@ -63,6 +75,9 @@ const NewRequestForm = ({ user, clientName }: { user: User, clientName: string }
             if (data.visitDate && data.visitDate.toString().length > 0) {
                 requestData.visitDate = Timestamp.fromDate(new Date(data.visitDate as string));
             }
+             if (data.responseDate && data.responseDate.toString().length > 0) {
+                requestData.responseDate = Timestamp.fromDate(new Date(data.responseDate as string));
+            }
 
             const requestsCol = collection(db, "clientRequests");
             await addDoc(requestsCol, requestData);
@@ -76,6 +91,7 @@ const NewRequestForm = ({ user, clientName }: { user: User, clientName: string }
                     <p>Se ha recibido una nueva solicitud desde el portal de clientes.</p>
                     <ul>
                         <li><strong>Cliente:</strong> ${clientName} (${user.email})</li>
+                        <li><strong>Solicitante:</strong> ${data.solicitante}</li>
                         <li><strong>Tipo de Solicitud:</strong> ${data.requestType}</li>
                         <li><strong>Descripción:</strong> ${data.description}</li>
                         <li><strong>Ubicación:</strong> ${data.address}, ${data.commune}, ${data.region}</li>
@@ -113,18 +129,24 @@ const NewRequestForm = ({ user, clientName }: { user: User, clientName: string }
             </CardHeader>
             <CardContent>
                 <form onSubmit={handleSubmit} className="space-y-4">
-                    <div className="space-y-1">
-                        <Label htmlFor="requestType">Tipo de Solicitud</Label>
-                        <Select name="requestType" required>
-                            <SelectTrigger>
-                                <SelectValue placeholder="Selecciona un tipo" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="Cotización de Nuevo Proyecto">Cotización de Nuevo Proyecto</SelectItem>
-                                <SelectItem value="Visita Técnica">Visita Técnica</SelectItem>
-                                <SelectItem value="Post-Venta">Post-Venta / Garantía</SelectItem>
-                            </SelectContent>
-                        </Select>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                         <div className="space-y-1">
+                            <Label htmlFor="solicitante">Contacto Solicitante</Label>
+                            <Input name="solicitante" required placeholder="Tu nombre" />
+                        </div>
+                        <div className="space-y-1">
+                            <Label htmlFor="requestType">Tipo de Solicitud</Label>
+                            <Select name="requestType" required>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Selecciona un tipo" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Cotización de Nuevo Proyecto">Cotización de Nuevo Proyecto</SelectItem>
+                                    <SelectItem value="Visita Técnica">Visita Técnica</SelectItem>
+                                    <SelectItem value="Post-Venta">Post-Venta / Garantía</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </div>
                      <div className="space-y-1">
                         <Label htmlFor="description">Describe tu Requerimiento</Label>
@@ -153,9 +175,15 @@ const NewRequestForm = ({ user, clientName }: { user: User, clientName: string }
                         <Label htmlFor="address">Dirección (para mapa)</Label>
                         <Input name="address" required placeholder="Ej: Av. Apoquindo 3000" />
                     </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="visitDate">Fecha Estimada de Visita</Label>
-                        <DatePicker name="visitDate" className="w-full"/>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                            <Label htmlFor="visitDate">Fecha Estimada de Visita</Label>
+                            <DatePicker name="visitDate" className="w-full"/>
+                        </div>
+                         <div className="space-y-1">
+                            <Label htmlFor="responseDate">Fecha de Respuesta Requerida</Label>
+                            <DatePicker name="responseDate" className="w-full"/>
+                        </div>
                     </div>
                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-1">
@@ -256,7 +284,7 @@ export default function ClientPortalPage() {
         <>
             <div className="relative h-64 md:h-80 w-full">
                 <Image
-                    src="https://picsum.photos/seed/construction-site/1600/400"
+                    src="https://picsum.photos/seed/construction-machinery/1600/400"
                     alt="Banner de maquinaria de construcción"
                     fill
                     objectFit="cover"
