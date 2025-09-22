@@ -148,7 +148,7 @@ export default function LoginPage() {
           <TabsTrigger value="login">Personal</TabsTrigger>
           <Tooltip>
             <TooltipTrigger asChild>
-                <TabsTrigger value="client" className="text-accent-foreground font-semibold">Seguimiento de Obras</TabsTrigger>
+                <TabsTrigger value="client" className="text-accent-foreground font-semibold">Acceso a Clientes</TabsTrigger>
             </TooltipTrigger>
             <TooltipContent>
                 <p>Acceso exclusivo para mandantes (clientes) para ver el avance de su proyecto.</p>
