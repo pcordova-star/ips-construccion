@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -14,7 +15,7 @@ import {
   orderBy,
   updateDoc,
 } from "firebase/firestore";
-import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+import { ref, uploadBytesResumable, getDownloadURL, UploadTask } from "firebase/storage";
 import { db, storage } from "@/lib/firebase";
 import {
   Table,
@@ -38,6 +39,7 @@ import {
   Filter,
   Upload,
   Loader2,
+  File,
 } from "lucide-react";
 import {
   Dialog,
@@ -55,6 +57,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 
 type LegalDocument = {
@@ -138,46 +141,43 @@ export default function LegalPage() {
     }
 
     setUploadProgress(0);
+    const uploadTask = uploadBytesResumable(ref(storage, `legalDocuments/${Date.now()}_${file.name}`), file);
 
-    try {
-        const storageRef = ref(storage, `legalDocuments/${Date.now()}_${file.name}`);
-        const uploadTask = uploadBytesResumable(storageRef, file);
-        
-        const fileUrl = await new Promise<string>((resolve, reject) => {
-            uploadTask.on('state_changed', 
-                (snapshot) => {
-                    const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-                    setUploadProgress(progress);
-                }, 
-                (error) => { reject(error); }, 
-                async () => {
-                    const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-                    resolve(downloadURL);
-                }
-            );
-        });
-
+    uploadTask.on('state_changed', 
+      (snapshot) => {
+        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+        setUploadProgress(progress);
+      }, 
+      (error) => {
+        console.error("Upload error:", error);
+        setUploadProgress(null);
+        if (error.code === 'storage/unauthorized') {
+            toast({
+                title: "Error de Permisos (CORS)",
+                description: "La subida de archivos falló. Es muy probable que necesites configurar CORS en tu bucket de Firebase Storage. Revisa la consola para más detalles.",
+                variant: "destructive",
+                duration: 10000,
+            });
+        } else {
+             toast({ title: "Error al subir", description: `No se pudo subir el archivo: ${error.message}`, variant: "destructive"});
+        }
+      }, 
+      async () => {
+        const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
         const newDocData: Omit<LegalDocument, 'id'> = {
-            fileUrl,
+            fileUrl: downloadURL,
             fileName: file.name,
             createdAt: Timestamp.now(),
         };
-        
         await addDoc(collection(db, "legalDocuments"), newDocData);
         await fetchDocuments();
-        
         toast({ title: "Éxito", description: "Documento legal guardado correctamente." });
-        
         setIsAddDialogOpen(false);
         if (fileInputRef.current) fileInputRef.current.value = "";
         setFileName(null);
-
-    } catch (e) {
-        console.error("Error adding document: ", e);
-        toast({ title: "Error", description: "No se pudo guardar el documento.", variant: "destructive"});
-    } finally {
         setUploadProgress(null);
-    }
+      }
+    );
   };
 
   return (
@@ -205,6 +205,8 @@ export default function LegalPage() {
                 <Dialog open={isAddDialogOpen} onOpenChange={(isOpen) => {
                   if (!isOpen) {
                     setFileName(null);
+                    setUploadProgress(null);
+                    if (fileInputRef.current) fileInputRef.current.value = "";
                   }
                   setIsAddDialogOpen(isOpen);
                 }}>
@@ -219,24 +221,23 @@ export default function LegalPage() {
                             <DialogHeader>
                                 <DialogTitle>Agregar Documento Legal</DialogTitle>
                                 <DialogDescription>
-                                    Selecciona un archivo para subir al sistema.
+                                    Selecciona un archivo para subir al sistema. Tamaño máximo: 5MB.
                                 </DialogDescription>
                             </DialogHeader>
-                            <ScrollArea className="max-h-[70vh] p-1">
                             <div className="p-4">
                                 <div className="grid grid-cols-1 gap-4 py-4">
                                     <div className="space-y-2">
-                                    <Label htmlFor="file-upload">Archivo del Documento</Label>
-                                    <div className="flex items-center gap-2">
-                                        <Label htmlFor="file-upload" className="w-full">
-                                            <div className="flex items-center w-full justify-start font-normal cursor-pointer border rounded-md p-2 h-10 hover:bg-accent hover:text-accent-foreground">
-                                                <Upload className="mr-2 h-4 w-4"/>
-                                                <span>{fileName ? 'Cambiar archivo' : 'Seleccionar archivo...'}</span>
-                                            </div>
-                                        </Label>
-                                        <Input id="file-upload" name="file" type="file" className="hidden" onChange={handleFileChange} ref={fileInputRef}/>
-                                    </div>
-                                    {fileName && <p className="text-xs text-muted-foreground mt-1">Archivo seleccionado: {fileName}</p>}
+                                        <Label htmlFor="file-upload">Archivo del Documento</Label>
+                                        <div className="flex items-center gap-2">
+                                            <Label htmlFor="file-upload" className="w-full">
+                                                <div className="flex items-center w-full justify-start font-normal cursor-pointer border rounded-md p-2 h-10 hover:bg-accent hover:text-accent-foreground">
+                                                    <Upload className="mr-2 h-4 w-4"/>
+                                                    <span>{fileName ? 'Cambiar archivo' : 'Seleccionar archivo...'}</span>
+                                                </div>
+                                            </Label>
+                                            <Input id="file-upload" name="file" type="file" className="hidden" onChange={handleFileChange} ref={fileInputRef}/>
+                                        </div>
+                                        {fileName && <div className="flex items-center gap-2 text-sm text-muted-foreground"><File className="h-4 w-4"/><span>{fileName}</span></div>}
                                     </div>
                                     {uploadProgress !== null && (
                                         <div>
@@ -246,10 +247,9 @@ export default function LegalPage() {
                                     )}
                                 </div>
                             </div>
-                            </ScrollArea>
                             <DialogFooter className="mt-4 p-4 pt-0">
                                 <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>Cancelar</Button>
-                                <Button type="submit" disabled={uploadProgress !== null}>
+                                <Button type="submit" disabled={uploadProgress !== null || !fileName}>
                                     {uploadProgress !== null ? <Loader2 className="animate-spin mr-2"/> : null}
                                     Guardar Documento
                                 </Button>

@@ -1,0 +1,9 @@
+
+[
+  {
+    "origin": ["http://localhost:3000", "http://localhost:9002", "https://*.web.app", "https://*.firebaseapp.com"],
+    "method": ["GET", "POST", "PUT"],
+    "responseHeader": ["Content-Type"],
+    "maxAgeSeconds": 3600
+  }
+]
