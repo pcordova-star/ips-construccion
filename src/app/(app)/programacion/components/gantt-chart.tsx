@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -334,9 +335,7 @@ export function GanttChart({ obra }: GanttChartProps) {
         return;
     }
     
-    // Use the date from the form data, which is the most up-to-date
-    const dateString = formData.get("date") as string;
-    const finalDate = dateString ? new Date(dateString) : progressDate;
+    const finalDate = progressDate;
 
     const progressData = {
         date: Timestamp.fromDate(finalDate),

@@ -42,7 +42,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { PlusCircle, MoreVertical, Edit, Trash2, FileClock, Banknote } from "lucide-react";
+import { PlusCircle, MoreVertical, Edit, Trash2, FileClock, Banknote, GanttChartSquare } from "lucide-react";
 import { collection, getDocs, query, addDoc, updateDoc, deleteDoc, doc, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy, serverTimestamp, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import {
@@ -413,7 +413,7 @@ export default function ObrasPage() {
                                </DropdownMenuItem>
                                <DropdownMenuItem asChild>
                                 <Link href={`/programacion?obraId=${obra.id}`}>
-                                  <Banknote className="mr-2 h-4 w-4" />
+                                  <GanttChartSquare className="mr-2 h-4 w-4" />
                                   Ver Programación
                                 </Link>
                                </DropdownMenuItem>
