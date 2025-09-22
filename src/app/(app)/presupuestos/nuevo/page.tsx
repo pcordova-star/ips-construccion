@@ -99,11 +99,11 @@ export default function NuevoPresupuestoPage() {
   const [loading, setLoading] = React.useState(true);
   const [isSaving, setIsSaving] = React.useState(false);
   
-  const [attn, setAttn] = React.useState("");
-  const [oferta, setOferta] = React.useState("");
+  const [attn, setAttn] = React.useState("MARCO LEIVA");
+  const [oferta, setOferta] = React.useState("MOVIMIENTO DE TIERRA / ASFALTO");
   const [direccion, setDireccion] = React.useState("");
-  const [plazo, setPlazo] = React.useState("");
-  const [condicion, setCondicion] = React.useState("");
+  const [plazo, setPlazo] = React.useState("15 Días, a coordinar...");
+  const [condicion, setCondicion] = React.useState("POR ACORDAR");
   const [notas, setNotas] = React.useState("1.- Considera 1 Excavadora, 1 Retroexcavadora, 3 Camiones.\n2.- No incluye cierres provisorios.\n3.- No incluye instalación de faenas.\n4.- No incluye remoción en roca ni agotamiento.\n5.- Considera plataforma IPS central, para seguimiento en tiempo real de la obra.");
 
 
@@ -186,12 +186,12 @@ export default function NuevoPresupuestoPage() {
                 setCorrelative(data.correlative);
                 setStatus(data.status);
                 setVersion(data.version || 1);
-                setAttn(data.attn || "");
-                setOferta(data.oferta || "");
+                setAttn(data.attn || "MARCO LEIVA");
+                setOferta(data.oferta || "MOVIMIENTO DE TIERRA / ASFALTO");
                 setDireccion(data.direccion || "");
-                setPlazo(data.plazo || "");
-                setCondicion(data.condicion || "");
-                setNotas(data.notas || "");
+                setPlazo(data.plazo || "15 Días, a coordinar...");
+                setCondicion(data.condicion || "POR ACORDAR");
+                setNotas(data.notas || "1.- Considera 1 Excavadora, 1 Retroexcavadora, 3 Camiones.\n2.- No incluye cierres provisorios.\n3.- No incluye instalación de faenas.\n4.- No incluye remoción en roca ni agotamiento.\n5.- Considera plataforma IPS central, para seguimiento en tiempo real de la obra.");
 
                 const itemsQuery = query(collection(db, "budgets", editId, "items"), orderBy("itemNumber"));
                 const itemsSnapshot = await getDocs(itemsQuery);
@@ -207,7 +207,7 @@ export default function NuevoPresupuestoPage() {
             setSelectedObraId(obraIdFromUrl);
             const obra = obrasList.find(o => o.id === obraIdFromUrl);
             if (obra) {
-                 setDireccion(obra.clientName); // Placeholder, assuming client name is the address
+                 setDireccion(obra.name);
             }
             handleAddItem(true); // Add initial parent item
         } else {
@@ -350,12 +350,6 @@ export default function NuevoPresupuestoPage() {
 
         } else {
             // New budget
-            if (!selectedObraId) {
-                toast({ title: "Seleccione una Obra", description: "Debe seleccionar una obra para crear un presupuesto.", variant: "destructive"});
-                setIsSaving(false);
-                return;
-            }
-
             // Query outside transaction to get correlative
             const budgetsCol = collection(db, "budgets");
             const q = query(budgetsCol, where("obraId", "==", selectedObraId));
@@ -600,23 +594,23 @@ export default function NuevoPresupuestoPage() {
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                      <div className="space-y-2">
                         <Label>Att:</Label>
-                        <Input value={attn} onChange={e => setAttn(e.target.value)} placeholder="MARCO LEIVA"/>
+                        <Input value={attn} onChange={e => setAttn(e.target.value)} />
                      </div>
                      <div className="space-y-2">
                         <Label>Oferta Presupuesto Detallado:</Label>
-                        <Input value={oferta} onChange={e => setOferta(e.target.value)} placeholder="MOVIMIENTO DE TIERRA / ASFALTO" />
+                        <Input value={oferta} onChange={e => setOferta(e.target.value)} />
                      </div>
                      <div className="space-y-2">
                         <Label>Dirección:</Label>
-                        <Input value={direccion} onChange={e => setDireccion(e.target.value)} placeholder="MANQUEHUE ORIENTE 2481, LO BARNECHEA"/>
+                        <Input value={direccion} onChange={e => setDireccion(e.target.value)} />
                      </div>
                      <div className="space-y-2">
                         <Label>Plazo de Ejecución:</Label>
-                        <Input value={plazo} onChange={e => setPlazo(e.target.value)} placeholder="15 Días, a coordinar..."/>
+                        <Input value={plazo} onChange={e => setPlazo(e.target.value)} />
                      </div>
                       <div className="space-y-2 md:col-span-2">
                         <Label>Condición Comercial:</Label>
-                        <Input value={condicion} onChange={e => setCondicion(e.target.value)} placeholder="POR ACORDAR"/>
+                        <Input value={condicion} onChange={e => setCondicion(e.target.value)} />
                      </div>
                  </div>
             </div>
@@ -726,4 +720,3 @@ export default function NuevoPresupuestoPage() {
     </div>
   );
 }
-
