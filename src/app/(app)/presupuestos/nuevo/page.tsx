@@ -66,7 +66,11 @@ const IVA_RATE = 0.19;
 type Obra = {
   id: string;
   name: string;
-}
+  clientName: string;
+  // It's better to add the address to the Obra model, but for now we'll keep it separate
+  // to avoid more migrations/changes in other files.
+  // address: string; 
+};
 
 type BudgetItem = {
   id: string;
@@ -170,6 +174,8 @@ export default function NuevoPresupuestoPage() {
         const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Obra[];
         setObras(obrasList);
 
+        const obraIdFromUrl = searchParams.get('obraId');
+
         if (editId) {
             const docRef = doc(db, "budgets", editId);
             const docSnap = await getDoc(docRef);
@@ -197,13 +203,16 @@ export default function NuevoPresupuestoPage() {
             } else {
                 toast({ title: "Error", description: "No se encontró el presupuesto a editar.", variant: "destructive"});
             }
+        } else if (obraIdFromUrl) {
+            setSelectedObraId(obraIdFromUrl);
+            handleAddItem(true); // Add initial parent item
         } else {
              handleAddItem(true); // Add initial parent item
         }
         setLoading(false);
     };
     fetchInitialData();
-  }, [editId, toast]);
+  }, [editId, toast, searchParams]);
   
   const handleAddItem = (isParent = false, parentId: string | null = null) => {
     let newItemNumber = '1';
@@ -447,6 +456,42 @@ export default function NuevoPresupuestoPage() {
             </div>
          </CardHeader>
          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                <div className="space-y-2">
+                    <Label>Obra</Label>
+                     <Select onValueChange={setSelectedObraId} value={selectedObraId} disabled={!!editId}>
+                        <SelectTrigger>
+                        <SelectValue placeholder="Seleccionar una obra" />
+                        </SelectTrigger>
+                        <SelectContent>
+                        {obras.map((obra) => (
+                            <SelectItem key={obra.id} value={obra.id}>
+                            {obra.name}
+                            </SelectItem>
+                        ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                 <div className="space-y-2">
+                    <Label>Nombre del Presupuesto</Label>
+                    <Input value={name} onChange={e => setName(e.target.value)} placeholder="Ej: Presupuesto Inicial, Adicional N°1..."/>
+                 </div>
+                 <div className="space-y-2">
+                    <Label>Estado</Label>
+                     <Select onValueChange={(value) => setStatus(value as any)} value={status}>
+                        <SelectTrigger>
+                        <SelectValue placeholder="Seleccionar estado" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="Borrador">Borrador</SelectItem>
+                            <SelectItem value="Presentado">Presentado</SelectItem>
+                            <SelectItem value="Aprobado">Aprobado</SelectItem>
+                            <SelectItem value="Rechazado">Rechazado</SelectItem>
+                        </SelectContent>
+                    </Select>
+                 </div>
+            </div>
+
             <div ref={pdfRef} className="p-8 bg-white text-black text-xs">
                 <header className="flex justify-between items-start mb-4">
                     <div className="flex items-center gap-3">
@@ -479,18 +524,7 @@ export default function NuevoPresupuestoPage() {
                         <tr>
                             <td className="border border-black p-1 font-bold">CLIENTE</td>
                             <td className="border border-black p-1">
-                                 <Select onValueChange={setSelectedObraId} value={selectedObraId} disabled={!!editId}>
-                                    <SelectTrigger className="h-6 p-1 text-xs">
-                                    <SelectValue placeholder="Seleccionar una obra" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                    {obras.map((obra) => (
-                                        <SelectItem key={obra.id} value={obra.id}>
-                                        {obra.name}
-                                        </SelectItem>
-                                    ))}
-                                    </SelectContent>
-                                </Select>
+                                <Input className="w-full h-6 p-1" value={selectedObra?.clientName || ''} disabled placeholder="Seleccione una obra para ver el cliente"/>
                             </td>
                         </tr>
                         <tr>
