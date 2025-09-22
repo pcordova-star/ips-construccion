@@ -4,7 +4,7 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, FilePlus, DollarSign, ListFilter } from "lucide-react";
+import { PlusCircle, FilePlus, DollarSign, ListFilter, FileInput } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   AlertDialog,
@@ -22,6 +22,21 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 
 
 // Firestore
@@ -67,11 +82,27 @@ type ChartDataPoint = {
 
 type TaskFilter = "all" | "additional";
 
+type ApprovedBudget = {
+    id: string;
+    name: string;
+    version: number;
+};
+
+type BudgetItem = {
+  id: string;
+  name: string;
+  unit: string;
+  quantity: number;
+  unitPrice: number;
+};
 
 export function GanttChart({ obra }: GanttChartProps) {
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [isTaskDialogOpen, setIsTaskDialogOpen] = React.useState(false);
   const [isProgressDialogOpen, setIsProgressDialogOpen] = React.useState(false);
+  const [isImportDialogOpen, setIsImportDialogOpen] = React.useState(false);
+  const [approvedBudgets, setApprovedBudgets] = React.useState<ApprovedBudget[]>([]);
+  const [selectedBudgetId, setSelectedBudgetId] = React.useState<string | undefined>();
   const [editingTask, setEditingTask] = React.useState<Task | null>(null);
   const [editingProgress, setEditingProgress] = React.useState<DailyProgress | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
@@ -220,11 +251,22 @@ export function GanttChart({ obra }: GanttChartProps) {
         const tasksList = await Promise.all(tasksListPromises);
         const sortedTasks = tasksList.sort((a, b) => a.start.toMillis() - b.start.toMillis());
         setTasks(sortedTasks);
+
+        const budgetsQuery = query(
+            collection(db, "budgets"),
+            where("obraId", "==", obra.id),
+            where("status", "==", "Aprobado")
+        );
+        const budgetsSnapshot = await getDocs(budgetsQuery);
+        const budgetsList = budgetsSnapshot.docs.map(doc => ({id: doc.id, ...doc.data()})) as ApprovedBudget[];
+        setApprovedBudgets(budgetsList);
+
       });
 
       return () => unsubscribe();
     } else {
       setTasks([]);
+      setApprovedBudgets([]);
     }
   }, [obra]);
 
@@ -232,7 +274,7 @@ export function GanttChart({ obra }: GanttChartProps) {
     if(obra && tasks) {
         generateChartData(obra, tasks);
     }
-  }, [obra, tasks, filter, generateChartData])
+  }, [obra, tasks, filter, generateChartData]);
 
 
   const openTaskDialog = (task: Task | null = null) => {
@@ -320,6 +362,43 @@ export function GanttChart({ obra }: GanttChartProps) {
       toast({ title: "Error", description: "Hubo un error al guardar la tarea. Inténtalo de nuevo.", variant: "destructive" });
     }
   }, [editingTask, obra, startDate, endDate, toast]);
+  
+  const handleImportFromBudget = async () => {
+    if (!selectedBudgetId || !obra?.id || !obra.startDate || !obra.endDate) {
+        toast({ title: "Error", description: "Selecciona un presupuesto y asegúrate de que la obra tenga fechas definidas.", variant: "destructive" });
+        return;
+    }
+
+    try {
+        const itemsQuery = query(collection(db, "budgets", selectedBudgetId, "items"));
+        const itemsSnapshot = await getDocs(itemsQuery);
+        const budgetItems = itemsSnapshot.docs.map(d => d.data() as BudgetItem).filter(item => !item.isParent);
+
+        const batch = writeBatch(db);
+        budgetItems.forEach(item => {
+            const taskRef = doc(collection(db, "tasks"));
+            batch.set(taskRef, {
+                obraId: obra.id,
+                name: item.name,
+                start: obra.startDate, 
+                end: obra.endDate,
+                progress: 0,
+                cost: item.total,
+                quantity: item.quantity,
+                unit: item.unit,
+                isAdditional: false,
+            });
+        });
+        
+        await batch.commit();
+        toast({ title: "Éxito", description: `${budgetItems.length} partidas importadas a la programación.`});
+        setIsImportDialogOpen(false);
+    } catch (error) {
+        console.error("Error importing budget items:", error);
+        toast({ title: "Error", description: "No se pudieron importar las partidas del presupuesto.", variant: "destructive"});
+    }
+
+  };
 
   const handleProgressFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -432,7 +511,7 @@ export function GanttChart({ obra }: GanttChartProps) {
               {obra?.id ? "Esta obra aún no tiene tareas." : "Selecciona una obra para ver su programación."}
             </p>
             <p className="text-sm mt-1">
-              {obra?.id ? "Comienza agregando la primera tarea." : "Usa el menú de arriba para empezar."}
+              {obra?.id ? "Comienza agregando la primera tarea o importando desde un presupuesto." : "Usa el menú de arriba para empezar."}
             </p>
           </div>
         )}
@@ -484,6 +563,43 @@ export function GanttChart({ obra }: GanttChartProps) {
                     <DropdownMenuItem onSelect={() => setFilter('additional')}>Solo Adicionales</DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
+
+            <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
+                <DialogTrigger asChild>
+                    <Button variant="secondary" disabled={!obra?.id || hasTasks}>
+                        <FileInput className="mr-2 h-4 w-4" />
+                        Importar desde Presupuesto
+                    </Button>
+                </DialogTrigger>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Importar Partidas desde Presupuesto</DialogTitle>
+                        <DialogDescription>
+                            Selecciona un presupuesto aprobado para esta obra. Todas sus partidas se agregarán a la programación.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                        <Select onValueChange={setSelectedBudgetId} value={selectedBudgetId}>
+                            <SelectTrigger>
+                                <SelectValue placeholder="Selecciona un presupuesto aprobado..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {approvedBudgets.map(b => (
+                                    <SelectItem key={b.id} value={b.id}>{b.name} (v{b.version})</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <p className="text-sm text-muted-foreground">
+                            Nota: Esta acción solo puede realizarse una vez sobre una programación vacía.
+                        </p>
+                    </div>
+                     <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsImportDialogOpen(false)}>Cancelar</Button>
+                        <Button onClick={handleImportFromBudget} disabled={!selectedBudgetId}>Importar Partidas</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
 
             <GanttTaskDialog
                 isOpen={isTaskDialogOpen}
