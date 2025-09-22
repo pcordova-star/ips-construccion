@@ -11,7 +11,7 @@ export default function HomePage() {
   const router = useRouter();
 
   React.useEffect(() => {
-    router.replace('/home');
+    router.replace('/');
   }, [router]);
 
   return (
