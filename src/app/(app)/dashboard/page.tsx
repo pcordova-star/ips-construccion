@@ -13,6 +13,7 @@ import { differenceInDays } from 'date-fns';
 import { Progress } from '@/components/ui/progress';
 import { AppTour, TourStep } from '@/components/shared/app-tour';
 import { Icons } from '@/components/icons';
+import { motion } from "framer-motion";
 
 type ObraCompliance = {
   id: string;
@@ -53,6 +54,28 @@ const tourSteps: TourStep[] = [
     ),
   },
 ];
+
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.05,
+    },
+  },
+};
+
+const itemVariants = {
+  hidden: { y: 20, opacity: 0 },
+  visible: {
+    y: 0,
+    opacity: 1,
+    transition: {
+      duration: 0.3,
+    },
+  },
+};
+
 
 export default function Dashboard() {
   const [user, setUser] = React.useState<User | null>(null);
@@ -157,134 +180,167 @@ export default function Dashboard() {
         </div>
       </div>
       
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 pt-4">
-        <Link href="/obras" className="block">
+      <motion.div 
+        className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 pt-4"
+        variants={containerVariants}
+        initial="hidden"
+        animate="visible"
+      >
+        <motion.div variants={itemVariants}>
+            <Link href="/obras" className="block">
+                <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+                    <Building2 className="h-8 w-8 mb-3 text-primary" />
+                    <div className="text-xl font-bold">Obras</div>
+                    <p className="text-xs text-muted-foreground mt-1">
+                    Gestión y seguimiento de proyectos.
+                    </p>
+                </Card>
+            </Link>
+        </motion.div>
+        <motion.div variants={itemVariants}>
+            <Link href="/presupuestos" className="block">
+                <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+                    <Banknote className="h-8 w-8 mb-3 text-primary" />
+                    <div className="text-xl font-bold">Presupuestos</div>
+                    <p className="text-xs text-muted-foreground mt-1">
+                    Creación y gestión de presupuestos.
+                    </p>
+                </Card>
+            </Link>
+        </motion.div>
+        <motion.div variants={itemVariants}>
+          <Link href="/programacion" className="block">
             <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
-                <Building2 className="h-8 w-8 mb-3 text-primary" />
-                <div className="text-xl font-bold">Obras</div>
-                <p className="text-xs text-muted-foreground mt-1">
-                Gestión y seguimiento de proyectos.
-                </p>
+              <ClipboardList className="h-8 w-8 text-primary" />
+              <div className="text-xl font-bold">Programación</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Planificación y seguimiento de obras.
+              </p>
             </Card>
-        </Link>
-        <Link href="/presupuestos" className="block">
+          </Link>
+        </motion.div>
+        <motion.div variants={itemVariants}>
+            <Link href="/programacion/estado-pago" className="block">
+                <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+                    <FileText className="h-8 w-8 mb-3 text-primary" />
+                    <div className="text-xl font-bold">Estados de Pago</div>
+                    <p className="text-xs text-muted-foreground mt-1">
+                    Generación y control de cobros.
+                    </p>
+                </Card>
+            </Link>
+        </motion.div>
+        <motion.div variants={itemVariants}>
+            <Link href="/precios" className="block">
+                <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+                    <DollarSign className="h-8 w-8 mb-3 text-primary" />
+                    <div className="text-xl font-bold">Maestro de Precios</div>
+                    <p className="text-xs text-muted-foreground mt-1">
+                    Base de datos histórica de costos.
+                    </p>
+                </Card>
+            </Link>
+        </motion.div>
+        <motion.div variants={itemVariants}>
+          <Link href="/calidad" className="block">
             <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
-                <Banknote className="h-8 w-8 mb-3 text-primary" />
-                <div className="text-xl font-bold">Presupuestos</div>
-                <p className="text-xs text-muted-foreground mt-1">
-                Creación y gestión de presupuestos.
-                </p>
+              <BadgeCheck className="h-8 w-8 mb-3 text-primary" />
+              <div className="text-xl font-bold">Calidad</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Gestión de no conformidades y mejoras.
+              </p>
             </Card>
-        </Link>
-        <Link href="/programacion" className="block">
-          <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
-             <ClipboardList className="h-8 w-8 text-primary" />
-            <div className="text-xl font-bold">Programación</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Planificación y seguimiento de obras.
-            </p>
-          </Card>
-        </Link>
-        <Link href="/programacion/estado-pago" className="block">
+          </Link>
+        </motion.div>
+        <motion.div variants={itemVariants}>
+          <Link href="/calidad/checklists" className="block">
             <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
-                <FileText className="h-8 w-8 mb-3 text-primary" />
-                <div className="text-xl font-bold">Estados de Pago</div>
-                <p className="text-xs text-muted-foreground mt-1">
-                Generación y control de cobros.
-                </p>
+              <ListChecks className="h-8 w-8 mb-3 text-primary" />
+              <div className="text-xl font-bold">Listas de Chequeo</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Protocolos y verificación de calidad.
+              </p>
             </Card>
-        </Link>
-        <Link href="/precios" className="block">
+          </Link>
+        </motion.div>
+        <motion.div variants={itemVariants}>
+          <Link href="/riesgos" className="block">
             <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
-                <DollarSign className="h-8 w-8 mb-3 text-primary" />
-                <div className="text-xl font-bold">Maestro de Precios</div>
-                <p className="text-xs text-muted-foreground mt-1">
-                Base de datos histórica de costos.
-                </p>
+              <ShieldCheck className="h-8 w-8 mb-3 text-primary" />
+              <div className="text-xl font-bold">Prevención de Riesgos</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Identificación y mitigación de riesgos.
+              </p>
             </Card>
-        </Link>
-        <Link href="/calidad" className="block">
-           <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
-             <BadgeCheck className="h-8 w-8 mb-3 text-primary" />
-            <div className="text-xl font-bold">Calidad</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Gestión de no conformidades y mejoras.
-            </p>
-          </Card>
-        </Link>
-        <Link href="/calidad/checklists" className="block">
-           <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
-             <ListChecks className="h-8 w-8 mb-3 text-primary" />
-            <div className="text-xl font-bold">Listas de Chequeo</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Protocolos y verificación de calidad.
-            </p>
-          </Card>
-        </Link>
-        <Link href="/riesgos" className="block">
-          <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
-            <ShieldCheck className="h-8 w-8 mb-3 text-primary" />
-            <div className="text-xl font-bold">Prevención de Riesgos</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Identificación y mitigación de riesgos.
-            </p>
-          </Card>
-        </Link>
-         <Link href="/ley-karin" className="block">
-          <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
-            <HeartHandshake className="h-8 w-8 mb-3 text-primary" />
-            <div className="text-xl font-bold">Convivencia Laboral</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Protocolos y gestión de Ley Karin.
-            </p>
-          </Card>
-        </Link>
-         <Link href="/inventario" className="block">
-          <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
-            <Package className="h-8 w-8 mb-3 text-primary" />
-            <div className="text-xl font-bold">Inventario</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Control de materiales y bodega.
-            </p>
-          </Card>
-        </Link>
-         <Link href="/equipos" className="block">
-          <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
-            <Wrench className="h-8 w-8 mb-3 text-primary" />
-            <div className="text-xl font-bold">Equipos</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Gestión de maquinaria y herramientas.
-            </p>
-          </Card>
-        </Link>
-        <Link href="/personal" className="block">
-          <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
-            <Users className="h-8 w-8 mb-3 text-primary" />
-            <div className="text-xl font-bold">Personal</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Control de personal propio y subcontratos.
-            </p>
-          </Card>
-        </Link>
-         <Link href="/legal" className="block">
-          <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
-            <Landmark className="h-8 w-8 mb-3 text-primary" />
-            <div className="text-xl font-bold">Documentación Legal</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Gestión de contratos y documentos legales.
-            </p>
-          </Card>
-        </Link>
-         <Link href="/capacitacion" className="block">
-          <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
-            <GraduationCap className="h-8 w-8 mb-3 text-primary" />
-            <div className="text-xl font-bold">Capacitación</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Registro y seguimiento de capacitaciones.
-            </p>
-          </Card>
-        </Link>
-      </div>
+          </Link>
+        </motion.div>
+        <motion.div variants={itemVariants}>
+          <Link href="/ley-karin" className="block">
+            <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+              <HeartHandshake className="h-8 w-8 mb-3 text-primary" />
+              <div className="text-xl font-bold">Convivencia Laboral</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Protocolos y gestión de Ley Karin.
+              </p>
+            </Card>
+          </Link>
+        </motion.div>
+        <motion.div variants={itemVariants}>
+          <Link href="/inventario" className="block">
+            <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+              <Package className="h-8 w-8 mb-3 text-primary" />
+              <div className="text-xl font-bold">Inventario</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Control de materiales y bodega.
+              </p>
+            </Card>
+          </Link>
+        </motion.div>
+        <motion.div variants={itemVariants}>
+          <Link href="/equipos" className="block">
+            <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+              <Wrench className="h-8 w-8 mb-3 text-primary" />
+              <div className="text-xl font-bold">Equipos</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Gestión de maquinaria y herramientas.
+              </p>
+            </Card>
+          </Link>
+        </motion.div>
+        <motion.div variants={itemVariants}>
+          <Link href="/personal" className="block">
+            <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+              <Users className="h-8 w-8 mb-3 text-primary" />
+              <div className="text-xl font-bold">Personal</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Control de personal propio y subcontratos.
+              </p>
+            </Card>
+          </Link>
+        </motion.div>
+        <motion.div variants={itemVariants}>
+          <Link href="/legal" className="block">
+            <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+              <Landmark className="h-8 w-8 mb-3 text-primary" />
+              <div className="text-xl font-bold">Documentación Legal</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Gestión de contratos y documentos legales.
+              </p>
+            </Card>
+          </Link>
+        </motion.div>
+        <motion.div variants={itemVariants}>
+          <Link href="/capacitacion" className="block">
+            <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
+              <GraduationCap className="h-8 w-8 mb-3 text-primary" />
+              <div className="text-xl font-bold">Capacitación</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Registro y seguimiento de capacitaciones.
+              </p>
+            </Card>
+          </Link>
+        </motion.div>
+      </motion.div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
@@ -361,3 +417,5 @@ export default function Dashboard() {
     </div>
   );
 }
+
+    
