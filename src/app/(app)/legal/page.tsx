@@ -100,6 +100,19 @@ const statusVariant: { [key in DocumentStatus]: { variant: "default" | "destruct
   "Vencido": { variant: "destructive", icon: AlertCircle },
 };
 
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_FILE_TYPES = [
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+];
+
+
 export default function LegalPage() {
   const [documents, setDocuments] = React.useState<LegalDocument[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
@@ -158,10 +171,19 @@ export default function LegalPage() {
         return;
     }
     
+    if (file.size > MAX_FILE_SIZE) {
+      toast({ title: "Archivo demasiado grande", description: `El archivo no puede superar las 5MB.`, variant: "destructive"});
+      return;
+    }
+
+    if (!ALLOWED_FILE_TYPES.includes(file.type)) {
+      toast({ title: "Tipo de archivo no permitido", description: `Por favor, sube un documento (PDF, Word, Excel) o una imagen.`, variant: "destructive"});
+      return;
+    }
+
     setUploadProgress(0);
 
     try {
-        // Upload file to Firebase Storage
         const storageRef = ref(storage, `legalDocuments/${Date.now()}_${file.name}`);
         const uploadTask = uploadBytesResumable(storageRef, file);
         
@@ -171,9 +193,7 @@ export default function LegalPage() {
                     const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
                     setUploadProgress(progress);
                 }, 
-                (error) => {
-                    reject(error);
-                }, 
+                (error) => { reject(error); }, 
                 async () => {
                     const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
                     resolve(downloadURL);
@@ -292,14 +312,12 @@ export default function LegalPage() {
                                 <div className="space-y-2 md:col-span-2">
                                   <Label htmlFor="file-upload">Archivo del Documento</Label>
                                   <div className="flex items-center gap-2">
-                                    <Button asChild variant="outline" className="w-full justify-start font-normal cursor-pointer">
-                                        <Label htmlFor="file-upload" className="w-full cursor-pointer">
-                                            <div className="flex items-center">
-                                                <Upload className="mr-2 h-4 w-4"/>
-                                                {fileName ? 'Cambiar archivo' : 'Seleccionar archivo (PDF, DOCX, etc.)'}
-                                            </div>
-                                        </Label>
-                                    </Button>
+                                    <Label htmlFor="file-upload" className="w-full">
+                                        <div className="flex items-center w-full justify-start font-normal cursor-pointer border rounded-md p-2 h-10 hover:bg-accent hover:text-accent-foreground">
+                                            <Upload className="mr-2 h-4 w-4"/>
+                                            <span>{fileName ? 'Cambiar archivo' : 'Seleccionar archivo...'}</span>
+                                        </div>
+                                    </Label>
                                     <Input id="file-upload" name="file" type="file" className="hidden" onChange={handleFileChange}/>
                                   </div>
                                    {fileName && <p className="text-xs text-muted-foreground mt-1">Archivo seleccionado: {fileName}</p>}
@@ -384,3 +402,5 @@ export default function LegalPage() {
     </div>
   );
 }
+
+    
