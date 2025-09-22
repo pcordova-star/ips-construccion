@@ -1,20 +1,30 @@
 "use strict";
-/**
- * Import function triggers from their respective submodules:
- *
- * import {onCall} from "firebase-functions/v2/https";
- * import {onDocumentWritten} from "firebase-functions/v2/firestore";
- *
- * See a full list of supported triggers at https://firebase.google.com/docs/functions
- */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.helloWorld = void 0;
+exports.uploadFile = void 0;
 const https_1 = require("firebase-functions/v2/https");
-const logger = require("firebase-functions/logger");
-// Start writing functions
-// https://firebase.google.com/docs/functions/typescript
-exports.helloWorld = (0, https_1.onRequest)((request, response) => {
-    logger.info("Hello logs!", { structuredData: true });
-    response.send("Hello from Firebase!");
+const admin = require("firebase-admin");
+admin.initializeApp();
+const storage = admin.storage();
+exports.uploadFile = (0, https_1.onCall)(async (request) => {
+    if (!request.auth) {
+        throw new Error("Authentication required.");
+    }
+    const { fileBuffer, fileName, contentType } = request.data;
+    if (!fileBuffer || !fileName || !contentType) {
+        throw new Error("Invalid file data provided.");
+    }
+    const bucket = storage.bucket("constructo-ips.appspot.com");
+    const file = bucket.file(`legalDocuments/${Date.now()}_${fileName}`);
+    const buffer = Buffer.from(fileBuffer, "base64");
+    await file.save(buffer, {
+        metadata: {
+            contentType: contentType,
+        },
+    });
+    const [url] = await file.getSignedUrl({
+        action: "read",
+        expires: "03-09-2491", // Far future expiration date
+    });
+    return { fileUrl: url, fileName: fileName };
 });
 //# sourceMappingURL=index.js.map
