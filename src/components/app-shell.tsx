@@ -28,6 +28,7 @@ import {
   Banknote,
   Landmark,
   MessageSquare,
+  HeartHandshake,
 } from "lucide-react";
 import {
   SidebarProvider,
@@ -81,6 +82,7 @@ const menuItems = [
     ]
   },
   { href: "/riesgos", label: "Riesgos", icon: ShieldAlert },
+  { href: "/ley-karin", label: "Convivencia Laboral", icon: HeartHandshake },
   { 
     label: "Inventario", 
     icon: Package,
