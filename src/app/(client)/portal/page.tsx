@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { Building2, PlusCircle, Send, Loader2, ArrowRight } from 'lucide-react';
+import { Building2, PlusCircle, Send, Loader2, ArrowRight, Bell, FileText, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -23,6 +23,8 @@ import { formatCurrency, parseCurrency } from '@/lib/utils';
 import { communes } from '@/lib/communes';
 import { BudgetRequestItemizer } from './components/budget-request-itemizer';
 import Link from 'next/link';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
 
 type Obra = {
     id: string;
@@ -33,6 +35,31 @@ type Obra = {
     startDate?: Timestamp;
     endDate?: Timestamp;
 }
+
+type ClientRequest = {
+  id: string;
+  requestType: string;
+  status: "Recibido" | "En Revisión" | "Aprobado";
+  createdAt: Timestamp;
+}
+
+type PaymentStatus = {
+    id: string;
+    obraId: string;
+    obraName: string;
+    correlative: number;
+    cutoffDate: Timestamp;
+    totalAmount: number;
+    status: "Generado" | "Aprobado" | "Observado" | "Cancelado";
+}
+
+const statusVariant: { [key in PaymentStatus['status']]: { variant: "default" | "secondary" | "destructive" | "outline" } } = {
+  "Generado": { variant: "outline" },
+  "Aprobado": { variant: "default" },
+  "Observado": { variant: "destructive" },
+  "Cancelado": { variant: "secondary" },
+};
+
 
 const NewRequestForm = ({ user, clientName }: { user: User, clientName: string }) => {
     const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -213,6 +240,8 @@ const NewRequestForm = ({ user, clientName }: { user: User, clientName: string }
 
 export default function ClientPortalPage() {
     const [obras, setObras] = React.useState<Obra[]>([]);
+    const [requests, setRequests] = React.useState<ClientRequest[]>([]);
+    const [paymentStatuses, setPaymentStatuses] = React.useState<PaymentStatus[]>([]);
     const [loading, setLoading] = React.useState(true);
     const [user, setUser] = React.useState<User | null>(null);
 
@@ -230,24 +259,34 @@ export default function ClientPortalPage() {
                 return;
             }
 
-            const clientEmail = user.email;
             try {
                 setLoading(true);
-                const obrasQuery = query(
-                    collection(db, "obras"),
-                    where("clientEmail", "==", clientEmail),
-                    orderBy("name")
-                );
+                const clientEmail = user.email;
+
+                // Fetch Obras
+                const obrasQuery = query(collection(db, "obras"), where("clientEmail", "==", clientEmail), orderBy("name"));
                 const obraSnapshot = await getDocs(obrasQuery);
-
-                if (obraSnapshot.empty) {
-                    console.log("No projects found for this client email.");
-                    setLoading(false);
-                    return;
-                }
-
                 const obrasList = obraSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Obra));
                 setObras(obrasList);
+
+                // Fetch Client Requests
+                const requestsQuery = query(collection(db, "clientRequests"), where("clientId", "==", clientEmail), orderBy("createdAt", "desc"));
+                const requestsSnapshot = await getDocs(requestsQuery);
+                const requestsList = requestsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ClientRequest));
+                setRequests(requestsList);
+
+                // Fetch Payment Statuses
+                if (obrasList.length > 0) {
+                    const obraIds = obrasList.map(o => o.id);
+                    const paymentStatusQuery = query(collection(db, "estadosDePago"), where("obraId", "in", obraIds), orderBy("createdAt", "desc"));
+                    const paymentStatusSnapshot = await getDocs(paymentStatusQuery);
+                    const paymentStatusList = paymentStatusSnapshot.docs.map(doc => {
+                        const data = doc.data() as Omit<PaymentStatus, 'obraName'>;
+                        const obraName = obrasList.find(o => o.id === data.obraId)?.name || "N/A";
+                        return { ...data, obraName, id: doc.id };
+                    });
+                    setPaymentStatuses(paymentStatusList);
+                }
                 
             } catch (error) {
                 console.error("Error fetching client data:", error);
@@ -284,12 +323,12 @@ export default function ClientPortalPage() {
         <>
             <div className="relative h-64 md:h-80 w-full">
                 <Image
+                    data-ai-hint="construction machinery"
                     src="https://picsum.photos/seed/construction-machinery/1600/400"
                     alt="Banner de maquinaria de construcción"
                     fill
                     objectFit="cover"
                     className="brightness-50"
-                    data-ai-hint="construction machinery"
                 />
                 <div className="absolute inset-0 flex flex-col justify-center items-center text-center text-white p-4">
                     <h1 className="text-4xl md:text-5xl font-bold tracking-tight font-headline shadow-lg">Portal de Cliente</h1>
@@ -334,9 +373,73 @@ export default function ClientPortalPage() {
                                 )}
                             </CardContent>
                         </Card>
+                        
+                        <Card className="bg-card/90 backdrop-blur-sm">
+                            <CardHeader>
+                                <CardTitle>Estados de Pago</CardTitle>
+                                <CardDescription>Revisa el historial de tus estados de pago.</CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>N°</TableHead>
+                                            <TableHead>Obra</TableHead>
+                                            <TableHead>Fecha</TableHead>
+                                            <TableHead>Monto</TableHead>
+                                            <TableHead>Estado</TableHead>
+                                            <TableHead className="text-right">Acción</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {paymentStatuses.map(ps => (
+                                            <TableRow key={ps.id}>
+                                                <TableCell>{ps.correlative.toString().padStart(4, '0')}</TableCell>
+                                                <TableCell>{ps.obraName}</TableCell>
+                                                <TableCell>{format(ps.cutoffDate.toDate(), 'dd-MM-yyyy')}</TableCell>
+                                                <TableCell>${ps.totalAmount.toLocaleString('es-CL')}</TableCell>
+                                                <TableCell><Badge variant={statusVariant[ps.status]?.variant || 'secondary'}>{ps.status}</Badge></TableCell>
+                                                <TableCell className="text-right">
+                                                     <Button asChild variant="outline" size="sm">
+                                                        <Link href={`/programacion/estado-pago/nuevo?id=${ps.id}`} target="_blank">
+                                                            <Download className="mr-2 h-3 w-3" />Ver/Descargar
+                                                        </Link>
+                                                    </Button>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </CardContent>
+                        </Card>
+
                     </div>
 
                      <div className="lg:sticky lg:top-24 space-y-8">
+                         <Card>
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2">
+                                    <Bell className="h-5 w-5" />
+                                    Actividad Reciente
+                                </CardTitle>
+                                <CardDescription>Últimas actualizaciones de tus solicitudes.</CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                {requests.length > 0 ? requests.slice(0, 5).map(req => (
+                                    <div key={req.id} className="flex items-start gap-3">
+                                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted">
+                                            <FileText className="h-4 w-4 text-muted-foreground" />
+                                        </div>
+                                        <div>
+                                            <p className="text-sm font-medium">Tu solicitud "{req.requestType}" ahora está <span className="font-bold text-primary">{req.status}</span>.</p>
+                                            <p className="text-xs text-muted-foreground">{format(req.createdAt.toDate(), "PPP", { locale: es })}</p>
+                                        </div>
+                                    </div>
+                                )) : (
+                                    <p className="text-sm text-center text-muted-foreground py-4">No hay actividad reciente.</p>
+                                )}
+                            </CardContent>
+                         </Card>
                          <BudgetRequestItemizer user={user} clientName={obras.length > 0 ? obras[0].clientName : user.email!} />
                          <NewRequestForm user={user} clientName={obras.length > 0 ? obras[0].clientName : user.email!} />
                     </div>
