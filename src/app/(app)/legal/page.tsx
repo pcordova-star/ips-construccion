@@ -106,6 +106,7 @@ export default function LegalPage() {
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const [uploadProgress, setUploadProgress] = React.useState<number | null>(null);
   const { toast } = useToast();
+  const [documentType, setDocumentType] = React.useState("");
 
   const fetchDocuments = React.useCallback(async () => {
     try {
@@ -199,6 +200,7 @@ export default function LegalPage() {
         setIsAddDialogOpen(false);
         form.reset();
         setSelectedFile(null);
+        setDocumentType("");
 
     } catch (e) {
         console.error("Error adding document: ", e);
@@ -231,7 +233,10 @@ export default function LegalPage() {
                     <Input placeholder="Filtrar por nombre o entidad..." className="pl-8 w-full md:w-64"/>
                 </div>
                 <Dialog open={isAddDialogOpen} onOpenChange={(isOpen) => {
-                  if (!isOpen) setSelectedFile(null);
+                  if (!isOpen) {
+                    setSelectedFile(null);
+                    setDocumentType("");
+                  }
                   setIsAddDialogOpen(isOpen);
                 }}>
                     <DialogTrigger asChild>
@@ -256,7 +261,7 @@ export default function LegalPage() {
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="type">Tipo de Documento</Label>
-                                    <Select name="type" required>
+                                    <Select onValueChange={setDocumentType} value={documentType} required>
                                         <SelectTrigger id="type">
                                             <SelectValue placeholder="Selecciona un tipo" />
                                         </SelectTrigger>
@@ -269,6 +274,7 @@ export default function LegalPage() {
                                             <SelectItem value="Otro">Otro</SelectItem>
                                         </SelectContent>
                                     </Select>
+                                    <input type="hidden" name="type" value={documentType} />
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="entity">Empresa / Persona Asociada</Label>
@@ -377,5 +383,3 @@ export default function LegalPage() {
     </div>
   );
 }
-
-    
