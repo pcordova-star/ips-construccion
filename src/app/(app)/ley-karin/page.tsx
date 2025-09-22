@@ -71,8 +71,10 @@ type Case = {
     id: string;
     correlative: number;
     receptionDate: Timestamp;
-    complainant: string; // Nombre del denunciante
-    accused: string; // Nombre del denunciado
+    complainant?: string; // Nombre del denunciante
+    accused?: string; // Nombre del denunciado
+    incidentDate?: Timestamp;
+    incidentLocation?: string;
     caseType: "Acoso Sexual" | "Acoso Laboral" | "Violencia";
     description: string;
     status: CaseStatus;
@@ -126,10 +128,12 @@ export default function LeyKarinPage() {
             accused: string;
             caseType: Case['caseType'];
             description: string;
+            incidentDate?: string;
+            incidentLocation?: string;
         };
 
-        if (!data.complainant || !data.caseType || !data.description) {
-            toast({ title: "Campos incompletos", description: "Por favor, complete todos los campos requeridos.", variant: "destructive" });
+        if (!data.caseType || !data.description) {
+            toast({ title: "Campos incompletos", description: "El tipo de caso y la descripción son obligatorios.", variant: "destructive" });
             return;
         }
 
@@ -139,12 +143,17 @@ export default function LeyKarinPage() {
         
         const nextCorrelative = cases.length > 0 ? Math.max(...cases.map(c => c.correlative)) + 1 : 1;
 
-        const newCaseData = {
+        const newCaseData: Omit<Case, 'id'> = {
             correlative: nextCorrelative,
             receptionDate: Timestamp.fromDate(receptionDate),
             deadlineDate: Timestamp.fromDate(deadlineDate),
             status: "Recibida" as CaseStatus,
-            ...data
+            complainant: data.complainant || 'Anónimo',
+            accused: data.accused,
+            caseType: data.caseType,
+            description: data.description,
+            incidentLocation: data.incidentLocation,
+            ...(data.incidentDate && { incidentDate: Timestamp.fromDate(new Date(data.incidentDate)) }),
         };
 
         try {
@@ -248,12 +257,22 @@ export default function LeyKarinPage() {
                     <form onSubmit={handleAddCase} className="p-4 space-y-6">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="space-y-2">
-                                <Label htmlFor="complainant">Nombre del Denunciante</Label>
-                                <Input id="complainant" name="complainant" required placeholder="Nombre completo"/>
+                                <Label htmlFor="complainant">Nombre del Denunciante (Opcional, puede ser anónimo)</Label>
+                                <Input id="complainant" name="complainant" placeholder="Nombre completo"/>
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="accused">Nombre del Denunciado (Opcional)</Label>
                                 <Input id="accused" name="accused" placeholder="Nombre completo"/>
+                            </div>
+                        </div>
+                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                             <div className="space-y-2">
+                                <Label htmlFor="incidentDate">Fecha de los hechos (aprox.)</Label>
+                                <DatePicker name="incidentDate" className="w-full" />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="incidentLocation">Lugar de los hechos</Label>
+                                <Input id="incidentLocation" name="incidentLocation" placeholder="Ej: Oficina central, Obra X, Bodega..." />
                             </div>
                         </div>
                         <div className="space-y-2">
