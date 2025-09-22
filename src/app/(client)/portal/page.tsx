@@ -4,7 +4,7 @@
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { collection, getDocs, query, where, orderBy, Timestamp, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, getDocs, query, where, orderBy, Timestamp, addDoc, serverTimestamp, getDoc, doc } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import { Skeleton } from '@/components/ui/skeleton';
 import { onAuthStateChanged, User } from 'firebase/auth';
@@ -23,8 +23,12 @@ import { formatCurrency, parseCurrency } from '@/lib/utils';
 import { communes } from '@/lib/communes';
 import { BudgetRequestItemizer } from './components/budget-request-itemizer';
 import Link from 'next/link';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { Icons } from '@/components/icons';
 
 type Obra = {
     id: string;
@@ -34,6 +38,8 @@ type Obra = {
     status: string;
     startDate?: Timestamp;
     endDate?: Timestamp;
+    solicitaAnticipo?: boolean;
+    anticipoPorcentaje?: number;
 }
 
 type ClientRequest = {
@@ -43,6 +49,13 @@ type ClientRequest = {
   createdAt: Timestamp;
 }
 
+type PaymentStatusTask = {
+    id: string;
+    name: string;
+    cost: number;
+    progress: number;
+};
+
 type PaymentStatus = {
     id: string;
     obraId: string;
@@ -51,7 +64,10 @@ type PaymentStatus = {
     cutoffDate: Timestamp;
     totalAmount: number;
     status: "Generado" | "Aprobado" | "Observado" | "Cancelado";
+    tasks: PaymentStatusTask[];
 }
+
+const IVA_RATE = 0.19;
 
 const statusVariant: { [key in PaymentStatus['status']]: { variant: "default" | "secondary" | "destructive" | "outline" } } = {
   "Generado": { variant: "outline" },
@@ -244,6 +260,8 @@ export default function ClientPortalPage() {
     const [paymentStatuses, setPaymentStatuses] = React.useState<PaymentStatus[]>([]);
     const [loading, setLoading] = React.useState(true);
     const [user, setUser] = React.useState<User | null>(null);
+    const [isPaymentDetailOpen, setIsPaymentDetailOpen] = React.useState(false);
+    const [selectedPaymentStatus, setSelectedPaymentStatus] = React.useState<PaymentStatus | null>(null);
 
     React.useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -299,6 +317,107 @@ export default function ClientPortalPage() {
             fetchClientData();
         }
     }, [user]);
+    
+    const openPaymentDetailDialog = async (statusId: string) => {
+        const status = paymentStatuses.find(ps => ps.id === statusId);
+        if (status) {
+            setSelectedPaymentStatus(status);
+            setIsPaymentDetailOpen(true);
+        }
+    };
+
+    const handleExportPDF = () => {
+        if (!selectedPaymentStatus) return;
+        
+        const selectedObra = obras.find(o => o.id === selectedPaymentStatus.obraId);
+        if (!selectedObra) return;
+
+        const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+        const logoImg = new Image();
+        logoImg.src = '/logoips.png';
+      
+        logoImg.onload = () => {
+            doc.addImage(logoImg, 'PNG', 15, 15, 25, 25);
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(16);
+            doc.text("Constructora IPS", 45, 25);
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(9);
+            doc.text("Los Limoneros 7480 – Cerrillos – Santiago", 45, 30);
+            doc.text("www.ipsconstruccion.cl", 45, 35);
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(12);
+            doc.text("ESTADO DE PAGO", 195, 25, { align: 'right'});
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(10);
+            doc.text(`N°: ${selectedPaymentStatus.correlative.toString().padStart(4, '0')}`, 195, 30, { align: 'right'});
+            doc.text(`Fecha: ${format(selectedPaymentStatus.cutoffDate.toDate(), 'PPP', { locale: es })}`, 195, 35, { align: 'right'});
+
+            autoTable(doc, {
+                startY: 45,
+                theme: 'grid',
+                headStyles: { fillColor: '#f8f9fa', textColor: '#212529', fontStyle: 'bold' },
+                body: [[{ content: 'Cliente:', styles: { fontStyle: 'bold'}}, selectedObra.clientName, { content: 'Obra:', styles: { fontStyle: 'bold'}}, selectedObra.name]]
+            });
+            
+            const tableBody = selectedPaymentStatus.tasks.map(task => [
+                task.name,
+                `$${task.cost.toLocaleString("es-CL")}`,
+                `${task.progress}%`,
+                `$${(task.cost * (task.progress / 100)).toLocaleString("es-CL", {maximumFractionDigits: 0})}`
+            ]);
+
+            autoTable(doc, {
+                startY: (doc as any).lastAutoTable.finalY + 5,
+                head: [['Actividad / Partida', 'Costo Total Partida', 'Avance Físico', 'Monto a Cobrar']],
+                body: tableBody,
+                theme: 'striped',
+                headStyles: { fillColor: '#343a40', textColor: '#fff' },
+                columnStyles: { 1: { halign: 'right' }, 2: { halign: 'center' }, 3: { halign: 'right', fontStyle: 'bold' } }
+            });
+
+            const totalsData = calculateTotals(selectedPaymentStatus.tasks, selectedObra);
+            let totalsBody = [['Subtotal Neto', `$${totalsData.subtotalNeto.toLocaleString("es-CL", {maximumFractionDigits: 0})}`]];
+            
+            if(selectedObra.solicitaAnticipo){
+                totalsBody.push(['Descuento Anticipo (' + selectedObra.anticipoPorcentaje + '%)', `-$${totalsData.descuentoAnticipo.toLocaleString("es-CL", {maximumFractionDigits: 0})}`]);
+                totalsBody.push(['Monto Imponible', `$${totalsData.montoImponible.toLocaleString("es-CL", {maximumFractionDigits: 0})}`]);
+            }
+            totalsBody.push(['IVA (19%)', `$${totalsData.totalIva.toLocaleString("es-CL", {maximumFractionDigits: 0})}`]);
+            totalsBody.push([{content: 'TOTAL ESTADO DE PAGO', styles: {fontStyle: 'bold'}}, {content: `$${totalsData.totalGeneral.toLocaleString("es-CL", {maximumFractionDigits: 0})}`, styles: {fontStyle: 'bold'}}]);
+
+            autoTable(doc, {
+                body: totalsBody,
+                startY: (doc as any).lastAutoTable.finalY,
+                theme: 'grid',
+                tableWidth: 90,
+                margin: { left: doc.internal.pageSize.getWidth() - 105 },
+                styles: { fontStyle: 'bold' },
+                columnStyles: { 1: { halign: 'right' }}
+            });
+            
+            doc.save(`Estado_de_Pago_N${selectedPaymentStatus.correlative.toString().padStart(4, '0')}_${selectedObra.name.replace(/ /g, '_')}.pdf`);
+        };
+    };
+
+    const calculateTotals = (tasks: PaymentStatusTask[], obra: Obra) => {
+        const subtotalNeto = tasks.reduce((sum, task) => sum + (task.cost * (task.progress / 100)), 0);
+        let descuentoAnticipo = 0;
+        if (obra?.solicitaAnticipo && obra.anticipoPorcentaje) {
+            descuentoAnticipo = subtotalNeto * (obra.anticipoPorcentaje / 100);
+        }
+        const montoImponible = subtotalNeto - descuentoAnticipo;
+        const totalIva = montoImponible * IVA_RATE;
+        const totalGeneral = montoImponible + totalIva;
+        return { subtotalNeto, descuentoAnticipo, montoImponible, totalIva, totalGeneral };
+    };
+
+    const totalsForSelectedPayment = React.useMemo(() => {
+        if (!selectedPaymentStatus) return null;
+        const obra = obras.find(o => o.id === selectedPaymentStatus.obraId);
+        if (!obra) return null;
+        return calculateTotals(selectedPaymentStatus.tasks, obra);
+    }, [selectedPaymentStatus, obras]);
 
     if (loading) {
         return (
@@ -400,10 +519,8 @@ export default function ClientPortalPage() {
                                                 <TableCell>${ps.totalAmount.toLocaleString('es-CL')}</TableCell>
                                                 <TableCell><Badge variant={statusVariant[ps.status]?.variant || 'secondary'}>{ps.status}</Badge></TableCell>
                                                 <TableCell className="text-right">
-                                                     <Button asChild variant="outline" size="sm">
-                                                        <Link href={`/programacion/estado-pago/nuevo?id=${ps.id}`} target="_blank">
-                                                            <Download className="mr-2 h-3 w-3" />Ver/Descargar
-                                                        </Link>
+                                                     <Button variant="outline" size="sm" onClick={() => openPaymentDetailDialog(ps.id)}>
+                                                        <Download className="mr-2 h-3 w-3" />Ver/Descargar
                                                     </Button>
                                                 </TableCell>
                                             </TableRow>
@@ -445,6 +562,75 @@ export default function ClientPortalPage() {
                     </div>
                 </div>
             </div>
+
+            <Dialog open={isPaymentDetailOpen} onOpenChange={setIsPaymentDetailOpen}>
+                <DialogContent className="sm:max-w-4xl">
+                    <DialogHeader>
+                        <DialogTitle>Detalle de Estado de Pago N°{selectedPaymentStatus?.correlative.toString().padStart(4, '0')}</DialogTitle>
+                        <DialogDescription>Obra: {selectedPaymentStatus?.obraName}</DialogDescription>
+                    </DialogHeader>
+                    {selectedPaymentStatus && totalsForSelectedPayment && (
+                        <div className="border rounded-lg p-4 bg-white text-black">
+                            {/* PDF Content here */}
+                            <div className="mb-8">
+                                <div className="flex justify-between items-start mb-4">
+                                    <div className="flex items-center gap-3">
+                                        <Icons.logo width={48} height={48} />
+                                        <div>
+                                            <h1 className="text-2xl font-bold text-primary">Constructora IPS</h1>
+                                            <p className="text-xs">Los Limoneros 7480 – Cerrillos – Santiago</p>
+                                            <p className="text-xs">www.ipsconstruccion.cl</p>
+                                        </div>
+                                    </div>
+                                    <div className="text-right">
+                                        <h2 className="text-xl font-bold">ESTADO DE PAGO</h2>
+                                        <p className="text-sm font-semibold">N°: {selectedPaymentStatus.correlative.toString().padStart(4, '0')}</p>
+                                        <p className="text-sm">Fecha: {format(selectedPaymentStatus.cutoffDate.toDate() || new Date(), 'PPP', { locale: es })}</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="border rounded-lg overflow-hidden text-sm">
+                                <Table>
+                                    <TableHeader className="bg-gray-100">
+                                    <TableRow>
+                                        <TableHead className="w-[40%] text-black font-semibold">Actividad / Partida</TableHead>
+                                        <TableHead className="text-black font-semibold">Costo Total Partida</TableHead>
+                                        <TableHead className="text-black font-semibold">Avance Físico</TableHead>
+                                        <TableHead className="text-right text-black font-semibold">Monto a Cobrar</TableHead>
+                                    </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                    {selectedPaymentStatus.tasks.map((task) => (
+                                        <TableRow key={task.id}>
+                                            <TableCell className="font-medium">{task.name}</TableCell>
+                                            <TableCell>${task.cost.toLocaleString("es-CL")}</TableCell>
+                                            <TableCell>{task.progress}%</TableCell>
+                                            <TableCell className="text-right font-semibold">
+                                                ${(task.cost * (task.progress / 100)).toLocaleString("es-CL", {maximumFractionDigits: 0})}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                    </TableBody>
+                                    <TableFooter className="text-sm">
+                                        <TableRow><TableCell colSpan={3} className="text-right font-medium">Subtotal Neto</TableCell><TableCell className="text-right font-bold">${totalsForSelectedPayment.subtotalNeto.toLocaleString("es-CL", {maximumFractionDigits: 0})}</TableCell></TableRow>
+                                        {obras.find(o=>o.id === selectedPaymentStatus.obraId)?.solicitaAnticipo && (<>
+                                            <TableRow><TableCell colSpan={3} className="text-right font-medium text-red-600">Descuento Anticipo ({obras.find(o=>o.id === selectedPaymentStatus.obraId)?.anticipoPorcentaje}%)</TableCell><TableCell className="text-right font-bold text-red-600">-${totalsForSelectedPayment.descuentoAnticipo.toLocaleString("es-CL", {maximumFractionDigits: 0})}</TableCell></TableRow>
+                                            <TableRow><TableCell colSpan={3} className="text-right font-medium">Monto Imponible</TableCell><TableCell className="text-right font-bold">${totalsForSelectedPayment.montoImponible.toLocaleString("es-CL", {maximumFractionDigits: 0})}</TableCell></TableRow>
+                                        </>)}
+                                        <TableRow><TableCell colSpan={3} className="text-right font-medium">IVA (19%)</TableCell><TableCell className="text-right font-bold">${totalsForSelectedPayment.totalIva.toLocaleString("es-CL", {maximumFractionDigits: 0})}</TableCell></TableRow>
+                                        <TableRow className="bg-gray-100"><TableCell colSpan={3} className="text-right font-bold text-base">TOTAL ESTADO DE PAGO</TableCell><TableCell className="text-right font-bold text-base">${totalsForSelectedPayment.totalGeneral.toLocaleString("es-CL", {maximumFractionDigits: 0})}</TableCell></TableRow>
+                                    </TableFooter>
+                                </Table>
+                            </div>
+                        </div>
+                    )}
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsPaymentDetailOpen(false)}>Cerrar</Button>
+                        <Button onClick={handleExportPDF}><Download className="mr-2 h-4 w-4"/>Exportar a PDF</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </>
     );
 }
+
