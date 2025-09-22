@@ -103,7 +103,7 @@ const statusVariant: { [key in DocumentStatus]: { variant: "default" | "destruct
 export default function LegalPage() {
   const [documents, setDocuments] = React.useState<LegalDocument[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
-  const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
+  const [fileName, setFileName] = React.useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = React.useState<number | null>(null);
   const { toast } = useToast();
   const [documentType, setDocumentType] = React.useState("");
@@ -135,9 +135,9 @@ export default function LegalPage() {
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.files && event.target.files.length > 0) {
-      setSelectedFile(event.target.files[0]);
+      setFileName(event.target.files[0].name);
     } else {
-      setSelectedFile(null);
+      setFileName(null);
     }
   };
   
@@ -145,13 +145,15 @@ export default function LegalPage() {
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
+    
     const name = formData.get("name") as string;
-    const type = formData.get("type") as string;
+    const type = documentType;
     const entity = formData.get("entity") as string;
     const issueDateStr = formData.get("issueDate") as string;
     const expiryDateStr = formData.get("expiryDate") as string;
+    const file = formData.get("file") as File;
 
-    if (!name || !type || !entity || !issueDateStr || !selectedFile) {
+    if (!name || !type || !entity || !issueDateStr || !(file instanceof File) || file.size === 0) {
         toast({ title: "Campos incompletos", description: "Por favor, complete todos los campos y seleccione un archivo.", variant: "destructive" });
         return;
     }
@@ -160,8 +162,8 @@ export default function LegalPage() {
 
     try {
         // Upload file to Firebase Storage
-        const storageRef = ref(storage, `legalDocuments/${Date.now()}_${selectedFile.name}`);
-        const uploadTask = uploadBytesResumable(storageRef, selectedFile);
+        const storageRef = ref(storage, `legalDocuments/${Date.now()}_${file.name}`);
+        const uploadTask = uploadBytesResumable(storageRef, file);
         
         const fileUrl = await new Promise<string>((resolve, reject) => {
             uploadTask.on('state_changed', 
@@ -185,7 +187,7 @@ export default function LegalPage() {
             entity,
             issueDate: Timestamp.fromDate(new Date(issueDateStr)),
             fileUrl,
-            fileName: selectedFile.name,
+            fileName: file.name,
         };
         
         if (expiryDateStr) {
@@ -199,7 +201,7 @@ export default function LegalPage() {
         
         setIsAddDialogOpen(false);
         form.reset();
-        setSelectedFile(null);
+        setFileName(null);
         setDocumentType("");
 
     } catch (e) {
@@ -234,7 +236,7 @@ export default function LegalPage() {
                 </div>
                 <Dialog open={isAddDialogOpen} onOpenChange={(isOpen) => {
                   if (!isOpen) {
-                    setSelectedFile(null);
+                    setFileName(null);
                     setDocumentType("");
                   }
                   setIsAddDialogOpen(isOpen);
@@ -261,7 +263,7 @@ export default function LegalPage() {
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="type">Tipo de Documento</Label>
-                                    <Select onValueChange={setDocumentType} value={documentType} name="type" required>
+                                    <Select onValueChange={setDocumentType} value={documentType} required>
                                         <SelectTrigger id="type">
                                             <SelectValue placeholder="Selecciona un tipo" />
                                         </SelectTrigger>
@@ -294,13 +296,13 @@ export default function LegalPage() {
                                         <Label htmlFor="file-upload" className="w-full cursor-pointer">
                                             <div className="flex items-center">
                                                 <Upload className="mr-2 h-4 w-4"/>
-                                                {selectedFile ? 'Cambiar archivo' : 'Seleccionar archivo (PDF, DOCX, etc.)'}
+                                                {fileName ? 'Cambiar archivo' : 'Seleccionar archivo (PDF, DOCX, etc.)'}
                                             </div>
                                         </Label>
                                     </Button>
                                   </div>
                                   <Input id="file-upload" name="file" type="file" className="hidden" onChange={handleFileChange} required/>
-                                   {selectedFile && <p className="text-xs text-muted-foreground mt-1">Archivo seleccionado: {selectedFile.name}</p>}
+                                   {fileName && <p className="text-xs text-muted-foreground mt-1">Archivo seleccionado: {fileName}</p>}
                                 </div>
                                 {uploadProgress !== null && (
                                     <div className="md:col-span-2">
@@ -381,5 +383,4 @@ export default function LegalPage() {
       </Card>
     </div>
   );
-
     
