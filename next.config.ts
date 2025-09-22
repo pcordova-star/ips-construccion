@@ -18,6 +18,11 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  staticPageGenerationTimeout: 120, // Aumenta el tiempo de espera para la generación de páginas estáticas
+  serverActions: {
+    bodyTimeout: 120, // Aumenta el tiempo de espera para las acciones del servidor a 120 segundos
+    bodySizeLimit: '10mb', // Aumenta el límite de tamaño del cuerpo a 10MB
+  }
 };
 
 export default nextConfig;
