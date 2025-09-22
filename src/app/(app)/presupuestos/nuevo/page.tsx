@@ -205,6 +205,10 @@ export default function NuevoPresupuestoPage() {
             }
         } else if (obraIdFromUrl) {
             setSelectedObraId(obraIdFromUrl);
+            const obra = obrasList.find(o => o.id === obraIdFromUrl);
+            if (obra) {
+                setDireccion(obra.clientName); // Placeholder, assuming address is needed
+            }
             handleAddItem(true); // Add initial parent item
         } else {
              handleAddItem(true); // Add initial parent item
@@ -350,7 +354,8 @@ export default function NuevoPresupuestoPage() {
 
                 for (const item of items) {
                    const newItemRef = doc(collection(newBudgetRef, "items"));
-                   transaction.set(newItemRef, { ...item, id: undefined });
+                   const { id, ...itemData } = item;
+                   transaction.set(newItemRef, itemData);
                 }
             });
         }
@@ -456,7 +461,7 @@ export default function NuevoPresupuestoPage() {
             </div>
          </CardHeader>
          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
                 <div className="space-y-2">
                     <Label>Obra</Label>
                      <Select onValueChange={setSelectedObraId} value={selectedObraId} disabled={!!editId}>
