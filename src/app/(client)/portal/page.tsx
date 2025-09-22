@@ -21,7 +21,7 @@ import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 import { formatCurrency, parseCurrency } from '@/lib/utils';
 import { communes } from '@/lib/communes';
-import { BudgetRequestItemizer } from './components/budget-request-itemizer';
+import { BudgetRequestItemizer, type Item as ItemizerItem } from './components/budget-request-itemizer';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -80,6 +80,7 @@ const statusVariant: { [key in PaymentStatus['status']]: { variant: "default" | 
 const NewRequestForm = ({ user, clientName }: { user: User, clientName: string }) => {
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [montoAprox, setMontoAprox] = React.useState("");
+    const [itemizedRequest, setItemizedRequest] = React.useState<ItemizerItem[]>([]);
     const { toast } = useToast();
 
     const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -98,13 +99,17 @@ const NewRequestForm = ({ user, clientName }: { user: User, clientName: string }
             setIsSubmitting(false);
             return;
         }
+        
+        const validItems = itemizedRequest.filter(item => item.activity.trim() !== '' && item.unit.trim() !== '' && item.quantity > 0);
+        const requestType = validItems.length > 0 ? "Cotización Detallada" : data.requestType;
+
 
         try {
             const requestData: any = {
                 clientId: user.email,
                 clientName: clientName,
                 solicitante: data.solicitante,
-                requestType: data.requestType,
+                requestType: requestType,
                 description: data.description,
                 region: data.region,
                 commune: data.commune,
@@ -114,6 +119,10 @@ const NewRequestForm = ({ user, clientName }: { user: User, clientName: string }
                 status: "Recibido",
                 createdAt: serverTimestamp(),
             };
+            
+            if (validItems.length > 0) {
+                 requestData.itemizedRequest = validItems.map(({ id, ...rest }) => rest);
+            }
 
             if (data.visitDate && data.visitDate.toString().length > 0) {
                 requestData.visitDate = Timestamp.fromDate(new Date(data.visitDate as string));
@@ -128,14 +137,14 @@ const NewRequestForm = ({ user, clientName }: { user: User, clientName: string }
             await addDoc(collection(db, "mail"), {
                 to: ['admin@example.com'], // Replace with actual admin emails
                 message: {
-                  subject: `Nueva Solicitud de Cliente: ${data.requestType}`,
+                  subject: `Nueva Solicitud de Cliente: ${requestType}`,
                   html: `
                     <h1>Nueva Solicitud de Cliente Recibida</h1>
                     <p>Se ha recibido una nueva solicitud desde el portal de clientes.</p>
                     <ul>
                         <li><strong>Cliente:</strong> ${clientName} (${user.email})</li>
                         <li><strong>Solicitante:</strong> ${data.solicitante}</li>
-                        <li><strong>Tipo de Solicitud:</strong> ${data.requestType}</li>
+                        <li><strong>Tipo de Solicitud:</strong> ${requestType}</li>
                         <li><strong>Descripción:</strong> ${data.description}</li>
                         <li><strong>Ubicación:</strong> ${data.address}, ${data.commune}, ${data.region}</li>
                         ${data.visitDate ? `<li><strong>Fecha de Visita Solicitada:</strong> ${format(new Date(data.visitDate as string), 'PPP', {locale: es})}</li>` : ''}
@@ -151,6 +160,7 @@ const NewRequestForm = ({ user, clientName }: { user: User, clientName: string }
             });
             (event.target as HTMLFormElement).reset();
             setMontoAprox("");
+            setItemizedRequest([]);
         } catch (error) {
             console.error("Error submitting request:", error);
             toast({
@@ -179,7 +189,7 @@ const NewRequestForm = ({ user, clientName }: { user: User, clientName: string }
                         </div>
                         <div className="space-y-1">
                             <Label htmlFor="requestType">Tipo de Solicitud</Label>
-                            <Select name="requestType" required>
+                            <Select name="requestType" required defaultValue="Cotización de Nuevo Proyecto">
                                 <SelectTrigger>
                                     <SelectValue placeholder="Selecciona un tipo" />
                                 </SelectTrigger>
@@ -195,6 +205,15 @@ const NewRequestForm = ({ user, clientName }: { user: User, clientName: string }
                         <Label htmlFor="description">Describe tu Requerimiento</Label>
                         <Textarea name="description" required placeholder="Ej: Necesito cotizar la pavimentación de un estacionamiento de 500 m²..." />
                     </div>
+                    
+                    {/* Itemizer Section */}
+                    <div className="border-t pt-4">
+                        <h3 className="text-sm font-medium text-muted-foreground mb-2">Itemizado para Presupuesto (Opcional)</h3>
+                        <p className="text-xs text-muted-foreground mb-4">Si necesitas un presupuesto detallado, añade las partidas que necesitas valorizar aquí.</p>
+                        <BudgetRequestItemizer items={itemizedRequest} setItems={setItemizedRequest} />
+                    </div>
+
+
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-1">
                             <Label htmlFor="region">Región</Label>
@@ -557,7 +576,6 @@ export default function ClientPortalPage() {
                                 )}
                             </CardContent>
                          </Card>
-                         <BudgetRequestItemizer user={user} clientName={obras.length > 0 ? obras[0].clientName : user.email!} />
                          <NewRequestForm user={user} clientName={obras.length > 0 ? obras[0].clientName : user.email!} />
                     </div>
                 </div>
@@ -633,4 +651,3 @@ export default function ClientPortalPage() {
         </>
     );
 }
-

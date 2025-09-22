@@ -2,17 +2,12 @@
 "use client";
 
 import * as React from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { PlusCircle, Send, Trash2, Loader2 } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
-import type { User } from 'firebase/auth';
+import { PlusCircle, Trash2 } from 'lucide-react';
 
-type Item = {
+export type Item = {
     id: string;
     activity: string;
     unit: string;
@@ -20,22 +15,11 @@ type Item = {
 }
 
 interface BudgetRequestItemizerProps {
-    user: User;
-    clientName: string;
+    items: Item[];
+    setItems: React.Dispatch<React.SetStateAction<Item[]>>;
 }
 
-export function BudgetRequestItemizer({ user, clientName }: BudgetRequestItemizerProps) {
-    const [items, setItems] = React.useState<Item[]>([]);
-    const [isSubmitting, setIsSubmitting] = React.useState(false);
-    const { toast } = useToast();
-
-    React.useEffect(() => {
-        if (items.length === 0) {
-            handleAddItem();
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
+export function BudgetRequestItemizer({ items, setItems }: BudgetRequestItemizerProps) {
     const handleAddItem = () => {
         setItems(prev => [...prev, { id: `item-${Date.now()}`, activity: '', unit: '', quantity: 1 }]);
     };
@@ -53,126 +37,78 @@ export function BudgetRequestItemizer({ user, clientName }: BudgetRequestItemize
         }));
     };
 
-    const handleSubmit = async () => {
-        const validItems = items.filter(item => item.activity.trim() !== '' && item.unit.trim() !== '' && item.quantity > 0);
-        
-        if (validItems.length === 0) {
-            toast({
-                title: "Lista vacía",
-                description: "Por favor, añade al menos una partida válida.",
-                variant: "destructive",
-            });
-            return;
+    // Automatically add the first item if the list is empty
+    React.useEffect(() => {
+        if (items.length === 0) {
+            handleAddItem();
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [items.length]);
 
-        setIsSubmitting(true);
-        try {
-            const requestData = {
-                clientId: user.email,
-                clientName: clientName,
-                requestType: "Cotización Detallada",
-                description: `Solicitud de presupuesto con ${validItems.length} partidas desde el portal.`,
-                region: "",
-                commune: "",
-                address: "",
-                estimatedDeadline: "",
-                estimatedAmount: 0,
-                status: "Recibido",
-                createdAt: serverTimestamp(),
-                itemizedRequest: validItems.map(({ id, ...rest }) => rest), // Save items without frontend-only id
-            };
-
-            const requestsCol = collection(db, "clientRequests");
-            await addDoc(requestsCol, requestData);
-            
-            toast({
-                title: "Solicitud Enviada",
-                description: "Tu solicitud de presupuesto ha sido enviada con éxito.",
-            });
-            setItems([]); // Clear the list
-            handleAddItem(); // Add a new empty row
-
-        } catch (error) {
-            console.error("Error submitting itemized request:", error);
-            toast({
-                title: "Error",
-                description: "No se pudo enviar la solicitud. Inténtalo de nuevo.",
-                variant: "destructive"
-            });
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
+    if (items.length === 0) {
+        return (
+             <Button variant="outline" size="sm" onClick={handleAddItem} className="mt-4">
+                <PlusCircle className="mr-2 h-4 w-4"/>
+                Añadir Partida para Valorizar
+            </Button>
+        );
+    }
 
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Crear Solicitud de Presupuesto</CardTitle>
-                <CardDescription>Detalla las partidas que necesitas valorizar y envíalas a nuestro equipo.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                 <div className="overflow-x-auto">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead className="w-3/5">Actividad</TableHead>
-                                <TableHead>Unidad</TableHead>
-                                <TableHead>Cantidad</TableHead>
-                                <TableHead></TableHead>
+        <div className="space-y-4 pt-4">
+             <div className="overflow-x-auto">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead className="w-3/5">Actividad</TableHead>
+                            <TableHead>Unidad</TableHead>
+                            <TableHead>Cantidad</TableHead>
+                            <TableHead></TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {items.map((item) => (
+                            <TableRow key={item.id}>
+                                <TableCell className="p-1">
+                                    <Input 
+                                        placeholder="Ej: Muro de hormigón" 
+                                        value={item.activity}
+                                        onChange={(e) => handleItemChange(item.id, 'activity', e.target.value)}
+                                    />
+                                </TableCell>
+                                <TableCell className="p-1">
+                                    <Input 
+                                        placeholder="m3, m2, un" 
+                                        value={item.unit}
+                                        onChange={(e) => handleItemChange(item.id, 'unit', e.target.value)}
+                                    />
+                                </TableCell>
+                                 <TableCell className="p-1">
+                                    <Input 
+                                        type="number"
+                                        value={item.quantity}
+                                        min="0"
+                                        onChange={(e) => handleItemChange(item.id, 'quantity', Number(e.target.value))}
+                                    />
+                                </TableCell>
+                                <TableCell className="p-1 text-right">
+                                    <Button 
+                                        variant="ghost" 
+                                        size="icon" 
+                                        onClick={() => handleRemoveItem(item.id)}
+                                    >
+                                        <Trash2 className="h-4 w-4 text-destructive"/>
+                                    </Button>
+                                </TableCell>
                             </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {items.map((item) => (
-                                <TableRow key={item.id}>
-                                    <TableCell className="p-1">
-                                        <Input 
-                                            placeholder="Ej: Muro de hormigón" 
-                                            value={item.activity}
-                                            onChange={(e) => handleItemChange(item.id, 'activity', e.target.value)}
-                                        />
-                                    </TableCell>
-                                    <TableCell className="p-1">
-                                        <Input 
-                                            placeholder="m3, m2, un" 
-                                            value={item.unit}
-                                            onChange={(e) => handleItemChange(item.id, 'unit', e.target.value)}
-                                        />
-                                    </TableCell>
-                                     <TableCell className="p-1">
-                                        <Input 
-                                            type="number"
-                                            value={item.quantity}
-                                            min="0"
-                                            onChange={(e) => handleItemChange(item.id, 'quantity', Number(e.target.value))}
-                                        />
-                                    </TableCell>
-                                    <TableCell className="p-1 text-right">
-                                        <Button 
-                                            variant="ghost" 
-                                            size="icon" 
-                                            onClick={() => handleRemoveItem(item.id)}
-                                            disabled={items.length <= 1}
-                                        >
-                                            <Trash2 className="h-4 w-4 text-destructive"/>
-                                        </Button>
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                 </div>
-                 <div className="flex justify-between items-center">
-                    <Button variant="outline" size="sm" onClick={handleAddItem}>
-                        <PlusCircle className="mr-2 h-4 w-4"/>
-                        Agregar Partida
-                    </Button>
-                    <Button onClick={handleSubmit} disabled={isSubmitting}>
-                        {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-                        Enviar Solicitud
-                    </Button>
-                 </div>
-            </CardContent>
-        </Card>
+                        ))}
+                    </TableBody>
+                </Table>
+             </div>
+             <Button variant="outline" size="sm" onClick={handleAddItem}>
+                <PlusCircle className="mr-2 h-4 w-4"/>
+                Añadir Otra Partida
+            </Button>
+        </div>
     )
 }
