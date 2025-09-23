@@ -42,7 +42,6 @@ export default function ProgramacionPage() {
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [selectedObraId, setSelectedObraId] = React.useState<string | null>(null);
   const searchParams = useSearchParams();
-  const printRef = React.useRef<PrintableReport>(null);
 
   React.useEffect(() => {
     const obraIdFromUrl = searchParams.get("obraId");
@@ -111,7 +110,7 @@ export default function ProgramacionPage() {
         </div>
       </div>
       <div className="mt-8">
-        <GanttChart obra={selectedObra} tasks={tasks} setTasks={setTasks} printRef={printRef}/>
+        <GanttChart obra={selectedObra} tasks={tasks} setTasks={setTasks} />
       </div>
     </div>
   );

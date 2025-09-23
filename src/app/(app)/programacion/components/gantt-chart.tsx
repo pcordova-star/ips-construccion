@@ -78,7 +78,6 @@ interface GanttChartProps {
   obra: Obra | null;
   tasks: Task[];
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
-  printRef: React.RefObject<PrintableReport>;
 }
 
 type ChartDataPoint = {
@@ -105,7 +104,7 @@ type BudgetItem = {
   isParent: boolean;
 };
 
-export function GanttChart({ obra, tasks, setTasks, printRef }: GanttChartProps) {
+export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   const [tasksState, setTasksState] = React.useState<Task[]>([]);
   const [isTaskDialogOpen, setIsTaskDialogOpen] = React.useState(false);
   const [isProgressDialogOpen, setIsProgressDialogOpen] = React.useState(false);
@@ -128,6 +127,8 @@ export function GanttChart({ obra, tasks, setTasks, printRef }: GanttChartProps)
   const [endDate, setEndDate] = React.useState<Date | undefined>();
   const [progressDate, setProgressDate] = React.useState<Date | undefined>(new Date());
   
+  const printRef = React.useRef<HTMLDivElement>(null);
+
   const filteredTasks = React.useMemo(() => {
     if (filter === "additional") {
       return tasksState.filter(task => task.isAdditional);
@@ -604,7 +605,9 @@ export function GanttChart({ obra, tasks, setTasks, printRef }: GanttChartProps)
   return (
     <div className="space-y-4">
         <div className="hidden">
-           <PrintableReport ref={printRef} obra={obra} tasks={tasks} />
+           <div ref={printRef}>
+              <PrintableReport obra={obra} tasks={tasks} />
+           </div>
         </div>
         {obra ? (
             filter === "additional" ? (

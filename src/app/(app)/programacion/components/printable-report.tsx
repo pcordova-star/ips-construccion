@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -22,37 +23,18 @@ interface PrintableReportProps {
   tasks: Task[];
 }
 
-interface PrintableReportState {
-  chartData: ChartDataPoint[];
-}
+export const PrintableReport = React.forwardRef<HTMLDivElement, PrintableReportProps>(({ obra, tasks }, ref) => {
+  const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
 
-export class PrintableReport extends React.Component<PrintableReportProps, PrintableReportState> {
-  constructor(props: PrintableReportProps) {
-    super(props);
-    this.state = {
-      chartData: [],
-    };
-  }
-
-  componentDidMount() {
-    this.generateChartData(this.props.obra, this.props.tasks);
-  }
-
-  componentDidUpdate(prevProps: PrintableReportProps) {
-    if (this.props.tasks !== prevProps.tasks || this.props.obra !== prevProps.obra) {
-      this.generateChartData(this.props.obra, this.props.tasks);
-    }
-  }
-
-  generateChartData = (currentObra: Obra | null, allTasks: Task[]) => {
+  const generateChartData = React.useCallback((currentObra: Obra | null, allTasks: Task[]) => {
     if (!currentObra || !currentObra.startDate || !currentObra.endDate || allTasks.length === 0) {
-      this.setState({ chartData: [] });
+      setChartData([]);
       return;
     }
   
     const totalProjectCost = allTasks.reduce((sum, task) => sum + task.cost, 0);
     if (totalProjectCost === 0) {
-        this.setState({ chartData: [] });
+        setChartData([]);
         return;
     }
   
@@ -106,69 +88,71 @@ export class PrintableReport extends React.Component<PrintableReportProps, Print
       };
     });
   
-    this.setState({ chartData: data });
-  };
+    setChartData(data);
+  }, []);
 
-  render() {
-    const { obra, tasks } = this.props;
-    const { chartData } = this.state;
+  React.useEffect(() => {
+    generateChartData(obra, tasks);
+  }, [obra, tasks, generateChartData]);
+  
 
-    if (!obra) {
-      return null;
-    }
-
-    return (
-      <div className="p-8">
-        <header className="flex items-center justify-between mb-8 border-b pb-4">
-          <div className="flex items-center gap-4">
-            <Icons.logo width={80} height={80} />
-            <div>
-              <h1 className="text-3xl font-bold font-headline text-primary">{obra.name}</h1>
-              <p className="text-muted-foreground">Informe de Avance del Proyecto</p>
-            </div>
-          </div>
-          <div className="text-right text-sm">
-            <p className="font-bold">Constructora IPS</p>
-            <p>Fecha del Informe: {format(new Date(), "PPP", { locale: es })}</p>
-          </div>
-        </header>
-
-        <main className="space-y-8">
-          <Card>
-            <CardHeader>
-              <CardTitle>Curva S de Avance</CardTitle>
-              <CardDescription>Comparación del avance físico programado versus el avance real ejecutado.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ProgressChart data={chartData} />
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Línea de Tiempo (Gantt)</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto border rounded-lg">
-                <GanttTimeline tasks={tasks} obraStartDate={obra.startDate} obraEndDate={obra.endDate} />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Detalle de Partidas</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <GanttTable tasks={tasks} onEditTask={() => {}} onDeleteTask={() => {}} onLogProgress={() => {}} />
-            </CardContent>
-          </Card>
-        </main>
-
-        <footer className="mt-12 text-center text-xs text-gray-500">
-          <p>Informe generado automáticamente por la Plataforma de Gestión de Construcción (PCG) de IPS.</p>
-        </footer>
-      </div>
-    );
+  if (!obra) {
+    return null;
   }
-}
+
+  return (
+    <div ref={ref} className="p-8">
+      <header className="flex items-center justify-between mb-8 border-b pb-4">
+        <div className="flex items-center gap-4">
+          <Icons.logo width={80} height={80} />
+          <div>
+            <h1 className="text-3xl font-bold font-headline text-primary">{obra.name}</h1>
+            <p className="text-muted-foreground">Informe de Avance del Proyecto</p>
+          </div>
+        </div>
+        <div className="text-right text-sm">
+          <p className="font-bold">Constructora IPS</p>
+          <p>Fecha del Informe: {format(new Date(), "PPP", { locale: es })}</p>
+        </div>
+      </header>
+
+      <main className="space-y-8">
+        <Card>
+          <CardHeader>
+            <CardTitle>Curva S de Avance</CardTitle>
+            <CardDescription>Comparación del avance físico programado versus el avance real ejecutado.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ProgressChart data={chartData} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Línea de Tiempo (Gantt)</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto border rounded-lg">
+              <GanttTimeline tasks={tasks} obraStartDate={obra.startDate} obraEndDate={obra.endDate} />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Detalle de Partidas</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <GanttTable tasks={tasks} onEditTask={() => {}} onDeleteTask={() => {}} onLogProgress={() => {}} />
+          </CardContent>
+        </Card>
+      </main>
+
+      <footer className="mt-12 text-center text-xs text-gray-500">
+        <p>Informe generado automáticamente por la Plataforma de Gestión de Construcción (PCG) de IPS.</p>
+      </footer>
+    </div>
+  );
+});
+
+PrintableReport.displayName = 'PrintableReport';
