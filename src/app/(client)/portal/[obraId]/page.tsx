@@ -19,13 +19,14 @@ import { CommunicationChannel } from '@/app/(app)/obras/[obraId]/components/comm
 import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertTriangle, CalendarClock, Target, Hourglass, Bell, Printer } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Target, Hourglass, Bell, Printer, FileDown, FileArchive } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { PrintableReport } from '@/app/(app)/programacion/components/printable-report';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import { useToast } from '@/hooks/use-toast';
+import autoTable from "jspdf-autotable";
 
 
 type Obra = {
@@ -46,6 +47,21 @@ type Person = {
   company: string;
 };
 
+type CompletedChecklist = {
+  id: string;
+  checklistType: string;
+  obraId: string;
+  fecha: any;
+  elaboradoPor: string;
+  revisorSignature: string;
+  observacionesGenerales: string;
+  checklistData: any;
+  // Enriched data
+  obraName?: string;
+  elaboradoPorName?: string;
+  clientName?: string;
+};
+
 
 type ChartDataPoint = {
   date: string;
@@ -64,6 +80,7 @@ export default function ClientObraDashboardPage() {
     const [tasks, setTasks] = React.useState<Task[]>([]);
     const [obra, setObra] = React.useState<Obra | null>(null);
     const [personnel, setPersonnel] = React.useState<Person[]>([]);
+    const [checklists, setChecklists] = React.useState<CompletedChecklist[]>([]);
     const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
     const [loading, setLoading] = React.useState(true);
     const [error, setError] = React.useState<string | null>(null);
@@ -121,8 +138,13 @@ export default function ClientObraDashboardPage() {
                 const personnelQuery = query(collection(db, "personnel"), where("status", "==", "Activo"));
                 const personnelSnap = await getDocs(personnelQuery);
                 const personnelList = personnelSnap.docs.map(p => ({ id: p.id, ...p.data() } as Person));
-                // In a real app, you'd have a linking table obra <-> personnel. We simulate it here.
                 setPersonnel(personnelList.slice(0, 5 + Math.floor(Math.random() * 5)));
+
+                // Fetch Checklists
+                const checklistsQuery = query(collection(db, "completedChecklists"), where("obraId", "==", obraId), orderBy("createdAt", "desc"));
+                const checklistsSnap = await getDocs(checklistsQuery);
+                const checklistsList = checklistsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }) as CompletedChecklist);
+                setChecklists(checklistsList);
 
 
                 if (obraData.startDate && obraData.endDate && fetchedTasks.length > 0) {
@@ -239,43 +261,99 @@ export default function ClientObraDashboardPage() {
     }, [obra, tasks]);
 
     const handlePrint = async () => {
-        if (!printRef.current) {
+        const printContent = printRef.current;
+        if (!printContent) {
             toast({ title: "Error", description: "No se pudo encontrar el contenido para imprimir.", variant: "destructive" });
             return;
         }
-    
-        const canvas = await html2canvas(printRef.current, {
+
+        const canvas = await html2canvas(printContent, {
             scale: 2,
             useCORS: true,
+            onclone: (document) => {
+                const content = document.getElementById('printable-area-portal');
+                if(content) {
+                    content.style.opacity = '1';
+                }
+            }
         });
-        
+
         const imgData = canvas.toDataURL('image/png');
         const pdf = new jsPDF('l', 'mm', 'a4');
         const pdfWidth = pdf.internal.pageSize.getWidth();
-        const pdfHeight = pdf.internal.pageSize.getHeight();
-    
-        const imgWidth = canvas.width;
-        const imgHeight = canvas.height;
-        const ratio = imgWidth / imgHeight;
-    
-        const imgPdfWidth = pdfWidth - 20; // with margin
-        const imgPdfHeight = imgPdfWidth / ratio;
-        
-        let heightLeft = imgPdfHeight;
-        let position = 10; // top margin
-      
-        pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
-        heightLeft -= (pdfHeight - 20);
-      
+        const imgProps = pdf.getImageProperties(imgData);
+        const imgHeight = (imgProps.height * pdfWidth) / imgProps.width;
+        let heightLeft = imgHeight;
+        let position = 0;
+
+        pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
+        heightLeft -= pdf.internal.pageSize.getHeight();
+
         while (heightLeft > 0) {
-          position = heightLeft - imgPdfHeight + 10;
-          pdf.addPage();
-          pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
-          heightLeft -= (pdfHeight - 20);
+            position = heightLeft - imgHeight;
+            pdf.addPage();
+            pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
+            heightLeft -= pdf.internal.pageSize.getHeight();
         }
-    
+
         pdf.save(`Informe_Avance_${obra?.name.replace(/ /g, '_') || 'Proyecto'}.pdf`);
     };
+
+    const handleExportChecklistPDF = (protocol: CompletedChecklist) => {
+        const doc = new jsPDF();
+        
+        doc.setFontSize(16);
+        doc.text(`Checklist: ${protocol.checklistType}`, 14, 22);
+    
+        autoTable(doc, {
+            startY: 30,
+            head: [['Obra', 'Mandante', 'Fecha']],
+            body: [[
+                obra?.name,
+                obra?.clientName,
+                format(protocol.fecha.toDate(), "dd/MM/yyyy", { locale: es }),
+            ]],
+            theme: 'grid'
+        });
+        
+        let finalY = (doc as any).lastAutoTable.finalY;
+        
+        const tableBody = protocol.checklistData.flatMap((group: any) => 
+            group.criterios.map((criterio: any, index: number) => {
+                const status = criterio.cumple ? 'Sí' : (criterio.noCumple ? 'No' : 'N/A');
+                if (index === 0) {
+                    return [{ content: group.variable, rowSpan: group.criterios.length, styles: { valign: 'middle', fontStyle: 'bold' } }, criterio.text, status, criterio.observacion];
+                }
+                return [criterio.text, status, criterio.observacion];
+            })
+        );
+    
+        autoTable(doc, {
+            head: [['Variable', 'Criterio', 'Cumple', 'Observaciones']],
+            body: tableBody,
+            startY: finalY + 5,
+            theme: 'striped',
+        });
+        
+        finalY = (doc as any).lastAutoTable.finalY;
+    
+        if (protocol.observacionesGenerales) {
+            doc.setFontSize(12);
+            doc.text("Observaciones Generales", 14, finalY + 10);
+            doc.setFontSize(10);
+            const splitText = doc.splitTextToSize(protocol.observacionesGenerales, 180);
+            doc.text(splitText, 14, finalY + 16);
+        }
+        
+        if (protocol.revisorSignature) {
+            doc.setFontSize(12);
+            doc.text("Firma Conforme Revisor", 120, finalY + 10);
+            doc.addImage(protocol.revisorSignature, 'PNG', 120, finalY + 15, 60, 30);
+        }
+        
+        doc.save(`Protocolo_${protocol.checklistType.replace(/ /g, '_')}_${obra?.name}.pdf`);
+      };
+
 
     if (loading) {
         return (
@@ -313,8 +391,8 @@ export default function ClientObraDashboardPage() {
 
     return (
         <>
-            <div className="absolute left-[-9999px] top-0 opacity-0 -z-50">
-                <PrintableReport ref={printRef} obra={obra} tasks={tasks} />
+            <div id="printable-area-portal" className="absolute left-[-9999px] top-0 opacity-0 -z-50" ref={printRef}>
+                <PrintableReport obra={obra} tasks={tasks} />
             </div>
 
             <div className="relative h-64 md:h-80 w-full">
@@ -411,6 +489,40 @@ export default function ClientObraDashboardPage() {
                                     userType="client" 
                                     userName={obra.clientName || "Cliente"} 
                                 />
+                            </CardContent>
+                        </Card>
+                         <Card>
+                            <CardHeader>
+                                <CardTitle>Protocolos de Calidad</CardTitle>
+                                <CardDescription>Descarga los checklists y protocolos de calidad de tu obra.</CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                 <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Protocolo</TableHead>
+                                            <TableHead>Fecha</TableHead>
+                                            <TableHead className="text-right">Acción</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {checklists.map(checklist => (
+                                            <TableRow key={checklist.id}>
+                                                <TableCell className="font-medium flex items-center gap-2">
+                                                    <FileArchive className="h-4 w-4 text-muted-foreground"/>
+                                                    {checklist.checklistType}
+                                                </TableCell>
+                                                <TableCell>{format(checklist.fecha.toDate(), 'dd-MM-yyyy')}</TableCell>
+                                                <TableCell className="text-right">
+                                                   <Button variant="outline" size="sm" onClick={() => handleExportChecklistPDF(checklist)}>
+                                                        <FileDown className="mr-2 h-3 w-3"/>
+                                                        Descargar
+                                                    </Button>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
                             </CardContent>
                         </Card>
                    </div>

@@ -1,5 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { FileText, ClipboardList, BookText, MessageSquare, Archive, XCircle, ListChecks } from "lucide-react";
+import { FileText, ClipboardList, BookText, MessageSquare, Archive, XCircle, ListChecks, FileArchive } from "lucide-react";
 import Link from "next/link";
 
 export default function CalidadPage() {
@@ -10,6 +10,7 @@ export default function CalidadPage() {
     { title: "RDI", href: "/calidad/rdi", icon: MessageSquare, description: "Solicitudes de Información y respuestas." },
     { title: "Producto no Conforme", href: "/calidad/no-conforme", icon: XCircle, description: "Gestión de productos o servicios no conformes." },
     { title: "Listas de Chequeo", href: "/calidad/checklists", icon: ListChecks, description: "Protocolos y listas de verificación de calidad." },
+    { title: "Protocolos y Registros", href: "/calidad/protocolos", icon: FileArchive, description: "Repositorio de todos los protocolos de calidad guardados." },
     { title: "Otros Documentos", href: "/calidad/otros", icon: Archive, description: "Procedimientos, registros y otros documentos de calidad." },
   ]
   return (
@@ -22,7 +23,7 @@ export default function CalidadPage() {
           Accede y gestiona los documentos de calidad del proyecto.
         </p>
       </div>
-      <div className="grid gap-6 mt-8 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-6 mt-8 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {documentTypes.map((doc) => (
           <Link href={doc.href} key={doc.title}>
             <Card className="hover:shadow-md transition-shadow cursor-pointer">
