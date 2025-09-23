@@ -19,7 +19,7 @@ import { CommunicationChannel } from '@/app/(app)/obras/[obraId]/components/comm
 import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertTriangle, CalendarClock, Target, Hourglass, Bell, Printer, FileDown, FileArchive } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Target, Hourglass, Bell, Printer, FileDown, FileArchive, Wrench } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { PrintableReport } from '@/app/(app)/programacion/components/printable-report';
@@ -46,6 +46,14 @@ type Person = {
   position: string;
   company: string;
 };
+
+type Equipment = {
+  id: string;
+  detail: string;
+  category: string;
+  status: "Operativo" | "En Mantenimiento" | "Fuera de Servicio";
+};
+
 
 type CompletedChecklist = {
   id: string;
@@ -80,6 +88,7 @@ export default function ClientObraDashboardPage() {
     const [tasks, setTasks] = React.useState<Task[]>([]);
     const [obra, setObra] = React.useState<Obra | null>(null);
     const [personnel, setPersonnel] = React.useState<Person[]>([]);
+    const [equipos, setEquipos] = React.useState<Equipment[]>([]);
     const [checklists, setChecklists] = React.useState<CompletedChecklist[]>([]);
     const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
     const [loading, setLoading] = React.useState(true);
@@ -139,6 +148,19 @@ export default function ClientObraDashboardPage() {
                 const personnelSnap = await getDocs(personnelQuery);
                 const personnelList = personnelSnap.docs.map(p => ({ id: p.id, ...p.data() } as Person));
                 setPersonnel(personnelList.slice(0, 5 + Math.floor(Math.random() * 5)));
+
+                // Fetch Equipos (from movements)
+                const movementsQuery = query(collection(db, "movements"), where("obraId", "==", obraId));
+                const movementsSnap = await getDocs(movementsQuery);
+                const itemIds = [...new Set(movementsSnap.docs.map(d => d.data().itemId))];
+                
+                if (itemIds.length > 0) {
+                    const equipmentQuery = query(collection(db, "inventoryItems"), where("__name__", "in", itemIds));
+                    const equipmentSnap = await getDocs(equipmentQuery);
+                    const equipmentList = equipmentSnap.docs.map(d => ({id: d.id, ...d.data(), status: 'Operativo'} as Equipment)); // Simplified status for client
+                    setEquipos(equipmentList);
+                }
+
 
                 // Fetch Checklists
                 const checklistsQuery = query(collection(db, "completedChecklists"), where("obraId", "==", obraId), orderBy("createdAt", "desc"));
@@ -261,43 +283,34 @@ export default function ClientObraDashboardPage() {
     }, [obra, tasks]);
 
     const handlePrint = async () => {
-        const printContent = printRef.current;
-        if (!printContent) {
-            toast({ title: "Error", description: "No se pudo encontrar el contenido para imprimir.", variant: "destructive" });
-            return;
-        }
+    if (!printRef.current) return;
+    const canvas = await html2canvas(printRef.current, { scale: 2 });
+    const imgData = canvas.toDataURL('image/png');
+    
+    const pdf = new jsPDF('l', 'mm', 'a4');
+    const pdfWidth = pdf.internal.pageSize.getWidth();
+    const pdfHeight = pdf.internal.pageSize.getHeight();
+    const imgWidth = canvas.width;
+    const imgHeight = canvas.height;
+    const ratio = imgWidth / imgHeight;
+    const imgPdfWidth = pdfWidth;
+    const imgPdfHeight = imgPdfWidth / ratio;
+    
+    let heightLeft = imgPdfHeight;
+    let position = 0;
+    
+    pdf.addImage(imgData, 'PNG', 0, position, imgPdfWidth, imgPdfHeight);
+    heightLeft -= pdfHeight;
+    
+    while (heightLeft > 0) {
+        position = -pdfHeight + (heightLeft > 0 ? 0 : heightLeft);
+        pdf.addPage();
+        pdf.addImage(imgData, 'PNG', 0, position, imgPdfWidth, imgPdfHeight);
+        heightLeft -= pdfHeight;
+    }
 
-        const canvas = await html2canvas(printContent, {
-            scale: 2,
-            useCORS: true,
-            onclone: (document) => {
-                const content = document.getElementById('printable-area-portal');
-                if(content) {
-                    content.style.opacity = '1';
-                }
-            }
-        });
-
-        const imgData = canvas.toDataURL('image/png');
-        const pdf = new jsPDF('l', 'mm', 'a4');
-        const pdfWidth = pdf.internal.pageSize.getWidth();
-        const imgProps = pdf.getImageProperties(imgData);
-        const imgHeight = (imgProps.height * pdfWidth) / imgProps.width;
-        let heightLeft = imgHeight;
-        let position = 0;
-
-        pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
-        heightLeft -= pdf.internal.pageSize.getHeight();
-
-        while (heightLeft > 0) {
-            position = heightLeft - imgHeight;
-            pdf.addPage();
-            pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
-            heightLeft -= pdf.internal.pageSize.getHeight();
-        }
-
-        pdf.save(`Informe_Avance_${obra?.name.replace(/ /g, '_') || 'Proyecto'}.pdf`);
-    };
+    pdf.save(`Informe_Avance_${obra?.name.replace(/ /g, '_') || 'Proyecto'}.pdf`);
+  };
 
     const handleExportChecklistPDF = (protocol: CompletedChecklist) => {
         const doc = new jsPDF();
@@ -391,7 +404,7 @@ export default function ClientObraDashboardPage() {
 
     return (
         <>
-            <div id="printable-area-portal" className="absolute left-[-9999px] top-0 opacity-0 -z-50" ref={printRef}>
+            <div className="absolute left-[-9999px] top-0 -z-50 opacity-0" ref={printRef}>
                 <PrintableReport obra={obra} tasks={tasks} />
             </div>
 
@@ -575,6 +588,35 @@ export default function ClientObraDashboardPage() {
                                                 <TableCell>{person.position}</TableCell>
                                                 <TableCell>
                                                     <Badge variant="secondary">{person.company}</Badge>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </CardContent>
+                        </Card>
+                         <Card>
+                            <CardHeader>
+                                <CardTitle>Equipos en Obra</CardTitle>
+                                <CardDescription>Maquinaria y equipos asignados al proyecto.</CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Equipo</TableHead>
+                                            <TableHead>Estado</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {equipos.map(eq => (
+                                            <TableRow key={eq.id}>
+                                                <TableCell className="font-medium">{eq.detail}</TableCell>
+                                                <TableCell>
+                                                    <Badge variant={eq.status === 'Operativo' ? 'default' : 'destructive'}>
+                                                        <Wrench className="mr-1 h-3 w-3"/>
+                                                        {eq.status}
+                                                    </Badge>
                                                 </TableCell>
                                             </TableRow>
                                         ))}
