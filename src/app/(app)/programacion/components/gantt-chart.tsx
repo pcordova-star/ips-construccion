@@ -612,24 +612,24 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     const pdf = new jsPDF('l', 'mm', 'a4');
     const pdfWidth = pdf.internal.pageSize.getWidth();
     const pdfHeight = pdf.internal.pageSize.getHeight();
+    
+    const margin = 10;
+    const usableWidth = pdfWidth - 2 * margin;
+    const usableHeight = pdfHeight - 2 * margin;
+
     const imgWidth = canvas.width;
     const imgHeight = canvas.height;
-    const ratio = imgWidth / imgHeight;
-    
-    let imgPdfWidth = pdfWidth - 20; // with margin
-    let imgPdfHeight = imgPdfWidth / ratio;
-    
-    let heightLeft = imgHeight;
-    let position = 0;
+    const aspectRatio = imgWidth / imgHeight;
 
-    pdf.addImage(imgData, 'PNG', 10, position + 10, imgPdfWidth, imgPdfHeight);
-    heightLeft -= canvas.height * (imgPdfWidth / imgWidth);
+    const scaledHeight = usableWidth / aspectRatio;
+    const totalPages = Math.ceil(scaledHeight / usableHeight);
 
-    while (heightLeft > 0) {
-      position -= pdfHeight - 20; // Move up for the next page
-      pdf.addPage();
-      pdf.addImage(imgData, 'PNG', 10, position + 10, imgPdfWidth, imgPdfHeight);
-      heightLeft -= pdfHeight * (imgWidth / imgPdfWidth);
+    for (let i = 0; i < totalPages; i++) {
+        if (i > 0) {
+            pdf.addPage();
+        }
+        const yPosition = - (i * usableHeight);
+        pdf.addImage(imgData, 'PNG', margin, yPosition + margin, usableWidth, scaledHeight);
     }
     
     pdf.save(`Informe_Avance_${obra?.name.replace(/ /g, '_') || 'Proyecto'}.pdf`);
@@ -642,11 +642,10 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   return (
     <div className="space-y-4">
         {/* Div para la impresión, oculto en la vista normal */}
-        <div className="absolute opacity-0 -z-50">
-            <div id="printable-area">
-                <PrintableReport obra={obra} tasks={tasksState} />
-            </div>
+        <div id="printable-area" className="absolute left-[-9999px] top-0 opacity-0 -z-50">
+            <PrintableReport obra={obra} tasks={tasksState} />
         </div>
+        
         {obra ? (
             filter === "additional" ? (
                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
