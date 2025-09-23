@@ -5,7 +5,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { collection, getDocs, query, where, Timestamp, doc, getDoc, orderBy } from 'firebase/firestore';
+import { collection, getDocs, query, where, Timestamp, doc, getDoc, orderBy, deleteDoc } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { Task, DailyProgress } from '@/app/(app)/programacion/lib/types';
 import { getTaskStatus, statusConfig } from '@/app/(app)/programacion/lib/types';
