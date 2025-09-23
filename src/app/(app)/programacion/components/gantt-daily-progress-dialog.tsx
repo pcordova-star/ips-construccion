@@ -47,19 +47,15 @@ export function GanttDailyProgressDialog({
     setProgressDate,
 }: GanttDailyProgressDialogProps) {
     
-    const [currentProgress, setCurrentProgress] = React.useState(0);
-
     React.useEffect(() => {
         if(isOpen) {
              if (editingProgress) {
                 setProgressDate(editingProgress.date.toDate());
-                setCurrentProgress(editingProgress.progress);
             } else {
                 setProgressDate(new Date());
-                setCurrentProgress(task?.progress || 0);
             }
         }
-    }, [isOpen, editingProgress, setProgressDate, task]);
+    }, [isOpen, editingProgress, setProgressDate]);
     
     const sortedDailyProgress = React.useMemo(() => {
         return task?.dailyProgress?.slice().sort((a, b) => a.date.toMillis() - b.date.toMillis());
@@ -85,7 +81,7 @@ export function GanttDailyProgressDialog({
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Fecha</TableHead>
-                                        <TableHead>%</TableHead>
+                                        <TableHead>% Acum.</TableHead>
                                         <TableHead className="text-right">Acción</TableHead>
                                     </TableRow>
                                 </TableHeader>
@@ -123,7 +119,7 @@ export function GanttDailyProgressDialog({
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="progress">
-                                    % Avance Acumulado
+                                    % Avance del Día (Parcial)
                                 </Label>
                                 <Input
                                     id="progress"
@@ -131,10 +127,9 @@ export function GanttDailyProgressDialog({
                                     type="number"
                                     min="0"
                                     max="100"
-                                    value={currentProgress}
-                                    onChange={(e) => setCurrentProgress(Number(e.target.value))}
+                                    defaultValue={editingProgress ? 0 : ''}
                                     required
-                                    placeholder="Ingrese el % total completado"
+                                    placeholder="Ej: 10 para un 10%"
                                 />
                             </div>
                             <div className="space-y-2">

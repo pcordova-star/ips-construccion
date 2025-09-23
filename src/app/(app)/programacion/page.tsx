@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -71,7 +72,12 @@ export default function ProgramacionPage() {
                 </Link>
             </Button>
             <span className="text-sm font-medium text-muted-foreground">Seleccionar Obra:</span>
-            <Select onValueChange={setSelectedObraId} value={selectedObraId ?? undefined}>
+            <Select onValueChange={(value) => {
+                const newUrl = new URL(window.location.href);
+                newUrl.searchParams.set('obraId', value);
+                window.history.pushState({ path: newUrl.toString() }, '', newUrl.toString());
+                setSelectedObraId(value);
+            }} value={selectedObraId ?? undefined}>
                 <SelectTrigger className="w-full md:w-[280px]">
                     <SelectValue placeholder="Elige una obra..." />
                 </SelectTrigger>
