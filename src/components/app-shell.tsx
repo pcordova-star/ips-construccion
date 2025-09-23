@@ -30,6 +30,7 @@ import {
   MessageSquare,
   HeartHandshake,
   FileArchive,
+  BrainCircuit,
 } from "lucide-react";
 import {
   SidebarProvider,
@@ -83,7 +84,15 @@ const menuItems = [
         { href: "/calidad/otros", label: "Otros Documentos" },
     ]
   },
-  { href: "/riesgos", label: "Riesgos", icon: ShieldAlert },
+  { 
+    label: "Prevención de Riesgos", 
+    icon: ShieldAlert,
+    href: "/riesgos",
+    subItems: [
+        { href: "/riesgos/checklists", label: "Listas de Chequeo" },
+        { href: "/riesgos/mitigacion-ia", label: "Mitigación con IA" },
+    ]
+  },
   { href: "/ley-karin", label: "Convivencia Laboral", icon: HeartHandshake },
   { 
     label: "Inventario", 
