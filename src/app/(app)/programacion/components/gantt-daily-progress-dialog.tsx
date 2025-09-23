@@ -44,22 +44,15 @@ export function GanttDailyProgressDialog({
     setProgressDate,
 }: GanttDailyProgressDialogProps) {
     
-    const [progress, setProgress] = React.useState<number>(0);
-    const [notes, setNotes] = React.useState<string>('');
-
     React.useEffect(() => {
         if(isOpen) {
              if (editingProgress) {
                 setProgressDate(editingProgress.date.toDate());
-                setProgress(editingProgress.progress);
-                setNotes(editingProgress.notes || '');
             } else {
                 setProgressDate(new Date());
-                setProgress(task?.progress || 0);
-                setNotes('');
             }
         }
-    }, [isOpen, editingProgress, task, setProgressDate]);
+    }, [isOpen, editingProgress, setProgressDate]);
     
     const sortedDailyProgress = React.useMemo(() => {
         return task?.dailyProgress?.slice().sort((a, b) => a.date.toMillis() - b.date.toMillis());
@@ -105,7 +98,7 @@ export function GanttDailyProgressDialog({
                             </Table>
                         </ScrollArea>
                     </div>
-                    <form onSubmit={onFormSubmit}>
+                    <form onSubmit={onFormSubmit} key={editingProgress?.id || 'new'}>
                         <div className="grid gap-4 py-4">
                             <div className="space-y-2">
                                 <Label htmlFor="date">
@@ -113,7 +106,7 @@ export function GanttDailyProgressDialog({
                                 </Label>
                                 <DatePicker
                                     name="date"
-                                    selected={progressDate}
+                                    defaultDate={editingProgress?.date?.toDate() || new Date()}
                                     onSelect={setProgressDate}
                                     className="w-full"
                                 />
@@ -128,8 +121,7 @@ export function GanttDailyProgressDialog({
                                     type="number"
                                     min="0"
                                     max="100"
-                                    value={progress}
-                                    onChange={(e) => setProgress(Number(e.target.value))}
+                                    defaultValue={editingProgress?.progress ?? task?.progress ?? 0}
                                     required
                                     placeholder="Ingrese el % total completado"
                                 />
@@ -141,8 +133,7 @@ export function GanttDailyProgressDialog({
                                 <Textarea
                                     id="notes"
                                     name="notes"
-                                    value={notes}
-                                    onChange={(e) => setNotes(e.target.value)}
+                                    defaultValue={editingProgress?.notes ?? ''}
                                     placeholder="Ej: Se completó el hormigonado de la viga V-101..."
                                 />
                             </div>
