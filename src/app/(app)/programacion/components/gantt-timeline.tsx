@@ -23,18 +23,27 @@ const DAY_WIDTH = 32; // px
 
 export function GanttTimeline({ tasks, obraStartDate, obraEndDate }: GanttTimelineProps) {
     const timelineStart = React.useMemo(() => {
-        if (obraStartDate) return startOfWeek(obraStartDate.toDate(), { locale: es });
-        if (tasks.length === 0) return startOfWeek(new Date(), { locale: es });
-        const allDates = tasks.map((t) => t.start.toDate());
-        return startOfWeek(new Date(Math.min(...allDates.map((d) => d.getTime()))), { locale: es });
+        const allDates = tasks.map(t => t.start.toDate());
+        if (obraStartDate) {
+            allDates.push(obraStartDate.toDate());
+        }
+        if (allDates.length === 0) return startOfWeek(new Date(), { locale: es });
+
+        const earliestDate = new Date(Math.min(...allDates.map(d => d.getTime())));
+        return startOfWeek(earliestDate, { locale: es });
     }, [tasks, obraStartDate]);
 
     const timelineEnd = React.useMemo(() => {
-        if (obraEndDate) return endOfWeek(obraEndDate.toDate(), { locale: es });
-        if (tasks.length === 0) return endOfWeek(new Date(), { locale: es });
-        const allDates = tasks.map((t) => t.end.toDate());
-        return endOfWeek(new Date(Math.max(...allDates.map((d) => d.getTime()))), { locale: es });
+        const allDates = tasks.map(t => t.end.toDate());
+        if (obraEndDate) {
+            allDates.push(obraEndDate.toDate());
+        }
+        if (allDates.length === 0) return endOfWeek(new Date(), { locale: es });
+        
+        const latestDate = new Date(Math.max(...allDates.map(d => d.getTime())));
+        return endOfWeek(latestDate, { locale: es });
     }, [tasks, obraEndDate]);
+
 
     const timelineDuration = differenceInDays(timelineEnd, timelineStart) + 1;
     const totalWidth = timelineDuration * DAY_WIDTH;
