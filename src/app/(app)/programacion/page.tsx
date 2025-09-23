@@ -112,11 +112,13 @@ export default function ProgramacionPage() {
         </div>
       </div>
       <div className="mt-8">
-        <GanttChart obra={selectedObra} setTasks={setTasks} printRef={printRef}/>
+        <GanttChart obra={selectedObra} tasks={tasks} setTasks={setTasks} printRef={printRef}/>
       </div>
     </div>
-    <div className="hidden print:block">
-        <PrintableReport ref={printRef} obra={selectedObra} tasks={tasks} />
+    <div className="hidden">
+        <div ref={printRef}>
+            <PrintableReport obra={selectedObra} tasks={tasks} />
+        </div>
     </div>
     </>
   );

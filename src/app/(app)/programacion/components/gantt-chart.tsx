@@ -72,9 +72,11 @@ import { GanttDailyProgressDialog } from "./gantt-daily-progress-dialog";
 import { ProgressChart } from "@/components/shared/progress-chart";
 import { eachDayOfInterval, differenceInDays, format, startOfDay } from "date-fns";
 import { useReactToPrint } from "react-to-print";
+import { PrintableReport } from "./printable-report";
 
 interface GanttChartProps {
   obra: Obra | null;
+  tasks: Task[];
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
   printRef: React.RefObject<HTMLDivElement>;
 }
@@ -103,7 +105,7 @@ type BudgetItem = {
   isParent: boolean;
 };
 
-export function GanttChart({ obra, setTasks, printRef }: GanttChartProps) {
+export function GanttChart({ obra, tasks, setTasks, printRef }: GanttChartProps) {
   const [tasksState, setTasksState] = React.useState<Task[]>([]);
   const [isTaskDialogOpen, setIsTaskDialogOpen] = React.useState(false);
   const [isProgressDialogOpen, setIsProgressDialogOpen] = React.useState(false);
@@ -601,6 +603,11 @@ export function GanttChart({ obra, setTasks, printRef }: GanttChartProps) {
 
   return (
     <div className="space-y-4">
+        <div className="hidden">
+            <div ref={printRef}>
+              <PrintableReport obra={obra} tasks={tasks} />
+            </div>
+        </div>
         {obra ? (
             filter === "additional" ? (
                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

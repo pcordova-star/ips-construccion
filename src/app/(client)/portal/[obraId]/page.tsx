@@ -347,8 +347,10 @@ export default function ClientObraDashboardPage() {
                 </div>
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
                    <div className="lg:col-span-2 space-y-8 print-span-3">
-                        <div className="hidden print:block">
-                            <PrintableReport ref={printRef} obra={obra} tasks={tasks} />
+                        <div className="hidden">
+                           <div ref={printRef}>
+                              <PrintableReport obra={obra} tasks={tasks} />
+                           </div>
                         </div>
                        <Card className="print:hidden">
                            <CardHeader>

@@ -77,7 +77,7 @@ export const PrintableReport = React.forwardRef<HTMLDivElement, PrintableReportP
         return {
           date: dateString,
           projected: projectedProgress > 100 ? 100 : projectedProgress,
-          real: realProgress > 0 ? (realProgress > 100 ? 100 : realProgress) : null,
+          real: realProgress > 0 ? (realProgress > 100 ? 100 : realProgress) : null, 
         };
       });
       setChartData(data);
@@ -89,56 +89,58 @@ export const PrintableReport = React.forwardRef<HTMLDivElement, PrintableReportP
   }
 
   return (
-    <div ref={ref} className="p-8">
-      <header className="flex items-center justify-between mb-8 border-b pb-4">
-        <div className="flex items-center gap-4">
-            <Icons.logo width={80} height={80}/>
-            <div>
-                <h1 className="text-3xl font-bold font-headline text-primary">{obra.name}</h1>
-                <p className="text-muted-foreground">Informe de Avance del Proyecto</p>
-            </div>
-        </div>
-        <div className="text-right text-sm">
-            <p className="font-bold">Constructora IPS</p>
-            <p>Fecha del Informe: {format(new Date(), "PPP", { locale: es })}</p>
-        </div>
-      </header>
+    <div ref={ref}>
+      <div className="p-8">
+        <header className="flex items-center justify-between mb-8 border-b pb-4">
+          <div className="flex items-center gap-4">
+              <Icons.logo width={80} height={80}/>
+              <div>
+                  <h1 className="text-3xl font-bold font-headline text-primary">{obra.name}</h1>
+                  <p className="text-muted-foreground">Informe de Avance del Proyecto</p>
+              </div>
+          </div>
+          <div className="text-right text-sm">
+              <p className="font-bold">Constructora IPS</p>
+              <p>Fecha del Informe: {format(new Date(), "PPP", { locale: es })}</p>
+          </div>
+        </header>
 
-      <main className="space-y-8">
-        <Card>
-          <CardHeader>
-            <CardTitle>Curva S de Avance</CardTitle>
-            <CardDescription>Comparación del avance físico programado versus el avance real ejecutado.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ProgressChart data={chartData} />
-          </CardContent>
-        </Card>
-
-        <Card>
+        <main className="space-y-8">
+          <Card>
             <CardHeader>
-                <CardTitle>Línea de Tiempo (Gantt)</CardTitle>
+              <CardTitle>Curva S de Avance</CardTitle>
+              <CardDescription>Comparación del avance físico programado versus el avance real ejecutado.</CardDescription>
             </CardHeader>
             <CardContent>
-                <div className="overflow-x-auto border rounded-lg">
-                    <GanttTimeline tasks={tasks} obraStartDate={obra.startDate} obraEndDate={obra.endDate} />
-                </div>
+              <ProgressChart data={chartData} />
             </CardContent>
-        </Card>
+          </Card>
 
-        <Card>
-            <CardHeader>
-                <CardTitle>Detalle de Partidas</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <GanttTable tasks={tasks} onEditTask={() => {}} onDeleteTask={() => {}} onLogProgress={() => {}} />
-            </CardContent>
-        </Card>
-      </main>
+          <Card>
+              <CardHeader>
+                  <CardTitle>Línea de Tiempo (Gantt)</CardTitle>
+              </CardHeader>
+              <CardContent>
+                  <div className="overflow-x-auto border rounded-lg">
+                      <GanttTimeline tasks={tasks} obraStartDate={obra.startDate} obraEndDate={obra.endDate} />
+                  </div>
+              </CardContent>
+          </Card>
 
-      <footer className="mt-12 text-center text-xs text-gray-500">
-        <p>Informe generado automáticamente por la Plataforma de Gestión de Construcción (PCG) de IPS.</p>
-      </footer>
+          <Card>
+              <CardHeader>
+                  <CardTitle>Detalle de Partidas</CardTitle>
+              </CardHeader>
+              <CardContent>
+                  <GanttTable tasks={tasks} onEditTask={() => {}} onDeleteTask={() => {}} onLogProgress={() => {}} />
+              </CardContent>
+          </Card>
+        </main>
+
+        <footer className="mt-12 text-center text-xs text-gray-500">
+          <p>Informe generado automáticamente por la Plataforma de Gestión de Construcción (PCG) de IPS.</p>
+        </footer>
+      </div>
     </div>
   );
 });
