@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from 'react';
@@ -118,7 +119,6 @@ export function GanttDailyProgressDialog({
                                     defaultDate={progressDate}
                                     onSelect={setProgressDate}
                                     className="w-full"
-                                    disabled={{ after: new Date() }}
                                 />
                             </div>
                             <div className="space-y-2">
