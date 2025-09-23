@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -46,6 +45,8 @@ type Obra = {
   id: string;
   name: string;
   clientName: string;
+  address?: string;
+  city?: string;
 };
 
 type Person = {
@@ -133,6 +134,24 @@ export default function ChecklistPavimentosAsfalticosPage() {
   const elaboradoPorData = React.useMemo(() => {
       return personnel.find(p => p.id === elaboradoPor) || null;
   }, [elaboradoPor, personnel]);
+
+  React.useEffect(() => {
+    if (selectedObra) {
+      setDireccion(selectedObra.address || '');
+      setCiudad(selectedObra.city || '');
+    } else {
+      setDireccion('');
+      setCiudad('');
+    }
+  }, [selectedObra]);
+  
+  React.useEffect(() => {
+      if(elaboradoPorData) {
+        setRevisadoPor(elaboradoPorData.name);
+      } else {
+        setRevisadoPor('');
+      }
+  }, [elaboradoPorData])
 
   React.useEffect(() => {
     const fetchObrasAndPersonnel = async () => {
@@ -248,7 +267,7 @@ export default function ChecklistPavimentosAsfalticosPage() {
   };
   
   const handleSaveProtocolo = async () => {
-    if (!selectedObraId || !fecha || !elaboradoPor || !revisadoPor) {
+    if (!selectedObraId || !fecha || !elaboradoPor) {
         toast({
             title: "Campos incompletos",
             description: "Por favor, complete todos los campos de identificación del protocolo.",
@@ -352,11 +371,11 @@ export default function ChecklistPavimentosAsfalticosPage() {
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="ciudad">Ciudad</Label>
-                    <Input id="ciudad" placeholder="Ciudad de la Obra" value={ciudad} onChange={e => setCiudad(e.target.value)}/>
+                    <Input id="ciudad" placeholder="Se autocompleta con la obra" value={ciudad} onChange={e => setCiudad(e.target.value)} disabled/>
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="direccion">Dirección</Label>
-                    <Input id="direccion" placeholder="Dirección de la Obra" value={direccion} onChange={e => setDireccion(e.target.value)}/>
+                    <Input id="direccion" placeholder="Se autocompleta con la obra" value={direccion} onChange={e => setDireccion(e.target.value)} disabled/>
                 </div>
             </div>
              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4 items-end">
@@ -388,7 +407,7 @@ export default function ChecklistPavimentosAsfalticosPage() {
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="revisado">Revisada Por</Label>
-                    <Input id="revisado" placeholder="Nombre del revisor" value={revisadoPor} onChange={e => setRevisadoPor(e.target.value)}/>
+                    <Input id="revisado" placeholder="Se autocompleta con 'Elaborada Por'" value={revisadoPor} onChange={e => setRevisadoPor(e.target.value)} disabled/>
                 </div>
              </div>
         </CardContent>
@@ -466,7 +485,7 @@ export default function ChecklistPavimentosAsfalticosPage() {
                  <div className="space-y-2">
                     <Label>Firma Conforme Revisor</Label>
                     <SignaturePad onSignatureEnd={setRevisorSignature} />
-                    <p className="text-xs text-muted-foreground text-center">(Revisada Por)</p>
+                    <p className="text-xs text-muted-foreground text-center">(Revisada Por: {revisadoPor || 'N/A'})</p>
                 </div>
             </div>
         </CardFooter>
@@ -475,3 +494,5 @@ export default function ChecklistPavimentosAsfalticosPage() {
     </div>
   );
 }
+
+    
