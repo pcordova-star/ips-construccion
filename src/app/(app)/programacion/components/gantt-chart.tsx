@@ -71,8 +71,9 @@ import type { Obra } from "../page";
 import { GanttDailyProgressDialog } from "./gantt-daily-progress-dialog";
 import { ProgressChart } from "@/components/shared/progress-chart";
 import { eachDayOfInterval, differenceInDays, format, startOfDay } from "date-fns";
-import { useReactToPrint } from "react-to-print";
 import { PrintableReport } from "./printable-report";
+import html2canvas from "html2canvas";
+import jsPDF from "jspdf";
 
 interface GanttChartProps {
   obra: Obra | null;
@@ -127,7 +128,6 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   const [endDate, setEndDate] = React.useState<Date | undefined>();
   const [progressDate, setProgressDate] = React.useState<Date | undefined>(new Date());
   
-  const printRef = React.useRef(null);
 
   const filteredTasks = React.useMemo(() => {
     if (filter === "additional") {
@@ -593,9 +593,39 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
       }
   }
 
-  const handlePrint = useReactToPrint({
-    content: () => printRef.current,
-  });
+  const handlePrint = async () => {
+    const printableArea = document.getElementById("printable-area");
+    if (!printableArea) {
+      toast({title: "Error", description: "No se encontró el área para imprimir.", variant: "destructive"});
+      return;
+    }
+
+    const canvas = await html2canvas(printableArea, { scale: 2 });
+    const imgData = canvas.toDataURL('image/png');
+    const pdf = new jsPDF('l', 'mm', 'a4'); // Landscape, mm, a4
+    const pdfWidth = pdf.internal.pageSize.getWidth();
+    const pdfHeight = pdf.internal.pageSize.getHeight();
+    const imgWidth = canvas.width;
+    const imgHeight = canvas.height;
+    const ratio = imgWidth / imgHeight;
+    const imgPdfWidth = pdfWidth - 20; // with margin
+    const imgPdfHeight = imgPdfWidth / ratio;
+    
+    let heightLeft = imgPdfHeight;
+    let position = 10; // top margin
+    
+    pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
+    heightLeft -= (pdfHeight - 20);
+
+    while (heightLeft > 0) {
+      position = heightLeft - imgPdfHeight + 10; // reset top margin
+      pdf.addPage();
+      pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
+      heightLeft -= (pdfHeight - 20);
+    }
+
+    pdf.save(`Informe_Avance_${obra?.name.replace(/ /g, '_') || 'Proyecto'}.pdf`);
+  };
 
 
   const hasTasks = tasksState.length > 0;
@@ -603,10 +633,8 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
 
   return (
     <div className="space-y-4">
-      <div className="hidden">
-        <div ref={printRef}>
-            <PrintableReport obra={obra} tasks={tasks} />
-        </div>
+      <div id="printable-area" className="hidden print:block">
+        <PrintableReport obra={obra} tasks={tasks} />
       </div>
         {obra ? (
             filter === "additional" ? (

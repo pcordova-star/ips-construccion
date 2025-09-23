@@ -23,7 +23,8 @@ import { AlertTriangle, CalendarClock, Target, Hourglass, Bell, Printer } from '
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { PrintableReport } from '@/app/(app)/programacion/components/printable-report';
-import { useReactToPrint } from 'react-to-print';
+import html2canvas from 'html2canvas';
+import jsPDF from 'jspdf';
 
 type Obra = {
     id: string;
@@ -68,7 +69,6 @@ export default function ClientObraDashboardPage() {
     const params = useParams();
     const router = useRouter();
     const obraId = params.obraId as string;
-    const printRef = React.useRef(null);
 
     React.useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -234,9 +234,24 @@ export default function ClientObraDashboardPage() {
 
     }, [obra, tasks]);
 
-    const handlePrint = useReactToPrint({
-      content: () => printRef.current,
-    });
+    const handlePrint = async () => {
+        const printableArea = document.getElementById("printable-area");
+        if (!printableArea) return;
+    
+        const canvas = await html2canvas(printableArea, { scale: 2 });
+        const imgData = canvas.toDataURL('image/png');
+        const pdf = new jsPDF('l', 'mm', 'a4'); // Landscape
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const pdfHeight = pdf.internal.pageSize.getHeight();
+        const imgWidth = canvas.width;
+        const imgHeight = canvas.height;
+        const ratio = imgWidth / imgHeight;
+        const imgPdfWidth = pdfWidth - 20; // with margin
+        const imgPdfHeight = imgPdfWidth / ratio;
+        
+        pdf.addImage(imgData, 'PNG', 10, 10, imgPdfWidth, imgPdfHeight);
+        pdf.save(`Informe_Avance_${obra?.name.replace(/ /g, '_') || 'Proyecto'}.pdf`);
+      };
 
     if (loading) {
         return (
@@ -294,10 +309,8 @@ export default function ClientObraDashboardPage() {
             </div>
 
             <div className="container mx-auto p-4 md:p-8 -mt-24 print:mt-0 print:p-0">
-                <div className="hidden">
-                    <div ref={printRef}>
-                        <PrintableReport obra={obra} tasks={tasks} />
-                    </div>
+                 <div id="printable-area" className="hidden print:block">
+                    <PrintableReport obra={obra} tasks={tasks} />
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 print:hidden">
                      <Card className="bg-card/90 backdrop-blur-sm">
