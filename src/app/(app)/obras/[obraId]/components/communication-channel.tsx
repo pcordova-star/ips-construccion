@@ -15,6 +15,8 @@ import {
   orderBy,
   onSnapshot,
   Timestamp,
+  deleteDoc,
+  doc,
 } from "firebase/firestore";
 import {
   ref,
@@ -184,6 +186,25 @@ export function CommunicationChannel({
         if(fileInputRef.current) fileInputRef.current.value = "";
     }
   };
+  
+  const handleDeleteMessage = async (messageId: string) => {
+    if (window.confirm("¿Estás seguro de que quieres eliminar este mensaje?")) {
+        try {
+            await deleteDoc(doc(db, "obras", obraId, "communications", messageId));
+            toast({
+                title: "Mensaje Eliminado",
+                description: "El mensaje ha sido borrado exitosamente.",
+            });
+        } catch (error) {
+             console.error("Error deleting message:", error);
+             toast({
+                title: "Error",
+                description: "No se pudo eliminar el mensaje.",
+                variant: "destructive",
+            });
+        }
+    }
+  }
 
 
   return (
@@ -196,11 +217,20 @@ export function CommunicationChannel({
               <div
                 key={msg.id}
                 className={cn(
-                  "flex items-end gap-2 transition-all duration-500",
-                  isSender ? "justify-end" : "justify-start",
-                  msg.id === highlightedMessageId && 'animate-pulse'
+                  "flex items-end gap-2 group",
+                  isSender ? "justify-end" : "justify-start"
                 )}
               >
+                 {isSender && (
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
+                    onClick={() => handleDeleteMessage(msg.id)}
+                  >
+                      <X className="h-4 w-4"/>
+                  </Button>
+                )}
                 {!isSender && (
                   <Avatar className="h-8 w-8">
                     <AvatarFallback>
@@ -210,10 +240,11 @@ export function CommunicationChannel({
                 )}
                 <div
                   className={cn(
-                    "max-w-md rounded-lg p-3",
+                    "max-w-md rounded-lg p-3 transition-all duration-500",
                     isSender
                       ? "bg-primary text-primary-foreground"
-                      : "bg-muted"
+                      : "bg-muted",
+                     msg.id === highlightedMessageId && 'animate-pulse'
                   )}
                 >
                   <p className="text-sm font-semibold mb-1">{msg.senderName}</p>
