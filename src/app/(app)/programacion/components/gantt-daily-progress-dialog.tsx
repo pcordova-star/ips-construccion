@@ -44,15 +44,19 @@ export function GanttDailyProgressDialog({
     setProgressDate,
 }: GanttDailyProgressDialogProps) {
     
+    const [currentProgress, setCurrentProgress] = React.useState(0);
+
     React.useEffect(() => {
         if(isOpen) {
              if (editingProgress) {
                 setProgressDate(editingProgress.date.toDate());
+                setCurrentProgress(editingProgress.progress);
             } else {
                 setProgressDate(new Date());
+                setCurrentProgress(task?.progress || 0);
             }
         }
-    }, [isOpen, editingProgress, setProgressDate]);
+    }, [isOpen, editingProgress, setProgressDate, task]);
     
     const sortedDailyProgress = React.useMemo(() => {
         return task?.dailyProgress?.slice().sort((a, b) => a.date.toMillis() - b.date.toMillis());
@@ -106,7 +110,7 @@ export function GanttDailyProgressDialog({
                                 </Label>
                                 <DatePicker
                                     name="date"
-                                    defaultDate={editingProgress?.date?.toDate() || new Date()}
+                                    defaultDate={progressDate}
                                     onSelect={setProgressDate}
                                     className="w-full"
                                 />
@@ -121,7 +125,8 @@ export function GanttDailyProgressDialog({
                                     type="number"
                                     min="0"
                                     max="100"
-                                    defaultValue={editingProgress?.progress ?? task?.progress ?? 0}
+                                    value={currentProgress}
+                                    onChange={(e) => setCurrentProgress(Number(e.target.value))}
                                     required
                                     placeholder="Ingrese el % total completado"
                                 />
