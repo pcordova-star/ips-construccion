@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from 'react';
@@ -20,7 +21,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { Edit } from 'lucide-react';
+import { Edit, Trash2 } from 'lucide-react';
 
 interface GanttDailyProgressDialogProps {
     isOpen: boolean;
@@ -29,6 +30,7 @@ interface GanttDailyProgressDialogProps {
     editingProgress: DailyProgress | null;
     onFormSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
     onEditProgress: (task: Task, progress: DailyProgress) => void;
+    onDeleteProgress: (taskId: string, progressId: string) => void;
     progressDate: Date | undefined;
     setProgressDate: (date: Date | undefined) => void;
 }
@@ -40,6 +42,7 @@ export function GanttDailyProgressDialog({
     editingProgress,
     onFormSubmit,
     onEditProgress,
+    onDeleteProgress,
     progressDate,
     setProgressDate,
 }: GanttDailyProgressDialogProps) {
@@ -83,7 +86,7 @@ export function GanttDailyProgressDialog({
                                     <TableRow>
                                         <TableHead>Fecha</TableHead>
                                         <TableHead>%</TableHead>
-                                        <TableHead>Acción</TableHead>
+                                        <TableHead className="text-right">Acción</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -91,9 +94,12 @@ export function GanttDailyProgressDialog({
                                         <TableRow key={p.id}>
                                             <TableCell>{format(p.date.toDate(), 'dd-MM-yyyy', { locale: es })}</TableCell>
                                             <TableCell>{p.progress}%</TableCell>
-                                            <TableCell>
+                                            <TableCell className="text-right">
                                                 <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => task && onEditProgress(task, p)}>
                                                     <Edit className="h-4 w-4" />
+                                                </Button>
+                                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => task && onDeleteProgress(task.id, p.id)}>
+                                                    <Trash2 className="h-4 w-4 text-destructive" />
                                                 </Button>
                                             </TableCell>
                                         </TableRow>

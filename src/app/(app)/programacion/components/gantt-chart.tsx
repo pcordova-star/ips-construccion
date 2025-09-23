@@ -4,7 +4,7 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, FilePlus, DollarSign, ListFilter, FileInput, RefreshCcw } from "lucide-react";
+import { PlusCircle, FilePlus, DollarSign, ListFilter, FileInput, RefreshCcw, Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   AlertDialog,
@@ -111,6 +111,8 @@ export function GanttChart({ obra }: GanttChartProps) {
   const [editingProgress, setEditingProgress] = React.useState<DailyProgress | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [deletingTaskId, setDeletingTaskId] = React.useState<string | null>(null);
+  const [isDeleteProgressDialogOpen, setIsDeleteProgressDialogOpen] = React.useState(false);
+  const [deletingProgressInfo, setDeletingProgressInfo] = React.useState<{taskId: string, progressId: string} | null>(null);
   const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
   const [filter, setFilter] = React.useState<TaskFilter>("all");
   
@@ -322,6 +324,12 @@ export function GanttChart({ obra }: GanttChartProps) {
     setIsDeleteDialogOpen(true);
   }
 
+  const openDeleteProgressDialog = (taskId: string, progressId: string) => {
+      setDeletingProgressInfo({ taskId, progressId });
+      setIsDeleteProgressDialogOpen(true);
+  }
+
+
   const handleTaskFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!obra?.id) {
@@ -532,6 +540,33 @@ export function GanttChart({ obra }: GanttChartProps) {
     }
   }
 
+  const confirmDeleteProgress = async () => {
+      if (!deletingProgressInfo) return;
+      const { taskId, progressId } = deletingProgressInfo;
+      try {
+          const progressRef = doc(db, "tasks", taskId, "dailyProgress", progressId);
+          await deleteDoc(progressRef);
+          
+          // Recalculate parent task's progress
+          const taskRef = doc(db, "tasks", taskId);
+          const progressCol = collection(taskRef, "dailyProgress");
+          const q = query(progressCol, orderBy("date", "desc"), limit(1));
+          const snapshot = await getDocs(q);
+          const latestProgress = snapshot.empty ? 0 : snapshot.docs[0].data().progress;
+          await updateDoc(taskRef, { progress: latestProgress });
+
+          toast({ title: "Éxito", description: "El registro de avance ha sido eliminado."});
+      } catch (error) {
+          console.error("Error deleting progress entry:", error);
+          toast({ title: "Error", description: "No se pudo eliminar el registro de avance.", variant: "destructive" });
+      } finally {
+          setIsDeleteProgressDialogOpen(false);
+          setDeletingProgressInfo(null);
+          setIsProgressDialogOpen(false); // Close the main dialog too
+      }
+  }
+
+
   const hasTasks = tasks.length > 0;
   const latestBudget = approvedBudgets.sort((a,b) => b.version - a.version)[0];
 
@@ -740,6 +775,7 @@ export function GanttChart({ obra }: GanttChartProps) {
         editingProgress={editingProgress}
         onFormSubmit={handleProgressFormSubmit}
         onEditProgress={handleEditProgress}
+        onDeleteProgress={openDeleteProgressDialog}
         progressDate={progressDate}
         setProgressDate={setProgressDate}
       />
@@ -755,6 +791,21 @@ export function GanttChart({ obra }: GanttChartProps) {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction onClick={handleDeleteTask}>Eliminar Tarea</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      
+      <AlertDialog open={isDeleteProgressDialogOpen} onOpenChange={setIsDeleteProgressDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar este registro de avance?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta acción no se puede deshacer. El registro de avance será eliminado permanentemente.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setDeletingProgressInfo(null)}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDeleteProgress}>Eliminar</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
