@@ -19,7 +19,7 @@ import { CommunicationChannel } from '@/app/(app)/obras/[obraId]/components/comm
 import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertTriangle, CalendarClock, Target, Hourglass, Bell, Printer, FileDown, FileArchive, Wrench } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Target, Hourglass, Bell, Printer, FileDown, FileArchive, Wrench, Eye } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { PrintableReport } from '@/app/(app)/programacion/components/printable-report';
@@ -27,6 +27,8 @@ import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import { useToast } from '@/hooks/use-toast';
 import autoTable from "jspdf-autotable";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 
 type Obra = {
@@ -47,11 +49,22 @@ type Person = {
   company: string;
 };
 
+type MaintenanceRecord = {
+    id: string;
+    date: Timestamp;
+    realizedBy: string;
+    description: string;
+};
+
 type Equipment = {
   id: string;
   detail: string;
   category: string;
   status: "Operativo" | "En Mantenimiento" | "Fuera de Servicio";
+  brand?: string;
+  model?: string;
+  year?: string;
+  maintenanceHistory?: MaintenanceRecord[];
 };
 
 
@@ -94,6 +107,9 @@ export default function ClientObraDashboardPage() {
     const [loading, setLoading] = React.useState(true);
     const [error, setError] = React.useState<string | null>(null);
     const [user, setUser] = React.useState<User | null>(null);
+    const [isDetailOpen, setIsDetailOpen] = React.useState(false);
+    const [selectedEquipo, setSelectedEquipo] = React.useState<Equipment | null>(null);
+
     const params = useParams();
     const router = useRouter();
     const obraId = params.obraId as string;
@@ -148,18 +164,19 @@ export default function ClientObraDashboardPage() {
                 const personnelSnap = await getDocs(personnelQuery);
                 const personnelList = personnelSnap.docs.map(p => ({ id: p.id, ...p.data() } as Person));
                 setPersonnel(personnelList.slice(0, 5 + Math.floor(Math.random() * 5)));
-
-                // Fetch Equipos (from movements)
-                const movementsQuery = query(collection(db, "movements"), where("obraId", "==", obraId));
-                const movementsSnap = await getDocs(movementsQuery);
-                const itemIds = [...new Set(movementsSnap.docs.map(d => d.data().itemId))];
                 
-                if (itemIds.length > 0) {
-                    const equipmentQuery = query(collection(db, "inventoryItems"), where("__name__", "in", itemIds));
-                    const equipmentSnap = await getDocs(equipmentQuery);
-                    const equipmentList = equipmentSnap.docs.map(d => ({id: d.id, ...d.data(), status: 'Operativo'} as Equipment)); // Simplified status for client
-                    setEquipos(equipmentList);
-                }
+                // Fetch Equipos
+                const equipmentQuery = query(collection(db, "equipos"), where("obraId", "==", obraId));
+                const equipmentSnap = await getDocs(equipmentQuery);
+                const equipmentListPromises = equipmentSnap.docs.map(async (eqDoc) => {
+                    const data = eqDoc.data();
+                    const historyQuery = query(collection(eqDoc.ref, "maintenanceHistory"), orderBy("date", "desc"));
+                    const historySnap = await getDocs(historyQuery);
+                    const maintenanceHistory = historySnap.docs.map(hDoc => ({id: hDoc.id, ...hDoc.data()}) as MaintenanceRecord);
+                    return { id: eqDoc.id, ...data, maintenanceHistory } as Equipment;
+                });
+                const equipmentList = await Promise.all(equipmentListPromises);
+                setEquipos(equipmentList);
 
 
                 // Fetch Checklists
@@ -367,6 +384,10 @@ export default function ClientObraDashboardPage() {
         doc.save(`Protocolo_${protocol.checklistType.replace(/ /g, '_')}_${obra?.name}.pdf`);
       };
 
+    const openEquipoDetailDialog = (equipo: Equipment) => {
+        setSelectedEquipo(equipo);
+        setIsDetailOpen(true);
+    };
 
     if (loading) {
         return (
@@ -606,6 +627,7 @@ export default function ClientObraDashboardPage() {
                                         <TableRow>
                                             <TableHead>Equipo</TableHead>
                                             <TableHead>Estado</TableHead>
+                                            <TableHead className="text-right">Detalle</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -618,6 +640,12 @@ export default function ClientObraDashboardPage() {
                                                         {eq.status}
                                                     </Badge>
                                                 </TableCell>
+                                                <TableCell className="text-right">
+                                                    <Button variant="outline" size="sm" onClick={() => openEquipoDetailDialog(eq)}>
+                                                        <Eye className="mr-2 h-3 w-3"/>
+                                                        Ver
+                                                    </Button>
+                                                </TableCell>
                                             </TableRow>
                                         ))}
                                     </TableBody>
@@ -627,6 +655,61 @@ export default function ClientObraDashboardPage() {
                    </div>
                 </div>
             </div>
+
+            <Dialog open={isDetailOpen} onOpenChange={setIsDetailOpen}>
+                <DialogContent className="sm:max-w-3xl">
+                    <DialogHeader>
+                        <DialogTitle>Detalle del Equipo</DialogTitle>
+                        <DialogDescription>
+                            Información y registro de mantenimiento de <span className="font-semibold">{selectedEquipo?.detail}</span>.
+                        </DialogDescription>
+                    </DialogHeader>
+                    {selectedEquipo && (
+                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4 text-sm">
+                            <div className="space-y-1">
+                                <p className="font-semibold">Categoría</p>
+                                <p className="text-muted-foreground">{selectedEquipo.category}</p>
+                            </div>
+                             <div className="space-y-1">
+                                <p className="font-semibold">Marca / Modelo / Año</p>
+                                <p className="text-muted-foreground">{selectedEquipo.brand || 'N/A'} / {selectedEquipo.model || 'N/A'} / {selectedEquipo.year || 'N/A'}</p>
+                            </div>
+                             <div className="col-span-full space-y-2 pt-4 border-t">
+                                <h4 className="font-semibold">Historial de Mantenimiento</h4>
+                                {selectedEquipo.maintenanceHistory && selectedEquipo.maintenanceHistory.length > 0 ? (
+                                    <ScrollArea className="h-48">
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>Fecha</TableHead>
+                                                <TableHead>Realizado Por</TableHead>
+                                                <TableHead>Descripción</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {selectedEquipo.maintenanceHistory.map(record => (
+                                                <TableRow key={record.id}>
+                                                    <TableCell>{format(record.date.toDate(), 'dd-MM-yyyy')}</TableCell>
+                                                    <TableCell>{record.realizedBy}</TableCell>
+                                                    <TableCell>{record.description}</TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                    </ScrollArea>
+                                ) : (
+                                    <p className="text-muted-foreground text-center p-4">No hay registros de mantenimiento para este equipo.</p>
+                                )}
+                             </div>
+                         </div>
+                    )}
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsDetailOpen(false)}>Cerrar</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
         </>
     );
 }
+
