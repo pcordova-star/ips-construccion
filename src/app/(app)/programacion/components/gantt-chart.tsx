@@ -547,7 +547,6 @@ export function GanttChart({ obra }: GanttChartProps) {
           const progressRef = doc(db, "tasks", taskId, "dailyProgress", progressId);
           await deleteDoc(progressRef);
           
-          // Recalculate parent task's progress
           const taskRef = doc(db, "tasks", taskId);
           const progressCol = collection(taskRef, "dailyProgress");
           const q = query(progressCol, orderBy("date", "desc"), limit(1));
@@ -562,7 +561,8 @@ export function GanttChart({ obra }: GanttChartProps) {
       } finally {
           setIsDeleteProgressDialogOpen(false);
           setDeletingProgressInfo(null);
-          setIsProgressDialogOpen(false); // Close the main dialog too
+          setIsProgressDialogOpen(false); 
+          setEditingTask(null);
       }
   }
 
