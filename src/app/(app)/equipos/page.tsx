@@ -205,11 +205,13 @@ export default function EquiposPage() {
         return;
     }
 
+    const obraIdValue = data.obraId as string;
+
     const equipoData: Partial<Equipment> = {
         category: data.category as string,
         detail: data.detail as string,
         status: data.status as EquipmentStatus,
-        obraId: data.obraId as string || undefined,
+        obraId: obraIdValue === 'bodega' ? undefined : obraIdValue,
         patent: data.patent as string,
         brand: data.brand as string,
         model: data.model as string,
@@ -473,10 +475,10 @@ export default function EquiposPage() {
                 <div className="lg:col-span-3 border-t pt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
                      <div className="space-y-2">
                         <Label htmlFor="obraId">Obra Asignada</Label>
-                        <Select name="obraId" defaultValue={editingEquipo?.obraId}>
+                        <Select name="obraId" defaultValue={editingEquipo?.obraId || 'bodega'}>
                             <SelectTrigger><SelectValue placeholder="Bodega Central"/></SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="">Bodega Central</SelectItem>
+                                <SelectItem value="bodega">Bodega Central</SelectItem>
                                 {obras.map(o => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}
                             </SelectContent>
                         </Select>
