@@ -72,6 +72,7 @@ export default function ClientObraDashboardPage() {
     const router = useRouter();
     const obraId = params.obraId as string;
     const { toast } = useToast();
+    const printRef = React.useRef<HTMLDivElement>(null);
 
     React.useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -238,41 +239,41 @@ export default function ClientObraDashboardPage() {
     }, [obra, tasks]);
 
     const handlePrint = async () => {
-        const printableElement = document.getElementById("printable-area");
-        if (!printableElement) {
+        if (!printRef.current) {
             toast({ title: "Error", description: "No se pudo encontrar el contenido para imprimir.", variant: "destructive" });
             return;
         }
-
-        const canvas = await html2canvas(printableElement, {
+    
+        const canvas = await html2canvas(printRef.current, {
             scale: 2,
             useCORS: true,
         });
-
+        
         const imgData = canvas.toDataURL('image/png');
         const pdf = new jsPDF('l', 'mm', 'a4');
         const pdfWidth = pdf.internal.pageSize.getWidth();
         const pdfHeight = pdf.internal.pageSize.getHeight();
-        
-        const margin = 10;
-        const usableWidth = pdfWidth - 2 * margin;
-        const usableHeight = pdfHeight - 2 * margin;
-
+    
         const imgWidth = canvas.width;
         const imgHeight = canvas.height;
-        const aspectRatio = imgWidth / imgHeight;
-
-        const scaledHeight = usableWidth / aspectRatio;
-        const totalPages = Math.ceil(scaledHeight / usableHeight);
-
-        for (let i = 0; i < totalPages; i++) {
-            if (i > 0) {
-                pdf.addPage();
-            }
-            const yPosition = - (i * usableHeight);
-            pdf.addImage(imgData, 'PNG', margin, yPosition + margin, usableWidth, scaledHeight);
+        const ratio = imgWidth / imgHeight;
+    
+        const imgPdfWidth = pdfWidth - 20; // with margin
+        const imgPdfHeight = imgPdfWidth / ratio;
+        
+        let heightLeft = imgPdfHeight;
+        let position = 10; // top margin
+      
+        pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
+        heightLeft -= (pdfHeight - 20);
+      
+        while (heightLeft > 0) {
+          position = heightLeft - imgPdfHeight + 10;
+          pdf.addPage();
+          pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
+          heightLeft -= (pdfHeight - 20);
         }
-
+    
         pdf.save(`Informe_Avance_${obra?.name.replace(/ /g, '_') || 'Proyecto'}.pdf`);
     };
 
@@ -312,8 +313,8 @@ export default function ClientObraDashboardPage() {
 
     return (
         <>
-            <div id="printable-area" className="absolute left-[-9999px] top-0 opacity-0 -z-50">
-                <PrintableReport obra={obra} tasks={tasks} />
+            <div className="absolute left-[-9999px] top-0 opacity-0 -z-50">
+                <PrintableReport ref={printRef} obra={obra} tasks={tasks} />
             </div>
 
             <div className="relative h-64 md:h-80 w-full">

@@ -100,7 +100,7 @@ export const PrintableReport = React.forwardRef<HTMLDivElement, PrintableReportP
     }
 
     return (
-      <div ref={ref} className="p-8 bg-white">
+      <div ref={ref} className="p-8 bg-white" style={{ width: '1280px' }}>
         <header className="flex items-center justify-between mb-8 border-b pb-4">
           <div className="flex items-center gap-4">
             <Icons.logo width={80} height={80} />
