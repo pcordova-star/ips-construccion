@@ -23,6 +23,7 @@ import { AlertTriangle, CalendarClock, Target, Hourglass, Bell, Printer } from '
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { PrintableReport } from '@/app/(app)/programacion/components/printable-report';
+import { useReactToPrint } from 'react-to-print';
 
 type Obra = {
     id: string;
@@ -232,9 +233,9 @@ export default function ClientObraDashboardPage() {
 
     }, [obra, tasks]);
 
-    const handlePrint = () => {
-        window.print();
-    };
+    const handlePrint = useReactToPrint({
+      content: () => printRef.current,
+    });
 
     if (loading) {
         return (

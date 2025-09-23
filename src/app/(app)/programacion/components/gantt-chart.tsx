@@ -71,6 +71,7 @@ import type { Obra } from "../page";
 import { GanttDailyProgressDialog } from "./gantt-daily-progress-dialog";
 import { ProgressChart } from "@/components/shared/progress-chart";
 import { eachDayOfInterval, differenceInDays, format, startOfDay } from "date-fns";
+import { useReactToPrint } from "react-to-print";
 
 interface GanttChartProps {
   obra: Obra | null;
@@ -590,9 +591,9 @@ export function GanttChart({ obra, setTasks, printRef }: GanttChartProps) {
       }
   }
 
-  const handlePrint = () => {
-    window.print();
-  }
+  const handlePrint = useReactToPrint({
+    content: () => printRef.current,
+  });
 
 
   const hasTasks = tasksState.length > 0;
