@@ -42,8 +42,7 @@ const tourSteps: TourStep[] = [
   },
   {
     title: "Programación y Avance",
-    description
-: (
+    description: (
       <p>En <strong className="text-primary">Programación</strong>, podrás crear la carta Gantt de tus proyectos, registrar avances diarios y visualizar la "Curva S" de progreso.</p>
     ),
   },
@@ -417,5 +416,3 @@ export default function Dashboard() {
     </div>
   );
 }
-
-    

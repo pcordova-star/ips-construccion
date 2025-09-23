@@ -3,26 +3,43 @@
 
 import * as React from "react";
 import { useParams } from "next/navigation";
-import { doc, getDoc, DocumentData } from "firebase/firestore";
+import { collection, doc, getDoc, query, where, orderBy, getDocs, DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, FileArchive, FileDown } from "lucide-react";
 import { CommunicationChannel } from "./components/communication-channel";
 import { useAuth } from "@/hooks/use-auth";
+import type { Obra as ObraType } from "../page";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
-type Obra = {
+type CompletedChecklist = {
   id: string;
-  name: string;
-  description: string;
-  clientName: string;
+  checklistType: string;
+  obraId: string;
+  fecha: any;
+  elaboradoPor: string;
+  revisorSignature: string;
+  observacionesGenerales: string;
+  checklistData: any;
+  // Enriched data
+  obraName?: string;
+  elaboradoPorName?: string;
+  clientName?: string;
 };
+
 
 export default function ObraDashboardPage() {
   const params = useParams();
   const obraId = params.obraId as string;
-  const [obra, setObra] = React.useState<Obra | null>(null);
+  const [obra, setObra] = React.useState<ObraType | null>(null);
+  const [checklists, setChecklists] = React.useState<CompletedChecklist[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const { user } = useAuth();
@@ -42,7 +59,13 @@ export default function ObraDashboardPage() {
         const obraSnap = await getDoc(obraRef);
 
         if (obraSnap.exists()) {
-          setObra({ id: obraSnap.id, ...obraSnap.data() } as Obra);
+          setObra({ id: obraSnap.id, ...obraSnap.data() } as ObraType);
+
+          const checklistsQuery = query(collection(db, "completedChecklists"), where("obraId", "==", obraId), orderBy("createdAt", "desc"));
+          const checklistsSnap = await getDocs(checklistsQuery);
+          const checklistsList = checklistsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }) as CompletedChecklist);
+          setChecklists(checklistsList);
+
         } else {
           setError("No se encontró la obra especificada.");
         }
@@ -57,13 +80,70 @@ export default function ObraDashboardPage() {
     fetchObra();
   }, [obraId]);
 
+   const handleExportChecklistPDF = (protocol: CompletedChecklist) => {
+    if(!obra) return;
+    const doc = new jsPDF();
+    
+    doc.setFontSize(16);
+    doc.text(`Checklist: ${protocol.checklistType}`, 14, 22);
+
+    autoTable(doc, {
+        startY: 30,
+        head: [['Obra', 'Mandante', 'Fecha']],
+        body: [[
+            obra.name,
+            obra.clientName,
+            format(protocol.fecha.toDate(), "dd/MM/yyyy", { locale: es }),
+        ]],
+        theme: 'grid'
+    });
+    
+    let finalY = (doc as any).lastAutoTable.finalY;
+    
+    const tableBody = protocol.checklistData.flatMap((group: any) => 
+        group.criterios.map((criterio: any, index: number) => {
+            const status = criterio.cumple ? 'Sí' : (criterio.noCumple ? 'No' : 'N/A');
+            if (index === 0) {
+                return [{ content: group.variable, rowSpan: group.criterios.length, styles: { valign: 'middle', fontStyle: 'bold' } }, criterio.text, status, criterio.observacion];
+            }
+            return [criterio.text, status, criterio.observacion];
+        })
+    );
+
+    autoTable(doc, {
+        head: [['Variable', 'Criterio', 'Cumple', 'Observaciones']],
+        body: tableBody,
+        startY: finalY + 5,
+        theme: 'striped',
+    });
+    
+    finalY = (doc as any).lastAutoTable.finalY;
+
+    if (protocol.observacionesGenerales) {
+        doc.setFontSize(12);
+        doc.text("Observaciones Generales", 14, finalY + 10);
+        doc.setFontSize(10);
+        const splitText = doc.splitTextToSize(protocol.observacionesGenerales, 180);
+        doc.text(splitText, 14, finalY + 16);
+    }
+    
+    if (protocol.revisorSignature) {
+        doc.setFontSize(12);
+        doc.text("Firma Conforme Revisor", 120, finalY + 10);
+        doc.addImage(protocol.revisorSignature, 'PNG', 120, finalY + 15, 60, 30);
+    }
+    
+    doc.save(`Protocolo_${protocol.checklistType.replace(/ /g, '_')}_${obra.name}.pdf`);
+  };
+
   if (loading) {
     return (
         <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
             <Skeleton className="h-8 w-1/2" />
             <Skeleton className="h-6 w-3/4" />
-            <div className="grid gap-4 mt-6 md:grid-cols-2 lg:grid-cols-3">
-                <Card><CardContent className="p-6"><Skeleton className="h-64 w-full"/></CardContent></Card>
+            <div className="grid gap-6 mt-8 md:grid-cols-2">
+                <Card><CardContent className="p-6"><Skeleton className="h-96 w-full"/></CardContent></Card>
+                <Card><CardContent className="p-6"><Skeleton className="h-96 w-full"/></CardContent></Card>
             </div>
         </div>
     );
@@ -98,7 +178,7 @@ export default function ObraDashboardPage() {
             </p>
             </div>
         </div>
-        <div className="grid gap-6 mt-8">
+        <div className="grid gap-6 mt-8 grid-cols-1 lg:grid-cols-2 items-start">
              <Card>
                 <CardHeader>
                     <CardTitle>Canal de Comunicación con {obra.clientName}</CardTitle>
@@ -110,6 +190,48 @@ export default function ObraDashboardPage() {
                         userType="internal" 
                         userName={user?.displayName || user?.email || "Usuario IPS"} 
                     />
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Protocolos de Calidad y Riesgos</CardTitle>
+                    <CardDescription>Documentación de control generada para esta obra.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                     <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Protocolo</TableHead>
+                                <TableHead>Fecha</TableHead>
+                                <TableHead className="text-right">Acción</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                             {checklists.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={3} className="h-24 text-center">
+                                        No hay protocolos para esta obra.
+                                    </TableCell>
+                                </TableRow>
+                            ) : (
+                                checklists.map(checklist => (
+                                <TableRow key={checklist.id}>
+                                    <TableCell className="font-medium flex items-center gap-2">
+                                        <FileArchive className="h-4 w-4 text-muted-foreground"/>
+                                        {checklist.checklistType}
+                                    </TableCell>
+                                    <TableCell>{format(checklist.fecha.toDate(), 'dd-MM-yyyy')}</TableCell>
+                                    <TableCell className="text-right">
+                                        <Button variant="outline" size="sm" onClick={() => handleExportChecklistPDF(checklist)}>
+                                            <FileDown className="mr-2 h-3 w-3"/>
+                                            Descargar
+                                        </Button>
+                                    </TableCell>
+                                </TableRow>
+                            ))
+                           )}
+                        </TableBody>
+                    </Table>
                 </CardContent>
             </Card>
         </div>
