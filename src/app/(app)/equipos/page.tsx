@@ -14,6 +14,7 @@ import {
   where,
   addDoc,
   orderBy,
+  serverTimestamp,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
@@ -38,12 +39,10 @@ import {
   MoreVertical,
   History,
   Filter,
-  Truck,
   CheckCircle,
-  AlertCircle,
-  Settings2,
-  PlusCircle,
   XCircle,
+  PlusCircle,
+  Loader2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -70,10 +69,22 @@ import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Obra } from "../obras/page";
+import { suggestMaintenancePlan, SuggestMaintenanceOutput } from "@/ai/flows/suggest-maintenance";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
 
 
 type EquipmentStatus = "Operativo" | "En Mantención" | "Fuera de Servicio";
 type FuelType = "Diesel" | "Gasolina" | "Eléctrico" | "No Aplica";
+
+type MaintenanceRecord = {
+    id: string;
+    date: Timestamp;
+    realizedBy: string;
+    description: string;
+    hours?: number;
+    mileage?: number;
+};
 
 type Equipment = {
   id: string;
@@ -81,8 +92,7 @@ type Equipment = {
   category: string;
   status: EquipmentStatus;
   obraId?: string;
-  // New detailed fields
-  patent?: string; // Inscripción
+  patent?: string; 
   brand?: string;
   model?: string;
   motorNumber?: string;
@@ -92,21 +102,11 @@ type Equipment = {
   mileage?: number;
   hours?: number;
   year?: string;
-  // Maintenance
   lastMaintenance?: Timestamp;
   nextMaintenance?: Timestamp;
-  // Enriched data
+  maintenanceHistory?: MaintenanceRecord[];
   obraName?: string;
 };
-
-const getDynamicStatus = (equipment: Omit<Equipment, 'status'>): EquipmentStatus => {
-    if (equipment.status !== 'Operativo') return equipment.status;
-    if (!equipment.nextMaintenance) return "Operativo";
-    const daysUntilMaintenance = differenceInDays(equipment.nextMaintenance.toDate(), new Date());
-    if (daysUntilMaintenance < 0) return "En Mantención"; // Or a new status like "Mantenimiento Vencido"
-    if (daysUntilMaintenance <= 7) return "Operativo"; // Could be "Próximo a Mantención"
-    return "Operativo";
-}
 
 const statusVariant: { [key in EquipmentStatus]: { variant: "default" | "secondary" | "destructive" | "outline", icon: React.ElementType, label: string } } = {
   "Operativo": { variant: "default", icon: CheckCircle, label: "Operativo" },
@@ -114,7 +114,7 @@ const statusVariant: { [key in EquipmentStatus]: { variant: "default" | "seconda
   "Fuera de Servicio": { variant: "secondary", icon: XCircle, label: "Fuera de Servicio" },
 };
 
-const equipmentCategories = ["Equipos", "Vehículos", "Maquinaria"];
+const equipmentCategories = ["Equipos", "Vehículos", "Maquinaria", "Excavadora", "Retroexcavadora", "Rodillo Vibratorio", "Camioneta", "Camión Tolva"];
 const fuelTypes: FuelType[] = ["Diesel", "Gasolina", "Eléctrico", "No Aplica"];
 
 
@@ -122,7 +122,12 @@ export default function EquiposPage() {
   const [equipos, setEquipos] = React.useState<Equipment[]>([]);
   const [obras, setObras] = React.useState<Pick<Obra, 'id' | 'name'>[]>([]);
   const [isFormDialogOpen, setIsFormDialogOpen] = React.useState(false);
+  const [isMaintenanceDialogOpen, setIsMaintenanceDialogOpen] = React.useState(false);
+  const [isHistoryDialogOpen, setIsHistoryDialogOpen] = React.useState(false);
   const [editingEquipo, setEditingEquipo] = React.useState<Equipment | null>(null);
+  const [maintenanceSuggestions, setMaintenanceSuggestions] = React.useState<SuggestMaintenanceOutput['suggestions']>([]);
+  const [isAiLoading, setIsAiLoading] = React.useState(false);
+  
   const { toast } = useToast();
 
   const fetchAllData = React.useCallback(async () => {
@@ -133,17 +138,24 @@ export default function EquiposPage() {
       setObras(obrasList);
 
       const equipoSnapshot = await getDocs(query(collection(db, "equipos"), orderBy("category")));
-      const equiposList = equipoSnapshot.docs.map(
-        (doc: QueryDocumentSnapshot<DocumentData>) => {
+      const equiposListPromises = equipoSnapshot.docs.map(
+        async (doc: QueryDocumentSnapshot<DocumentData>) => {
           const data = doc.data();
           const obraName = obrasList.find(o => o.id === data.obraId)?.name;
+
+          const historyQuery = query(collection(db, "equipos", doc.id, "maintenanceHistory"), orderBy("date", "desc"));
+          const historySnapshot = await getDocs(historyQuery);
+          const maintenanceHistory = historySnapshot.docs.map(d => ({ id: d.id, ...d.data() })) as MaintenanceRecord[];
+
           return {
             id: doc.id,
             ...data,
             obraName: obraName || 'Bodega Central',
-          };
+            maintenanceHistory
+          } as Equipment;
         }
-      ) as Equipment[];
+      );
+      const equiposList = await Promise.all(equiposListPromises);
       setEquipos(equiposList);
 
     } catch (error) {
@@ -159,6 +171,26 @@ export default function EquiposPage() {
   const openFormDialog = (equipo: Equipment | null = null) => {
     setEditingEquipo(equipo);
     setIsFormDialogOpen(true);
+  }
+
+  const openMaintenanceDialog = async (equipo: Equipment) => {
+    setEditingEquipo(equipo);
+    setIsMaintenanceDialogOpen(true);
+    setIsAiLoading(true);
+    try {
+        const result = await suggestMaintenancePlan({ equipmentType: equipo.category });
+        setMaintenanceSuggestions(result.suggestions);
+    } catch (error) {
+        console.error("AI suggestion error:", error);
+        toast({ title: "Error de IA", description: "No se pudieron obtener las sugerencias de mantenimiento.", variant: "destructive" });
+    } finally {
+        setIsAiLoading(false);
+    }
+  }
+
+  const openHistoryDialog = (equipo: Equipment) => {
+      setEditingEquipo(equipo);
+      setIsHistoryDialogOpen(true);
   }
   
   const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -209,6 +241,65 @@ export default function EquiposPage() {
         toast({ title: "Error", description: "No se pudo guardar el equipo.", variant: "destructive" });
     }
   };
+
+  const handleMaintenanceSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editingEquipo) return;
+
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const realizedBy = formData.get('realizedBy') as string;
+    const date = formData.get('date') ? new Date(formData.get('date') as string) : new Date();
+    const hours = formData.get('hours') ? Number(formData.get('hours')) : editingEquipo.hours;
+    const mileage = formData.get('mileage') ? Number(formData.get('mileage')) : editingEquipo.mileage;
+    const nextMaintenanceDate = formData.get('nextMaintenance') ? new Date(formData.get('nextMaintenance') as string) : undefined;
+    
+    const selectedTasks = maintenanceSuggestions
+        .filter((_, index) => formData.has(`task-${index}`))
+        .map(s => s.task);
+    
+    const otherTasks = formData.get('otherTasks') as string;
+    
+    const description = [...selectedTasks, otherTasks].filter(Boolean).join('; ');
+
+    if (!realizedBy || !description) {
+        toast({title: "Error", description: "Debes indicar quién realizó la mantención y qué tareas se hicieron.", variant: "destructive"});
+        return;
+    }
+
+    try {
+        const historyRef = doc(collection(db, "equipos", editingEquipo.id, "maintenanceHistory"));
+        const equipoRef = doc(db, "equipos", editingEquipo.id);
+        
+        await addDoc(collection(db, "equipos", editingEquipo.id, "maintenanceHistory"), {
+            date: Timestamp.fromDate(date),
+            realizedBy,
+            description,
+            hours,
+            mileage
+        });
+
+        const updateData: any = { 
+            lastMaintenance: Timestamp.fromDate(date),
+            hours,
+            mileage,
+        };
+        if(nextMaintenanceDate) {
+            updateData.nextMaintenance = Timestamp.fromDate(nextMaintenanceDate);
+        }
+
+        await updateDoc(equipoRef, updateData);
+
+        toast({ title: "Éxito", description: "Mantención registrada correctamente."});
+        setIsMaintenanceDialogOpen(false);
+        setEditingEquipo(null);
+        await fetchAllData();
+
+    } catch (error) {
+        console.error("Error saving maintenance: ", error);
+        toast({ title: "Error", description: "No se pudo guardar el registro de mantención.", variant: "destructive" });
+    }
+  }
 
 
   const statusCounts = React.useMemo(() => {
@@ -300,7 +391,8 @@ export default function EquiposPage() {
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                                 <DropdownMenuItem onSelect={() => openFormDialog(equipo)}><Wrench className="mr-2 h-4 w-4"/>Ver / Editar Ficha</DropdownMenuItem>
-                                <DropdownMenuItem><History className="mr-2 h-4 w-4"/>Ver Historial</DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => openMaintenanceDialog(equipo)}><PlusCircle className="mr-2 h-4 w-4"/>Registrar Mantención</DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => openHistoryDialog(equipo)}><History className="mr-2 h-4 w-4"/>Ver Historial</DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </TableCell>
@@ -312,7 +404,6 @@ export default function EquiposPage() {
         </CardContent>
       </Card>
 
-      {/* Add/Edit Dialog */}
       <Dialog open={isFormDialogOpen} onOpenChange={(isOpen) => { if (!isOpen) setEditingEquipo(null); setIsFormDialogOpen(isOpen); }}>
         <DialogContent className="sm:max-w-4xl">
           <DialogHeader>
@@ -423,7 +514,97 @@ export default function EquiposPage() {
           </ScrollArea>
         </DialogContent>
       </Dialog>
+      
+      <Dialog open={isMaintenanceDialogOpen} onOpenChange={(isOpen) => { if (!isOpen) setEditingEquipo(null); setIsMaintenanceDialogOpen(isOpen); }}>
+          <DialogContent className="sm:max-w-3xl">
+            <DialogHeader>
+                <DialogTitle>Registrar Nueva Mantención</DialogTitle>
+                <DialogDescription>Equipo: <span className="font-semibold">{editingEquipo?.detail}</span></DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleMaintenanceSubmit}>
+            <ScrollArea className="max-h-[60vh] p-4">
+                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="date">Fecha de Mantención</Label>
+                        <DatePicker name="date" defaultDate={new Date()} className="w-full"/>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="realizedBy">Realizada por</Label>
+                        <Input id="realizedBy" name="realizedBy" required placeholder="Nombre o empresa"/>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="hours">Horas de uso actuales</Label>
+                        <Input id="hours" name="hours" type="number" defaultValue={editingEquipo?.hours}/>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="mileage">Kilometraje actual</Label>
+                        <Input id="mileage" name="mileage" type="number" defaultValue={editingEquipo?.mileage}/>
+                    </div>
+                 </div>
+                 
+                <div className="space-y-4 border-t pt-4">
+                    <h4 className="font-semibold">Tareas de Mantenimiento Realizadas</h4>
+                    <p className="text-sm text-muted-foreground">La IA sugiere las siguientes tareas para un(a) <span className="font-bold">{editingEquipo?.category}</span>. Selecciona las que apliquen.</p>
+                    
+                    {isAiLoading ? <Loader2 className="animate-spin" /> :
+                        <div className="space-y-2">
+                            {maintenanceSuggestions.map((suggestion, index) => (
+                                <div key={index} className="flex items-center space-x-2">
+                                    <Checkbox id={`task-${index}`} name={`task-${index}`} />
+                                    <Label htmlFor={`task-${index}`} className="font-normal">{suggestion.task} <span className="text-muted-foreground">({suggestion.frequency})</span></Label>
+                                </div>
+                            ))}
+                        </div>
+                    }
+                    
+                    <div className="space-y-2 pt-2">
+                        <Label htmlFor="otherTasks">Otras Tareas / Descripción General</Label>
+                        <Textarea id="otherTasks" name="otherTasks" placeholder="Describe cualquier otra tarea realizada o un resumen general del mantenimiento."/>
+                    </div>
+                    <div className="space-y-2 pt-2">
+                        <Label htmlFor="nextMaintenance">Establecer Próxima Mantención (Opcional)</Label>
+                        <DatePicker name="nextMaintenance" className="w-full"/>
+                    </div>
+                </div>
+
+            </ScrollArea>
+             <DialogFooter className="mt-4">
+                <Button type="button" variant="outline" onClick={() => setIsMaintenanceDialogOpen(false)}>Cancelar</Button>
+                <Button type="submit">Guardar Registro</Button>
+            </DialogFooter>
+            </form>
+          </DialogContent>
+      </Dialog>
+      
+      <Dialog open={isHistoryDialogOpen} onOpenChange={(isOpen) => { if (!isOpen) setEditingEquipo(null); setIsHistoryDialogOpen(isOpen); }}>
+          <DialogContent className="sm:max-w-3xl">
+            <DialogHeader>
+                <DialogTitle>Historial de Mantenciones</DialogTitle>
+                <DialogDescription>Equipo: <span className="font-semibold">{editingEquipo?.detail}</span></DialogDescription>
+            </DialogHeader>
+            <ScrollArea className="max-h-[60vh]">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Fecha</TableHead>
+                            <TableHead>Realizado Por</TableHead>
+                            <TableHead>Descripción</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {editingEquipo?.maintenanceHistory?.map(record => (
+                            <TableRow key={record.id}>
+                                <TableCell>{format(record.date.toDate(), 'dd-MM-yyyy')}</TableCell>
+                                <TableCell>{record.realizedBy}</TableCell>
+                                <TableCell className="whitespace-pre-wrap">{record.description}</TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </ScrollArea>
+          </DialogContent>
+      </Dialog>
+
     </div>
   );
 }
-
