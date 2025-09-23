@@ -2,7 +2,7 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { HardHat, ShieldCheck } from "lucide-react";
+import { HardHat, ShieldCheck, Digging } from "lucide-react";
 import Link from "next/link";
 
 const checklistTemplates = [
@@ -17,6 +17,12 @@ const checklistTemplates = [
         href: "/riesgos/checklists/inspeccion-epp",
         icon: HardHat,
         description: "Verificación de estado y entrega de Elementos de Protección Personal."
+    },
+    {
+        title: "Procedimiento de Excavaciones",
+        href: "/riesgos/checklists/procedimiento-excavaciones",
+        icon: Digging,
+        description: "Protocolo de seguridad para todas las fases de trabajos en excavaciones."
     },
     // Future checklists can be added here
 ]
