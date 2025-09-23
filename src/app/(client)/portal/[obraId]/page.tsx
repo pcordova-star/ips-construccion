@@ -3,6 +3,7 @@
 "use client";
 
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { collection, getDocs, query, where, Timestamp, doc, getDoc, orderBy } from 'firebase/firestore';
@@ -234,36 +235,39 @@ export default function ClientObraDashboardPage() {
 
     }, [obra, tasks]);
 
-    const handlePrint = async () => {
-        const printableArea = document.getElementById("printable-area");
-        if (!printableArea) return;
-    
-        const canvas = await html2canvas(printableArea, { scale: 2 });
+    const handlePrint = () => {
+      const printContainer = document.createElement('div');
+      document.body.appendChild(printContainer);
+
+      ReactDOM.render(<PrintableReport obra={obra} tasks={tasks} />, printContainer, async () => {
+        const canvas = await html2canvas(printContainer, { scale: 2 });
         const imgData = canvas.toDataURL('image/png');
-        const pdf = new jsPDF('l', 'mm', 'a4'); // Landscape
+        
+        const pdf = new jsPDF('l', 'mm', 'a4');
         const pdfWidth = pdf.internal.pageSize.getWidth();
         const pdfHeight = pdf.internal.pageSize.getHeight();
         const imgWidth = canvas.width;
         const imgHeight = canvas.height;
         const ratio = imgWidth / imgHeight;
-        const imgPdfWidth = pdfWidth - 20; // with margin
-        let imgPdfHeight = imgPdfWidth / ratio;
-      
-        let heightLeft = imgHeight * (imgPdfWidth / imgWidth); // height of the image in the PDF
+        const imgPdfWidth = pdfWidth - 20;
+        const imgPdfHeight = imgPdfWidth / ratio;
+
         let position = 10;
-      
         pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
-        heightLeft -= (pdfHeight - 20);
-      
+        let heightLeft = imgPdfHeight - (pdfHeight - 20);
+
         while (heightLeft > 0) {
-          position = heightLeft - imgPdfHeight; // Should be negative
+          position = -heightLeft + 10;
           pdf.addPage();
           pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
           heightLeft -= (pdfHeight - 20);
         }
-      
+
         pdf.save(`Informe_Avance_${obra?.name.replace(/ /g, '_') || 'Proyecto'}.pdf`);
-      };
+        
+        document.body.removeChild(printContainer);
+      });
+    };
 
     if (loading) {
         return (
@@ -301,7 +305,7 @@ export default function ClientObraDashboardPage() {
 
     return (
         <>
-            <div className="relative h-64 md:h-80 w-full print:hidden">
+            <div className="relative h-64 md:h-80 w-full">
                 <Image
                     src="https://picsum.photos/seed/blueprint/1600/400"
                     alt="Banner de obra con planos de ingeniería"
@@ -320,11 +324,8 @@ export default function ClientObraDashboardPage() {
                 </div>
             </div>
 
-            <div className="container mx-auto p-4 md:p-8 -mt-24 print:mt-0 print:p-0">
-                <div id="printable-area">
-                    <PrintableReport obra={obra} tasks={tasks} />
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 print:hidden">
+            <div className="container mx-auto p-4 md:p-8 -mt-24">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
                      <Card className="bg-card/90 backdrop-blur-sm">
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <CardTitle className="text-sm font-medium">Progreso General</CardTitle>
@@ -377,8 +378,8 @@ export default function ClientObraDashboardPage() {
                     </Card>
                 </div>
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
-                   <div className="lg:col-span-2 space-y-8 print-span-3">
-                       <Card className="print:hidden">
+                   <div className="lg:col-span-2 space-y-8">
+                       <Card>
                            <CardHeader>
                                <CardTitle>Curva S de Avance del Proyecto</CardTitle>
                                <CardDescription>Comparación del avance físico programado versus el avance real ejecutado.</CardDescription>
@@ -387,7 +388,7 @@ export default function ClientObraDashboardPage() {
                                <ProgressChart data={chartData} />
                            </CardContent>
                        </Card>
-                        <Card className="print:hidden">
+                        <Card>
                             <CardHeader>
                                 <CardTitle>Canal de Comunicación</CardTitle>
                                 <CardDescription>Realiza solicitudes y mantente en contacto con el equipo de IPS.</CardDescription>
@@ -401,7 +402,7 @@ export default function ClientObraDashboardPage() {
                             </CardContent>
                         </Card>
                    </div>
-                   <div className="lg:sticky lg:top-24 space-y-8 print:hidden">
+                   <div className="lg:sticky lg:top-24 space-y-8">
                          <Card>
                             <CardHeader>
                                 <CardTitle>Avance por Partida</CardTitle>

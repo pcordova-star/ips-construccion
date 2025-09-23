@@ -3,6 +3,7 @@
 "use client";
 
 import * as React from "react";
+import * as ReactDOM from "react-dom";
 import { Button } from "@/components/ui/button";
 import { PlusCircle, FilePlus, DollarSign, ListFilter, FileInput, RefreshCcw, Trash2, Printer } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -593,38 +594,38 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
       }
   }
 
-  const handlePrint = async () => {
-    const printableArea = document.getElementById("printable-area");
-    if (!printableArea) {
-      toast({title: "Error", description: "No se encontró el área para imprimir.", variant: "destructive"});
-      return;
-    }
-  
-    const canvas = await html2canvas(printableArea, { scale: 2 });
-    const imgData = canvas.toDataURL('image/png');
-    const pdf = new jsPDF('l', 'mm', 'a4'); // Landscape, mm, a4
-    const pdfWidth = pdf.internal.pageSize.getWidth();
-    const pdfHeight = pdf.internal.pageSize.getHeight();
-    const imgWidth = canvas.width;
-    const imgHeight = canvas.height;
-    const ratio = imgWidth / imgHeight;
-    const imgPdfWidth = pdfWidth - 20; // with margin
-    let imgPdfHeight = imgPdfWidth / ratio;
-  
-    let heightLeft = imgHeight * (imgPdfWidth / imgWidth); // height of the image in the PDF
-    let position = 10;
-  
-    pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
-    heightLeft -= (pdfHeight - 20);
-  
-    while (heightLeft > 0) {
-      position = heightLeft - imgPdfHeight; // Should be negative
-      pdf.addPage();
+  const handlePrint = () => {
+    const printContainer = document.createElement('div');
+    document.body.appendChild(printContainer);
+
+    ReactDOM.render(<PrintableReport obra={obra} tasks={tasks} />, printContainer, async () => {
+      const canvas = await html2canvas(printContainer, { scale: 2 });
+      const imgData = canvas.toDataURL('image/png');
+      
+      const pdf = new jsPDF('l', 'mm', 'a4');
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = pdf.internal.pageSize.getHeight();
+      const imgWidth = canvas.width;
+      const imgHeight = canvas.height;
+      const ratio = imgWidth / imgHeight;
+      const imgPdfWidth = pdfWidth - 20;
+      const imgPdfHeight = imgPdfWidth / ratio;
+
+      let position = 10;
       pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
-      heightLeft -= (pdfHeight - 20);
-    }
-  
-    pdf.save(`Informe_Avance_${obra?.name.replace(/ /g, '_') || 'Proyecto'}.pdf`);
+      let heightLeft = imgPdfHeight - (pdfHeight - 20);
+
+      while (heightLeft > 0) {
+        position = -heightLeft + 10;
+        pdf.addPage();
+        pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
+        heightLeft -= (pdfHeight - 20);
+      }
+
+      pdf.save(`Informe_Avance_${obra?.name.replace(/ /g, '_') || 'Proyecto'}.pdf`);
+      
+      document.body.removeChild(printContainer);
+    });
   };
 
 
@@ -633,9 +634,6 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
 
   return (
     <div className="space-y-4">
-      <div id="printable-area">
-        <PrintableReport obra={obra} tasks={tasks} />
-      </div>
         {obra ? (
             filter === "additional" ? (
                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
