@@ -7,7 +7,8 @@ export type TaskStatus = "completed" | "on-track" | "at-risk" | "delayed" | "upc
 export type DailyProgress = {
   id: string;
   date: Timestamp;
-  progress: number;
+  progress: number; // Accumulated progress
+  partialProgress?: number; // Partial progress for that day
   notes?: string;
 };
 

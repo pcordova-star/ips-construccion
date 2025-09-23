@@ -216,7 +216,7 @@ export function GanttChart({ obra }: GanttChartProps) {
         lastKnownRealProgress = 0;
       }
       
-      const realProgressForChart = (date.getTime() >= firstReportDate) ? lastKnownRealProgress : 0;
+      const realProgressForChart = (date.getTime() >= projectInterval[0].getTime()) ? lastKnownRealProgress : 0;
 
       return {
         date: dateString,
@@ -486,7 +486,7 @@ export function GanttChart({ obra }: GanttChartProps) {
     const partialProgress = Number(formData.get("progress") as string);
     const notes = formData.get("notes") as string | undefined;
 
-    if (partialProgress === null || partialProgress < 0) {
+    if (isNaN(partialProgress) || partialProgress < 0) {
         toast({ title: "Error", description: "El avance debe ser un número positivo.", variant: "destructive" });
         return;
     }
@@ -494,73 +494,76 @@ export function GanttChart({ obra }: GanttChartProps) {
     const finalDate = startOfDay(progressDate);
 
     try {
-      const taskRef = doc(db, "tasks", editingTask.id);
-      const progressColRef = collection(taskRef, "dailyProgress");
+        const taskRef = doc(db, "tasks", editingTask.id);
+        const progressColRef = collection(taskRef, "dailyProgress");
 
-      // Fetch current progress outside transaction
-      const progressQuery = query(progressColRef, orderBy("date", "asc"));
-      const progressSnapshot = await getDocs(progressQuery);
-      const allProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
-      
-      const previousEntries = allProgressEntries.filter(p => startOfDay(p.date.toDate()).getTime() < finalDate.getTime());
-      const lastProgressBefore = previousEntries.length > 0 ? previousEntries[previousEntries.length - 1].progress : 0;
-      
-      let newAccumulatedProgress = lastProgressBefore + partialProgress;
-
-      if (newAccumulatedProgress > 100) {
-        toast({ title: "Advertencia", description: "El avance total supera el 100%. Se ajustará al 100%.", variant: "default" });
-        newAccumulatedProgress = 100;
-      }
-      
-      const progressData = {
-        date: Timestamp.fromDate(finalDate),
-        progress: newAccumulatedProgress,
-        notes: notes || ""
-      };
-
-      await runTransaction(db, async (transaction) => {
-        // Find if there's an entry for the exact same day to update it, or create a new one.
-        const existingEntryForDay = allProgressEntries.find(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
+        // Get all progress entries for the task
+        const progressQuery = query(progressColRef, orderBy("date", "asc"));
+        const progressSnapshot = await getDocs(progressQuery);
+        const allProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
         
-        let targetDocRef;
-        if (editingProgress) {
-          targetDocRef = doc(progressColRef, editingProgress.id);
-          transaction.update(targetDocRef, progressData);
-        } else if (existingEntryForDay) {
-          targetDocRef = doc(progressColRef, existingEntryForDay.id);
-          transaction.update(targetDocRef, progressData);
-        } else {
-          targetDocRef = doc(progressColRef);
-          transaction.set(targetDocRef, progressData);
-        }
-        
-        // After modification, we need to update the main task's progress field to the latest one.
-        // We can calculate this from our already fetched data + the new entry.
-        const futureEntries = allProgressEntries.filter(p => startOfDay(p.date.toDate()).getTime() > finalDate.getTime());
+        await runTransaction(db, async (transaction) => {
+            // Find the progress entry before the current date
+            const previousEntries = allProgressEntries.filter(p => p.date.toDate().getTime() < finalDate.getTime());
+            const lastProgressBefore = previousEntries.length > 0 ? previousEntries[previousEntries.length - 1].progress : 0;
+            
+            let newAccumulatedProgress = lastProgressBefore + partialProgress;
 
-        // Update subsequent entries
-        let lastAccumulated = newAccumulatedProgress;
-        for (const entry of futureEntries.sort((a,b) => a.date.toMillis() - b.date.toMillis())) {
-          // This assumes we need to recalculate. If partials are stored, logic would differ.
-          // For now, let's assume we need to adjust them if we change history.
-          // This part is complex and might need a different strategy, like storing partials.
-          // For now, let's just update the main task progress.
-        }
+            if (newAccumulatedProgress > 100) {
+                toast({ title: "Advertencia", description: "El avance total supera el 100%. Se ajustará al 100%.", variant: "default" });
+                newAccumulatedProgress = 100;
+            }
+            
+            const progressData = {
+                date: Timestamp.fromDate(finalDate),
+                progress: newAccumulatedProgress,
+                partialProgress: partialProgress,
+                notes: notes || ""
+            };
 
-        const updatedProgressEntries = [...previousEntries];
-        updatedProgressEntries.push({ ...progressData, id: 'temp' }); // Add current change
-        
-        // Find the latest progress from all entries
-        const latestProgressEntry = updatedProgressEntries.sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
-        const latestProgress = latestProgressEntry ? latestProgressEntry.progress : 0;
+            let targetDocRef;
+            if (editingProgress) {
+                targetDocRef = doc(progressColRef, editingProgress.id);
+                transaction.update(targetDocRef, progressData);
+            } else {
+                const existingEntryForDay = allProgressEntries.find(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
+                if (existingEntryForDay) {
+                    targetDocRef = doc(progressColRef, existingEntryForDay.id);
+                    transaction.update(targetDocRef, progressData);
+                } else {
+                    targetDocRef = doc(progressColRef);
+                    transaction.set(targetDocRef, progressData);
+                }
+            }
 
-        transaction.update(taskRef, { progress: latestProgress });
-      });
+            // Recalculate subsequent entries if necessary (when editing history)
+            if (editingProgress) {
+                const entriesToUpdate = allProgressEntries
+                    .filter(p => p.date.toDate().getTime() > finalDate.getTime())
+                    .sort((a, b) => a.date.toMillis() - b.date.toMillis());
+                
+                let lastAccumulated = newAccumulatedProgress;
+                for (const entry of entriesToUpdate) {
+                    lastAccumulated += entry.partialProgress || 0;
+                    if(lastAccumulated > 100) lastAccumulated = 100;
 
-      toast({ title: "Éxito", description: "Avance guardado correctamente." });
-      setIsProgressDialogOpen(false);
-      setEditingTask(null);
-      setEditingProgress(null);
+                    const entryRef = doc(progressColRef, entry.id);
+                    transaction.update(entryRef, { progress: lastAccumulated });
+                }
+            }
+            
+            // Update the main task's progress field to the latest one
+            const updatedProgressEntries = [...allProgressEntries.filter(p => p.id !== (editingProgress?.id || '')), { ...progressData, id: 'temp', date: Timestamp.fromDate(finalDate) }];
+            const latestProgressEntry = updatedProgressEntries.sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
+            const latestProgress = latestProgressEntry ? latestProgressEntry.progress : 0;
+
+            transaction.update(taskRef, { progress: latestProgress });
+        });
+
+        toast({ title: "Éxito", description: "Avance guardado correctamente." });
+        setIsProgressDialogOpen(false);
+        setEditingTask(null);
+        setEditingProgress(null);
 
     } catch (error: any) {
         console.error("Error saving daily progress:", error);

@@ -46,13 +46,16 @@ export function GanttDailyProgressDialog({
     progressDate,
     setProgressDate,
 }: GanttDailyProgressDialogProps) {
-    
+    const [currentPartialProgress, setCurrentPartialProgress] = React.useState<number | string>('');
+
     React.useEffect(() => {
         if(isOpen) {
              if (editingProgress) {
                 setProgressDate(editingProgress.date.toDate());
+                setCurrentPartialProgress(editingProgress.partialProgress || 0);
             } else {
                 setProgressDate(new Date());
+                setCurrentPartialProgress('');
             }
         }
     }, [isOpen, editingProgress, setProgressDate]);
@@ -81,6 +84,7 @@ export function GanttDailyProgressDialog({
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Fecha</TableHead>
+                                        <TableHead>% Parcial</TableHead>
                                         <TableHead>% Acum.</TableHead>
                                         <TableHead className="text-right">Acción</TableHead>
                                     </TableRow>
@@ -89,7 +93,8 @@ export function GanttDailyProgressDialog({
                                     {sortedDailyProgress && sortedDailyProgress.map(p => (
                                         <TableRow key={p.id}>
                                             <TableCell>{format(p.date.toDate(), 'dd-MM-yyyy', { locale: es })}</TableCell>
-                                            <TableCell>{p.progress}%</TableCell>
+                                            <TableCell>{p.partialProgress || 0}%</TableCell>
+                                            <TableCell className="font-bold">{p.progress}%</TableCell>
                                             <TableCell className="text-right">
                                                 <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => task && onEditProgress(task, p)}>
                                                     <Edit className="h-4 w-4" />
@@ -119,7 +124,7 @@ export function GanttDailyProgressDialog({
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="progress">
-                                    % Avance del Día (Parcial)
+                                    % Avance Parcial del Día
                                 </Label>
                                 <Input
                                     id="progress"
@@ -127,7 +132,8 @@ export function GanttDailyProgressDialog({
                                     type="number"
                                     min="0"
                                     max="100"
-                                    defaultValue={editingProgress ? 0 : ''}
+                                    value={currentPartialProgress}
+                                    onChange={(e) => setCurrentPartialProgress(e.target.value)}
                                     required
                                     placeholder="Ej: 10 para un 10%"
                                 />
