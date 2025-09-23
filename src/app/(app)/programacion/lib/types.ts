@@ -61,32 +61,35 @@ export const statusConfig: Record<
   },
 };
 
-export const getTaskStatus = (task: Omit<Task, "status" | "id" | "obraId">): TaskStatus => {
+export const getTaskStatus = (task: Omit<Task, "status" | "progress" | "id" | "obraId">): {status: TaskStatus, progress: number} => {
   const today = startOfDay(new Date());
   const startDate = startOfDay(task.start.toDate());
   const endDate = startOfDay(task.end.toDate());
 
   // Find the latest progress entry based on date
-  const latestProgress = task.progress || 0;
+  const latestProgressEntry = task.dailyProgress && task.dailyProgress.length > 0 
+    ? task.dailyProgress.sort((a,b) => b.date.toMillis() - a.date.toMillis())[0] 
+    : null;
+  
+  const currentProgress = latestProgressEntry ? latestProgressEntry.progress : 0;
 
-  if (latestProgress >= 100) return "completed";
-  if (isAfter(today, endDate) && latestProgress < 100) return "delayed";
-  if (isAfter(startDate, today)) return "upcoming";
-
+  if (currentProgress >= 100) return {status: "completed", progress: 100};
+  if (isAfter(today, endDate) && currentProgress < 100) return {status: "delayed", progress: currentProgress};
+  if (isAfter(startDate, today)) return {status: "upcoming", progress: currentProgress};
 
   // If the task is for today or in the past and not completed, check its progress.
   const duration = differenceInDays(endDate, startDate) + 1;
   const daysPassed = differenceInDays(today, startDate) + 1;
   
   // If the task hasn't started or duration is invalid, but it's not upcoming or delayed, it's on track by default for today.
-  if (duration <= 0) return "on-track"; 
-  if (daysPassed < 0) return "upcoming";
+  if (duration <= 0) return {status: "on-track", progress: currentProgress}; 
+  if (daysPassed < 0) return {status: "upcoming", progress: currentProgress};
 
 
   const expectedProgress = (daysPassed / duration) * 100;
 
-  if (latestProgress < expectedProgress - 20) return "at-risk";
-  if (latestProgress < expectedProgress - 10) return "at-risk";
+  if (currentProgress < expectedProgress - 20) return {status: "at-risk", progress: currentProgress};
+  if (currentProgress < expectedProgress - 10) return {status: "at-risk", progress: currentProgress};
 
-  return "on-track";
+  return {status: "on-track", progress: currentProgress};
 };

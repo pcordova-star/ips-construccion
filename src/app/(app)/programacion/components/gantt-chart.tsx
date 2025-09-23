@@ -259,19 +259,18 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
                     name: data.name,
                     start: data.start as Timestamp,
                     end: data.end as Timestamp,
-                    progress: 0, // This will be updated by getTaskStatus
                     cost: data.cost,
                     quantity: data.quantity || 0,
                     unit: data.unit || '',
                     isAdditional: data.isAdditional || false,
                     dailyProgress: dailyProgress,
-                } as Omit<Task, 'status'>;
+                } as Omit<Task, 'status' | 'progress'>;
                 
-                const status = getTaskStatus(taskData);
+                const { status, progress } = getTaskStatus(taskData);
                 
                 return {
                     ...taskData,
-                    progress: taskData.dailyProgress && taskData.dailyProgress.length > 0 ? taskData.dailyProgress[0].progress : 0,
+                    progress: progress,
                     status: status,
                 } as Task;
             }
@@ -604,11 +603,11 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
 
   return (
     <div className="space-y-4">
-        <div className="hidden">
-           <div ref={printRef}>
-              <PrintableReport obra={obra} tasks={tasks} />
-           </div>
+      <div className="hidden">
+        <div ref={printRef}>
+          <PrintableReport obra={obra} tasks={tasks} />
         </div>
+      </div>
         {obra ? (
             filter === "additional" ? (
                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

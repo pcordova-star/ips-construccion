@@ -104,10 +104,11 @@ export default function ClientObraDashboardPage() {
                     const data = taskDoc.data();
                     const progressHistoryQuery = query(collection(taskDoc.ref, "dailyProgress"), orderBy("date", "asc"));
                     const progressSnap = await getDocs(progressHistoryQuery);
-                    const dailyProgress = progressSnap.docs.map(p => p.data() as DailyProgress);
+                    const dailyProgress = progressSnap.docs.map(p => ({id: p.id, ...p.data()} as DailyProgress));
                     
-                    const taskData = { ...data, id: taskDoc.id, dailyProgress } as Omit<Task, 'status'>;
-                    return { ...taskData, status: getTaskStatus(taskData) };
+                    const taskData = { ...data, id: taskDoc.id, dailyProgress } as Omit<Task, 'status' | 'progress'>;
+                    const { status, progress } = getTaskStatus(taskData);
+                    return { ...taskData, status, progress };
                 });
                 const fetchedTasks = (await Promise.all(tasksListPromises)).sort((a, b) => a.start.toMillis() - b.start.toMillis());
                 setTasks(fetchedTasks);
