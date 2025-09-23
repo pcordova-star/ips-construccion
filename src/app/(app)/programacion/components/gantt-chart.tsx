@@ -474,7 +474,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
         });
 
         await batch.commit();
-        toast({ title: "Éxito", description: `La programación ha sido completamente reemplazada con las partidas del presupuesto v${latestBudget.version}.`});
+        toast({ title: "Éxito", description: `La programación ha sido completamente reemplazada con las partidas del último presupuesto aprobado v${latestBudget.version}.`});
         setIsUpdateDialogOpen(false);
 
     } catch (error) {
@@ -599,7 +599,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
       toast({title: "Error", description: "No se encontró el área para imprimir.", variant: "destructive"});
       return;
     }
-
+  
     const canvas = await html2canvas(printableArea, { scale: 2 });
     const imgData = canvas.toDataURL('image/png');
     const pdf = new jsPDF('l', 'mm', 'a4'); // Landscape, mm, a4
@@ -609,21 +609,21 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     const imgHeight = canvas.height;
     const ratio = imgWidth / imgHeight;
     const imgPdfWidth = pdfWidth - 20; // with margin
-    const imgPdfHeight = imgPdfWidth / ratio;
-    
-    let heightLeft = imgPdfHeight;
-    let position = 10; // top margin
-    
+    let imgPdfHeight = imgPdfWidth / ratio;
+  
+    let heightLeft = imgHeight * (imgPdfWidth / imgWidth); // height of the image in the PDF
+    let position = 10;
+  
     pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
     heightLeft -= (pdfHeight - 20);
-
+  
     while (heightLeft > 0) {
-      position = heightLeft - imgPdfHeight + 10; // reset top margin
+      position = heightLeft - imgPdfHeight; // Should be negative
       pdf.addPage();
       pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
       heightLeft -= (pdfHeight - 20);
     }
-
+  
     pdf.save(`Informe_Avance_${obra?.name.replace(/ /g, '_') || 'Proyecto'}.pdf`);
   };
 

@@ -23,7 +23,7 @@ interface PrintableReportProps {
   tasks: Task[];
 }
 
-export const PrintableReport = ({ obra, tasks }: PrintableReportProps) => {
+export const PrintableReport = React.forwardRef<HTMLDivElement, PrintableReportProps>(({ obra, tasks }, ref) => {
     const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
 
     const generateChartData = React.useCallback((currentObra: Obra | null, allTasks: Task[]) => {
@@ -101,7 +101,7 @@ export const PrintableReport = ({ obra, tasks }: PrintableReportProps) => {
     }
 
     return (
-      <div className="p-8">
+      <div ref={ref} id="printable-area" className="p-8">
         <header className="flex items-center justify-between mb-8 border-b pb-4">
           <div className="flex items-center gap-4">
             <Icons.logo width={80} height={80} />
@@ -153,6 +153,6 @@ export const PrintableReport = ({ obra, tasks }: PrintableReportProps) => {
         </footer>
       </div>
     );
-};
+});
 
 PrintableReport.displayName = "PrintableReport";

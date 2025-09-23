@@ -76,7 +76,31 @@
   }
 }
 
+@media screen {
+  #printable-area {
+    position: absolute;
+    left: -9999px;
+    top: auto;
+    width: auto;
+    height: auto;
+    overflow: hidden;
+  }
+}
+
+
 @media print {
+  body * {
+    visibility: hidden;
+  }
+  #printable-area, #printable-area * {
+    visibility: visible;
+  }
+  #printable-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
   .print\:hidden {
     display: none;
   }
@@ -90,15 +114,7 @@
     background-color: white;
     color: black;
   }
-  #printable-area {
-      position: absolute;
-      left: -9999px;
-      top: auto;
-      width: auto;
-      height: auto;
-      overflow: visible;
-      background-color: white;
-  }
+
   @page {
     size: A4 landscape;
     margin: 1cm;

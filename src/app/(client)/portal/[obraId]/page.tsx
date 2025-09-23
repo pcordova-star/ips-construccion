@@ -247,9 +247,21 @@ export default function ClientObraDashboardPage() {
         const imgHeight = canvas.height;
         const ratio = imgWidth / imgHeight;
         const imgPdfWidth = pdfWidth - 20; // with margin
-        const imgPdfHeight = imgPdfWidth / ratio;
-        
-        pdf.addImage(imgData, 'PNG', 10, 10, imgPdfWidth, imgPdfHeight);
+        let imgPdfHeight = imgPdfWidth / ratio;
+      
+        let heightLeft = imgHeight * (imgPdfWidth / imgWidth); // height of the image in the PDF
+        let position = 10;
+      
+        pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
+        heightLeft -= (pdfHeight - 20);
+      
+        while (heightLeft > 0) {
+          position = heightLeft - imgPdfHeight; // Should be negative
+          pdf.addPage();
+          pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
+          heightLeft -= (pdfHeight - 20);
+        }
+      
         pdf.save(`Informe_Avance_${obra?.name.replace(/ /g, '_') || 'Proyecto'}.pdf`);
       };
 
@@ -309,7 +321,7 @@ export default function ClientObraDashboardPage() {
             </div>
 
             <div className="container mx-auto p-4 md:p-8 -mt-24 print:mt-0 print:p-0">
-                 <div id="printable-area">
+                <div id="printable-area">
                     <PrintableReport obra={obra} tasks={tasks} />
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 print:hidden">
