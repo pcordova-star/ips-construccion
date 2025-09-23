@@ -496,15 +496,13 @@ export function GanttChart({ obra }: GanttChartProps) {
       try {
           await runTransaction(db, async (transaction) => {
               const taskRef = doc(db, "tasks", editingTask.id);
-              const progressColRef = collection(taskRef, "dailyProgress");
-  
-              // Get all progress entries for the task
+              const progressColRef = collection(db, "tasks", editingTask.id, "dailyProgress");
+
               const progressQuery = query(progressColRef, orderBy("date", "asc"));
               const progressSnapshot = await transaction.get(progressQuery);
               const allProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
               
-              // Find the progress entry before the current date
-              const previousEntries = allProgressEntries.filter(p => p.date.toDate() < finalDate);
+              const previousEntries = allProgressEntries.filter(p => p.date.toDate().getTime() < finalDate.getTime());
               const lastProgressBefore = previousEntries.length > 0 ? previousEntries[previousEntries.length - 1].progress : 0;
               
               let newAccumulatedProgress = lastProgressBefore + partialProgress;
@@ -519,32 +517,24 @@ export function GanttChart({ obra }: GanttChartProps) {
                   progress: newAccumulatedProgress,
                   notes: notes || ""
               };
-  
-              if (editingProgress) {
+              
+              // Find if there's an entry for the exact same day to update it, or create a new one.
+              const existingEntryForDay = allProgressEntries.find(p => p.date.toDate().getTime() === finalDate.getTime());
+              
+              if (editingProgress) { // If we are editing an existing entry
                   const dailyProgressRef = doc(progressColRef, editingProgress.id);
                   transaction.update(dailyProgressRef, progressData);
-              } else {
-                  const existingEntry = allProgressEntries.find(p => p.date.toDate().getTime() === finalDate.getTime());
-                  if (existingEntry) {
-                      transaction.update(doc(progressColRef, existingEntry.id), progressData);
-                  } else {
-                       transaction.set(doc(progressColRef), progressData);
-                  }
+              } else if (existingEntryForDay) { // If an entry for this day already exists, update it
+                  const dailyProgressRef = doc(progressColRef, existingEntryForDay.id);
+                  transaction.update(dailyProgressRef, progressData);
+              } else { // Otherwise, create a new entry
+                  transaction.set(doc(progressColRef), progressData);
               }
-              
-              // Recalculate subsequent progress entries if this entry was edited or inserted in the middle
-              const subsequentEntries = allProgressEntries.filter(p => p.date.toDate() > finalDate);
-              let currentAccumulated = newAccumulatedProgress;
-              
-              for (const entry of subsequentEntries) {
-                  // This part is tricky. If we edit an old entry, how do we get the partial progress of subsequent entries?
-                  // For now, let's assume we can't edit in the middle, only add to the end or edit the last one.
-                  // A full recalculation would require storing partial progress, which is a bigger change.
-                  // Let's stick to the user's primary request: input partial, store accumulated.
-              }
-              
-              // Update the parent task's main progress field
-              const updatedSnapshot = await transaction.get(query(progressColRef, orderBy("date", "desc"), limit(1)));
+
+              // After modification, we need to update the main task's progress field to the latest one
+              // We refetch inside the transaction to get the most up-to-date list including our new/updated entry
+              const updatedProgressQuery = query(progressColRef, orderBy("date", "desc"), limit(1));
+              const updatedSnapshot = await transaction.get(updatedProgressQuery);
               const latestProgress = updatedSnapshot.empty ? 0 : updatedSnapshot.docs[0].data().progress;
               transaction.update(taskRef, { progress: latestProgress });
           });
