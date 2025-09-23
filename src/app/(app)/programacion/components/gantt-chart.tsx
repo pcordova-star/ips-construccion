@@ -604,9 +604,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   return (
     <div className="space-y-4">
       <div className="hidden">
-        <div ref={printRef}>
-          <PrintableReport obra={obra} tasks={tasks} />
-        </div>
+        <PrintableReport ref={printRef} obra={obra} tasks={tasks} />
       </div>
         {obra ? (
             filter === "additional" ? (
