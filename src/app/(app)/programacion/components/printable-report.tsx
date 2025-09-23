@@ -21,9 +21,10 @@ type ChartDataPoint = {
 interface PrintableReportProps {
   obra: Obra | null;
   tasks: Task[];
+  onRendered?: () => void;
 }
 
-export const PrintableReport = React.forwardRef<HTMLDivElement, PrintableReportProps>(({ obra, tasks }, ref) => {
+export const PrintableReport = React.forwardRef<HTMLDivElement, PrintableReportProps>(({ obra, tasks, onRendered }, ref) => {
     const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
 
     const generateChartData = React.useCallback((currentObra: Obra | null, allTasks: Task[]) => {
@@ -95,13 +96,22 @@ export const PrintableReport = React.forwardRef<HTMLDivElement, PrintableReportP
       generateChartData(obra, tasks);
     }, [obra, tasks, generateChartData]);
     
+    React.useEffect(() => {
+        if(onRendered) {
+            // A short delay to ensure all content, especially charts, are rendered
+            const timer = setTimeout(() => {
+                onRendered();
+            }, 500); 
+            return () => clearTimeout(timer);
+        }
+    }, [onRendered, chartData]);
 
     if (!obra) {
       return null;
     }
 
     return (
-      <div ref={ref} className="p-8">
+      <div ref={ref} className="p-8 bg-white">
         <header className="flex items-center justify-between mb-8 border-b pb-4">
           <div className="flex items-center gap-4">
             <Icons.logo width={80} height={80} />

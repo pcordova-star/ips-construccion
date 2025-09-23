@@ -598,44 +598,64 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   const handlePrint = () => {
     const printContainer = document.createElement('div');
     document.body.appendChild(printContainer);
-
     const root = createRoot(printContainer);
-    
-    root.render(<PrintableReport obra={obra} tasks={tasks} />);
 
-    setTimeout(async () => {
-      const canvas = await html2canvas(printContainer, { scale: 2 });
-      const imgData = canvas.toDataURL('image/png');
-      
-      const pdf = new jsPDF('l', 'mm', 'a4');
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = pdf.internal.pageSize.getHeight();
-      
-      const imgProps= pdf.getImageProperties(imgData);
-      const imgWidth = imgProps.width;
-      const imgHeight = imgProps.height;
-      const ratio = imgWidth / imgHeight;
-      let imgPdfWidth = pdfWidth - 20;
-      let imgPdfHeight = imgPdfWidth / ratio;
+    // This function will be called by ReactDOM.render's callback
+    const captureAndPrint = async () => {
+      try {
+        const canvas = await html2canvas(printContainer, { scale: 2 });
+        const imgData = canvas.toDataURL('image/png');
+        if (imgData.length < 100) { // Simple check for empty image
+            throw new Error("html2canvas returned an empty image.");
+        }
+        
+        const pdf = new jsPDF('l', 'mm', 'a4');
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const pdfHeight = pdf.internal.pageSize.getHeight();
+        
+        const imgProps = pdf.getImageProperties(imgData);
+        const imgWidth = imgProps.width;
+        const imgHeight = imgProps.height;
+        
+        const ratio = imgWidth / imgHeight;
+        const pageRatio = pdfWidth / pdfHeight;
+        
+        let imgPdfWidth = pdfWidth - 20; // with margin
+        let imgPdfHeight = imgPdfWidth / ratio;
+        
+        let heightLeft = imgHeight;
+        let position = 0;
 
-      let heightLeft = imgHeight;
-      let position = 10;
-  
-      pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
-      heightLeft -= (pdfHeight - 20) * (imgWidth / imgPdfWidth);
-  
-      while (heightLeft > 0) {
-        position = -heightLeft * (imgPdfWidth / imgWidth) + 10;
-        pdf.addPage();
-        pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
-        heightLeft -= (pdfHeight - 20) * (imgWidth / imgPdfWidth);
+        pdf.addImage(imgData, 'PNG', 10, 10, imgPdfWidth, imgPdfHeight);
+        heightLeft -= pdfHeight * (imgWidth / imgPdfWidth);
+
+        while (heightLeft > 0) {
+            position -= pdfHeight;
+            pdf.addPage();
+            pdf.addImage(imgData, 'PNG', 10, (position / imgHeight * imgPdfHeight) + 10, imgPdfWidth, imgPdfHeight);
+            heightLeft -= pdfHeight * (imgWidth / imgPdfWidth);
+        }
+
+        pdf.save(`Informe_Avance_${obra?.name.replace(/ /g, '_') || 'Proyecto'}.pdf`);
+
+      } catch (e) {
+        console.error("Error during PDF generation:", e);
+        toast({
+            title: "Error de Exportación",
+            description: "No se pudo generar el PDF. Intente de nuevo.",
+            variant: "destructive"
+        });
+      } finally {
+        root.unmount();
+        document.body.removeChild(printContainer);
       }
+    };
 
-      pdf.save(`Informe_Avance_${obra?.name.replace(/ /g, '_') || 'Proyecto'}.pdf`);
-      
-      root.unmount();
-      document.body.removeChild(printContainer);
-    }, 1000);
+    root.render(
+      <React.StrictMode>
+        <PrintableReport obra={obra} tasks={tasks} onRendered={captureAndPrint}/>
+      </React.StrictMode>
+    );
   };
 
 
