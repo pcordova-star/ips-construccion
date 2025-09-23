@@ -90,8 +90,17 @@
     background-color: white;
     color: black;
   }
-  .container {
-    max-width: 100%;
-    padding: 0;
+  #printable-area {
+      position: absolute;
+      left: -9999px;
+      top: auto;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      background-color: white;
+  }
+  @page {
+    size: A4 landscape;
+    margin: 1cm;
   }
 }

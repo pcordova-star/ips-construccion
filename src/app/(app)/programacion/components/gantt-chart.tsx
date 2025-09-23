@@ -633,7 +633,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
 
   return (
     <div className="space-y-4">
-      <div id="printable-area" className="hidden print:block">
+      <div id="printable-area">
         <PrintableReport obra={obra} tasks={tasks} />
       </div>
         {obra ? (
