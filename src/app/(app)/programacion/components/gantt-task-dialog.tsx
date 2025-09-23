@@ -98,7 +98,7 @@ export function GanttTaskDialog({
                                 </Label>
                                 <DatePicker
                                     name="start"
-                                    defaultDate={editingTask?.start.toDate()}
+                                    selected={startDate}
                                     onSelect={setStartDate}
                                     className="w-full"
                                 />
@@ -109,7 +109,7 @@ export function GanttTaskDialog({
                                 </Label>
                                 <DatePicker
                                     name="end"
-                                    defaultDate={editingTask?.end.toDate()}
+                                    selected={endDate}
                                     onSelect={setEndDate}
                                     className="w-full"
                                 />
