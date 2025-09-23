@@ -101,7 +101,6 @@ export function GanttTaskDialog({
                                     defaultDate={editingTask?.start.toDate()}
                                     onSelect={setStartDate}
                                     className="w-full"
-                                    disabled={{ before: obraStartDate, after: obraEndDate }}
                                 />
                             </div>
                             <div className="space-y-2">
@@ -113,7 +112,6 @@ export function GanttTaskDialog({
                                     defaultDate={editingTask?.end.toDate()}
                                     onSelect={setEndDate}
                                     className="w-full"
-                                    disabled={{ before: obraStartDate, after: obraEndDate }}
                                 />
                             </div>
                          </div>
