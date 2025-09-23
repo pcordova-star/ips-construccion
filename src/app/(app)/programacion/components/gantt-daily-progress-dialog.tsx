@@ -60,6 +60,10 @@ export function GanttDailyProgressDialog({
             }
         }
     }, [isOpen, editingProgress, task, setProgressDate]);
+    
+    const sortedDailyProgress = React.useMemo(() => {
+        return task?.dailyProgress?.slice().sort((a, b) => a.date.toMillis() - b.date.toMillis());
+    }, [task?.dailyProgress]);
 
 
     return (
@@ -86,7 +90,7 @@ export function GanttDailyProgressDialog({
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {task?.dailyProgress && task.dailyProgress.map(p => (
+                                    {sortedDailyProgress && sortedDailyProgress.map(p => (
                                         <TableRow key={p.id}>
                                             <TableCell>{format(p.date.toDate(), 'dd-MM-yyyy', { locale: es })}</TableCell>
                                             <TableCell>{p.progress}%</TableCell>
@@ -112,7 +116,6 @@ export function GanttDailyProgressDialog({
                                     defaultDate={progressDate}
                                     onSelect={setProgressDate}
                                     className="w-full"
-                                    disabled={{ after: new Date() }}
                                 />
                             </div>
                             <div className="space-y-2">

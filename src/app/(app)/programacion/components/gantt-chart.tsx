@@ -193,6 +193,7 @@ export function GanttChart({ obra }: GanttChartProps) {
 
           if (relevantProgressEntries.length > 0) {
             progressReportedForDay = true;
+            // Find the latest entry for that day or before
             const latestEntry = relevantProgressEntries.sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
             taskRealProgress = latestEntry.progress;
           }
@@ -202,14 +203,20 @@ export function GanttChart({ obra }: GanttChartProps) {
 
       const realProgress = (cumulativeRealValue / totalProjectCost) * 100;
       
+      // If progress was reported for the day (or any previous day), update the last known value
       if (progressReportedForDay) {
         lastKnownRealProgress = realProgress > 100 ? 100 : realProgress;
       }
+      
+      // If the date is before the first report, it should be 0, not null, to connect the line.
+      // After the first report, it should hold the last known value.
+      const firstReportDate = Math.min(...tasksToChart.flatMap(t => t.dailyProgress?.map(p => startOfDay(p.date.toDate()).getTime()) || [Infinity]));
+      const realProgressForChart = (date.getTime() >= firstReportDate) ? lastKnownRealProgress : 0;
 
       return {
         date: dateString,
         projected: projectedProgress > 100 ? 100 : projectedProgress,
-        real: lastKnownRealProgress,
+        real: realProgressForChart,
       };
     });
   
