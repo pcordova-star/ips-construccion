@@ -13,6 +13,7 @@ import {
   DocumentData,
   where,
   addDoc,
+  orderBy,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
@@ -42,6 +43,7 @@ import {
   AlertCircle,
   Settings2,
   PlusCircle,
+  XCircle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -67,207 +69,152 @@ import { DatePicker } from "@/components/shared/date-picker";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { Obra } from "../obras/page";
 
-type EquipmentStatus = "Operativo" | "En Mantenimiento" | "Requiere Calibración" | "Fuera de Servicio" | "Próximo a Mantención";
+
+type EquipmentStatus = "Operativo" | "En Mantención" | "Fuera de Servicio";
+type FuelType = "Diesel" | "Gasolina" | "Eléctrico" | "No Aplica";
 
 type Equipment = {
   id: string;
   detail: string;
   category: string;
-  year?: string;
-  machineType?: string;
   status: EquipmentStatus;
+  obraId?: string;
+  // New detailed fields
+  patent?: string; // Inscripción
+  brand?: string;
+  model?: string;
+  motorNumber?: string;
+  chassisNumber?: string;
+  color?: string;
+  fuelType?: FuelType;
+  mileage?: number;
+  hours?: number;
+  year?: string;
+  // Maintenance
   lastMaintenance?: Timestamp;
   nextMaintenance?: Timestamp;
-  patent?: string;
-  brand?: string;
+  // Enriched data
+  obraName?: string;
 };
 
-const getStatus = (equipment: Omit<Equipment, 'status'>): EquipmentStatus => {
+const getDynamicStatus = (equipment: Omit<Equipment, 'status'>): EquipmentStatus => {
+    if (equipment.status !== 'Operativo') return equipment.status;
     if (!equipment.nextMaintenance) return "Operativo";
-
     const daysUntilMaintenance = differenceInDays(equipment.nextMaintenance.toDate(), new Date());
-
-    if (daysUntilMaintenance < 0) return "Requiere Calibración";
-    if (daysUntilMaintenance <= 7) return "Próximo a Mantención";
-    
+    if (daysUntilMaintenance < 0) return "En Mantención"; // Or a new status like "Mantenimiento Vencido"
+    if (daysUntilMaintenance <= 7) return "Operativo"; // Could be "Próximo a Mantención"
     return "Operativo";
 }
 
-
 const statusVariant: { [key in EquipmentStatus]: { variant: "default" | "secondary" | "destructive" | "outline", icon: React.ElementType, label: string } } = {
   "Operativo": { variant: "default", icon: CheckCircle, label: "Operativo" },
-  "En Mantenimiento": { variant: "outline", icon: Wrench, label: "En Mantenimiento" },
-  "Requiere Calibración": { variant: "destructive", icon: AlertCircle, label: "Requiere Mantención" },
-  "Próximo a Mantención": { variant: "outline", icon: Wrench, label: "Próximo a Mantención" },
-  "Fuera de Servicio": { variant: "secondary", icon: AlertCircle, label: "Fuera de Servicio" },
+  "En Mantención": { variant: "outline", icon: Wrench, label: "En Mantención" },
+  "Fuera de Servicio": { variant: "secondary", icon: XCircle, label: "Fuera de Servicio" },
 };
 
-const equipmentCategories = [
-    "Equipos",
-    "Vehículos",
-    "Maquinaria",
-];
-
-const machineTypes = [
-    "Retroexcavadora",
-    "Excavadora",
-    "Camión",
-    "Minicargador"
-];
+const equipmentCategories = ["Equipos", "Vehículos", "Maquinaria"];
+const fuelTypes: FuelType[] = ["Diesel", "Gasolina", "Eléctrico", "No Aplica"];
 
 
 export default function EquiposPage() {
   const [equipos, setEquipos] = React.useState<Equipment[]>([]);
-  const [isMaintenanceDialogOpen, setIsMaintenanceDialogOpen] = React.useState(false);
-  const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
-  const [selectedEquipo, setSelectedEquipo] = React.useState<Equipment | null>(null);
-  const [lastMaintenanceDate, setLastMaintenanceDate] = React.useState<Date | undefined>();
-  const [nextMaintenanceDate, setNextMaintenanceDate] = React.useState<Date | undefined>();
-  const [selectedCategory, setSelectedCategory] = React.useState<string>("");
-
+  const [obras, setObras] = React.useState<Pick<Obra, 'id' | 'name'>[]>([]);
+  const [isFormDialogOpen, setIsFormDialogOpen] = React.useState(false);
+  const [editingEquipo, setEditingEquipo] = React.useState<Equipment | null>(null);
   const { toast } = useToast();
 
-  const fetchEquipos = React.useCallback(async () => {
+  const fetchAllData = React.useCallback(async () => {
     try {
-      const itemsCol = collection(db, "inventoryItems");
-      const q = query(itemsCol, where("category", "in", ["Equipos", "Maquinaria", "Vehículos"]));
-      const equipoSnapshot = await getDocs(q);
-      
+      const obrasQuery = query(collection(db, "obras"), orderBy("name"));
+      const obrasSnapshot = await getDocs(obrasQuery);
+      const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, name: doc.data().name })) as Pick<Obra, 'id' | 'name'>[];
+      setObras(obrasList);
+
+      const equipoSnapshot = await getDocs(query(collection(db, "equipos"), orderBy("category")));
       const equiposList = equipoSnapshot.docs.map(
         (doc: QueryDocumentSnapshot<DocumentData>) => {
-          const data = doc.data() as Omit<Equipment, 'id' | 'status'>;
+          const data = doc.data();
+          const obraName = obrasList.find(o => o.id === data.obraId)?.name;
           return {
             id: doc.id,
             ...data,
-            status: getStatus(data),
+            obraName: obraName || 'Bodega Central',
           };
         }
       ) as Equipment[];
-      setEquipos(equiposList.sort((a,b) => (a.nextMaintenance?.toMillis() || 0) - (b.nextMaintenance?.toMillis() || 0) ));
+      setEquipos(equiposList);
+
     } catch (error) {
-      console.error("Error fetching equipos:", error);
+      console.error("Error fetching data:", error);
+      toast({ title: "Error", description: "No se pudieron cargar los datos.", variant: "destructive" });
     }
-  }, []);
+  }, [toast]);
 
   React.useEffect(() => {
-    fetchEquipos();
-  }, [fetchEquipos]);
+    fetchAllData();
+  }, [fetchAllData]);
 
-  const openMaintenanceDialog = (equipo: Equipment) => {
-    setSelectedEquipo(equipo);
-    setLastMaintenanceDate(equipo.lastMaintenance?.toDate());
-    setNextMaintenanceDate(equipo.nextMaintenance?.toDate());
-    setIsMaintenanceDialogOpen(true);
+  const openFormDialog = (equipo: Equipment | null = null) => {
+    setEditingEquipo(equipo);
+    setIsFormDialogOpen(true);
   }
   
-    const handleAddEquipo = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
 
-    const category = formData.get("category") as string;
-    const detail = formData.get("detail") as string;
-    const patent = formData.get("patent") as string | undefined;
-    const brand = formData.get("brand") as string | undefined;
-    const year = formData.get("year") as string | undefined;
-    const machineType = formData.get("machineType") as string | undefined;
-    
-    const lastMaintenanceString = formData.get("lastMaintenance") as string;
-    const nextMaintenanceString = formData.get("nextMaintenance") as string;
-    
-    if (!category || !detail) {
-        alert("Por favor, completa todos los campos requeridos.");
+    const data = Object.fromEntries(formData.entries());
+
+    if (!data.category || !data.detail) {
+        toast({title: "Error", description: "Categoría y Detalle son campos requeridos.", variant: "destructive"});
         return;
     }
 
-    const newEquipoData: any = {
-        category,
-        detail,
-        stock: 1, // Equipment is always unique
-        unit: 'un', // unit is always 1 for equipment
-        unitCost: 0, // Cost is handled differently
-        createdAt: Timestamp.now(),
+    const equipoData: Partial<Equipment> = {
+        category: data.category as string,
+        detail: data.detail as string,
+        status: data.status as EquipmentStatus,
+        obraId: data.obraId as string || undefined,
+        patent: data.patent as string,
+        brand: data.brand as string,
+        model: data.model as string,
+        motorNumber: data.motorNumber as string,
+        chassisNumber: data.chassisNumber as string,
+        color: data.color as string,
+        fuelType: data.fuelType as FuelType,
+        year: data.year as string,
+        mileage: Number(data.mileage) || 0,
+        hours: Number(data.hours) || 0,
+        lastMaintenance: data.lastMaintenance ? Timestamp.fromDate(new Date(data.lastMaintenance as string)) : undefined,
+        nextMaintenance: data.nextMaintenance ? Timestamp.fromDate(new Date(data.nextMaintenance as string)) : undefined,
     };
-    
-    if (category === 'Vehículos') {
-        newEquipoData.patent = patent || "";
-        newEquipoData.brand = brand || "";
-        newEquipoData.year = year || "";
-    }
-    if (category === 'Maquinaria') {
-        newEquipoData.year = year || "";
-        newEquipoData.machineType = machineType || "";
-    }
-
-    if(lastMaintenanceString) newEquipoData.lastMaintenance = Timestamp.fromDate(new Date(lastMaintenanceString));
-    if(nextMaintenanceString) newEquipoData.nextMaintenance = Timestamp.fromDate(new Date(nextMaintenanceString));
-
 
     try {
-        await addDoc(collection(db, "inventoryItems"), newEquipoData);
-        await fetchEquipos();
-        setIsAddDialogOpen(false);
-        form.reset();
-        setSelectedCategory("");
+        if (editingEquipo) {
+            const equipoRef = doc(db, "equipos", editingEquipo.id);
+            await updateDoc(equipoRef, equipoData);
+            toast({ title: "Éxito", description: "El equipo ha sido actualizado." });
+        } else {
+            await addDoc(collection(db, "equipos"), { ...equipoData, createdAt: Timestamp.now() });
+            toast({ title: "Éxito", description: "Nuevo equipo registrado correctamente." });
+        }
+        await fetchAllData();
+        setIsFormDialogOpen(false);
+        setEditingEquipo(null);
     } catch (error) {
-        console.error("Error adding equipo: ", error);
-        alert("Hubo un error al registrar el equipo.");
+        console.error("Error saving equipo: ", error);
+        toast({ title: "Error", description: "No se pudo guardar el equipo.", variant: "destructive" });
     }
   };
 
 
-  const handleMaintenanceSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!selectedEquipo || !lastMaintenanceDate || !nextMaintenanceDate) return;
-
-    try {
-        const equipoRef = doc(db, "inventoryItems", selectedEquipo.id);
-        await updateDoc(equipoRef, {
-            lastMaintenance: Timestamp.fromDate(lastMaintenanceDate),
-            nextMaintenance: Timestamp.fromDate(nextMaintenanceDate),
-        });
-
-        // Enviar notificación por correo
-        await addDoc(collection(db, "mail"), {
-            to: ['admin@example.com'], // Reemplazar con el correo del encargado de mantenciones
-            message: {
-                subject: `Alerta de Mantención Programada: ${selectedEquipo.detail}`,
-                html: `
-                    <h1>Alerta de Mantención de Equipo</h1>
-                    <p>Se ha registrado o actualizado una fecha de mantención para el siguiente equipo:</p>
-                    <ul>
-                        <li><strong>Equipo:</strong> ${selectedEquipo.detail}</li>
-                        <li><strong>Categoría:</strong> ${selectedEquipo.category}</li>
-                        <li><strong>Última Mantención:</strong> ${format(lastMaintenanceDate, 'dd-MM-yyyy')}</li>
-                        <li><strong>Próxima Mantención:</strong> ${format(nextMaintenanceDate, 'dd-MM-yyyy')}</li>
-                    </ul>
-                    <p>Por favor, coordine las acciones necesarias.</p>
-                `,
-            },
-        });
-        
-        await fetchEquipos();
-        setIsMaintenanceDialogOpen(false);
-        setSelectedEquipo(null);
-        toast({
-            title: "Mantención Registrada",
-            description: "Se ha actualizado la fecha de mantención y enviado una notificación.",
-        });
-
-    } catch (error) {
-        console.error("Error updating maintenance:", error);
-        toast({
-            title: "Error",
-            description: "No se pudo registrar la mantención.",
-            variant: "destructive"
-        });
-    }
-  }
-
   const statusCounts = React.useMemo(() => {
     return equipos.reduce((acc, eq) => {
-        acc[eq.status] = (acc[eq.status] || 0) + 1;
+        const status = eq.status;
+        acc[status] = (acc[status] || 0) + 1;
         return acc;
     }, {} as Record<EquipmentStatus, number>);
   }, [equipos]);
@@ -279,14 +226,12 @@ export default function EquiposPage() {
           Gestión de Equipos y Maquinaria
         </h2>
         <p className="text-muted-foreground">
-          Control, mantención y calibración de los activos de la obra.
+          Control, mantención y asignación de los activos de la obra.
         </p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {Object.entries(statusVariant)
-            .filter(([status]) => status !== 'En Mantenimiento' && status !== 'Fuera de Servicio' )
-            .map(([status, config]) => (
+        {Object.entries(statusVariant).map(([status, config]) => (
             <Card key={status}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">{config.label}</CardTitle>
@@ -303,109 +248,17 @@ export default function EquiposPage() {
         <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
                 <CardTitle>Listado Maestro de Equipos</CardTitle>
-                <CardDescription>Inventario de toda la maquinaria y equipos en faena.</CardDescription>
+                <CardDescription>Inventario de toda la maquinaria, vehículos y equipos.</CardDescription>
             </div>
              <div className="flex flex-col md:flex-row md:items-center gap-2">
                 <div className="relative">
                     <Filter className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input placeholder="Filtrar equipo..." className="pl-8 w-full md:w-64"/>
                 </div>
-                 <Dialog open={isAddDialogOpen} onOpenChange={(isOpen) => {
-                    if(!isOpen) setSelectedCategory("");
-                    setIsAddDialogOpen(isOpen);
-                 }}>
-                    <DialogTrigger asChild>
-                        <Button>
-                        <PlusCircle className="mr-2 h-4 w-4" />
-                        Agregar Equipo
-                        </Button>
-                    </DialogTrigger>
-                    <DialogContent className="sm:max-w-2xl">
-                        <DialogHeader>
-                        <DialogTitle>Registrar Nuevo Equipo o Maquinaria</DialogTitle>
-                        <DialogDescription>
-                            Completa el formulario para agregar un nuevo activo.
-                        </DialogDescription>
-                        </DialogHeader>
-                        <ScrollArea className="max-h-[70vh] p-1">
-                        <form onSubmit={handleAddEquipo} className="p-4">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
-                                <div className="space-y-2 md:col-span-2">
-                                    <Label htmlFor="category">Categoría</Label>
-                                    <Select name="category" required onValueChange={setSelectedCategory}>
-                                        <SelectTrigger id="category">
-                                            <SelectValue placeholder="Selecciona una categoría" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                        {equipmentCategories.map(cat => (
-                                            <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                                        ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-
-                                <div className="space-y-2 md:col-span-2">
-                                    <Label htmlFor="detail">Detalle / Nombre del Equipo</Label>
-                                    <Input id="detail" name="detail" required placeholder="Ej: Retroexcavadora CAT 420F, Camioneta Toyota Hilux..."/>
-                                </div>
-                                
-                                {selectedCategory === "Vehículos" && (
-                                    <>
-                                        <div className="space-y-2">
-                                            <Label htmlFor="patent">Patente</Label>
-                                            <Input id="patent" name="patent" required placeholder="Ej: ABCD-12"/>
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label htmlFor="brand">Marca</Label>
-                                            <Input id="brand" name="brand" required placeholder="Ej: Toyota"/>
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label htmlFor="year">Año</Label>
-                                            <Input id="year" name="year" type="number" required placeholder="Ej: 2023"/>
-                                        </div>
-                                    </>
-                                )}
-                                
-                                {selectedCategory === "Maquinaria" && (
-                                    <>
-                                        <div className="space-y-2">
-                                            <Label htmlFor="machineType">Tipo</Label>
-                                            <Select name="machineType" required>
-                                                <SelectTrigger id="machineType">
-                                                    <SelectValue placeholder="Selecciona un tipo" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                {machineTypes.map(type => (
-                                                    <SelectItem key={type} value={type}>{type}</SelectItem>
-                                                ))}
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label htmlFor="year">Año</Label>
-                                            <Input id="year" name="year" type="number" required placeholder="Ej: 2020"/>
-                                        </div>
-                                    </>
-                                )}
-                                
-                                <div className="space-y-2">
-                                    <Label htmlFor="lastMaintenance">Última Mantención</Label>
-                                    <DatePicker name="lastMaintenance" />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="nextMaintenance">Próxima Mantención</Label>
-                                    <DatePicker name="nextMaintenance" />
-                                </div>
-
-                            </div>
-                            <DialogFooter className="mt-4">
-                                <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>Cancelar</Button>
-                                <Button type="submit">Guardar Equipo</Button>
-                            </DialogFooter>
-                        </form>
-                        </ScrollArea>
-                    </DialogContent>
-                </Dialog>
+                 <Button onClick={() => openFormDialog()}>
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Agregar Equipo
+                 </Button>
             </div>
         </CardHeader>
         <CardContent>
@@ -414,7 +267,7 @@ export default function EquiposPage() {
                 <TableRow>
                 <TableHead>Equipo</TableHead>
                 <TableHead>Categoría</TableHead>
-                <TableHead>Último Mant.</TableHead>
+                <TableHead>Obra Asignada</TableHead>
                 <TableHead>Próximo Mant.</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
@@ -427,7 +280,9 @@ export default function EquiposPage() {
                     <TableRow key={equipo.id}>
                     <TableCell className="font-medium">{equipo.detail}</TableCell>
                     <TableCell>{equipo.category}</TableCell>
-                    <TableCell>{equipo.lastMaintenance ? format(equipo.lastMaintenance.toDate(), "dd-MM-yyyy", { locale: es }) : 'N/A'}</TableCell>
+                    <TableCell>
+                        <Badge variant={equipo.obraId ? 'default' : 'secondary'}>{equipo.obraName}</Badge>
+                    </TableCell>
                     <TableCell>{equipo.nextMaintenance ? format(equipo.nextMaintenance.toDate(), "dd-MM-yyyy", { locale: es }) : 'N/A'}</TableCell>
                     <TableCell>
                         <Badge variant={statusInfo.variant}>
@@ -444,9 +299,7 @@ export default function EquiposPage() {
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                                <DropdownMenuItem onSelect={() => openMaintenanceDialog(equipo)}><Wrench className="mr-2 h-4 w-4"/>Registrar Mantención</DropdownMenuItem>
-                                <DropdownMenuItem><Settings2 className="mr-2 h-4 w-4"/>Registrar Calibración</DropdownMenuItem>
-                                <DropdownMenuItem><Truck className="mr-2 h-4 w-4"/>Actualizar Ubicación</DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => openFormDialog(equipo)}><Wrench className="mr-2 h-4 w-4"/>Ver / Editar Ficha</DropdownMenuItem>
                                 <DropdownMenuItem><History className="mr-2 h-4 w-4"/>Ver Historial</DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
@@ -459,40 +312,118 @@ export default function EquiposPage() {
         </CardContent>
       </Card>
 
-      <Dialog open={isMaintenanceDialogOpen} onOpenChange={setIsMaintenanceDialogOpen}>
-        <DialogContent>
-            <DialogHeader>
-                <DialogTitle>Registrar Mantención</DialogTitle>
-                <DialogDescription>
-                  Equipo: {selectedEquipo?.detail}
-                </DialogDescription>
-            </DialogHeader>
-            <ScrollArea className="max-h-[70vh] p-1">
-            <form onSubmit={handleMaintenanceSubmit} className="p-4">
-                <div className="grid gap-4 py-4">
-                    <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="lastMaintenance" className="text-right">
-                        Última Mantención
-                        </Label>
-                        <DatePicker name="lastMaintenance" defaultDate={selectedEquipo?.lastMaintenance?.toDate()} onSelect={setLastMaintenanceDate} className="col-span-3"/>
+      {/* Add/Edit Dialog */}
+      <Dialog open={isFormDialogOpen} onOpenChange={(isOpen) => { if (!isOpen) setEditingEquipo(null); setIsFormDialogOpen(isOpen); }}>
+        <DialogContent className="sm:max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>{editingEquipo ? "Editar Ficha de Equipo" : "Registrar Nuevo Equipo"}</DialogTitle>
+            <DialogDescription>
+              Complete todos los campos para mantener un registro detallado del activo.
+            </DialogDescription>
+          </DialogHeader>
+          <ScrollArea className="max-h-[70vh] p-1">
+            <form onSubmit={handleFormSubmit} className="p-4" key={editingEquipo?.id || 'new'}>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 py-4">
+                <div className="space-y-2 lg:col-span-2">
+                  <Label htmlFor="detail">Nombre / Detalle del Equipo</Label>
+                  <Input id="detail" name="detail" required defaultValue={editingEquipo?.detail}/>
+                </div>
+                 <div className="space-y-2">
+                  <Label htmlFor="category">Categoría</Label>
+                  <Select name="category" required defaultValue={editingEquipo?.category}>
+                    <SelectTrigger><SelectValue placeholder="Selecciona..."/></SelectTrigger>
+                    <SelectContent>{equipmentCategories.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                 <div className="space-y-2">
+                  <Label htmlFor="patent">Inscripción / Patente</Label>
+                  <Input id="patent" name="patent" defaultValue={editingEquipo?.patent} />
+                </div>
+                 <div className="space-y-2">
+                  <Label htmlFor="brand">Marca</Label>
+                  <Input id="brand" name="brand" defaultValue={editingEquipo?.brand}/>
+                </div>
+                 <div className="space-y-2">
+                  <Label htmlFor="model">Modelo</Label>
+                  <Input id="model" name="model" defaultValue={editingEquipo?.model}/>
+                </div>
+                 <div className="space-y-2">
+                  <Label htmlFor="year">Año</Label>
+                  <Input id="year" name="year" type="number" defaultValue={editingEquipo?.year}/>
+                </div>
+                 <div className="space-y-2">
+                  <Label htmlFor="chassisNumber">N° Chasis</Label>
+                  <Input id="chassisNumber" name="chassisNumber" defaultValue={editingEquipo?.chassisNumber}/>
+                </div>
+                 <div className="space-y-2">
+                  <Label htmlFor="motorNumber">N° Motor</Label>
+                  <Input id="motorNumber" name="motorNumber" defaultValue={editingEquipo?.motorNumber}/>
+                </div>
+                 <div className="space-y-2">
+                  <Label htmlFor="color">Color</Label>
+                  <Input id="color" name="color" defaultValue={editingEquipo?.color}/>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="fuelType">Combustible</Label>
+                  <Select name="fuelType" defaultValue={editingEquipo?.fuelType}>
+                    <SelectTrigger><SelectValue placeholder="Selecciona..."/></SelectTrigger>
+                    <SelectContent>{fuelTypes.map(f => <SelectItem key={f} value={f}>{f}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="mileage">Kilometraje</Label>
+                  <Input id="mileage" name="mileage" type="number" defaultValue={editingEquipo?.mileage}/>
+                </div>
+                 <div className="space-y-2">
+                  <Label htmlFor="hours">Horas de Uso</Label>
+                  <Input id="hours" name="hours" type="number" defaultValue={editingEquipo?.hours}/>
+                </div>
+                
+                <div className="lg:col-span-3 border-t pt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+                     <div className="space-y-2">
+                        <Label htmlFor="obraId">Obra Asignada</Label>
+                        <Select name="obraId" defaultValue={editingEquipo?.obraId}>
+                            <SelectTrigger><SelectValue placeholder="Bodega Central"/></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="">Bodega Central</SelectItem>
+                                {obras.map(o => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
                     </div>
-                    <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="nextMaintenance" className="text-right">
-                        Próxima Mantención
-                        </Label>
-                         <DatePicker name="nextMaintenance" defaultDate={selectedEquipo?.nextMaintenance?.toDate()} onSelect={setNextMaintenanceDate} className="col-span-3"/>
+                     <div className="space-y-2">
+                        <Label htmlFor="status">Estado Operativo</Label>
+                        <Select name="status" required defaultValue={editingEquipo?.status || "Operativo"}>
+                            <SelectTrigger><SelectValue/></SelectTrigger>
+                            <SelectContent>
+                                {Object.entries(statusVariant).map(([status, config]) => 
+                                    <SelectItem key={status} value={status}>{config.label}</SelectItem>
+                                )}
+                            </SelectContent>
+                        </Select>
                     </div>
                 </div>
-                <DialogFooter className="mt-4">
-                    <Button type="button" variant="outline" onClick={() => setIsMaintenanceDialogOpen(false)}>Cancelar</Button>
-                    <Button type="submit" disabled={!lastMaintenanceDate || !nextMaintenanceDate}>Guardar</Button>
-                </DialogFooter>
+
+                <div className="lg:col-span-3 border-t pt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                   <div className="space-y-2">
+                    <Label htmlFor="lastMaintenance">Última Mantención</Label>
+                    <DatePicker name="lastMaintenance" defaultDate={editingEquipo?.lastMaintenance?.toDate()} className="w-full"/>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="nextMaintenance">Próxima Mantención</Label>
+                    <DatePicker name="nextMaintenance" defaultDate={editingEquipo?.nextMaintenance?.toDate()} className="w-full"/>
+                  </div>
+                </div>
+
+              </div>
+              <DialogFooter className="mt-4">
+                <Button type="button" variant="outline" onClick={() => setIsFormDialogOpen(false)}>Cancelar</Button>
+                <Button type="submit">Guardar Equipo</Button>
+              </DialogFooter>
             </form>
-            </ScrollArea>
+          </ScrollArea>
         </DialogContent>
       </Dialog>
     </div>
   );
 }
 
-    

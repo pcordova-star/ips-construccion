@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import Link from "next/link";
@@ -94,15 +93,7 @@ const menuItems = [
     ]
   },
   { href: "/ley-karin", label: "Convivencia Laboral", icon: HeartHandshake },
-  { 
-    label: "Inventario", 
-    icon: Package,
-    href: "/inventario",
-    subItems: [
-        { href: "/inventario", label: "Maestro de Items" },
-        { href: "/inventario/movimientos", label: "Asignación a Obra" },
-    ]
-  },
+  { href: "/inventario", label: "Inventario", icon: Package },
   { href: "/equipos", label: "Equipos", icon: Wrench },
   { href: "/personal", label: "Control de Personal", icon: Users },
   { href: "/legal", label: "Doc. Legal", icon: Landmark },
