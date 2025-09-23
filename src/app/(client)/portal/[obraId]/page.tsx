@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button';
 import { PrintableReport } from '@/app/(app)/programacion/components/printable-report';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
+import { createRoot } from 'react-dom/client';
 
 type Obra = {
     id: string;
@@ -239,34 +240,43 @@ export default function ClientObraDashboardPage() {
       const printContainer = document.createElement('div');
       document.body.appendChild(printContainer);
 
-      ReactDOM.render(<PrintableReport obra={obra} tasks={tasks} />, printContainer, async () => {
+      const root = createRoot(printContainer);
+      
+      root.render(<PrintableReport obra={obra} tasks={tasks} />);
+
+      setTimeout(async () => {
         const canvas = await html2canvas(printContainer, { scale: 2 });
         const imgData = canvas.toDataURL('image/png');
         
         const pdf = new jsPDF('l', 'mm', 'a4');
         const pdfWidth = pdf.internal.pageSize.getWidth();
         const pdfHeight = pdf.internal.pageSize.getHeight();
-        const imgWidth = canvas.width;
-        const imgHeight = canvas.height;
+        
+        const imgProps= pdf.getImageProperties(imgData);
+        const imgWidth = imgProps.width;
+        const imgHeight = imgProps.height;
         const ratio = imgWidth / imgHeight;
-        const imgPdfWidth = pdfWidth - 20;
-        const imgPdfHeight = imgPdfWidth / ratio;
+        let imgPdfWidth = pdfWidth - 20;
+        let imgPdfHeight = imgPdfWidth / ratio;
 
+        let heightLeft = imgHeight;
         let position = 10;
+    
         pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
-        let heightLeft = imgPdfHeight - (pdfHeight - 20);
-
+        heightLeft -= (pdfHeight - 20) * (imgWidth / imgPdfWidth);
+    
         while (heightLeft > 0) {
-          position = -heightLeft + 10;
+          position = -heightLeft * (imgPdfWidth / imgWidth) + 10;
           pdf.addPage();
           pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
-          heightLeft -= (pdfHeight - 20);
+          heightLeft -= (pdfHeight - 20) * (imgWidth / imgPdfWidth);
         }
 
         pdf.save(`Informe_Avance_${obra?.name.replace(/ /g, '_') || 'Proyecto'}.pdf`);
         
+        root.unmount();
         document.body.removeChild(printContainer);
-      });
+      }, 1000);
     };
 
     if (loading) {
