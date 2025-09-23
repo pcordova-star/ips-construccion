@@ -2,7 +2,7 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { HardHat, ShieldCheck, Digging } from "lucide-react";
+import { HardHat, ShieldCheck, Shovel } from "lucide-react";
 import Link from "next/link";
 
 const checklistTemplates = [
@@ -21,7 +21,7 @@ const checklistTemplates = [
     {
         title: "Procedimiento de Excavaciones",
         href: "/riesgos/checklists/procedimiento-excavaciones",
-        icon: Digging,
+        icon: Shovel,
         description: "Protocolo de seguridad para todas las fases de trabajos en excavaciones."
     },
     // Future checklists can be added here
