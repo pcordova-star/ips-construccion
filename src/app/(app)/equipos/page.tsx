@@ -207,7 +207,7 @@ export default function EquiposPage() {
 
     const obraIdValue = data.obraId as string;
 
-    const equipoData: Partial<Equipment> = {
+    const equipoData: Partial<Equipment> & { [key: string]: any } = {
         category: data.category as string,
         detail: data.detail as string,
         status: data.status as EquipmentStatus,
@@ -222,9 +222,15 @@ export default function EquiposPage() {
         year: data.year as string,
         mileage: Number(data.mileage) || 0,
         hours: Number(data.hours) || 0,
-        lastMaintenance: data.lastMaintenance ? Timestamp.fromDate(new Date(data.lastMaintenance as string)) : undefined,
-        nextMaintenance: data.nextMaintenance ? Timestamp.fromDate(new Date(data.nextMaintenance as string)) : undefined,
     };
+    
+    if (data.lastMaintenance) {
+        equipoData.lastMaintenance = Timestamp.fromDate(new Date(data.lastMaintenance as string));
+    }
+    if (data.nextMaintenance) {
+        equipoData.nextMaintenance = Timestamp.fromDate(new Date(data.nextMaintenance as string));
+    }
+
 
     try {
         if (editingEquipo) {
