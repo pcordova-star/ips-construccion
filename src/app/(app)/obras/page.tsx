@@ -63,10 +63,12 @@ import { Switch } from "@/components/ui/switch";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import { formatCurrency, parseCurrency } from "@/lib/utils";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 type ObraStatus = "En Estudio" | "Presupuestada" | "Adjudicada";
 
 type DateHistoryItem = {
+    id: string;
     changeDate: Timestamp;
     previousStartDate?: Timestamp;
     newStartDate?: Timestamp;
@@ -113,6 +115,14 @@ export default function ObrasPage() {
   const [endDate, setEndDate] = React.useState<Date | undefined>();
   const [solicitaAnticipo, setSolicitaAnticipo] = React.useState(false);
   const [montoBruto, setMontoBruto] = React.useState("");
+
+  // States for Date History Dialog
+  const [isHistoryDialogOpen, setIsHistoryDialogOpen] = React.useState(false);
+  const [currentObraForHistory, setCurrentObraForHistory] = React.useState<Obra | null>(null);
+  const [isEditHistoryDialogOpen, setIsEditHistoryDialogOpen] = React.useState(false);
+  const [isDeleteHistoryDialogOpen, setIsDeleteHistoryDialogOpen] = React.useState(false);
+  const [selectedHistoryItem, setSelectedHistoryItem] = React.useState<DateHistoryItem | null>(null);
+  const [historyReason, setHistoryReason] = React.useState("");
   
   const router = useRouter();
   const { toast } = useToast();
@@ -139,7 +149,7 @@ export default function ObrasPage() {
 
             const dateHistoryCol = collection(db, "obras", doc.id, "dateHistory");
             const historySnapshot = await getDocs(query(dateHistoryCol, orderBy("changeDate", "desc")));
-            obraData.dateHistory = historySnapshot.docs.map(d => d.data() as DateHistoryItem);
+            obraData.dateHistory = historySnapshot.docs.map(d => ({id: d.id, ...d.data()}) as DateHistoryItem);
             
             return obraData;
         }
@@ -301,6 +311,54 @@ export default function ObrasPage() {
           });
           setIsNavigating(null);
       }
+  };
+  
+  const openHistoryDialog = (obra: Obra) => {
+    setCurrentObraForHistory(obra);
+    setIsHistoryDialogOpen(true);
+  }
+  
+  const openEditHistoryDialog = (item: DateHistoryItem) => {
+    setSelectedHistoryItem(item);
+    setHistoryReason(item.reason || "");
+    setIsEditHistoryDialogOpen(true);
+  };
+  
+  const handleEditHistorySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentObraForHistory || !selectedHistoryItem) return;
+    
+    try {
+        const historyRef = doc(db, "obras", currentObraForHistory.id, "dateHistory", selectedHistoryItem.id);
+        await updateDoc(historyRef, { reason: historyReason });
+        toast({ title: "Éxito", description: "El motivo del cambio ha sido actualizado." });
+        await fetchObras();
+        setIsEditHistoryDialogOpen(false);
+        setIsHistoryDialogOpen(false);
+    } catch (error) {
+        console.error("Error updating history reason:", error);
+        toast({ title: "Error", description: "No se pudo actualizar el registro.", variant: "destructive"});
+    }
+  };
+
+  const openDeleteHistoryDialog = (item: DateHistoryItem) => {
+    setSelectedHistoryItem(item);
+    setIsDeleteHistoryDialogOpen(true);
+  };
+
+  const handleDeleteHistory = async () => {
+    if (!currentObraForHistory || !selectedHistoryItem) return;
+    try {
+        const historyRef = doc(db, "obras", currentObraForHistory.id, "dateHistory", selectedHistoryItem.id);
+        await deleteDoc(historyRef);
+        toast({ title: "Éxito", description: "El registro de historial ha sido eliminado." });
+        await fetchObras();
+        setIsDeleteHistoryDialogOpen(false);
+        setIsHistoryDialogOpen(false);
+    } catch (error) {
+        console.error("Error deleting history entry:", error);
+        toast({ title: "Error", description: "No se pudo eliminar el registro.", variant: "destructive"});
+    }
   };
 
 
@@ -508,27 +566,13 @@ export default function ObrasPage() {
                     {obra.dateHistory && obra.dateHistory.length > 0 && (
                         <Tooltip>
                             <TooltipTrigger asChild>
-                                <Button variant="ghost" size="icon" className="ml-2 flex-shrink-0">
+                                <Button variant="ghost" size="icon" className="ml-2 flex-shrink-0" onClick={() => openHistoryDialog(obra)}>
                                     <FileClock className="h-4 w-4"/>
                                     <span className="sr-only">Historial de Plazos</span>
                                 </Button>
                             </TooltipTrigger>
-                            <TooltipContent align="end" className="p-4 max-w-sm">
-                                <div>
-                                <h4 className="font-semibold text-sm mb-2">Historial de Cambios de Plazo</h4>
-                                <ul className="space-y-3 text-xs">
-                                    {obra.dateHistory.map((h, i) => (
-                                       <li key={i} className="border-b pb-2 last:border-b-0">
-                                            <p className="font-medium">
-                                                <strong>Modificado:</strong> {h.changeDate ? format(h.changeDate.toDate(), 'dd/MM/yy HH:mm') : 'N/A'}
-                                            </p>
-                                            {h.previousStartDate && h.newStartDate && <p><strong>Inicio:</strong> {format(h.previousStartDate.toDate(), 'dd/MM/yy')} → {format(h.newStartDate.toDate(), 'dd/MM/yy')}</p>}
-                                            {h.previousEndDate && h.newEndDate && <p><strong>Término:</strong> {format(h.previousEndDate.toDate(), 'dd/MM/yy')} → {format(h.newEndDate.toDate(), 'dd/MM/yy')}</p>}
-                                            {h.reason && <p className="mt-1 text-muted-foreground"><strong className="text-foreground">Motivo:</strong> {h.reason}</p>}
-                                        </li>
-                                    ))}
-                                </ul>
-                                </div>
+                            <TooltipContent align="end" className="p-2">
+                                <p className="text-sm font-medium">Ver historial de cambios</p>
                             </TooltipContent>
                         </Tooltip>
                     )}
@@ -553,6 +597,103 @@ export default function ObrasPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+       {/* Date History Dialog */}
+      <Dialog open={isHistoryDialogOpen} onOpenChange={setIsHistoryDialogOpen}>
+        <DialogContent className="max-w-4xl">
+            <DialogHeader>
+                <DialogTitle>Historial de Cambios de Plazo</DialogTitle>
+                <DialogDescription>
+                    Registro de todas las modificaciones en las fechas de inicio y término para la obra: <span className="font-bold">{currentObraForHistory?.name}</span>.
+                </DialogDescription>
+            </DialogHeader>
+            <ScrollArea className="max-h-[60vh]">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Fecha de Cambio</TableHead>
+                            <TableHead>Fechas Anteriores</TableHead>
+                            <TableHead>Fechas Nuevas</TableHead>
+                            <TableHead>Motivo</TableHead>
+                            <TableHead>Usuario</TableHead>
+                            <TableHead className="text-right">Acciones</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {currentObraForHistory?.dateHistory?.map((item) => (
+                            <TableRow key={item.id}>
+                                <TableCell>{item.changeDate ? format(item.changeDate.toDate(), "dd-MM-yy HH:mm") : 'N/A'}</TableCell>
+                                <TableCell>
+                                    {item.previousStartDate && `I: ${format(item.previousStartDate.toDate(), "dd-MM-yy")}`}
+                                    {item.previousEndDate && ` / T: ${format(item.previousEndDate.toDate(), "dd-MM-yy")}`}
+                                </TableCell>
+                                 <TableCell>
+                                    {item.newStartDate && `I: ${format(item.newStartDate.toDate(), "dd-MM-yy")}`}
+                                    {item.newEndDate && ` / T: ${format(item.newEndDate.toDate(), "dd-MM-yy")}`}
+                                </TableCell>
+                                <TableCell className="max-w-xs truncate">{item.reason}</TableCell>
+                                <TableCell>{item.user}</TableCell>
+                                <TableCell className="text-right">
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                             <Button variant="ghost" className="h-8 w-8 p-0">
+                                                <MoreVertical className="h-4 w-4" />
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent>
+                                            <DropdownMenuItem onSelect={() => openEditHistoryDialog(item)}>
+                                                <Edit className="mr-2 h-4 w-4" /> Editar Motivo
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => openDeleteHistoryDialog(item)} className="text-destructive">
+                                                <Trash2 className="mr-2 h-4 w-4" /> Eliminar Registro
+                                            </DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </ScrollArea>
+        </DialogContent>
+      </Dialog>
+      
+      {/* Edit History Reason Dialog */}
+      <Dialog open={isEditHistoryDialogOpen} onOpenChange={setIsEditHistoryDialogOpen}>
+          <DialogContent>
+              <form onSubmit={handleEditHistorySubmit}>
+                  <DialogHeader>
+                      <DialogTitle>Editar Motivo del Cambio</DialogTitle>
+                      <DialogDescription>Modifica la razón para el cambio de fecha seleccionado.</DialogDescription>
+                  </DialogHeader>
+                  <div className="py-4">
+                      <Label htmlFor="historyReason">Motivo</Label>
+                      <Textarea id="historyReason" value={historyReason} onChange={(e) => setHistoryReason(e.target.value)} />
+                  </div>
+                  <DialogFooter>
+                      <Button variant="outline" type="button" onClick={() => setIsEditHistoryDialogOpen(false)}>Cancelar</Button>
+                      <Button type="submit">Guardar Motivo</Button>
+                  </DialogFooter>
+              </form>
+          </DialogContent>
+      </Dialog>
+
+      {/* Delete History Confirmation Dialog */}
+      <AlertDialog open={isDeleteHistoryDialogOpen} onOpenChange={setIsDeleteHistoryDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar este registro del historial?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta acción no se puede deshacer. El registro será eliminado permanentemente.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteHistory}>Eliminar</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
     </div>
   );
 }
