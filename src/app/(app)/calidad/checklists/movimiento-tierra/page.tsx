@@ -40,6 +40,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { SignaturePad } from "@/components/shared/signature-pad";
 
 type Obra = {
   id: string;
@@ -101,6 +102,7 @@ export default function ChecklistMovimientoTierraPage() {
   const [revisadoPor, setRevisadoPor] = React.useState('');
   const [checklistData, setChecklistData] = React.useState<ChecklistState>(JSON.parse(JSON.stringify(initialChecklistItems)));
   const [observacionesGenerales, setObservacionesGenerales] = React.useState('');
+  const [revisorSignature, setRevisorSignature] = React.useState('');
   const [isSaving, setIsSaving] = React.useState(false);
 
 
@@ -168,6 +170,8 @@ export default function ChecklistMovimientoTierraPage() {
         theme: 'grid'
     });
     
+    let finalY = (doc as any).lastAutoTable.finalY;
+
     const tableBody = checklistData.flatMap(group => 
         group.criterios.map((criterio, index) => {
             const status = criterio.cumple ? 'Sí' : (criterio.noCumple ? 'No' : 'N/A');
@@ -179,6 +183,7 @@ export default function ChecklistMovimientoTierraPage() {
     );
 
     autoTable(doc, {
+        startY: finalY + 5,
         head: [['Variable', 'Criterio', 'Cumple', 'Observaciones']],
         body: tableBody,
         theme: 'striped',
@@ -191,13 +196,20 @@ export default function ChecklistMovimientoTierraPage() {
         }
     });
 
+    finalY = (doc as any).lastAutoTable.finalY;
+
     if (observacionesGenerales) {
-        const finalY = (doc as any).lastAutoTable.finalY;
         doc.setFontSize(12);
         doc.text("Observaciones Generales", 14, finalY + 10);
         doc.setFontSize(10);
-        const splitText = doc.splitTextToSize(observacionesGenerales, 180);
+        const splitText = doc.splitTextToSize(observacionesGenerales, 100);
         doc.text(splitText, 14, finalY + 16);
+    }
+    
+    if (revisorSignature) {
+        doc.setFontSize(12);
+        doc.text("Firma Conforme Revisor", 120, finalY + 10);
+        doc.addImage(revisorSignature, 'PNG', 120, finalY + 15, 60, 30);
     }
     
     doc.save("Checklist_Movimiento_Tierra.pdf");
@@ -241,6 +253,7 @@ export default function ChecklistMovimientoTierraPage() {
             revisadoPor,
             checklistData,
             observacionesGenerales,
+            revisorSignature,
             createdAt: Timestamp.now()
         };
 
@@ -433,10 +446,10 @@ export default function ChecklistMovimientoTierraPage() {
                         onChange={e => setObservacionesGenerales(e.target.value)}
                     />
                 </div>
-                 <div className="flex flex-col items-center justify-center gap-2">
-                    <div className="w-full border-t border-dashed mt-8"></div>
-                    <Label className="text-sm">Firma Conforme Revisor</Label>
-                    <p className="text-xs text-muted-foreground">(Revisada Por)</p>
+                 <div className="space-y-2">
+                    <Label>Firma Conforme Revisor</Label>
+                    <SignaturePad onSignatureEnd={setRevisorSignature} />
+                    <p className="text-xs text-muted-foreground text-center">(Revisada Por)</p>
                 </div>
             </div>
         </CardFooter>
@@ -445,5 +458,3 @@ export default function ChecklistMovimientoTierraPage() {
     </div>
   );
 }
-
-    
