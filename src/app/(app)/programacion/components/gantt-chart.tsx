@@ -154,6 +154,8 @@ export function GanttChart({ obra }: GanttChartProps) {
       end: startOfDay(currentObra.endDate.toDate()),
     });
   
+    let lastKnownRealProgress: number | null = 0;
+
     const data = projectInterval.map(date => {
       const dateString = format(date, "yyyy-MM-dd");
   
@@ -181,27 +183,33 @@ export function GanttChart({ obra }: GanttChartProps) {
       const projectedProgress = (cumulativeProjectedValue / totalProjectCost) * 100;
   
       // --- Real Progress Calculation ---
-      let cumulativeRealValue = 0; 
+      let cumulativeRealValue = 0;
+      let progressReportedForDay = false;
       tasksToChart.forEach(task => {
         let taskRealProgress = 0;
         if (task.dailyProgress && task.dailyProgress.length > 0) {
-          const relevantProgressEntry = task.dailyProgress
-              .filter(p => startOfDay(p.date.toDate()) <= date)
-              .sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
-          
-          if(relevantProgressEntry) {
-              taskRealProgress = relevantProgressEntry.progress;
+          const relevantProgressEntries = task.dailyProgress
+              .filter(p => startOfDay(p.date.toDate()) <= date);
+
+          if (relevantProgressEntries.length > 0) {
+            progressReportedForDay = true;
+            const latestEntry = relevantProgressEntries.sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
+            taskRealProgress = latestEntry.progress;
           }
         }
         cumulativeRealValue += task.cost * (taskRealProgress / 100);
       });
 
       const realProgress = (cumulativeRealValue / totalProjectCost) * 100;
-  
+      
+      if (progressReportedForDay) {
+        lastKnownRealProgress = realProgress > 100 ? 100 : realProgress;
+      }
+
       return {
         date: dateString,
         projected: projectedProgress > 100 ? 100 : projectedProgress,
-        real: realProgress > 0 ? (realProgress > 100 ? 100 : realProgress) : null,
+        real: lastKnownRealProgress,
       };
     });
   

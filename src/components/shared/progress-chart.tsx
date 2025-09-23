@@ -1,4 +1,5 @@
 
+
 "use client"
 
 import {
@@ -78,7 +79,7 @@ export function ProgressChart({ data }: ProgressChartProps) {
           type="monotone"
           dataKey="projected"
           stroke="#8884d8"
-          strokeWidth={2}
+          strokeWidth={3}
           dot={false}
           name="projected"
           connectNulls
@@ -87,8 +88,8 @@ export function ProgressChart({ data }: ProgressChartProps) {
           type="monotone"
           dataKey="real"
           stroke="#ff7300"
-          strokeWidth={2}
-          dot={false}
+          strokeWidth={3}
+          dot={{ r: 3 }}
           activeDot={{ r: 8 }}
           name="real"
           connectNulls
