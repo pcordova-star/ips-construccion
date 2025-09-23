@@ -1,4 +1,4 @@
-import { RiskMitigationForm } from "../components/risk-mitigation-form";
+import { RiskMitigationForm } from "@/app/(app)/riesgos/components/risk-mitigation-form";
 
 export default function RiskMitigationPage() {
   return (
