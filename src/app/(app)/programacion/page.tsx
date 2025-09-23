@@ -11,6 +11,7 @@ import { db } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { FileText } from "lucide-react";
 import Link from "next/link";
+import { PrintableReport } from "./components/printable-report";
 
 export type Obra = {
   id: string;
@@ -20,10 +21,28 @@ export type Obra = {
   endDate?: Timestamp;
 }
 
+export type Task = {
+  id: string;
+  obraId: string;
+  name: string;
+  start: Timestamp;
+  end: Timestamp;
+  progress: number;
+  status: any;
+  cost: number;
+  quantity: number;
+  unit: string;
+  isAdditional?: boolean;
+  dailyProgress?: any[];
+};
+
+
 export default function ProgramacionPage() {
   const [obras, setObras] = React.useState<Obra[]>([]);
+  const [tasks, setTasks] = React.useState<Task[]>([]);
   const [selectedObraId, setSelectedObraId] = React.useState<string | null>(null);
   const searchParams = useSearchParams();
+  const printRef = React.useRef(null);
 
   React.useEffect(() => {
     const obraIdFromUrl = searchParams.get("obraId");
@@ -54,7 +73,8 @@ export default function ProgramacionPage() {
   }, [selectedObraId, obras]);
 
   return (
-    <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
+    <>
+    <div className="flex-1 space-y-4 p-4 md:p-8 pt-6 print:hidden">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div className="flex-1">
           <h2 className="text-3xl font-bold tracking-tight font-headline">
@@ -92,8 +112,12 @@ export default function ProgramacionPage() {
         </div>
       </div>
       <div className="mt-8">
-        <GanttChart obra={selectedObra}/>
+        <GanttChart obra={selectedObra} setTasks={setTasks} printRef={printRef}/>
       </div>
     </div>
+    <div className="hidden print:block">
+        <PrintableReport ref={printRef} obra={selectedObra} tasks={tasks} />
+    </div>
+    </>
   );
 }

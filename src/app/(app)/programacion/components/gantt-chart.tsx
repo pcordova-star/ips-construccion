@@ -4,7 +4,7 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, FilePlus, DollarSign, ListFilter, FileInput, RefreshCcw, Trash2 } from "lucide-react";
+import { PlusCircle, FilePlus, DollarSign, ListFilter, FileInput, RefreshCcw, Trash2, Printer } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   AlertDialog,
@@ -74,6 +74,8 @@ import { eachDayOfInterval, differenceInDays, format, startOfDay } from "date-fn
 
 interface GanttChartProps {
   obra: Obra | null;
+  setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
+  printRef: React.RefObject<HTMLDivElement>;
 }
 
 type ChartDataPoint = {
@@ -100,8 +102,8 @@ type BudgetItem = {
   isParent: boolean;
 };
 
-export function GanttChart({ obra }: GanttChartProps) {
-  const [tasks, setTasks] = React.useState<Task[]>([]);
+export function GanttChart({ obra, setTasks, printRef }: GanttChartProps) {
+  const [tasksState, setTasksState] = React.useState<Task[]>([]);
   const [isTaskDialogOpen, setIsTaskDialogOpen] = React.useState(false);
   const [isProgressDialogOpen, setIsProgressDialogOpen] = React.useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = React.useState(false);
@@ -125,17 +127,17 @@ export function GanttChart({ obra }: GanttChartProps) {
   
   const filteredTasks = React.useMemo(() => {
     if (filter === "additional") {
-      return tasks.filter(task => task.isAdditional);
+      return tasksState.filter(task => task.isAdditional);
     }
-    return tasks;
-  }, [tasks, filter]);
+    return tasksState;
+  }, [tasksState, filter]);
 
   const additionalWorksSummary = React.useMemo(() => {
-    const additionalTasks = tasks.filter(task => task.isAdditional);
+    const additionalTasks = tasksState.filter(task => task.isAdditional);
     const totalCost = additionalTasks.reduce((sum, task) => sum + task.cost, 0);
     const count = additionalTasks.length;
     return { totalCost, count };
-  }, [tasks]);
+  }, [tasksState]);
 
 
   const generateChartData = React.useCallback((currentObra: Obra, allTasks: Task[]) => {
@@ -247,27 +249,25 @@ export function GanttChart({ obra }: GanttChartProps) {
                     (progressDoc) => ({ id: progressDoc.id, ...progressDoc.data() } as DailyProgress)
                 );
 
-                // Determine the latest progress from the history
-                const latestProgress = dailyProgress.length > 0 ? dailyProgress[0].progress : 0;
-
                 const taskData = {
                     id: doc.id,
                     obraId: data.obraId,
                     name: data.name,
                     start: data.start as Timestamp,
                     end: data.end as Timestamp,
-                    progress: latestProgress,
+                    progress: 0, // This will be updated by getTaskStatus
                     cost: data.cost,
                     quantity: data.quantity || 0,
                     unit: data.unit || '',
                     isAdditional: data.isAdditional || false,
                     dailyProgress: dailyProgress,
-                };
+                } as Omit<Task, 'status'>;
                 
                 const status = getTaskStatus(taskData);
                 
                 return {
                     ...taskData,
+                    progress: taskData.dailyProgress && taskData.dailyProgress.length > 0 ? taskData.dailyProgress[0].progress : 0,
                     status: status,
                 } as Task;
             }
@@ -275,7 +275,8 @@ export function GanttChart({ obra }: GanttChartProps) {
 
         const tasksList = await Promise.all(tasksListPromises);
         const sortedTasks = tasksList.sort((a, b) => a.start.toMillis() - b.start.toMillis());
-        setTasks(sortedTasks);
+        setTasksState(sortedTasks);
+        setTasks(sortedTasks); // Update parent component
 
         const budgetsQuery = query(
             collection(db, "budgets"),
@@ -290,16 +291,17 @@ export function GanttChart({ obra }: GanttChartProps) {
 
       return () => unsubscribe();
     } else {
+      setTasksState([]);
       setTasks([]);
       setApprovedBudgets([]);
     }
-  }, [obra]);
+  }, [obra, setTasks]);
 
   React.useEffect(() => {
-    if(obra && tasks) {
-        generateChartData(obra, tasks);
+    if(obra && tasksState) {
+        generateChartData(obra, tasksState);
     }
-  }, [obra, tasks, filter, generateChartData]);
+  }, [obra, tasksState, filter, generateChartData]);
 
 
   const openTaskDialog = (task: Task | null = null) => {
@@ -447,7 +449,7 @@ export function GanttChart({ obra }: GanttChartProps) {
         const batch = writeBatch(db);
 
         // 2. Delete all existing tasks for this project
-        tasks.forEach(task => {
+        tasksState.forEach(task => {
             const taskRef = doc(db, "tasks", task.id);
             batch.delete(taskRef);
         });
@@ -495,7 +497,6 @@ export function GanttChart({ obra }: GanttChartProps) {
     const finalDate = startOfDay(progressDate);
 
     try {
-        const taskRef = doc(db, "tasks", editingTask.id);
         const progressColRef = collection(db, "tasks", editingTask.id, "dailyProgress");
 
         // Read outside transaction
@@ -544,10 +545,6 @@ export function GanttChart({ obra }: GanttChartProps) {
                 const entryRef = doc(progressColRef, entry.id);
                 transaction.update(entryRef, { progress: lastAccumulated });
             }
-            
-            // Update main task's progress
-            const finalLatestProgress = entriesToUpdate.length > 0 ? lastAccumulated : newAccumulatedProgress;
-            transaction.update(taskRef, { progress: finalLatestProgress });
         });
 
         toast({ title: "Éxito", description: "Avance guardado correctamente." });
@@ -582,7 +579,6 @@ export function GanttChart({ obra }: GanttChartProps) {
       try {
           await deleteDoc(doc(db, "tasks", taskId, "dailyProgress", progressId));
           toast({ title: "Éxito", description: "El registro de avance ha sido eliminado."});
-          // The onSnapshot listener in useEffect will handle the UI update automatically.
       } catch (error) {
           console.error("Error deleting progress entry:", error);
           toast({ title: "Error", description: "No se pudo eliminar el registro de avance.", variant: "destructive" });
@@ -594,8 +590,12 @@ export function GanttChart({ obra }: GanttChartProps) {
       }
   }
 
+  const handlePrint = () => {
+    window.print();
+  }
 
-  const hasTasks = tasks.length > 0;
+
+  const hasTasks = tasksState.length > 0;
   const latestBudget = approvedBudgets.sort((a,b) => b.version - a.version)[0];
 
   return (
@@ -633,7 +633,7 @@ export function GanttChart({ obra }: GanttChartProps) {
                     </Card>
                  </div>
             ) : (
-                <GanttBudgetCards tasks={tasks} obra={obra} />
+                <GanttBudgetCards tasks={tasksState} obra={obra} />
             )
         ) : (
           <div className="flex flex-col items-center justify-center text-center text-muted-foreground h-96 rounded-lg border border-dashed">
@@ -681,6 +681,10 @@ export function GanttChart({ obra }: GanttChartProps) {
         </div>
         
         <div className="flex items-center gap-2">
+             <Button onClick={handlePrint} variant="outline" disabled={!hasTasks}>
+                <Printer className="mr-2 h-4 w-4" />
+                Exportar Informe
+            </Button>
              <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <Button variant="outline">
@@ -838,4 +842,3 @@ export function GanttChart({ obra }: GanttChartProps) {
     </div>
   );
 }
-

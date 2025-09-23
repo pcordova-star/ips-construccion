@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from 'react';
@@ -18,9 +19,10 @@ import { CommunicationChannel } from '@/app/(app)/obras/[obraId]/components/comm
 import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertTriangle, CalendarClock, Target, Hourglass, Bell } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Target, Hourglass, Bell, Printer } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
-
+import { Button } from '@/components/ui/button';
+import { PrintableReport } from '@/app/(app)/programacion/components/printable-report';
 
 type Obra = {
     id: string;
@@ -30,6 +32,7 @@ type Obra = {
     clientEmail: string;
     startDate?: Timestamp;
     endDate?: Timestamp;
+    amount?: number;
 }
 
 type Person = {
@@ -64,6 +67,7 @@ export default function ClientObraDashboardPage() {
     const params = useParams();
     const router = useRouter();
     const obraId = params.obraId as string;
+    const printRef = React.useRef(null);
 
     React.useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -228,6 +232,10 @@ export default function ClientObraDashboardPage() {
 
     }, [obra, tasks]);
 
+    const handlePrint = () => {
+        window.print();
+    };
+
     if (loading) {
         return (
             <div className="container mx-auto p-4 md:p-8">
@@ -264,7 +272,7 @@ export default function ClientObraDashboardPage() {
 
     return (
         <>
-            <div className="relative h-64 md:h-80 w-full">
+            <div className="relative h-64 md:h-80 w-full print:hidden">
                 <Image
                     src="https://picsum.photos/seed/blueprint/1600/400"
                     alt="Banner de obra con planos de ingeniería"
@@ -276,11 +284,15 @@ export default function ClientObraDashboardPage() {
                 <div className="absolute inset-0 flex flex-col justify-center items-center text-center text-white p-4">
                      <h1 className="text-4xl md:text-5xl font-bold tracking-tight font-headline shadow-lg">{obra.name}</h1>
                      <p className="mt-4 text-lg md:text-xl max-w-2xl shadow-md">{obra.description}</p>
+                      <Button onClick={handlePrint} variant="outline" className="mt-6 bg-transparent text-white border-white hover:bg-white hover:text-primary">
+                        <Printer className="mr-2 h-4 w-4" />
+                        Imprimir Informe de Avance
+                      </Button>
                 </div>
             </div>
 
-            <div className="container mx-auto p-4 md:p-8 -mt-24">
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div className="container mx-auto p-4 md:p-8 -mt-24 print:mt-0 print:p-0">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 print:hidden">
                      <Card className="bg-card/90 backdrop-blur-sm">
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <CardTitle className="text-sm font-medium">Progreso General</CardTitle>
@@ -333,8 +345,11 @@ export default function ClientObraDashboardPage() {
                     </Card>
                 </div>
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
-                   <div className="lg:col-span-2 space-y-8">
-                       <Card>
+                   <div className="lg:col-span-2 space-y-8 print-span-3">
+                        <div className="hidden print:block">
+                            <PrintableReport ref={printRef} obra={obra} tasks={tasks} />
+                        </div>
+                       <Card className="print:hidden">
                            <CardHeader>
                                <CardTitle>Curva S de Avance del Proyecto</CardTitle>
                                <CardDescription>Comparación del avance físico programado versus el avance real ejecutado.</CardDescription>
@@ -343,7 +358,7 @@ export default function ClientObraDashboardPage() {
                                <ProgressChart data={chartData} />
                            </CardContent>
                        </Card>
-                        <Card>
+                        <Card className="print:hidden">
                             <CardHeader>
                                 <CardTitle>Canal de Comunicación</CardTitle>
                                 <CardDescription>Realiza solicitudes y mantente en contacto con el equipo de IPS.</CardDescription>
@@ -357,7 +372,7 @@ export default function ClientObraDashboardPage() {
                             </CardContent>
                         </Card>
                    </div>
-                   <div className="lg:sticky lg:top-24 space-y-8">
+                   <div className="lg:sticky lg:top-24 space-y-8 print:hidden">
                          <Card>
                             <CardHeader>
                                 <CardTitle>Avance por Partida</CardTitle>
