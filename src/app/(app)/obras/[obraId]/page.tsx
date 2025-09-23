@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -181,7 +182,7 @@ export default function ObraDashboardPage() {
         <div className="grid gap-6 mt-8 grid-cols-1 lg:grid-cols-2 items-start">
              <Card>
                 <CardHeader>
-                    <CardTitle>Canal de Comunicación con {obra.clientName}</CardTitle>
+                    <CardTitle>Canal de Comunicación con Cliente: {obra.clientName}</CardTitle>
                     <CardDescription>Gestiona solicitudes, documentos y mensajes con el cliente.</CardDescription>
                 </CardHeader>
                 <CardContent>
