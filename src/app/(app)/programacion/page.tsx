@@ -42,7 +42,7 @@ export default function ProgramacionPage() {
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [selectedObraId, setSelectedObraId] = React.useState<string | null>(null);
   const searchParams = useSearchParams();
-  const printRef = React.useRef(null);
+  const printRef = React.useRef<PrintableReport>(null);
 
   React.useEffect(() => {
     const obraIdFromUrl = searchParams.get("obraId");
@@ -73,7 +73,6 @@ export default function ProgramacionPage() {
   }, [selectedObraId, obras]);
 
   return (
-    <>
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6 print:hidden">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div className="flex-1">
@@ -115,11 +114,5 @@ export default function ProgramacionPage() {
         <GanttChart obra={selectedObra} tasks={tasks} setTasks={setTasks} printRef={printRef}/>
       </div>
     </div>
-    <div className="hidden">
-        <div ref={printRef}>
-            <PrintableReport obra={selectedObra} tasks={tasks} />
-        </div>
-    </div>
-    </>
   );
 }

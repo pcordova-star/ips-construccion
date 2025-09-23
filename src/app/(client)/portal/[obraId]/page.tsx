@@ -68,7 +68,7 @@ export default function ClientObraDashboardPage() {
     const params = useParams();
     const router = useRouter();
     const obraId = params.obraId as string;
-    const printRef = React.useRef(null);
+    const printRef = React.useRef<PrintableReport>(null);
 
     React.useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -293,6 +293,9 @@ export default function ClientObraDashboardPage() {
             </div>
 
             <div className="container mx-auto p-4 md:p-8 -mt-24 print:mt-0 print:p-0">
+                 <div className="hidden">
+                    <PrintableReport ref={printRef} obra={obra} tasks={tasks} />
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 print:hidden">
                      <Card className="bg-card/90 backdrop-blur-sm">
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -347,11 +350,6 @@ export default function ClientObraDashboardPage() {
                 </div>
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
                    <div className="lg:col-span-2 space-y-8 print-span-3">
-                        <div className="hidden">
-                           <div ref={printRef}>
-                              <PrintableReport obra={obra} tasks={tasks} />
-                           </div>
-                        </div>
                        <Card className="print:hidden">
                            <CardHeader>
                                <CardTitle>Curva S de Avance del Proyecto</CardTitle>
