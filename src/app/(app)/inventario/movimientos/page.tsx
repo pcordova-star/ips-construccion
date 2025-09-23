@@ -50,7 +50,8 @@ import {
   orderBy,
   runTransaction,
   serverTimestamp,
-  Timestamp
+  Timestamp,
+  where
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { format } from "date-fns";
@@ -100,7 +101,7 @@ export default function MovimientosInventarioPage() {
     const movementsCol = collection(db, "movements");
 
     const [itemSnapshot, obraSnapshot, movementSnapshot] = await Promise.all([
-        getDocs(query(itemsCol, orderBy("detail"))),
+        getDocs(query(itemsCol, where("category", "in", ["Equipos", "Maquinaria", "Vehículos", "Material", "Herramientas", "EPP"]), orderBy("detail"))),
         getDocs(query(obrasCol, orderBy("name"))),
         getDocs(query(movementsCol, orderBy("date", "desc")))
     ]);
@@ -320,3 +321,5 @@ export default function MovimientosInventarioPage() {
     </div>
   );
 }
+
+    

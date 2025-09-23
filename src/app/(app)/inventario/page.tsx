@@ -51,11 +51,10 @@ import {
   QueryDocumentSnapshot,
   orderBy,
   Timestamp,
+  where,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import Link from "next/link";
-import { DatePicker } from "@/components/shared/date-picker";
-import { format } from 'date-fns';
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatCurrency, parseCurrency } from "@/lib/utils";
 
@@ -63,34 +62,19 @@ type InventoryItem = {
   id: string;
   category: string;
   detail: string;
-  patent?: string;
-  brand?: string;
-  year?: string;
-  machineType?: string;
   stock: number;
   unit: string;
   unitCost: number;
-  lastMaintenance?: Timestamp;
-  nextMaintenance?: Timestamp;
 };
 
 const itemCategories = [
     "Herramientas",
     "Material",
-    "Equipos",
     "EPP",
     "Herramientas Menores",
-    "Vehículos",
-    "Maquinaria",
     "Otro"
 ];
 
-const machineTypes = [
-    "Retroexcavadora",
-    "Excavadora",
-    "Camión",
-    "Minicargador"
-];
 
 export default function InventarioPage() {
   const [items, setItems] = React.useState<InventoryItem[]>([]);
@@ -100,7 +84,8 @@ export default function InventarioPage() {
 
   const fetchAllData = React.useCallback(async () => {
     const itemsCol = collection(db, "inventoryItems");
-    const itemSnapshot = await getDocs(query(itemsCol, orderBy("category")));
+    const q = query(itemsCol, where("category", "not-in", ["Equipos", "Maquinaria", "Vehículos"]), orderBy("category"));
+    const itemSnapshot = await getDocs(q);
     const itemsList = itemSnapshot.docs.map(
       (doc: QueryDocumentSnapshot<DocumentData>) => ({
         id: doc.id,
@@ -121,16 +106,9 @@ export default function InventarioPage() {
 
     const category = formData.get("category") as string;
     const detail = formData.get("detail") as string;
-    const patent = formData.get("patent") as string | undefined;
-    const brand = formData.get("brand") as string | undefined;
-    const year = formData.get("year") as string | undefined;
-    const machineType = formData.get("machineType") as string | undefined;
     const initialStock = Number(formData.get("stock") as string);
     const unit = formData.get("unit") as string;
     const parsedUnitCost = parseCurrency(formData.get("unitCost") as string);
-    
-    const lastMaintenanceString = formData.get("lastMaintenance") as string;
-    const nextMaintenanceString = formData.get("nextMaintenance") as string;
     
     if (!category || !detail || isNaN(initialStock) || !unit || isNaN(parsedUnitCost)) {
         alert("Por favor, completa todos los campos requeridos.");
@@ -145,21 +123,6 @@ export default function InventarioPage() {
         unitCost: parsedUnitCost,
         createdAt: Timestamp.now(),
     };
-    
-    if (category === 'Vehículos') {
-        newItemData.patent = patent || "";
-        newItemData.brand = brand || "";
-        newItemData.year = year || "";
-    }
-    if (category === 'Maquinaria') {
-        newItemData.year = year || "";
-        newItemData.machineType = machineType || "";
-    }
-    if (category === 'Equipos' || category === 'Maquinaria' || category === 'Vehículos') {
-        if(lastMaintenanceString) newItemData.lastMaintenance = Timestamp.fromDate(new Date(lastMaintenanceString));
-        if(nextMaintenanceString) newItemData.nextMaintenance = Timestamp.fromDate(new Date(nextMaintenanceString));
-    }
-
 
     try {
         await addDoc(collection(db, "inventoryItems"), newItemData);
@@ -183,7 +146,7 @@ export default function InventarioPage() {
           Gestión de Inventario
         </h2>
         <p className="text-muted-foreground">
-          Control de items, herramientas, equipos y materiales en bodega.
+          Control de items, herramientas y materiales en bodega.
         </p>
       </div>
 
@@ -259,59 +222,6 @@ export default function InventarioPage() {
                             <Label htmlFor="detail">Detalle / Nombre del Item</Label>
                             <Input id="detail" name="detail" required placeholder="Ej: Martillo de bola 20oz, Cemento Polpaico..."/>
                         </div>
-                        
-                        {selectedCategory === "Vehículos" && (
-                             <>
-                                <div className="space-y-2">
-                                    <Label htmlFor="patent">Patente</Label>
-                                    <Input id="patent" name="patent" required placeholder="Ej: ABCD-12"/>
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="brand">Marca</Label>
-                                    <Input id="brand" name="brand" required placeholder="Ej: Toyota"/>
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="year">Año</Label>
-                                    <Input id="year" name="year" type="number" required placeholder="Ej: 2023"/>
-                                </div>
-                            </>
-                        )}
-                        
-                        {selectedCategory === "Maquinaria" && (
-                             <>
-                                <div className="space-y-2">
-                                    <Label htmlFor="machineType">Tipo</Label>
-                                     <Select name="machineType" required>
-                                        <SelectTrigger id="machineType">
-                                            <SelectValue placeholder="Selecciona un tipo" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                        {machineTypes.map(type => (
-                                            <SelectItem key={type} value={type}>{type}</SelectItem>
-                                        ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="year">Año</Label>
-                                    <Input id="year" name="year" type="number" required placeholder="Ej: 2020"/>
-                                </div>
-                            </>
-                        )}
-                        
-                        {(selectedCategory === "Equipos" || selectedCategory === "Maquinaria" || selectedCategory === "Vehículos") && (
-                            <>
-                                <div className="space-y-2">
-                                    <Label htmlFor="lastMaintenance">Última Mantención</Label>
-                                    <DatePicker name="lastMaintenance" />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="nextMaintenance">Próxima Mantención</Label>
-                                    <DatePicker name="nextMaintenance" />
-                                </div>
-                            </>
-                        )}
-
 
                         <div className="space-y-2">
                             <Label htmlFor="stock">Stock Inicial</Label>
@@ -360,7 +270,6 @@ export default function InventarioPage() {
                 <TableRow>
                   <TableHead>Categoría</TableHead>
                   <TableHead>Detalle</TableHead>
-                  <TableHead>Especificaciones</TableHead>
                   <TableHead>Unidad</TableHead>
                   <TableHead>Costo Unit.</TableHead>
                   <TableHead className="text-right">Stock Actual</TableHead>
@@ -373,11 +282,6 @@ export default function InventarioPage() {
                         <Badge variant="secondary">{item.category}</Badge>
                     </TableCell>
                     <TableCell className="font-medium">{item.detail}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                        {item.category === 'Vehículos' && `Patente: ${item.patent} / Marca: ${item.brand} / Año: ${item.year}`}
-                        {item.category === 'Maquinaria' && `Tipo: ${item.machineType} / Año: ${item.year}`}
-                        {(item.category === 'Equipos' || item.category === 'Vehículos') && item.nextMaintenance && ` / Próx. Mant: ${format(item.nextMaintenance.toDate(), 'dd-MM-yyyy')}`}
-                    </TableCell>
                     <TableCell>{item.unit}</TableCell>
                     <TableCell>${item.unitCost?.toLocaleString('es-CL')}</TableCell>
                     <TableCell className="text-right font-bold">{item.stock.toLocaleString('es-CL')}</TableCell>
@@ -391,3 +295,5 @@ export default function InventarioPage() {
     </div>
   );
 }
+
+    

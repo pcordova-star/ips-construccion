@@ -41,6 +41,7 @@ import {
   CheckCircle,
   AlertCircle,
   Settings2,
+  PlusCircle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -57,6 +58,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { format, differenceInDays } from "date-fns";
@@ -64,6 +66,7 @@ import { es } from "date-fns/locale";
 import { DatePicker } from "@/components/shared/date-picker";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type EquipmentStatus = "Operativo" | "En Mantenimiento" | "Requiere Calibración" | "Fuera de Servicio" | "Próximo a Mantención";
 
@@ -76,6 +79,8 @@ type Equipment = {
   status: EquipmentStatus;
   lastMaintenance?: Timestamp;
   nextMaintenance?: Timestamp;
+  patent?: string;
+  brand?: string;
 };
 
 const getStatus = (equipment: Omit<Equipment, 'status'>): EquipmentStatus => {
@@ -98,12 +103,29 @@ const statusVariant: { [key in EquipmentStatus]: { variant: "default" | "seconda
   "Fuera de Servicio": { variant: "secondary", icon: AlertCircle, label: "Fuera de Servicio" },
 };
 
+const equipmentCategories = [
+    "Equipos",
+    "Vehículos",
+    "Maquinaria",
+];
+
+const machineTypes = [
+    "Retroexcavadora",
+    "Excavadora",
+    "Camión",
+    "Minicargador"
+];
+
+
 export default function EquiposPage() {
   const [equipos, setEquipos] = React.useState<Equipment[]>([]);
   const [isMaintenanceDialogOpen, setIsMaintenanceDialogOpen] = React.useState(false);
+  const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
   const [selectedEquipo, setSelectedEquipo] = React.useState<Equipment | null>(null);
   const [lastMaintenanceDate, setLastMaintenanceDate] = React.useState<Date | undefined>();
   const [nextMaintenanceDate, setNextMaintenanceDate] = React.useState<Date | undefined>();
+  const [selectedCategory, setSelectedCategory] = React.useState<string>("");
+
   const { toast } = useToast();
 
   const fetchEquipos = React.useCallback(async () => {
@@ -138,6 +160,62 @@ export default function EquiposPage() {
     setNextMaintenanceDate(equipo.nextMaintenance?.toDate());
     setIsMaintenanceDialogOpen(true);
   }
+  
+    const handleAddEquipo = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+
+    const category = formData.get("category") as string;
+    const detail = formData.get("detail") as string;
+    const patent = formData.get("patent") as string | undefined;
+    const brand = formData.get("brand") as string | undefined;
+    const year = formData.get("year") as string | undefined;
+    const machineType = formData.get("machineType") as string | undefined;
+    
+    const lastMaintenanceString = formData.get("lastMaintenance") as string;
+    const nextMaintenanceString = formData.get("nextMaintenance") as string;
+    
+    if (!category || !detail) {
+        alert("Por favor, completa todos los campos requeridos.");
+        return;
+    }
+
+    const newEquipoData: any = {
+        category,
+        detail,
+        stock: 1, // Equipment is always unique
+        unit: 'un', // unit is always 1 for equipment
+        unitCost: 0, // Cost is handled differently
+        createdAt: Timestamp.now(),
+    };
+    
+    if (category === 'Vehículos') {
+        newEquipoData.patent = patent || "";
+        newEquipoData.brand = brand || "";
+        newEquipoData.year = year || "";
+    }
+    if (category === 'Maquinaria') {
+        newEquipoData.year = year || "";
+        newEquipoData.machineType = machineType || "";
+    }
+
+    if(lastMaintenanceString) newEquipoData.lastMaintenance = Timestamp.fromDate(new Date(lastMaintenanceString));
+    if(nextMaintenanceString) newEquipoData.nextMaintenance = Timestamp.fromDate(new Date(nextMaintenanceString));
+
+
+    try {
+        await addDoc(collection(db, "inventoryItems"), newEquipoData);
+        await fetchEquipos();
+        setIsAddDialogOpen(false);
+        form.reset();
+        setSelectedCategory("");
+    } catch (error) {
+        console.error("Error adding equipo: ", error);
+        alert("Hubo un error al registrar el equipo.");
+    }
+  };
+
 
   const handleMaintenanceSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -232,6 +310,102 @@ export default function EquiposPage() {
                     <Filter className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input placeholder="Filtrar equipo..." className="pl-8 w-full md:w-64"/>
                 </div>
+                 <Dialog open={isAddDialogOpen} onOpenChange={(isOpen) => {
+                    if(!isOpen) setSelectedCategory("");
+                    setIsAddDialogOpen(isOpen);
+                 }}>
+                    <DialogTrigger asChild>
+                        <Button>
+                        <PlusCircle className="mr-2 h-4 w-4" />
+                        Agregar Equipo
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-2xl">
+                        <DialogHeader>
+                        <DialogTitle>Registrar Nuevo Equipo o Maquinaria</DialogTitle>
+                        <DialogDescription>
+                            Completa el formulario para agregar un nuevo activo.
+                        </DialogDescription>
+                        </DialogHeader>
+                        <ScrollArea className="max-h-[70vh] p-1">
+                        <form onSubmit={handleAddEquipo} className="p-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
+                                <div className="space-y-2 md:col-span-2">
+                                    <Label htmlFor="category">Categoría</Label>
+                                    <Select name="category" required onValueChange={setSelectedCategory}>
+                                        <SelectTrigger id="category">
+                                            <SelectValue placeholder="Selecciona una categoría" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                        {equipmentCategories.map(cat => (
+                                            <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                                        ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                <div className="space-y-2 md:col-span-2">
+                                    <Label htmlFor="detail">Detalle / Nombre del Equipo</Label>
+                                    <Input id="detail" name="detail" required placeholder="Ej: Retroexcavadora CAT 420F, Camioneta Toyota Hilux..."/>
+                                </div>
+                                
+                                {selectedCategory === "Vehículos" && (
+                                    <>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="patent">Patente</Label>
+                                            <Input id="patent" name="patent" required placeholder="Ej: ABCD-12"/>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="brand">Marca</Label>
+                                            <Input id="brand" name="brand" required placeholder="Ej: Toyota"/>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="year">Año</Label>
+                                            <Input id="year" name="year" type="number" required placeholder="Ej: 2023"/>
+                                        </div>
+                                    </>
+                                )}
+                                
+                                {selectedCategory === "Maquinaria" && (
+                                    <>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="machineType">Tipo</Label>
+                                            <Select name="machineType" required>
+                                                <SelectTrigger id="machineType">
+                                                    <SelectValue placeholder="Selecciona un tipo" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                {machineTypes.map(type => (
+                                                    <SelectItem key={type} value={type}>{type}</SelectItem>
+                                                ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="year">Año</Label>
+                                            <Input id="year" name="year" type="number" required placeholder="Ej: 2020"/>
+                                        </div>
+                                    </>
+                                )}
+                                
+                                <div className="space-y-2">
+                                    <Label htmlFor="lastMaintenance">Última Mantención</Label>
+                                    <DatePicker name="lastMaintenance" />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="nextMaintenance">Próxima Mantención</Label>
+                                    <DatePicker name="nextMaintenance" />
+                                </div>
+
+                            </div>
+                            <DialogFooter className="mt-4">
+                                <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>Cancelar</Button>
+                                <Button type="submit">Guardar Equipo</Button>
+                            </DialogFooter>
+                        </form>
+                        </ScrollArea>
+                    </DialogContent>
+                </Dialog>
             </div>
         </CardHeader>
         <CardContent>
@@ -320,3 +494,5 @@ export default function EquiposPage() {
     </div>
   );
 }
+
+    
