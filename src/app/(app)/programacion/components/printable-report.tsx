@@ -23,8 +23,7 @@ interface PrintableReportProps {
   tasks: Task[];
 }
 
-export const PrintableReport = React.forwardRef<HTMLDivElement, PrintableReportProps>(
-  ({ obra, tasks }, ref) => {
+export const PrintableReport = React.forwardRef<HTMLDivElement, PrintableReportProps>(({ obra, tasks }, ref) => {
     const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
 
     const generateChartData = React.useCallback((currentObra: Obra | null, allTasks: Task[]) => {
@@ -154,7 +153,6 @@ export const PrintableReport = React.forwardRef<HTMLDivElement, PrintableReportP
         </footer>
       </div>
     );
-  }
-);
+});
 
 PrintableReport.displayName = "PrintableReport";

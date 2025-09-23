@@ -68,7 +68,7 @@ export default function ClientObraDashboardPage() {
     const params = useParams();
     const router = useRouter();
     const obraId = params.obraId as string;
-    const printRef = React.useRef<HTMLDivElement>(null);
+    const printRef = React.useRef(null);
 
     React.useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -295,7 +295,9 @@ export default function ClientObraDashboardPage() {
 
             <div className="container mx-auto p-4 md:p-8 -mt-24 print:mt-0 print:p-0">
                 <div className="hidden">
-                    <PrintableReport ref={printRef} obra={obra} tasks={tasks} />
+                    <div ref={printRef}>
+                        <PrintableReport obra={obra} tasks={tasks} />
+                    </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 print:hidden">
                      <Card className="bg-card/90 backdrop-blur-sm">

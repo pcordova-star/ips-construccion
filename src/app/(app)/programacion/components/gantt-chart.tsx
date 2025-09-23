@@ -127,7 +127,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   const [endDate, setEndDate] = React.useState<Date | undefined>();
   const [progressDate, setProgressDate] = React.useState<Date | undefined>(new Date());
   
-  const printRef = React.useRef<HTMLDivElement>(null);
+  const printRef = React.useRef(null);
 
   const filteredTasks = React.useMemo(() => {
     if (filter === "additional") {
@@ -604,7 +604,9 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   return (
     <div className="space-y-4">
       <div className="hidden">
-        <PrintableReport ref={printRef} obra={obra} tasks={tasks} />
+        <div ref={printRef}>
+            <PrintableReport obra={obra} tasks={tasks} />
+        </div>
       </div>
         {obra ? (
             filter === "additional" ? (
