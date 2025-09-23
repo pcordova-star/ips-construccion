@@ -187,7 +187,6 @@ export function GanttChart({ obra }: GanttChartProps) {
   
       // --- Real Progress Calculation ---
       let cumulativeRealValue = 0;
-      let progressReportedForDay = false;
       tasksToChart.forEach(task => {
         let taskRealProgress = 0;
         if (task.dailyProgress && task.dailyProgress.length > 0) {
@@ -195,7 +194,6 @@ export function GanttChart({ obra }: GanttChartProps) {
               .filter(p => startOfDay(p.date.toDate()) <= date);
 
           if (relevantProgressEntries.length > 0) {
-            progressReportedForDay = true;
             // Find the latest entry for that day or before
             const latestEntry = relevantProgressEntries.sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
             taskRealProgress = latestEntry.progress;
@@ -209,7 +207,7 @@ export function GanttChart({ obra }: GanttChartProps) {
       const firstReportDate = Math.min(...tasksToChart.flatMap(t => t.dailyProgress?.map(p => startOfDay(p.date.toDate()).getTime()) || [Infinity]));
       
       if (date.getTime() >= firstReportDate) {
-        if(progressReportedForDay) {
+        if(realProgress > (lastKnownRealProgress || 0)) {
           lastKnownRealProgress = realProgress > 100 ? 100 : realProgress;
         }
       } else {
@@ -249,13 +247,16 @@ export function GanttChart({ obra }: GanttChartProps) {
                     (progressDoc) => ({ id: progressDoc.id, ...progressDoc.data() } as DailyProgress)
                 );
 
+                // Determine the latest progress from the history
+                const latestProgress = dailyProgress.length > 0 ? dailyProgress[0].progress : 0;
+
                 const taskData = {
                     id: doc.id,
                     obraId: data.obraId,
                     name: data.name,
                     start: data.start as Timestamp,
                     end: data.end as Timestamp,
-                    progress: data.progress,
+                    progress: latestProgress,
                     cost: data.cost,
                     quantity: data.quantity || 0,
                     unit: data.unit || '',
@@ -495,22 +496,19 @@ export function GanttChart({ obra }: GanttChartProps) {
 
     try {
         const taskRef = doc(db, "tasks", editingTask.id);
-        const progressColRef = collection(taskRef, "dailyProgress");
+        const progressColRef = collection(db, "tasks", editingTask.id, "dailyProgress");
 
-        // Get all progress entries for the task
+        // Read outside transaction
         const progressQuery = query(progressColRef, orderBy("date", "asc"));
         const progressSnapshot = await getDocs(progressQuery);
         const allProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
         
         await runTransaction(db, async (transaction) => {
-            // Find the progress entry before the current date
             const previousEntries = allProgressEntries.filter(p => p.date.toDate().getTime() < finalDate.getTime());
             const lastProgressBefore = previousEntries.length > 0 ? previousEntries[previousEntries.length - 1].progress : 0;
             
             let newAccumulatedProgress = lastProgressBefore + partialProgress;
-
             if (newAccumulatedProgress > 100) {
-                toast({ title: "Advertencia", description: "El avance total supera el 100%. Se ajustará al 100%.", variant: "default" });
                 newAccumulatedProgress = 100;
             }
             
@@ -521,43 +519,35 @@ export function GanttChart({ obra }: GanttChartProps) {
                 notes: notes || ""
             };
 
-            let targetDocRef;
-            if (editingProgress) {
-                targetDocRef = doc(progressColRef, editingProgress.id);
+            const existingEntryForDay = allProgressEntries.find(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
+
+            if (editingProgress) { // Editing existing
+                const targetDocRef = doc(progressColRef, editingProgress.id);
                 transaction.update(targetDocRef, progressData);
-            } else {
-                const existingEntryForDay = allProgressEntries.find(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
-                if (existingEntryForDay) {
-                    targetDocRef = doc(progressColRef, existingEntryForDay.id);
-                    transaction.update(targetDocRef, progressData);
-                } else {
-                    targetDocRef = doc(progressColRef);
-                    transaction.set(targetDocRef, progressData);
-                }
-            }
-
-            // Recalculate subsequent entries if necessary (when editing history)
-            if (editingProgress) {
-                const entriesToUpdate = allProgressEntries
-                    .filter(p => p.date.toDate().getTime() > finalDate.getTime())
-                    .sort((a, b) => a.date.toMillis() - b.date.toMillis());
-                
-                let lastAccumulated = newAccumulatedProgress;
-                for (const entry of entriesToUpdate) {
-                    lastAccumulated += entry.partialProgress || 0;
-                    if(lastAccumulated > 100) lastAccumulated = 100;
-
-                    const entryRef = doc(progressColRef, entry.id);
-                    transaction.update(entryRef, { progress: lastAccumulated });
-                }
+            } else if (existingEntryForDay) { // Overwriting today's entry
+                 const targetDocRef = doc(progressColRef, existingEntryForDay.id);
+                 transaction.update(targetDocRef, progressData);
+            } else { // New entry
+                const targetDocRef = doc(progressColRef);
+                transaction.set(targetDocRef, progressData);
             }
             
-            // Update the main task's progress field to the latest one
-            const updatedProgressEntries = [...allProgressEntries.filter(p => p.id !== (editingProgress?.id || '')), { ...progressData, id: 'temp', date: Timestamp.fromDate(finalDate) }];
-            const latestProgressEntry = updatedProgressEntries.sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
-            const latestProgress = latestProgressEntry ? latestProgressEntry.progress : 0;
-
-            transaction.update(taskRef, { progress: latestProgress });
+            // Update subsequent entries
+            const entriesToUpdate = allProgressEntries
+                .filter(p => p.date.toDate().getTime() > finalDate.getTime())
+                .sort((a, b) => a.date.toMillis() - b.date.toMillis());
+            
+            let lastAccumulated = newAccumulatedProgress;
+            for (const entry of entriesToUpdate) {
+                lastAccumulated += entry.partialProgress || 0;
+                if(lastAccumulated > 100) lastAccumulated = 100;
+                const entryRef = doc(progressColRef, entry.id);
+                transaction.update(entryRef, { progress: lastAccumulated });
+            }
+            
+            // Update main task's progress
+            const finalLatestProgress = entriesToUpdate.length > 0 ? lastAccumulated : newAccumulatedProgress;
+            transaction.update(taskRef, { progress: finalLatestProgress });
         });
 
         toast({ title: "Éxito", description: "Avance guardado correctamente." });
@@ -590,17 +580,9 @@ export function GanttChart({ obra }: GanttChartProps) {
       if (!deletingProgressInfo) return;
       const { taskId, progressId } = deletingProgressInfo;
       try {
-          const progressRef = doc(db, "tasks", taskId, "dailyProgress", progressId);
-          await deleteDoc(progressRef);
-          
-          const taskRef = doc(db, "tasks", taskId);
-          const progressCol = collection(taskRef, "dailyProgress");
-          const q = query(progressCol, orderBy("date", "desc"), limit(1));
-          const snapshot = await getDocs(q);
-          const latestProgress = snapshot.empty ? 0 : snapshot.docs[0].data().progress;
-          await updateDoc(taskRef, { progress: latestProgress });
-
+          await deleteDoc(doc(db, "tasks", taskId, "dailyProgress", progressId));
           toast({ title: "Éxito", description: "El registro de avance ha sido eliminado."});
+          // The onSnapshot listener in useEffect will handle the UI update automatically.
       } catch (error) {
           console.error("Error deleting progress entry:", error);
           toast({ title: "Error", description: "No se pudo eliminar el registro de avance.", variant: "destructive" });
@@ -857,4 +839,3 @@ export function GanttChart({ obra }: GanttChartProps) {
   );
 }
 
-    

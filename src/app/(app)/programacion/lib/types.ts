@@ -1,4 +1,3 @@
-
 import { Timestamp } from "firebase/firestore";
 import { differenceInDays, isAfter, startOfDay } from "date-fns";
 
@@ -68,9 +67,7 @@ export const getTaskStatus = (task: Omit<Task, "status" | "id" | "obraId">): Tas
   const endDate = startOfDay(task.end.toDate());
 
   // Find the latest progress entry based on date
-  const latestProgress = task.dailyProgress
-    ?.slice()
-    .sort((a, b) => b.date.toMillis() - a.date.toMillis())[0]?.progress || 0;
+  const latestProgress = task.progress || 0;
 
   if (latestProgress >= 100) return "completed";
   if (isAfter(today, endDate) && latestProgress < 100) return "delayed";
