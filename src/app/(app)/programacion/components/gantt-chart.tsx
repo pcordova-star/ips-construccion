@@ -72,10 +72,12 @@ import type { Obra } from "../page";
 import { GanttDailyProgressDialog } from "./gantt-daily-progress-dialog";
 import { ProgressChart } from "@/components/shared/progress-chart";
 import { eachDayOfInterval, differenceInDays, format, startOfDay } from "date-fns";
+import { es } from "date-fns/locale";
 import { PrintableReport } from "./printable-report";
-import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 import { createRoot } from "react-dom/client";
+import { Icons } from "@/components/icons";
 
 interface GanttChartProps {
   obra: Obra | null;
@@ -598,42 +600,43 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   }
 
   const handlePrint = async () => {
-    if (!printRef.current) {
-        toast({ title: "Error", description: "No se pudo encontrar el contenido para imprimir.", variant: "destructive" });
+    if (!obra) {
+        toast({ title: "Error", description: "No hay una obra seleccionada.", variant: "destructive" });
         return;
     }
+    const doc = new jsPDF('p', 'mm', 'a4');
+    const logoImg = new Image();
+    logoImg.src = '/logoips.png'; // Make sure the logo is in the public folder
 
-    const canvas = await html2canvas(printRef.current, {
-        scale: 2,
-        useCORS: true,
-    });
-    
-    const imgData = canvas.toDataURL('image/png');
-    const pdf = new jsPDF('l', 'mm', 'a4');
-    const pdfWidth = pdf.internal.pageSize.getWidth();
-    const pdfHeight = pdf.internal.pageSize.getHeight();
+    logoImg.onload = () => {
+        doc.addImage(logoImg, 'PNG', 15, 15, 30, 30);
+        doc.setFontSize(18);
+        doc.setFont("helvetica", "bold");
+        doc.text("IPS Constructora", 50, 30);
+        doc.setFontSize(12);
+        doc.setFont("helvetica", "normal");
+        doc.text(`Informe de Avance: ${obra.name}`, 14, 60);
+        doc.setFontSize(10);
+        doc.text(`Fecha del Informe: ${format(new Date(), "PPP", { locale: es })}`, 14, 66);
+        
+        const tableBody = tasksState.map(task => [
+            task.name,
+            `${task.progress}%`,
+            format(task.start.toDate(), "dd-MM-yy"),
+            format(task.end.toDate(), "dd-MM-yy"),
+            statusConfig[task.status].label,
+        ]);
+        
+        autoTable(doc, {
+            startY: 75,
+            head: [['Partida', 'Avance', 'Inicio', 'Fin', 'Estado']],
+            body: tableBody,
+            theme: 'grid',
+            headStyles: { fillColor: '#333', textColor: '#FFF' },
+        });
 
-    const imgWidth = canvas.width;
-    const imgHeight = canvas.height;
-    const ratio = imgWidth / imgHeight;
-
-    const imgPdfWidth = pdfWidth - 20; // with margin
-    const imgPdfHeight = imgPdfWidth / ratio;
-    
-    let heightLeft = imgPdfHeight;
-    let position = 10; // top margin
-  
-    pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
-    heightLeft -= (pdfHeight - 20);
-  
-    while (heightLeft > 0) {
-      position = heightLeft - imgPdfHeight + 10;
-      pdf.addPage();
-      pdf.addImage(imgData, 'PNG', 10, position, imgPdfWidth, imgPdfHeight);
-      heightLeft -= (pdfHeight - 20);
-    }
-
-    pdf.save(`Informe_Avance_${obra?.name.replace(/ /g, '_') || 'Proyecto'}.pdf`);
+        doc.save(`Informe_Avance_${obra.name.replace(/ /g, '_')}.pdf`);
+    };
   };
 
 
