@@ -75,6 +75,7 @@ import { eachDayOfInterval, differenceInDays, format, startOfDay } from "date-fn
 import { es } from "date-fns/locale";
 import { PrintableReport } from "./printable-report";
 import jsPDF from "jspdf";
+import html2canvas from 'html2canvas';
 import autoTable from "jspdf-autotable";
 import { createRoot } from "react-dom/client";
 import { Icons } from "@/components/icons";
@@ -132,6 +133,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   const [endDate, setEndDate] = React.useState<Date | undefined>();
   const [progressDate, setProgressDate] = React.useState<Date | undefined>(new Date());
   
+  const timelineRef = React.useRef<HTMLDivElement>(null);
   const printRef = React.useRef<HTMLDivElement>(null);
 
 
@@ -600,43 +602,98 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   }
 
   const handlePrint = async () => {
-    if (!obra) {
-        toast({ title: "Error", description: "No hay una obra seleccionada.", variant: "destructive" });
+    if (!obra || !timelineRef.current) {
+        toast({ title: "Error", description: "No hay datos para generar el informe.", variant: "destructive" });
         return;
     }
-    const doc = new jsPDF('p', 'mm', 'a4');
+    
+    const doc = new jsPDF('l', 'mm', 'a4'); // 'l' for landscape
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 15;
+
+    // --- Header ---
     const logoImg = new Image();
-    logoImg.src = '/logoips.png'; // Make sure the logo is in the public folder
+    logoImg.src = '/logoips.png';
+    await new Promise(resolve => { logoImg.onload = resolve; });
+    doc.addImage(logoImg, 'PNG', margin, margin, 25, 25);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(18);
+    doc.text("IPS Constructora", margin + 30, margin + 15);
+    doc.setFontSize(12);
+    doc.text(`Informe de Avance: ${obra.name}`, margin + 30, margin + 22);
+    
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.text(`Fecha del Informe: ${format(new Date(), "PPP", { locale: es })}`, pageWidth - margin, margin + 10, { align: 'right'});
 
-    logoImg.onload = () => {
-        doc.addImage(logoImg, 'PNG', 15, 15, 30, 30);
-        doc.setFontSize(18);
-        doc.setFont("helvetica", "bold");
-        doc.text("IPS Constructora", 50, 30);
-        doc.setFontSize(12);
-        doc.setFont("helvetica", "normal");
-        doc.text(`Informe de Avance: ${obra.name}`, 14, 60);
-        doc.setFontSize(10);
-        doc.text(`Fecha del Informe: ${format(new Date(), "PPP", { locale: es })}`, 14, 66);
-        
-        const tableBody = tasksState.map(task => [
-            task.name,
-            `${task.progress}%`,
-            format(task.start.toDate(), "dd-MM-yy"),
-            format(task.end.toDate(), "dd-MM-yy"),
-            statusConfig[task.status].label,
-        ]);
-        
-        autoTable(doc, {
-            startY: 75,
-            head: [['Partida', 'Avance', 'Inicio', 'Fin', 'Estado']],
-            body: tableBody,
-            theme: 'grid',
-            headStyles: { fillColor: '#333', textColor: '#FFF' },
+    // --- Summary Cards ---
+    // This is tricky to do with jspdf, so we will use autoTable for a simplified version
+    const summaryData = [
+        ['Presupuesto Total', `$${(obra.amount || 0).toLocaleString("es-CL")}`],
+        ['Costo Ejecutado', `$${tasksState.reduce((sum, task) => sum + task.cost * (task.progress / 100), 0).toLocaleString("es-CL")}`],
+        ['Plazo del Proyecto', `${obra.startDate ? format(obra.startDate.toDate(), "dd-MM-yy") : 'N/A'} a ${obra.endDate ? format(obra.endDate.toDate(), "dd-MM-yy") : 'N/A'}`]
+    ];
+    autoTable(doc, {
+        startY: margin + 35,
+        body: summaryData,
+        theme: 'plain',
+        styles: { fontSize: 9 }
+    });
+
+    let lastY = (doc as any).lastAutoTable.finalY + 10;
+    
+    // --- Gantt Chart Image ---
+    try {
+        const canvas = await html2canvas(timelineRef.current, {
+            scale: 2,
+            useCORS: true,
+            width: timelineRef.current.scrollWidth,
+            height: timelineRef.current.scrollHeight
         });
+        const imgData = canvas.toDataURL('image/jpeg', 0.7); // Use jpeg and lower quality
+        const imgWidth = canvas.width;
+        const imgHeight = canvas.height;
+        const ratio = imgWidth / imgHeight;
 
-        doc.save(`Informe_Avance_${obra.name.replace(/ /g, '_')}.pdf`);
-    };
+        const pdfImgWidth = pageWidth - (margin * 2);
+        const pdfImgHeight = pdfImgWidth / ratio;
+        
+        doc.setFontSize(12);
+        doc.text("Línea de Tiempo (Gantt)", margin, lastY);
+        lastY += 5;
+
+        if (lastY + pdfImgHeight > pageHeight) {
+            doc.addPage();
+            lastY = margin;
+        }
+
+        doc.addImage(imgData, 'JPEG', margin, lastY, pdfImgWidth, pdfImgHeight, undefined, 'FAST');
+        lastY += pdfImgHeight + 10;
+
+    } catch (e) {
+        console.error("Error generating gantt image", e);
+        toast({ title: "Error", description: "No se pudo generar la imagen del Gantt.", variant: "destructive"});
+    }
+
+    // --- Task Table ---
+    const tableBody = tasksState.map(task => [
+        task.name,
+        `${task.progress}%`,
+        format(task.start.toDate(), "dd-MM-yy"),
+        format(task.end.toDate(), "dd-MM-yy"),
+        statusConfig[task.status].label,
+    ]);
+    
+    autoTable(doc, {
+        startY: lastY,
+        head: [['Partida', 'Avance', 'Inicio', 'Fin', 'Estado']],
+        body: tableBody,
+        theme: 'grid',
+        headStyles: { fillColor: '#333', textColor: '#FFF' },
+    });
+
+    doc.save(`Informe_Avance_${obra.name.replace(/ /g, '_')}.pdf`);
   };
 
 
@@ -832,7 +889,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
                     <CardTitle>Línea de Tiempo</CardTitle>
                 </CardHeader>
                 <CardContent>
-                   <div className="overflow-x-auto">
+                   <div ref={timelineRef} className="overflow-x-auto">
                      <GanttTimeline tasks={filteredTasks} obraStartDate={obra?.startDate} obraEndDate={obra?.endDate} />
                    </div>
                 </CardContent>
