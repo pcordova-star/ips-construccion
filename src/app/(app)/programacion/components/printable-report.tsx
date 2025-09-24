@@ -3,7 +3,7 @@
 "use client";
 
 import * as React from "react";
-import { format, eachDayOfInterval, differenceInDays, startOfDay } from "date-fns";
+import { format, eachDayOfInterval, differenceInDays, startOfDay, isToday } from "date-fns";
 import { es } from "date-fns/locale";
 import { Icons } from "@/components/icons";
 import { ProgressChart } from "@/components/shared/progress-chart";
@@ -11,6 +11,8 @@ import { GanttTable } from "./gantt-table";
 import { GanttTimeline } from "./gantt-timeline";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Obra, Task } from "../page";
+import { DollarSign, CheckCircle, CalendarDays, Hourglass, Target } from 'lucide-react';
+
 
 type ChartDataPoint = {
   date: string;
@@ -25,6 +27,13 @@ interface PrintableReportProps {
 
 export const PrintableReport = React.forwardRef<HTMLDivElement, PrintableReportProps>(({ obra, tasks }, ref) => {
     const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
+    const [summary, setSummary] = React.useState({
+      projectedToday: 0,
+      realToday: 0,
+      totalProgress: 0,
+      daysRemaining: 0,
+    });
+
 
     const generateChartData = React.useCallback((currentObra: Obra | null, allTasks: Task[]) => {
       if (!currentObra || !currentObra.startDate || !currentObra.endDate || allTasks.length === 0) {
@@ -42,6 +51,9 @@ export const PrintableReport = React.forwardRef<HTMLDivElement, PrintableReportP
         start: startOfDay(currentObra.startDate.toDate()),
         end: startOfDay(currentObra.endDate.toDate()),
       });
+      
+      let projectedToday = 0;
+      let realToday = 0;
     
       const data = projectInterval.map(date => {
         const dateString = format(date, "yyyy-MM-dd");
@@ -80,12 +92,28 @@ export const PrintableReport = React.forwardRef<HTMLDivElement, PrintableReportP
           cumulativeRealValue += task.cost * (taskRealProgress / 100);
         });
         const realProgress = (cumulativeRealValue / totalProjectCost) * 100;
+
+        if (isToday(date)) {
+            projectedToday = projectedProgress;
+            realToday = realProgress;
+        }
     
         return {
           date: dateString,
           projected: projectedProgress > 100 ? 100 : projectedProgress,
           real: realProgress > 0 ? (realProgress > 100 ? 100 : realProgress) : null,
         };
+      });
+      
+      const weightedProgress = allTasks.reduce((sum, task) => sum + (task.cost * (task.progress / 100)), 0);
+      const totalProgress = totalProjectCost > 0 ? (weightedProgress / totalProjectCost) * 100 : 0;
+      const daysRemaining = currentObra.endDate ? differenceInDays(currentObra.endDate.toDate(), new Date()) : 0;
+
+      setSummary({
+          projectedToday,
+          realToday,
+          totalProgress,
+          daysRemaining: Math.max(0, daysRemaining)
       });
     
       setChartData(data);
@@ -116,6 +144,45 @@ export const PrintableReport = React.forwardRef<HTMLDivElement, PrintableReportP
         </header>
 
         <main className="space-y-8">
+           <div className="grid grid-cols-4 gap-6">
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Av. Proyectado a la Fecha</CardTitle>
+                        <CalendarDays className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{summary.projectedToday.toFixed(2)}%</div>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Av. Real a la Fecha</CardTitle>
+                        <CheckCircle className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{summary.realToday.toFixed(2)}%</div>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Progreso General</CardTitle>
+                        <Target className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{summary.totalProgress.toFixed(2)}%</div>
+                    </CardContent>
+                </Card>
+                 <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Días Restantes</CardTitle>
+                        <Hourglass className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{summary.daysRemaining}</div>
+                    </CardContent>
+                </Card>
+           </div>
+           
           <Card>
             <CardHeader>
               <CardTitle>Curva S de Avance</CardTitle>
