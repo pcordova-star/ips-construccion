@@ -234,7 +234,7 @@ export default function EquiposPage() {
 
     const obraIdValue = data.obraId as string;
 
-    const equipoData: Partial<Equipment> & { [key: string]: any } = {
+    const equipoData: Partial<Omit<Equipment, 'id'>> & { [key: string]: any } = {
         category: data.category as string,
         detail: data.detail as string,
         status: data.status as EquipmentStatus,
@@ -251,10 +251,10 @@ export default function EquiposPage() {
         hours: Number(data.hours) || 0,
     };
     
-    if (data.lastMaintenance) {
+    if (data.lastMaintenance && data.lastMaintenance.toString().length > 0) {
         equipoData.lastMaintenance = Timestamp.fromDate(new Date(data.lastMaintenance as string));
     }
-    if (data.nextMaintenance) {
+    if (data.nextMaintenance && data.nextMaintenance.toString().length > 0) {
         equipoData.nextMaintenance = Timestamp.fromDate(new Date(data.nextMaintenance as string));
     }
 
@@ -284,10 +284,14 @@ export default function EquiposPage() {
     const form = event.currentTarget;
     const formData = new FormData(form);
     const realizedBy = formData.get('realizedBy') as string;
-    const date = formData.get('date') ? new Date(formData.get('date') as string) : new Date();
+    const dateStr = formData.get('date') as string;
+    const date = dateStr ? new Date(dateStr) : new Date();
+
     const hours = formData.get('hours') ? Number(formData.get('hours')) : editingEquipo.hours;
     const mileage = formData.get('mileage') ? Number(formData.get('mileage')) : editingEquipo.mileage;
-    const nextMaintenanceDate = formData.get('nextMaintenance') ? new Date(formData.get('nextMaintenance') as string) : undefined;
+    
+    const nextMaintenanceDateStr = formData.get('nextMaintenance') as string;
+    const nextMaintenanceDate = nextMaintenanceDateStr ? new Date(nextMaintenanceDateStr) : undefined;
     
     const selectedTasks = maintenanceSuggestions
         .filter((_, index) => formData.has(`task-${index}`))
@@ -303,7 +307,6 @@ export default function EquiposPage() {
     }
 
     try {
-        const historyRef = doc(collection(db, "equipos", editingEquipo.id, "maintenanceHistory"));
         const equipoRef = doc(db, "equipos", editingEquipo.id);
         
         await addDoc(collection(db, "equipos", editingEquipo.id, "maintenanceHistory"), {
@@ -747,3 +750,5 @@ export default function EquiposPage() {
     </div>
   );
 }
+
+    

@@ -144,7 +144,9 @@ export default function PautaMantencionPage() {
     const form = event.currentTarget;
     const formData = new FormData(form);
     const realizedBy = formData.get('realizedBy') as string;
-    const date = formData.get('date') ? new Date(formData.get('date') as string) : new Date();
+    const dateStr = formData.get('date') as string;
+    const date = dateStr ? new Date(dateStr) : new Date();
+
     const hours = formData.get('hours') ? Number(formData.get('hours')) : selectedEquipo.hours;
     const mileage = formData.get('mileage') ? Number(formData.get('mileage')) : selectedEquipo.mileage;
     
@@ -446,3 +448,5 @@ export default function PautaMantencionPage() {
     </div>
   );
 }
+
+    
