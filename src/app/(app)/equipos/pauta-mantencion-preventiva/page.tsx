@@ -15,7 +15,7 @@ import {
   addDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { format, differenceInDays, add, startOfDay, endOfDay, eachMonthOfInterval, startOfMonth, endOfMonth, eachDayOfInterval, subMonths, addMonths, eachWeekOfInterval, startOfWeek, endOfWeek } from 'date-fns';
+import { format, differenceInDays, add, startOfDay, endOfDay, eachMonthOfInterval, startOfMonth, endOfMonth, eachDayOfInterval, subMonths, addMonths, eachWeekOfInterval, startOfWeek, endOfWeek, isWithinInterval } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -77,7 +77,8 @@ export default function PautaMantencionPage() {
           const historyQuery = query(collection(db, "equipos", doc.id, "maintenanceHistory"), orderBy("date", "desc"));
           const historySnapshot = await getDocs(historyQuery);
           const maintenanceHistory = historySnapshot.docs.map(d => ({ id: d.id, ...d.data() })) as MaintenanceRecord[];
-          const lastMaintenance = maintenanceHistory.length > 0 ? maintenanceHistory[0].date : undefined;
+          const lastMaintenance = maintenanceHistory.length > 0 ? maintenanceHistory[0].date : data.lastMaintenance;
+
 
           return {
             id: doc.id,
@@ -172,7 +173,7 @@ export default function PautaMantencionPage() {
   
   const months = eachMonthOfInterval(timelineRange);
   const weeks = eachWeekOfInterval(timelineRange, { weekStartsOn: 1 });
-  const totalDays = differenceInDays(timelineRange.end, timelineRange.start);
+  const totalDaysInTimeline = differenceInDays(timelineRange.end, timelineRange.start);
   const todayIndex = differenceInDays(startOfDay(new Date()), timelineRange.start);
 
 
@@ -200,7 +201,7 @@ export default function PautaMantencionPage() {
                             {months.map(month => {
                                 const start = startOfWeek(startOfMonth(month));
                                 const end = endOfWeek(endOfMonth(month));
-                                const weeksInMonth = differenceInDays(end, start) / 7;
+                                const weeksInMonth = Math.ceil((differenceInDays(end, start) + 1) / 7);
                                 const monthWidth = weeksInMonth * WEEK_WIDTH;
                                 
                                 return (
@@ -220,7 +221,7 @@ export default function PautaMantencionPage() {
                     </div>
                     {/* Body */}
                     <TooltipProvider>
-                    <div className="relative">
+                    <div className="relative" style={{ height: `${equipos.length * 40}px`}}>
                        {/* Today line */}
                         <div className="absolute top-0 h-full w-px bg-destructive z-20" style={{ left: `${(todayIndex / 7) * WEEK_WIDTH}px` }}>
                              <div className="absolute top-0 -translate-x-1/2 bg-destructive text-white text-[10px] font-bold px-1 rounded-full">Hoy</div>
@@ -231,7 +232,7 @@ export default function PautaMantencionPage() {
                             const nextMaintDays = equipo.nextMaintenance ? differenceInDays(startOfDay(equipo.nextMaintenance.toDate()), timelineRange.start) : -1;
                             
                             const barStart = lastMaintDays >= 0 ? lastMaintDays / 7 * WEEK_WIDTH : 0;
-                            const barEnd = nextMaintDays >= 0 ? nextMaintDays / 7 * WEEK_WIDTH : weeks.length * WEEK_WIDTH;
+                            const barEnd = nextMaintDays >= 0 ? nextMaintDays / 7 * WEEK_WIDTH : (todayIndex / 7) * WEEK_WIDTH;
                             
                             const diffDays = equipo.nextMaintenance ? differenceInDays(equipo.nextMaintenance.toDate(), new Date()) : 999;
                             let colorClass = 'bg-primary/70';
@@ -239,17 +240,40 @@ export default function PautaMantencionPage() {
                             else if (diffDays <= 7) colorClass = 'bg-orange-400/70';
                             
                             return(
-                                <div key={equipo.id} className="relative h-10 border-t flex items-center group" style={{top: `${index * 40}px`}}>
+                                <div key={equipo.id} className="absolute w-full h-10 border-t flex items-center group" style={{top: `${index * 40}px`}}>
                                     <div className="sticky left-0 z-20 bg-background group-hover:bg-muted w-48 px-2 py-1 border-r h-full flex items-center cursor-pointer" onClick={() => handleSelectEquipo(equipo)}>
                                         <p className="font-medium truncate text-sm">{equipo.detail}</p>
                                     </div>
 
                                     {/* Maintenance bar */}
                                     <div 
-                                        className={cn("absolute h-4 rounded", colorClass)}
+                                        className={cn("absolute h-2 rounded", colorClass)}
                                         style={{ left: `${barStart}px`, width: `${barEnd - barStart}px` }}
                                     ></div>
                                     
+                                     {/* Past Maintenance Markers */}
+                                    {equipo.maintenanceHistory.map(record => {
+                                        if(!isWithinInterval(record.date.toDate(), timelineRange)) return null;
+                                        const recordDays = differenceInDays(startOfDay(record.date.toDate()), timelineRange.start);
+                                        return (
+                                            <Tooltip key={record.id}>
+                                                <TooltipTrigger asChild>
+                                                    <div 
+                                                        className="absolute z-10 flex items-center justify-center cursor-pointer"
+                                                        style={{ left: `${(recordDays / 7) * WEEK_WIDTH}px`, width: `${WEEK_WIDTH}px`, height: '100%' }}
+                                                        onClick={() => handleSelectEquipo(equipo)}
+                                                    >
+                                                        <Wrench className="h-4 w-4 text-muted-foreground" />
+                                                    </div>
+                                                </TooltipTrigger>
+                                                <TooltipContent>
+                                                    <p>Mant. Realizada: {format(record.date.toDate(), 'dd-MM-yyyy')}</p>
+                                                    <p className="text-xs text-muted-foreground">{record.description.substring(0, 50)}...</p>
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        )
+                                    })}
+
                                     {/* Next Maintenance Marker */}
                                     {nextMaintDays >= 0 && (
                                         <Tooltip>
@@ -366,3 +390,4 @@ export default function PautaMantencionPage() {
     </div>
   );
 }
+
