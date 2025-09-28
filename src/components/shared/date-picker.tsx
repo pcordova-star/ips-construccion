@@ -21,17 +21,21 @@ interface DatePickerProps extends Omit<CalendarProps, 'onSelect' | 'selected'> {
     selected?: Date;
     className?: string;
     onSelect?: (date?: Date) => void;
+    defaultDate?: Date; // Kept for compatibility if needed, but 'selected' is preferred
 }
 
-export function DatePicker({ name, selected, className, onSelect, ...props }: DatePickerProps) {
+export function DatePicker({ name, selected, className, onSelect, defaultDate, ...props }: DatePickerProps) {
   const [isOpen, setIsOpen] = React.useState(false);
 
-  const handleSelect = (selectedDate: Date | undefined) => {
+  const handleSelect = (date: Date | undefined) => {
     if(onSelect) {
-      onSelect(selectedDate);
+      onSelect(date);
     }
     setIsOpen(false);
   }
+
+  // The 'selected' prop is the source of truth. If it's not provided, we can fallback to defaultDate.
+  const dateToShow = selected ?? defaultDate;
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
@@ -40,13 +44,13 @@ export function DatePicker({ name, selected, className, onSelect, ...props }: Da
           variant={"outline"}
           className={cn(
             "justify-start text-left font-normal",
-            !selected && "text-muted-foreground",
+            !dateToShow && "text-muted-foreground",
             className
           )}
         >
           <CalendarIcon className="mr-2 h-4 w-4" />
-          {selected ? (
-            format(selected, "PPP", { locale: es })
+          {dateToShow ? (
+            format(dateToShow, "PPP", { locale: es })
           ) : (
             <span>Selecciona una fecha</span>
           )}
@@ -55,13 +59,13 @@ export function DatePicker({ name, selected, className, onSelect, ...props }: Da
       <PopoverContent className="w-auto p-0">
         <Calendar
           mode="single"
-          selected={selected}
+          selected={dateToShow}
           onSelect={handleSelect}
           initialFocus
           locale={es}
           {...props}
         />
-        <input type="hidden" name={name} value={selected?.toISOString() || ""} />
+        <input type="hidden" name={name} value={dateToShow?.toISOString() || ""} />
       </PopoverContent>
     </Popover>
   );
