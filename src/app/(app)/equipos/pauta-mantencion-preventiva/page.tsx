@@ -15,10 +15,8 @@ import {
   addDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { Calendar, dateFnsLocalizer, Event, Views } from 'react-big-calendar';
-import { format, getDay, parse, startOfWeek, add } from 'date-fns';
+import { format, differenceInDays, add, startOfDay, endOfDay, eachMonthOfInterval, startOfMonth, endOfMonth, eachDayOfInterval, subMonths, addMonths } from 'date-fns';
 import { es } from 'date-fns/locale';
-import 'react-big-calendar/lib/css/react-big-calendar.css';
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -28,28 +26,18 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/shared/date-picker";
-import { Loader2 } from "lucide-react";
+import { Loader2, Wrench } from "lucide-react";
 import { suggestMaintenancePlan, SuggestMaintenanceOutput } from "@/ai/flows/suggest-maintenance";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-
-
-const locales = {
-  'es': es,
-};
-
-const localizer = dateFnsLocalizer({
-  format,
-  parse,
-  startOfWeek,
-  getDay,
-  locales,
-});
+import { cn } from "@/lib/utils";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 
 type Equipment = {
   id: string;
   detail: string;
   category: string;
+  lastMaintenance?: Timestamp;
   nextMaintenance?: Timestamp;
   hours?: number;
   mileage?: number;
@@ -63,66 +51,44 @@ type MaintenanceRecord = {
     description: string;
 };
 
-interface MaintenanceEvent extends Event {
-  resource: Equipment;
-}
+const DAY_WIDTH = 10; // px for each day cell
 
 export default function PautaMantencionPage() {
-  const [events, setEvents] = React.useState<MaintenanceEvent[]>([]);
-  const [selectedEvent, setSelectedEvent] = React.useState<MaintenanceEvent | null>(null);
+  const [equipos, setEquipos] = React.useState<Equipment[]>([]);
+  const [selectedEquipo, setSelectedEquipo] = React.useState<Equipment | null>(null);
   const [isAiLoading, setIsAiLoading] = React.useState(false);
   const [maintenanceSuggestions, setMaintenanceSuggestions] = React.useState<SuggestMaintenanceOutput['suggestions']>([]);
   const { toast } = useToast();
+  
+  const timelineRange = React.useMemo(() => {
+    const today = new Date();
+    return {
+      start: startOfMonth(subMonths(today, 3)),
+      end: endOfMonth(addMonths(today, 3)),
+    };
+  }, []);
 
   const fetchEquipos = React.useCallback(async () => {
     try {
       const equipoSnapshot = await getDocs(query(collection(db, "equipos"), orderBy("category")));
-      const maintenanceEvents: MaintenanceEvent[] = [];
-      
       const equiposListPromises = equipoSnapshot.docs.map(
         async (doc: QueryDocumentSnapshot<DocumentData>) => {
           const data = doc.data();
-           const historyQuery = query(collection(db, "equipos", doc.id, "maintenanceHistory"), orderBy("date", "desc"));
+          const historyQuery = query(collection(db, "equipos", doc.id, "maintenanceHistory"), orderBy("date", "desc"));
           const historySnapshot = await getDocs(historyQuery);
           const maintenanceHistory = historySnapshot.docs.map(d => ({ id: d.id, ...d.data() })) as MaintenanceRecord[];
+          const lastMaintenance = maintenanceHistory.length > 0 ? maintenanceHistory[0].date : undefined;
 
           return {
             id: doc.id,
             ...data,
             maintenanceHistory,
+            lastMaintenance,
           } as Equipment;
         }
       );
       const equiposList = await Promise.all(equiposListPromises);
-
-      equiposList.forEach(equipo => {
-        if (equipo.nextMaintenance) {
-          const nextMaintenanceDate = equipo.nextMaintenance.toDate();
-          const today = new Date();
-          today.setHours(0,0,0,0);
-          
-          let eventStyle: React.CSSProperties = {};
-          const diffDays = (nextMaintenanceDate.getTime() - today.getTime()) / (1000 * 3600 * 24);
-
-          if (diffDays < 0) {
-             eventStyle.backgroundColor = 'hsl(var(--destructive))';
-          } else if (diffDays <= 7) {
-            eventStyle.backgroundColor = 'hsl(var(--accent))';
-          } else {
-             eventStyle.backgroundColor = 'hsl(var(--primary))';
-          }
-
-          maintenanceEvents.push({
-            title: equipo.detail,
-            start: nextMaintenanceDate,
-            end: nextMaintenanceDate,
-            allDay: true,
-            resource: equipo,
-            style: eventStyle,
-          });
-        }
-      });
-      setEvents(maintenanceEvents);
+      setEquipos(equiposList.sort((a,b) => a.detail.localeCompare(b.detail)));
     } catch (error) {
       console.error("Error fetching equipos:", error);
       toast({ title: "Error", description: "No se pudieron cargar los datos de mantenimiento.", variant: "destructive" });
@@ -133,11 +99,11 @@ export default function PautaMantencionPage() {
     fetchEquipos();
   }, [fetchEquipos]);
 
-  const handleSelectEvent = async (event: MaintenanceEvent) => {
-    setSelectedEvent(event);
+  const handleSelectEquipo = async (equipo: Equipment) => {
+    setSelectedEquipo(equipo);
     setIsAiLoading(true);
     try {
-        const result = await suggestMaintenancePlan({ equipmentType: event.resource.category });
+        const result = await suggestMaintenancePlan({ equipmentType: equipo.category });
         setMaintenanceSuggestions(result.suggestions);
     } catch (error) {
         console.error("AI suggestion error:", error);
@@ -149,14 +115,14 @@ export default function PautaMantencionPage() {
   
   const handleMaintenanceSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!selectedEvent) return;
+    if (!selectedEquipo) return;
 
     const form = event.currentTarget;
     const formData = new FormData(form);
     const realizedBy = formData.get('realizedBy') as string;
     const date = formData.get('date') ? new Date(formData.get('date') as string) : new Date();
-    const hours = formData.get('hours') ? Number(formData.get('hours')) : selectedEvent.resource.hours;
-    const mileage = formData.get('mileage') ? Number(formData.get('mileage')) : selectedEvent.resource.mileage;
+    const hours = formData.get('hours') ? Number(formData.get('hours')) : selectedEquipo.hours;
+    const mileage = formData.get('mileage') ? Number(formData.get('mileage')) : selectedEquipo.mileage;
     
     const nextMaintenanceDateStr = formData.get('nextMaintenance') as string;
     const nextMaintenanceDate = nextMaintenanceDateStr ? new Date(nextMaintenanceDateStr) : undefined;
@@ -175,9 +141,9 @@ export default function PautaMantencionPage() {
     }
 
     try {
-        const equipoRef = doc(db, "equipos", selectedEvent.resource.id);
+        const equipoRef = doc(db, "equipos", selectedEquipo.id);
         
-        await addDoc(collection(db, "equipos", selectedEvent.resource.id, "maintenanceHistory"), {
+        await addDoc(collection(db, "equipos", selectedEquipo.id, "maintenanceHistory"), {
             date: Timestamp.fromDate(date),
             realizedBy,
             description,
@@ -195,7 +161,7 @@ export default function PautaMantencionPage() {
         await updateDoc(equipoRef, updateData);
 
         toast({ title: "Éxito", description: "Mantención registrada y equipo actualizado."});
-        setSelectedEvent(null);
+        setSelectedEquipo(null);
         await fetchEquipos();
 
     } catch (error) {
@@ -203,7 +169,10 @@ export default function PautaMantencionPage() {
         toast({ title: "Error", description: "No se pudo guardar el registro de mantención.", variant: "destructive" });
     }
   }
-
+  
+  const months = eachMonthOfInterval(timelineRange);
+  const days = eachDayOfInterval(timelineRange);
+  const todayIndex = differenceInDays(startOfDay(new Date()), timelineRange.start);
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -212,49 +181,108 @@ export default function PautaMantencionPage() {
           Pauta de Mantención Preventiva
         </h2>
         <p className="text-muted-foreground">
-          Calendario de mantenimiento para todos los equipos registrados.
+          Línea de tiempo de mantenimientos para todos los equipos registrados.
         </p>
       </div>
 
        <Card>
            <CardHeader>
-               <CardTitle>Calendario de Mantenimiento</CardTitle>
-               <CardDescription>Haz clic en un evento para ver detalles y registrar una mantención.</CardDescription>
+               <CardTitle>Línea de Tiempo de Mantenimiento</CardTitle>
+               <CardDescription>Haz clic en un equipo o en un ícono de llave para registrar una mantención.</CardDescription>
            </CardHeader>
-           <CardContent>
-                <div style={{ height: '70vh' }}>
-                    <Calendar
-                        localizer={localizer}
-                        events={events}
-                        startAccessor="start"
-                        endAccessor="end"
-                        messages={{
-                            next: "Siguiente",
-                            previous: "Anterior",
-                            today: "Hoy",
-                            month: "Mes",
-                            week: "Semana",
-                            day: "Día",
-                            agenda: "Agenda",
-                        }}
-                        onSelectEvent={handleSelectEvent}
-                        eventPropGetter={(event) => ({ style: event.style })}
-                        views={[Views.MONTH, Views.WEEK, Views.AGENDA]}
-                    />
+           <CardContent className="overflow-x-auto">
+                <div className="relative" style={{ width: `${days.length * DAY_WIDTH}px` }}>
+                    {/* Header */}
+                    <div className="sticky top-0 z-10 bg-muted/50 h-16 flex flex-col">
+                        <div className="flex-1 flex">
+                            {months.map(month => {
+                                const monthStart = startOfMonth(month);
+                                const monthEnd = endOfMonth(month);
+                                const start = differenceInDays(monthStart, timelineRange.start);
+                                const duration = differenceInDays(monthEnd, monthStart) + 1;
+                                return (
+                                    <div key={month.toISOString()} className="flex-shrink-0 text-center border-r border-b text-sm font-semibold flex items-center justify-center" style={{ width: `${duration * DAY_WIDTH}px` }}>
+                                        {format(month, 'MMMM yyyy', { locale: es })}
+                                    </div>
+                                )
+                            })}
+                        </div>
+                         <div className="flex-1 flex">
+                             {days.map(day => (
+                                 <div key={day.toISOString()} className={cn("flex-shrink-0 text-center border-r text-xs flex items-center justify-center", day.getDay() === 0 || day.getDay() === 6 ? 'bg-muted/60' : '')} style={{ width: `${DAY_WIDTH}px`}}>
+                                     {format(day, 'd')}
+                                 </div>
+                             ))}
+                         </div>
+                    </div>
+                    {/* Body */}
+                    <TooltipProvider>
+                    <div className="relative">
+                       {/* Today line */}
+                        <div className="absolute top-0 h-full w-px bg-destructive z-20" style={{ left: `${todayIndex * DAY_WIDTH + (DAY_WIDTH / 2)}px` }}>
+                             <div className="absolute top-0 -translate-x-1/2 bg-destructive text-white text-[10px] font-bold px-1 rounded-full">Hoy</div>
+                        </div>
+
+                        {equipos.map((equipo, index) => {
+                            const lastMaintIndex = equipo.lastMaintenance ? differenceInDays(startOfDay(equipo.lastMaintenance.toDate()), timelineRange.start) : -1;
+                            const nextMaintIndex = equipo.nextMaintenance ? differenceInDays(startOfDay(equipo.nextMaintenance.toDate()), timelineRange.start) : -1;
+                            
+                            const barStart = lastMaintIndex >= 0 ? lastMaintIndex : 0;
+                            const barEnd = nextMaintIndex >= 0 ? nextMaintIndex : days.length -1;
+                            
+                            const diffDays = equipo.nextMaintenance ? differenceInDays(equipo.nextMaintenance.toDate(), new Date()) : 999;
+                            let colorClass = 'bg-primary/70';
+                            if (diffDays < 0) colorClass = 'bg-destructive/70';
+                            else if (diffDays <= 7) colorClass = 'bg-orange-400/70';
+                            
+                            return(
+                                <div key={equipo.id} className="relative h-10 border-t flex items-center group" style={{top: `${index * 40}px`}}>
+                                    <div className="sticky left-0 z-20 bg-background group-hover:bg-muted w-48 px-2 py-1 border-r h-full flex items-center cursor-pointer" onClick={() => handleSelectEquipo(equipo)}>
+                                        <p className="font-medium truncate text-sm">{equipo.detail}</p>
+                                    </div>
+
+                                    {/* Maintenance bar */}
+                                    <div 
+                                        className={cn("absolute h-4 rounded", colorClass)}
+                                        style={{ left: `${barStart * DAY_WIDTH}px`, width: `${(barEnd - barStart) * DAY_WIDTH}px` }}
+                                    ></div>
+                                    
+                                    {/* Next Maintenance Marker */}
+                                    {nextMaintIndex >= 0 && (
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <div 
+                                                    className="absolute z-10 flex items-center justify-center cursor-pointer"
+                                                    style={{ left: `${nextMaintIndex * DAY_WIDTH}px`, width: `${DAY_WIDTH}px`, height: '100%' }}
+                                                    onClick={() => handleSelectEquipo(equipo)}
+                                                >
+                                                     <Wrench className={cn("h-5 w-5", colorClass.replace('/70', ''))} />
+                                                </div>
+                                            </TooltipTrigger>
+                                            <TooltipContent>
+                                                <p>{equipo.detail}</p>
+                                                <p>Próx. Mant: {format(equipo.nextMaintenance!.toDate(), 'dd-MM-yyyy')}</p>
+                                            </TooltipContent>
+                                        </Tooltip>
+                                    )}
+                                </div>
+                            )
+                        })}
+                    </div>
+                    </TooltipProvider>
                 </div>
            </CardContent>
        </Card>
 
-        <Dialog open={!!selectedEvent} onOpenChange={(isOpen) => !isOpen && setSelectedEvent(null)}>
+        <Dialog open={!!selectedEquipo} onOpenChange={(isOpen) => !isOpen && setSelectedEquipo(null)}>
             <DialogContent className="sm:max-w-4xl">
                  <DialogHeader>
                     <DialogTitle>Registrar Mantención</DialogTitle>
-                    <DialogDescription>Equipo: <span className="font-semibold">{selectedEvent?.resource.detail}</span></DialogDescription>
+                    <DialogDescription>Equipo: <span className="font-semibold">{selectedEquipo?.detail}</span></DialogDescription>
                 </DialogHeader>
                  <form onSubmit={handleMaintenanceSubmit}>
                     <ScrollArea className="max-h-[70vh] p-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            {/* Maintenance Form */}
                             <div className="space-y-4">
                                 <h4 className="font-semibold border-b pb-2">Registrar Nueva Mantención</h4>
                                 <div className="space-y-2">
@@ -267,16 +295,16 @@ export default function PautaMantencionPage() {
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="hours">Horas de uso actuales</Label>
-                                    <Input id="hours" name="hours" type="number" defaultValue={selectedEvent?.resource.hours}/>
+                                    <Input id="hours" name="hours" type="number" defaultValue={selectedEquipo?.hours}/>
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="mileage">Kilometraje actual</Label>
-                                    <Input id="mileage" name="mileage" type="number" defaultValue={selectedEvent?.resource.mileage}/>
+                                    <Input id="mileage" name="mileage" type="number" defaultValue={selectedEquipo?.mileage}/>
                                 </div>
                                 
                                 <div className="space-y-4 border-t pt-4">
-                                    <h4 className="font-semibold">Tareas de Mantenimiento Realizadas</h4>
-                                    <p className="text-sm text-muted-foreground">La IA sugiere las siguientes tareas para un(a) <span className="font-bold">{selectedEvent?.resource.category}</span>. Selecciona las que apliquen.</p>
+                                    <h4 className="font-semibold">Tareas Realizadas</h4>
+                                    <p className="text-sm text-muted-foreground">La IA sugiere las siguientes tareas para un(a) <span className="font-bold">{selectedEquipo?.category}</span>.</p>
                                     
                                     {isAiLoading ? <Loader2 className="animate-spin" /> :
                                         <div className="space-y-2">
@@ -291,7 +319,7 @@ export default function PautaMantencionPage() {
                                     
                                     <div className="space-y-2 pt-2">
                                         <Label htmlFor="otherTasks">Otras Tareas / Descripción General</Label>
-                                        <Textarea id="otherTasks" name="otherTasks" placeholder="Describe cualquier otra tarea realizada o un resumen general del mantenimiento."/>
+                                        <Textarea id="otherTasks" name="otherTasks" placeholder="Describe cualquier otra tarea realizada."/>
                                     </div>
                                     <div className="space-y-2 pt-2">
                                         <Label htmlFor="nextMaintenance">Establecer Próxima Mantención (Opcional)</Label>
@@ -299,7 +327,6 @@ export default function PautaMantencionPage() {
                                     </div>
                                 </div>
                             </div>
-                            {/* Maintenance History */}
                             <div className="space-y-4">
                                 <h4 className="font-semibold border-b pb-2">Historial de Mantenciones</h4>
                                 <ScrollArea className="h-96">
@@ -312,7 +339,7 @@ export default function PautaMantencionPage() {
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {selectedEvent?.resource.maintenanceHistory?.map(record => (
+                                            {selectedEquipo?.maintenanceHistory?.map(record => (
                                                 <TableRow key={record.id}>
                                                     <TableCell>{format(record.date.toDate(), 'dd-MM-yyyy')}</TableCell>
                                                     <TableCell>{record.realizedBy}</TableCell>
@@ -327,7 +354,7 @@ export default function PautaMantencionPage() {
 
                     </ScrollArea>
                     <DialogFooter className="mt-4">
-                        <Button type="button" variant="outline" onClick={() => setSelectedEvent(null)}>Cancelar</Button>
+                        <Button type="button" variant="outline" onClick={() => setSelectedEquipo(null)}>Cancelar</Button>
                         <Button type="submit">Guardar Registro</Button>
                     </DialogFooter>
                  </form>
