@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -17,14 +18,12 @@ import {
 // Extend CalendarProps to accept a value for the selected date and an onSelect callback
 interface DatePickerProps extends Omit<CalendarProps, 'onSelect' | 'selected'> {
     name: string;
-    // `selected` replaces `defaultDate` to be more explicit about controlled behavior
     selected?: Date;
     className?: string;
     onSelect?: (date?: Date) => void;
-    defaultDate?: Date; // Kept for compatibility if needed, but 'selected' is preferred
 }
 
-export function DatePicker({ name, selected, className, onSelect, defaultDate, ...props }: DatePickerProps) {
+export function DatePicker({ name, selected, className, onSelect, ...props }: DatePickerProps) {
   const [isOpen, setIsOpen] = React.useState(false);
 
   const handleSelect = (date: Date | undefined) => {
@@ -34,8 +33,7 @@ export function DatePicker({ name, selected, className, onSelect, defaultDate, .
     setIsOpen(false);
   }
 
-  // The 'selected' prop is the source of truth. If it's not provided, we can fallback to defaultDate.
-  const dateToShow = selected ?? defaultDate;
+  const dateToShow = selected;
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>

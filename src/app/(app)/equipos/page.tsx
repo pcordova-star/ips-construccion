@@ -167,7 +167,7 @@ export default function EquiposPage() {
           const historyQuery = query(collection(db, "equipos", doc.id, "maintenanceHistory"), orderBy("date", "desc"));
           const historySnapshot = await getDocs(historyQuery);
           const maintenanceHistory = historySnapshot.docs.map(d => ({ id: d.id, ...d.data() })) as MaintenanceRecord[];
-          const lastMaintenance = maintenanceHistory.length > 0 ? maintenanceHistory[0].date : data.lastMaintenance;
+          const lastMaintenance = maintenanceHistory.length > 0 ? historySnapshot.docs[0].data().date : data.lastMaintenance;
 
 
           return {
@@ -750,5 +750,3 @@ export default function EquiposPage() {
     </div>
   );
 }
-
-    
