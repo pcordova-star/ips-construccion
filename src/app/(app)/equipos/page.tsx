@@ -43,6 +43,7 @@ import {
   XCircle,
   PlusCircle,
   Loader2,
+  CalendarDays,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -72,6 +73,7 @@ import type { Obra } from "../obras/page";
 import { suggestMaintenancePlan, SuggestMaintenanceOutput } from "@/ai/flows/suggest-maintenance";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
+import Link from "next/link";
 
 
 type EquipmentStatus = "Operativo" | "En Mantención" | "Fuera de Servicio";
@@ -354,6 +356,12 @@ export default function EquiposPage() {
                     <Filter className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input placeholder="Filtrar equipo..." className="pl-8 w-full md:w-64"/>
                 </div>
+                 <Button asChild variant="outline">
+                    <Link href="/equipos/pauta-mantencion-preventiva">
+                        <CalendarDays className="mr-2 h-4 w-4"/>
+                        Ver Pauta de Mantención
+                    </Link>
+                 </Button>
                  <Button onClick={() => openFormDialog()}>
                     <PlusCircle className="mr-2 h-4 w-4" />
                     Agregar Equipo
