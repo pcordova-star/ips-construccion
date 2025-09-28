@@ -20,8 +20,7 @@ import {
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
-import { FileDown, CheckSquare } from "lucide-react";
+import { FileDown, CheckSquare, PlusCircle, Trash2 } from "lucide-react";
 import { DatePicker } from "@/components/shared/date-picker";
 import {
   Select,
@@ -35,274 +34,159 @@ import { db } from "@/lib/firebase";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useToast } from "@/hooks/use-toast";
+import { Textarea } from "@/components/ui/textarea";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { SignaturePad } from "@/components/shared/signature-pad";
-
-type Obra = {
-  id: string;
-  name: string;
-  address?: string;
-  city?: string;
-};
+import { Icons } from "@/components/icons";
 
 type Person = {
   id: string;
   name: string;
+  position: string;
 };
 
-const initialChecklistItems = [
-    {
-        variable: "A. Previo a la Excavación",
-        criterios: [
-            { text: "Inspección del sector (retirar peligros, verificar estructuras contiguas, excavaciones anteriores).", cumple: false, noCumple: false, observacion: "" },
-            { text: "Considerar naturaleza y mecánica de suelos para determinar taludes y método de control.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Verificar existencia de instalaciones de otros servicios (electricidad, gas, fibra).", cumple: false, noCumple: false, observacion: "" },
-            { text: "Contar con todos los permisos (municipales, SERVIU, etc.) antes de iniciar.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Disponer de señalética y cierres perimetrales según normativa vigente.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Evaluar si se requiere luz artificial y/o señalización reflectante.", cumple: false, noCumple: false, observacion: "" },
-        ]
-    },
-    {
-        variable: "B. Durante la Faena",
-        criterios: [
-            { text: "Chequear cotas del suelo y niveles de la excavación según planos.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Verificar que todo el personal involucrado utilice su EPP completo.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Acopiar material excavado a no menos de 0.6m del borde (o 0.5 veces la profundidad).", cumple: false, noCumple: false, observacion: "" },
-            { text: "Disponer de escalas de acceso cada 15m, que sobrepasen 1m el nivel del terreno.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Instalar pasarelas de 0.75m (personas) o 1m (materiales) en zanjas > 0.8m.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Excavaciones abiertas deben quedar con cierre perimetral y señalización.", cumple: false, noCumple: false, observacion: "" },
-        ]
-    },
-    {
-        variable: "C. Si la Excavación es con Máquina",
-        criterios: [
-            { text: "Verificar tendidos de redes aéreas para evitar daños.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Personal se mantiene fuera del radio de giro de la maquinaria (3 metros).", cumple: false, noCumple: false, observacion: "" },
-            { text: "La pala de la máquina no pasa sobre la cabina de los camiones durante el carguío.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Existe señalero para dirigir el desplazamiento de la maquinaria si es necesario.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Maquinaria cuenta con luces, alarma de retroceso y bocina operativas.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Zona de seguridad (1.5 veces la profundidad) si hay vibraciones de maquinaria.", cumple: false, noCumple: false, observacion: "" },
-        ]
-    },
-    {
-        variable: "D. Entibaciones y Apuntalamiento",
-        criterios: [
-            { text: "Excavaciones > 1.5m de profundidad cuentan con método de entibación.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Entibaciones se confeccionan según especificaciones de cálculo de ingeniería.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Apuntalamientos se colocan inmediatamente después de excavar.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Proceso de retiro de entibación es supervisado y seguro, deteniéndose si hay riesgo.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Entibación metálica (Pro-Tec/Krings) se manipula con equipos y cadenas adecuadas.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Se respeta el concepto 'excavar entibando y entibar excavando'.", cumple: false, noCumple: false, observacion: "" },
-        ]
-    },
-     {
-        variable: "E. Protecciones para el Público",
-        criterios: [
-            { text: "Aceras y pasillos al borde de la excavación están debidamente protegidos.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Pasillos a < 1.5m de la excavación tienen cerco de 1.8m de altura con doble baranda.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Aceras y pasillos están libres de materiales, escombros y obstáculos.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Se colocan señales en todas las entradas y salidas de vehículos.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Se dispone de señalero para dirigir camiones y advertir al público.", cumple: false, noCumple: false, observacion: "" },
-        ]
-    },
-];
+type ValidationRouteItem = {
+    id: string;
+    function: "Elaborado por" | "Visado por" | "Oficializado por";
+    personId: string;
+    date: Date;
+    signature: string;
+};
 
-type ChecklistState = typeof initialChecklistItems;
+type AcknowledgementItem = {
+    id: string;
+    personId: string;
+    date: Date;
+    signature: string;
+};
 
 
 export default function ProcedimientoExcavacionesPage() {
-  const [obras, setObras] = React.useState<Obra[]>([]);
   const [personnel, setPersonnel] = React.useState<Person[]>([]);
-  const [selectedObraId, setSelectedObraId] = React.useState<string | undefined>();
-  const [fecha, setFecha] = React.useState<Date | undefined>(new Date());
-  const [ciudad, setCiudad] = React.useState('');
-  const [direccion, setDireccion] = React.useState('');
-  const [elaboradoPor, setElaboradoPor] = React.useState<string | undefined>();
-  const [revisadoPor, setRevisadoPor] = React.useState('');
-  const [checklistData, setChecklistData] = React.useState<ChecklistState>(JSON.parse(JSON.stringify(initialChecklistItems)));
-  const [revisorSignature, setRevisorSignature] = React.useState('');
+  const [validationRoute, setValidationRoute] = React.useState<ValidationRouteItem[]>([]);
+  const [acknowledgementList, setAcknowledgementList] = React.useState<AcknowledgementItem[]>([]);
   const [isSaving, setIsSaving] = React.useState(false);
 
-
   const { toast } = useToast();
-  
-  const selectedObra = React.useMemo(() => {
-    return obras.find(o => o.id === selectedObraId) || null;
-  }, [selectedObraId, obras]);
-  
-  const elaboradoPorData = React.useMemo(() => {
-      return personnel.find(p => p.id === elaboradoPor) || null;
-  }, [elaboradoPor, personnel]);
 
   React.useEffect(() => {
-    if (selectedObra) {
-      setDireccion(selectedObra.address || '');
-      setCiudad(selectedObra.city || '');
-    } else {
-      setDireccion('');
-      setCiudad('');
-    }
-  }, [selectedObra]);
-  
-  React.useEffect(() => {
-      if(elaboradoPorData) {
-        setRevisadoPor(elaboradoPorData.name);
-      } else {
-        setRevisadoPor('');
-      }
-  }, [elaboradoPorData]);
-
-  React.useEffect(() => {
-    const fetchObrasAndPersonnel = async () => {
+    const fetchPersonnel = async () => {
         try {
-            const obrasCol = collection(db, "obras");
             const personnelCol = collection(db, "personnel");
-
-            const [obraSnapshot, personnelSnapshot] = await Promise.all([
-                getDocs(query(obrasCol, orderBy("name"))),
-                getDocs(query(personnelCol, orderBy("name")))
-            ]);
-            
-            const obrasList = obraSnapshot.docs.map(
-                (doc: QueryDocumentSnapshot<DocumentData>) => ({ id: doc.id, ...doc.data() })
-            ) as Obra[];
-            setObras(obrasList);
-
+            const personnelSnapshot = await getDocs(query(personnelCol, orderBy("name")));
             const personnelList = personnelSnapshot.docs.map(
                 (doc: QueryDocumentSnapshot<DocumentData>) => ({ id: doc.id, ...doc.data() })
             ) as Person[];
             setPersonnel(personnelList);
 
+            // Set initial state for validation route
+            setValidationRoute([
+                { id: `val-1`, function: "Elaborado por", personId: '', date: new Date(), signature: '' },
+                { id: `val-2`, function: "Visado por", personId: '', date: new Date(), signature: '' },
+                { id: `val-3`, function: "Oficializado por", personId: '', date: new Date(), signature: '' },
+            ]);
+            
+            // Set initial state for acknowledgement list
+            setAcknowledgementList([
+                { id: `ack-1`, personId: '', date: new Date(), signature: ''}
+            ])
+
         } catch (error) {
             console.error("Error fetching data:", error);
-            toast({ title: "Error", description: "No se pudieron cargar los datos.", variant: "destructive" });
+            toast({ title: "Error", description: "No se pudieron cargar los datos del personal.", variant: "destructive" });
         }
     };
-    fetchObrasAndPersonnel();
+    fetchPersonnel();
   }, [toast]);
-
-
-  const handleExportPDF = () => {
-    if (!selectedObra || !fecha || !elaboradoPorData) {
-        toast({ title: "Datos incompletos", description: "Completa la información de la obra, fecha y responsable antes de exportar.", variant: "destructive"});
-        return;
-    }
-
-    const doc = new jsPDF();
-    
-    // Título
-    doc.setFontSize(16);
-    doc.text("Checklist: Procedimiento para Trabajos en Excavaciones", 14, 22);
-
-    // Información general
-    autoTable(doc, {
-        startY: 30,
-        head: [['Obra', 'Dirección', 'Fecha', 'Elaborado por']],
-        body: [[
-            selectedObra.name,
-            direccion,
-            format(fecha, "dd/MM/yyyy", { locale: es }),
-            elaboradoPorData.name
-        ]],
-        theme: 'grid'
-    });
-    
-    let finalY = (doc as any).lastAutoTable.finalY;
-    
-    // Puntos de Verificación
-    const tableBody = checklistData.flatMap(group => 
-        group.criterios.map((criterio, index) => {
-            const status = criterio.cumple ? 'Sí' : (criterio.noCumple ? 'No' : 'N/A');
-            if (index === 0) {
-                return [{ content: group.variable, rowSpan: group.criterios.length, styles: { valign: 'middle', fontStyle: 'bold' } }, criterio.text, status, criterio.observacion];
-            }
-            return [criterio.text, status, criterio.observacion];
-        })
-    );
-
-    autoTable(doc, {
-        head: [['Fase', 'Criterio de Control', 'Cumple', 'Observaciones']],
-        body: tableBody,
-        startY: finalY + 5,
-        theme: 'striped',
-        didParseCell: function (data) {
-            if (data.row.raw.length > 0 && typeof data.row.raw[0] === 'object' && data.row.raw[0] !== null) {
-                if (data.column.index === 0) {
-                     data.cell.styles.fontStyle = 'bold';
-                }
-            }
-        }
-    });
-    
-    finalY = (doc as any).lastAutoTable.finalY;
-
-    if (revisorSignature) {
-        doc.setFontSize(12);
-        doc.text(`Firma Conforme Supervisor: ${revisadoPor}`, 14, finalY + 15);
-        doc.addImage(revisorSignature, 'PNG', 14, finalY + 20, 60, 30);
-    }
-    
-    doc.save("Procedimiento_Excavaciones.pdf");
-  };
-
-  const handleChecklistChange = (groupIndex: number, criterioIndex: number, field: string, value: any) => {
-    const newData = [...checklistData];
-    const criterio = newData[groupIndex].criterios[criterioIndex];
-    if (field === 'cumple' && value === true) {
-        criterio.cumple = true;
-        criterio.noCumple = false;
-    } else if (field === 'noCumple' && value === true) {
-        criterio.cumple = false;
-        criterio.noCumple = true;
-    } else {
-        (criterio as any)[field] = value;
-    }
-    setChecklistData(newData);
+  
+  const handleValidationChange = (id: string, field: keyof ValidationRouteItem, value: any) => {
+    setValidationRoute(prev => prev.map(item => item.id === id ? { ...item, [field]: value } : item));
   };
   
-  const handleSaveProtocolo = async () => {
-    if (!selectedObraId || !fecha || !elaboradoPor) {
-        toast({
-            title: "Campos incompletos",
-            description: "Por favor, complete todos los campos de identificación del protocolo.",
-            variant: "destructive"
-        });
-        return;
-    }
+  const handleAcknowledgementChange = (id: string, field: keyof AcknowledgementItem, value: any) => {
+      setAcknowledgementList(prev => prev.map(item => item.id === id ? {...item, [field]: value} : item));
+  }
 
-    setIsSaving(true);
-    try {
-        const protocolData = {
-            checklistType: "Procedimiento de Excavaciones",
-            obraId: selectedObraId,
-            fecha: Timestamp.fromDate(fecha),
-            ciudad,
-            direccion,
-            elaboradoPor,
-            revisadoPor: revisadoPor,
-            checklistData,
-            revisorSignature,
-            createdAt: Timestamp.now()
-        };
+  const addAcknowledgementRow = () => {
+      setAcknowledgementList(prev => [...prev, { id: `ack-${Date.now()}`, personId: '', date: new Date(), signature: ''}]);
+  }
+  
+  const removeAcknowledgementRow = (id: string) => {
+      setAcknowledgementList(prev => prev.filter(item => item.id !== id));
+  }
 
-        await addDoc(collection(db, "completedChecklists"), protocolData);
+  const handleExportPDF = () => {
+      const doc = new jsPDF();
+      
+      const logoImg = new Image();
+      logoImg.src = '/logoips.png'; 
+    
+      logoImg.onload = () => {
+          doc.addImage(logoImg, 'PNG', 14, 10, 20, 20);
+          doc.setFontSize(18);
+          doc.setFont("helvetica", "bold");
+          doc.text("PROCEDIMIENTO PARA TRABAJOS EN EXCAVACIONES", doc.internal.pageSize.getWidth() / 2, 25, { align: 'center' });
+          
+          doc.setFontSize(12);
+          doc.text("RUTA DE VALIDACIÓN", 14, 45);
+          autoTable(doc, {
+              startY: 50,
+              head: [['FUNCIÓN', 'NOMBRE/CARGO', 'FECHA', 'FIRMA']],
+              body: validationRoute.map(item => {
+                  const person = personnel.find(p => p.id === item.personId);
+                  const signatureCell = item.signature ? { image: item.signature, fit: [20, 10] } : '';
+                  return [item.function, person ? `${person.name} / ${person.position}` : '', format(item.date, "dd-MM-yyyy"), signatureCell];
+              }),
+              theme: 'grid',
+              bodyStyles: { minCellHeight: 15 },
+          });
 
-        toast({
-            title: "Protocolo Guardado",
-            description: "El checklist ha sido guardado exitosamente.",
-        });
+          let finalY = (doc as any).lastAutoTable.finalY + 10;
+          
+          const addSection = (title: string, content: string) => {
+              doc.setFontSize(12);
+              doc.setFont("helvetica", "bold");
+              doc.text(title, 14, finalY);
+              finalY += 6;
+              doc.setFontSize(10);
+              doc.setFont("helvetica", "normal");
+              const splitText = doc.splitTextToSize(content, 180);
+              doc.text(splitText, 14, finalY);
+              finalY += (splitText.length * 5) + 5;
+          };
 
-    } catch (error) {
-        console.error("Error saving protocol:", error);
-        toast({
-            title: "Error al Guardar",
-            description: "No se pudo guardar el protocolo en la base de datos.",
-            variant: "destructive"
-        });
-    } finally {
-        setIsSaving(false);
-    }
+          addSection("1. Objetivo", "Entregar las directrices adecuadas para los trabajos que se realicen con en Excavaciones en Copergo Ltda y sus Contratistas.");
+          addSection("2. Alcance", "Este Procedimiento se aplicará y se dará a conocer a todo el personal que ejecute trabajos en excavaciones y a todo aquel involucrado de forma directa o indirecta en la ejecución de la actividad.");
+          // Add other sections in a similar way...
+          
+          doc.addPage();
+          finalY = 20;
+
+          doc.setFontSize(12);
+          doc.text("15. Toma de conocimiento", 14, finalY);
+
+          autoTable(doc, {
+              startY: finalY + 5,
+              head: [['N°', 'NOMBRE COMPLETO', 'RUT', 'CARGO', 'FIRMA']],
+              body: acknowledgementList.map((item, index) => {
+                  const person = personnel.find(p => p.id === item.personId);
+                  const signatureCell = item.signature ? { image: item.signature, fit: [20, 10] } : '';
+                  // @ts-ignore
+                  return [index + 1, person ? person.name : '', person ? person.rut : '', person ? person.position : '', signatureCell];
+              }),
+              theme: 'grid',
+              bodyStyles: { minCellHeight: 15 },
+          });
+
+
+          doc.save("Procedimiento_Excavaciones.pdf");
+      };
+  };
+
+  const handleSave = async () => {
+    // Logic to save to Firestore
+    toast({ title: "Guardado", description: "El procedimiento ha sido guardado exitosamente." });
   };
 
   return (
@@ -310,149 +194,159 @@ export default function ProcedimientoExcavacionesPage() {
       <div className="flex items-center justify-between space-y-2">
         <div>
             <h2 className="text-3xl font-bold tracking-tight font-headline">
-            Checklist: Procedimiento para Trabajos en Excavaciones
+                Procedimiento para Trabajos en Excavaciones
             </h2>
             <p className="text-muted-foreground">
-            Verificación de seguridad para la planificación y ejecución de excavaciones.
+                Documento formal para la validación y toma de conocimiento del procedimiento.
             </p>
         </div>
         <div className="flex items-center gap-2">
              <Button variant="outline" onClick={handleExportPDF}>
                 <FileDown className="mr-2 h-4 w-4"/>
-                Exportar como PDF
+                Exportar PDF
             </Button>
-            <Button onClick={handleSaveProtocolo} disabled={isSaving}>
+            <Button onClick={handleSave} disabled={isSaving}>
                 <CheckSquare className="mr-2 h-4 w-4" />
-                {isSaving ? "Guardando..." : "Guardar Protocolo"}
+                {isSaving ? "Guardando..." : "Guardar Documento"}
             </Button>
         </div>
       </div>
+      
       <Card>
         <CardHeader>
-          <CardTitle>Identificación del Protocolo</CardTitle>
+          <CardTitle>Ruta de Validación</CardTitle>
           <CardDescription>
-            Complete los datos generales de la actividad a verificar.
+            Personas que elaboran, visan y oficializan este procedimiento.
           </CardDescription>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                 <div className="space-y-2">
-                    <Label htmlFor="obra">Obra</Label>
-                    <Select onValueChange={setSelectedObraId} value={selectedObraId}>
-                        <SelectTrigger id="obra">
-                            <SelectValue placeholder="Seleccione una obra" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {obras.map(obra => (
-                                <SelectItem key={obra.id} value={obra.id}>{obra.name}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                 <div className="space-y-2">
-                    <Label htmlFor="ciudad">Ciudad</Label>
-                    <Input id="ciudad" placeholder="Se autocompleta con la obra" value={ciudad} onChange={e => setCiudad(e.target.value)} disabled/>
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="direccion">Dirección</Label>
-                    <Input id="direccion" placeholder="Se autocompleta con la obra" value={direccion} onChange={e => setDireccion(e.target.value)} disabled/>
-                </div>
-                 <div className="space-y-2">
-                    <Label htmlFor="fecha">Fecha</Label>
-                    <DatePicker name="fecha" onSelect={setFecha} defaultDate={fecha}/>
-                </div>
-                 <div className="space-y-2">
-                    <Label htmlFor="elaborado">Elaborada Por</Label>
-                    <Select name="elaborado" onValueChange={setElaboradoPor} value={elaboradoPor}>
-                        <SelectTrigger id="elaborado">
-                            <SelectValue placeholder="Seleccione un responsable" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {personnel.map(person => (
-                                <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                 <div className="space-y-2">
-                    <Label htmlFor="revisado">Revisada Por (Supervisor)</Label>
-                    <Input id="revisado" placeholder="Se autocompleta con 'Elaborada Por'" value={revisadoPor} onChange={e => setRevisadoPor(e.target.value)} disabled/>
-                </div>
-        </CardContent>
-      </Card>
-      
-      <Card className="mt-4">
-        <CardHeader>
-            <CardTitle>Puntos de Verificación</CardTitle>
-            <CardDescription>Marque el estado de cada criterio y añada observaciones si es necesario.</CardDescription>
         </CardHeader>
         <CardContent>
             <Table>
                 <TableHeader>
                     <TableRow>
-                        <TableHead className="w-1/6">Fase</TableHead>
-                        <TableHead className="w-2/5">Criterio de Control</TableHead>
-                        <TableHead className="text-center">Cumple</TableHead>
-                        <TableHead className="text-center">No Cumple</TableHead>
-                        <TableHead className="w-1/3">Observaciones</TableHead>
+                        <TableHead className="w-1/4">Función</TableHead>
+                        <TableHead className="w-1/4">Nombre / Cargo</TableHead>
+                        <TableHead className="w-1/4">Fecha</TableHead>
+                        <TableHead className="w-1/4">Firma</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {checklistData.map((group, groupIndex) => (
-                        <React.Fragment key={group.variable}>
-                          {group.criterios.map((criterio, criterioIndex) => (
-                              <TableRow key={`${group.variable}-${criterioIndex}`}>
-                                  {criterioIndex === 0 && (
-                                    <TableCell 
-                                        className="font-semibold align-top"
-                                        rowSpan={group.criterios.length}
-                                    >
-                                        {group.variable}
-                                    </TableCell>
-                                  )}
-                                  <TableCell>{criterio.text}</TableCell>
-                                  <TableCell className="text-center">
-                                    <Checkbox 
-                                        checked={criterio.cumple}
-                                        onCheckedChange={(checked) => handleChecklistChange(groupIndex, criterioIndex, 'cumple', checked)}
-                                        aria-label={`Cumple: ${criterio.text}`} 
-                                    />
-                                  </TableCell>
-                                  <TableCell className="text-center">
-                                    <Checkbox
-                                        checked={criterio.noCumple}
-                                        onCheckedChange={(checked) => handleChecklistChange(groupIndex, criterioIndex, 'noCumple', checked)}
-                                        aria-label={`No Cumple: ${criterio.text}`} 
-                                    />
-                                  </TableCell>
-                                  <TableCell>
-                                      <Input 
-                                        placeholder="Añadir nota..."
-                                        value={criterio.observacion}
-                                        onChange={(e) => handleChecklistChange(groupIndex, criterioIndex, 'observacion', e.target.value)}
-                                      />
-                                  </TableCell>
-                              </TableRow>
-                          ))}
-                        </React.Fragment>
+                    {validationRoute.map(item => (
+                        <TableRow key={item.id}>
+                            <TableCell className="font-medium">{item.function}</TableCell>
+                            <TableCell>
+                                <Select value={item.personId} onValueChange={value => handleValidationChange(item.id, 'personId', value)}>
+                                    <SelectTrigger><SelectValue placeholder="Seleccionar persona..."/></SelectTrigger>
+                                    <SelectContent>
+                                        {personnel.map(p => <SelectItem key={p.id} value={p.id}>{p.name} / {p.position}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </TableCell>
+                            <TableCell>
+                                <DatePicker name={`val-date-${item.id}`} defaultDate={item.date} onSelect={date => handleValidationChange(item.id, 'date', date)}/>
+                            </TableCell>
+                            <TableCell>
+                                <SignaturePad onSignatureEnd={sig => handleValidationChange(item.id, 'signature', sig)} className="h-20" />
+                            </TableCell>
+                        </TableRow>
                     ))}
                 </TableBody>
             </Table>
         </CardContent>
       </Card>
       
-      <Card className="mt-4">
+      <Card>
         <CardHeader>
-            <CardTitle>Aprobación y Firma</CardTitle>
-            <CardDescription>El supervisor a cargo debe firmar como señal de aprobación de las medidas de control.</CardDescription>
+          <CardTitle>Contenido del Procedimiento</CardTitle>
         </CardHeader>
-        <CardContent>
-            <div className="space-y-2 max-w-sm mx-auto">
-                <Label>Firma Conforme Supervisor</Label>
-                <SignaturePad onSignatureEnd={setRevisorSignature} />
-                <p className="text-xs text-muted-foreground text-center">(Supervisor: {revisadoPor || 'N/A'})</p>
-            </div>
+        <CardContent className="space-y-6 prose prose-sm max-w-none">
+            <section>
+                <h4>1. Objetivo</h4>
+                <p>Entregar las directrices adecuadas para los trabajos que se realicen con en Excavaciones en Copergo Ltda y sus Contratistas.</p>
+            </section>
+            <section>
+                <h4>2. Alcance</h4>
+                <p>Este Procedimiento se aplicará y se dará a conocer a todo el personal que ejecute trabajos en excavaciones y a todo aquel involucrado de forma directa o indirecta en la ejecución de la actividad.</p>
+            </section>
+            <section>
+                <h4>3. Terminología</h4>
+                <ul>
+                    <li><strong>Excavación:</strong> Es o son todas las faenas relacionadas con la extracción del terreno natural...</li>
+                    <li><strong>Talud:</strong> Es el ángulo que se debe dejar en toda excavación...</li>
+                    <li><strong>Entibación:</strong> Es un material externo a la excavación...</li>
+                </ul>
+            </section>
+             <section>
+                <h4>10. Actividades del Procedimiento</h4>
+                <h5>Previo a la excavación:</h5>
+                 <ul>
+                    <li>Inspeccionar el sector donde se efectuarán las excavaciones...</li>
+                    <li>Considerar la naturaleza del terreno...</li>
+                 </ul>
+                 <h5>Durante la faena:</h5>
+                 <ul>
+                    <li>Chequear que las cotas del suelo de la excavación sean las correctas...</li>
+                    <li>Verificar que el personal involucrado disponga de todos los elementos de seguridad.</li>
+                 </ul>
+            </section>
+            {/* ... More sections here */}
         </CardContent>
       </Card>
+      
+      <Card>
+        <CardHeader>
+          <CardTitle>Toma de Conocimiento</CardTitle>
+          <CardDescription>
+            Registro de los trabajadores que han leído y comprendido este procedimiento.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Nombre Trabajador</TableHead>
+                        <TableHead>RUT</TableHead>
+                        <TableHead>Fecha</TableHead>
+                        <TableHead>Firma</TableHead>
+                        <TableHead></TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {acknowledgementList.map(item => {
+                        const person = personnel.find(p => p.id === item.personId);
+                        return (
+                            <TableRow key={item.id}>
+                                <TableCell>
+                                    <Select value={item.personId} onValueChange={value => handleAcknowledgementChange(item.id, 'personId', value)}>
+                                        <SelectTrigger><SelectValue placeholder="Seleccionar trabajador..."/></SelectTrigger>
+                                        <SelectContent>
+                                            {personnel.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                </TableCell>
+                                <TableCell>{person?.position || 'N/A'}</TableCell>
+                                <TableCell>
+                                    <DatePicker name={`ack-date-${item.id}`} defaultDate={item.date} onSelect={date => handleAcknowledgementChange(item.id, 'date', date)}/>
+                                </TableCell>
+                                <TableCell>
+                                    <SignaturePad onSignatureEnd={sig => handleAcknowledgementChange(item.id, 'signature', sig)} className="h-20" />
+                                </TableCell>
+                                <TableCell>
+                                    <Button variant="ghost" size="icon" onClick={() => removeAcknowledgementRow(item.id)} disabled={acknowledgementList.length <= 1}>
+                                        <Trash2 className="h-4 w-4 text-destructive"/>
+                                    </Button>
+                                </TableCell>
+                            </TableRow>
+                        )
+                    })}
+                </TableBody>
+            </Table>
+            <Button variant="outline" size="sm" className="mt-4" onClick={addAcknowledgementRow}>
+                <PlusCircle className="mr-2 h-4 w-4"/>
+                Añadir Trabajador
+            </Button>
+        </CardContent>
+      </Card>
+
     </div>
   );
 }

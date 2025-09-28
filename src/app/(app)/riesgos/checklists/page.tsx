@@ -2,7 +2,7 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { HardHat, ShieldCheck, Shovel } from "lucide-react";
+import { HardHat, ShieldCheck, Shovel, FileText } from "lucide-react";
 import Link from "next/link";
 
 const checklistTemplates = [
@@ -20,11 +20,10 @@ const checklistTemplates = [
     },
     {
         title: "Procedimiento de Excavaciones",
-        href: "/riesgos/checklists/procedimiento-excavaciones",
-        icon: Shovel,
+        href: "/riesgos/procedimientos/excavaciones",
+        icon: FileText,
         description: "Protocolo de seguridad para todas las fases de trabajos en excavaciones."
     },
-    // Future checklists can be added here
 ]
 
 export default function RiesgosChecklistsDashboardPage() {
@@ -32,10 +31,10 @@ export default function RiesgosChecklistsDashboardPage() {
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
       <div className="flex flex-col space-y-2">
         <h2 className="text-3xl font-bold tracking-tight font-headline">
-          Listas de Chequeo de Prevención de Riesgos
+          Documentos de Prevención de Riesgos
         </h2>
         <p className="text-muted-foreground">
-          Selecciona una plantilla para iniciar un nuevo protocolo de seguridad.
+          Selecciona una plantilla para iniciar un nuevo protocolo o procedimiento de seguridad.
         </p>
       </div>
       <div className="grid gap-6 mt-8 md:grid-cols-2 lg:grid-cols-3">
