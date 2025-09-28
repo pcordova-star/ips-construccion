@@ -20,7 +20,7 @@ const checklistTemplates = [
     },
     {
         title: "Procedimiento de Excavaciones",
-        href: "/riesgos/procedimientos/excavaciones",
+        href: "/riesgos/checklists/procedimiento-excavaciones",
         icon: FileText,
         description: "Protocolo de seguridad para todas las fases de trabajos en excavaciones."
     },
