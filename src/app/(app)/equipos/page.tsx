@@ -15,6 +15,7 @@ import {
   addDoc,
   orderBy,
   serverTimestamp,
+  deleteDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
@@ -44,12 +45,14 @@ import {
   PlusCircle,
   Loader2,
   CalendarDays,
+  Trash2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -62,6 +65,16 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Label } from "@/components/ui/label";
 import { format, differenceInDays } from "date-fns";
 import { es } from "date-fns/locale";
@@ -126,6 +139,7 @@ export default function EquiposPage() {
   const [isFormDialogOpen, setIsFormDialogOpen] = React.useState(false);
   const [isMaintenanceDialogOpen, setIsMaintenanceDialogOpen] = React.useState(false);
   const [isHistoryDialogOpen, setIsHistoryDialogOpen] = React.useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [editingEquipo, setEditingEquipo] = React.useState<Equipment | null>(null);
   const [maintenanceSuggestions, setMaintenanceSuggestions] = React.useState<SuggestMaintenanceOutput['suggestions']>([]);
   const [isAiLoading, setIsAiLoading] = React.useState(false);
@@ -174,6 +188,11 @@ export default function EquiposPage() {
     setEditingEquipo(equipo);
     setIsFormDialogOpen(true);
   }
+
+  const openDeleteDialog = (equipo: Equipment) => {
+    setEditingEquipo(equipo);
+    setIsDeleteDialogOpen(true);
+  };
 
   const openMaintenanceDialog = async (equipo: Equipment) => {
     setEditingEquipo(equipo);
@@ -310,6 +329,21 @@ export default function EquiposPage() {
         toast({ title: "Error", description: "No se pudo guardar el registro de mantención.", variant: "destructive" });
     }
   }
+  
+  const handleDeleteEquipo = async () => {
+    if (!editingEquipo) return;
+    try {
+      await deleteDoc(doc(db, "equipos", editingEquipo.id));
+      toast({ title: "Éxito", description: `El equipo "${editingEquipo.detail}" ha sido eliminado.` });
+      await fetchAllData();
+    } catch (error) {
+      console.error("Error deleting equipo:", error);
+      toast({ title: "Error", description: "No se pudo eliminar el equipo.", variant: "destructive" });
+    } finally {
+      setIsDeleteDialogOpen(false);
+      setEditingEquipo(null);
+    }
+  };
 
 
   const statusCounts = React.useMemo(() => {
@@ -409,6 +443,11 @@ export default function EquiposPage() {
                                 <DropdownMenuItem onSelect={() => openFormDialog(equipo)}><Wrench className="mr-2 h-4 w-4"/>Ver / Editar Ficha</DropdownMenuItem>
                                 <DropdownMenuItem onSelect={() => openMaintenanceDialog(equipo)}><PlusCircle className="mr-2 h-4 w-4"/>Registrar Mantención</DropdownMenuItem>
                                 <DropdownMenuItem onSelect={() => openHistoryDialog(equipo)}><History className="mr-2 h-4 w-4"/>Ver Historial</DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onSelect={() => openDeleteDialog(equipo)} className="text-destructive focus:text-destructive">
+                                  <Trash2 className="mr-2 h-4 w-4" />
+                                  Eliminar Equipo
+                                </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </TableCell>
@@ -620,6 +659,24 @@ export default function EquiposPage() {
             </ScrollArea>
           </DialogContent>
       </Dialog>
+      
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta acción no se puede deshacer. Se eliminará permanentemente el equipo: <span className="font-bold">{editingEquipo?.detail}</span>.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setEditingEquipo(null)}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteEquipo} className="bg-destructive hover:bg-destructive/90">
+              Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
 
     </div>
   );
