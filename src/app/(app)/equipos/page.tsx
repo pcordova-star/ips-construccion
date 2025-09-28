@@ -46,6 +46,7 @@ import {
   Loader2,
   CalendarDays,
   Trash2,
+  Printer,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -87,6 +88,8 @@ import { suggestMaintenancePlan, SuggestMaintenanceOutput } from "@/ai/flows/sug
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import Link from "next/link";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 
 type EquipmentStatus = "Operativo" | "En Mantención" | "Fuera de Servicio";
@@ -345,6 +348,60 @@ export default function EquiposPage() {
     }
   };
 
+  const handlePrintEquipo = () => {
+    if (!editingEquipo) return;
+    
+    const doc = new jsPDF();
+    const obraName = obras.find(o => o.id === editingEquipo.obraId)?.name || 'Bodega Central';
+
+    doc.setFontSize(18);
+    doc.text("Ficha de Equipo y Mantención", 14, 22);
+
+    doc.setFontSize(12);
+    doc.text(editingEquipo.detail, 14, 32);
+
+    autoTable(doc, {
+        startY: 40,
+        head: [['Propiedad', 'Valor']],
+        body: [
+            ['Categoría', editingEquipo.category],
+            ['Marca', editingEquipo.brand || 'N/A'],
+            ['Modelo', editingEquipo.model || 'N/A'],
+            ['Año', editingEquipo.year || 'N/A'],
+            ['Patente', editingEquipo.patent || 'N/A'],
+            ['N° Motor', editingEquipo.motorNumber || 'N/A'],
+            ['N° Chasis', editingEquipo.chassisNumber || 'N/A'],
+            ['Kilometraje', editingEquipo.mileage ? `${editingEquipo.mileage.toLocaleString('es-CL')} km` : 'N/A'],
+            ['Horas de Uso', editingEquipo.hours ? `${editingEquipo.hours.toLocaleString('es-CL')} hrs` : 'N/A'],
+            ['Obra Asignada', obraName],
+            ['Estado Actual', editingEquipo.status],
+            ['Última Mantención', editingEquipo.lastMaintenance ? format(editingEquipo.lastMaintenance.toDate(), 'dd-MM-yyyy') : 'N/A'],
+            ['Próxima Mantención', editingEquipo.nextMaintenance ? format(editingEquipo.nextMaintenance.toDate(), 'dd-MM-yyyy') : 'N/A'],
+        ],
+        theme: 'striped'
+    });
+
+    let finalY = (doc as any).lastAutoTable.finalY + 10;
+    
+    if (editingEquipo.maintenanceHistory && editingEquipo.maintenanceHistory.length > 0) {
+        doc.setFontSize(14);
+        doc.text("Historial de Mantenciones", 14, finalY);
+
+        autoTable(doc, {
+            startY: finalY + 5,
+            head: [['Fecha', 'Realizado Por', 'Descripción de Tareas']],
+            body: editingEquipo.maintenanceHistory.map(record => [
+                format(record.date.toDate(), 'dd-MM-yyyy'),
+                record.realizedBy,
+                record.description
+            ]),
+            theme: 'grid',
+        });
+    }
+
+    doc.save(`Ficha_${editingEquipo.detail.replace(/ /g, '_')}.pdf`);
+  }
+
 
   const statusCounts = React.useMemo(() => {
     return equipos.reduce((acc, eq) => {
@@ -561,9 +618,15 @@ export default function EquiposPage() {
                 </div>
 
               </div>
-              <DialogFooter className="mt-4">
-                <Button type="button" variant="outline" onClick={() => setIsFormDialogOpen(false)}>Cancelar</Button>
-                <Button type="submit">Guardar Equipo</Button>
+              <DialogFooter className="mt-4 sm:justify-between">
+                <Button type="button" variant="outline" onClick={handlePrintEquipo} disabled={!editingEquipo}>
+                  <Printer className="mr-2 h-4 w-4"/>
+                  Imprimir Ficha
+                </Button>
+                <div className="flex gap-2">
+                  <Button type="button" variant="outline" onClick={() => setIsFormDialogOpen(false)}>Cancelar</Button>
+                  <Button type="submit">Guardar Equipo</Button>
+                </div>
               </DialogFooter>
             </form>
           </ScrollArea>
