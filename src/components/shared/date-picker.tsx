@@ -14,23 +14,19 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 
-interface DatePickerProps extends React.ComponentProps<typeof Calendar> {
+// Extend CalendarProps to accept a value for the selected date and an onSelect callback
+interface DatePickerProps extends Omit<CalendarProps, 'onSelect' | 'selected'> {
     name: string;
-    defaultDate?: Date;
+    // `selected` replaces `defaultDate` to be more explicit about controlled behavior
+    selected?: Date;
     className?: string;
     onSelect?: (date?: Date) => void;
 }
 
-export function DatePicker({ name, defaultDate, className, onSelect, ...props }: DatePickerProps) {
-  const [date, setDate] = React.useState<Date | undefined>(defaultDate);
+export function DatePicker({ name, selected, className, onSelect, ...props }: DatePickerProps) {
   const [isOpen, setIsOpen] = React.useState(false);
 
-  React.useEffect(() => {
-    setDate(defaultDate);
-  }, [defaultDate]);
-
   const handleSelect = (selectedDate: Date | undefined) => {
-    setDate(selectedDate);
     if(onSelect) {
       onSelect(selectedDate);
     }
@@ -44,13 +40,13 @@ export function DatePicker({ name, defaultDate, className, onSelect, ...props }:
           variant={"outline"}
           className={cn(
             "justify-start text-left font-normal",
-            !date && "text-muted-foreground",
+            !selected && "text-muted-foreground",
             className
           )}
         >
           <CalendarIcon className="mr-2 h-4 w-4" />
-          {date ? (
-            format(date, "PPP", { locale: es })
+          {selected ? (
+            format(selected, "PPP", { locale: es })
           ) : (
             <span>Selecciona una fecha</span>
           )}
@@ -59,13 +55,13 @@ export function DatePicker({ name, defaultDate, className, onSelect, ...props }:
       <PopoverContent className="w-auto p-0">
         <Calendar
           mode="single"
-          selected={date}
+          selected={selected}
           onSelect={handleSelect}
           initialFocus
           locale={es}
           {...props}
         />
-        <input type="hidden" name={name} value={date?.toISOString() || ""} />
+        <input type="hidden" name={name} value={selected?.toISOString() || ""} />
       </PopoverContent>
     </Popover>
   );

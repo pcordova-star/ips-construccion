@@ -228,7 +228,7 @@ export default function EquiposPage() {
     event.preventDefault();
     const form = event.currentTarget;
     
-    const equipoData: Partial<Omit<Equipment, 'id'>> & { [key: string]: any } = {
+    const equipoData: Partial<Omit<Equipment, 'id' | 'lastMaintenance' | 'nextMaintenance'>> & { [key: string]: any } = {
         category: (form.elements.namedItem("category") as HTMLSelectElement).value,
         detail: (form.elements.namedItem("detail") as HTMLInputElement).value,
         status: (form.elements.namedItem("status") as HTMLSelectElement).value as EquipmentStatus,
@@ -250,21 +250,22 @@ export default function EquiposPage() {
         return;
     }
     
+    const finalData: Partial<Equipment> = { ...equipoData };
     if (lastMaintenanceDate) {
-        equipoData.lastMaintenance = Timestamp.fromDate(lastMaintenanceDate);
+        finalData.lastMaintenance = Timestamp.fromDate(lastMaintenanceDate);
     }
     if (nextMaintenanceDate) {
-        equipoData.nextMaintenance = Timestamp.fromDate(nextMaintenanceDate);
+        finalData.nextMaintenance = Timestamp.fromDate(nextMaintenanceDate);
     }
 
 
     try {
         if (editingEquipo) {
             const equipoRef = doc(db, "equipos", editingEquipo.id);
-            await updateDoc(equipoRef, equipoData);
+            await updateDoc(equipoRef, finalData);
             toast({ title: "Éxito", description: "El equipo ha sido actualizado." });
         } else {
-            await addDoc(collection(db, "equipos"), { ...equipoData, createdAt: Timestamp.now() });
+            await addDoc(collection(db, "equipos"), { ...finalData, createdAt: Timestamp.now() });
             toast({ title: "Éxito", description: "Nuevo equipo registrado correctamente." });
         }
         await fetchAllData();
@@ -614,11 +615,11 @@ export default function EquiposPage() {
                 <div className="lg:col-span-3 border-t pt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                    <div className="space-y-2">
                     <Label htmlFor="lastMaintenance">Última Mantención</Label>
-                    <DatePicker name="lastMaintenance" defaultDate={lastMaintenanceDate} onSelect={setLastMaintenanceDate} className="w-full"/>
+                    <DatePicker name="lastMaintenance" selected={lastMaintenanceDate} onSelect={setLastMaintenanceDate} className="w-full"/>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="nextMaintenance">Próxima Mantención</Label>
-                    <DatePicker name="nextMaintenance" defaultDate={nextMaintenanceDate} onSelect={setNextMaintenanceDate} className="w-full"/>
+                    <DatePicker name="nextMaintenance" selected={nextMaintenanceDate} onSelect={setNextMaintenanceDate} className="w-full"/>
                   </div>
                 </div>
 
@@ -649,7 +650,7 @@ export default function EquiposPage() {
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                     <div className="space-y-2">
                         <Label htmlFor="date">Fecha de Mantención</Label>
-                        <DatePicker name="date" defaultDate={new Date()} className="w-full"/>
+                        <DatePicker name="date" className="w-full"/>
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="realizedBy">Realizada por</Label>
