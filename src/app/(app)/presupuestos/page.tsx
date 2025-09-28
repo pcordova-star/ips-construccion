@@ -249,9 +249,11 @@ export default function PresupuestosPage() {
                                </DropdownMenuTrigger>
                                <DropdownMenuContent align="end">
                                    <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                                   <DropdownMenuSeparator />
                                    <DropdownMenuItem onSelect={() => router.push(`/presupuestos/nuevo?id=${budget.id}`)}>
-                                     <Eye className="mr-2 h-4 w-4" /> Ver / Editar
+                                     <Eye className="mr-2 h-4 w-4" /> Ver / Crear Versión
+                                   </DropdownMenuItem>
+                                   <DropdownMenuItem onSelect={() => router.push(`/presupuestos/nuevo?id=${budget.id}&edit=true`)}>
+                                     <Edit className="mr-2 h-4 w-4" /> Editar Borrador
                                    </DropdownMenuItem>
                                    <DropdownMenuItem onSelect={() => alert('Próximamente: Duplicar presupuesto')}>
                                      <Copy className="mr-2 h-4 w-4" /> Duplicar

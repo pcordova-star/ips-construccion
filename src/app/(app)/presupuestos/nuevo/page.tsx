@@ -119,6 +119,7 @@ export default function NuevoPresupuestoPage() {
 
 
   const editId = searchParams.get('id');
+  const isSimpleEditMode = searchParams.get('edit') === 'true';
 
   const [masterPrices, setMasterPrices] = React.useState<MasterPriceItem[]>([]);
 
@@ -286,7 +287,7 @@ export default function NuevoPresupuestoPage() {
   }
 
 
-  const handleSave = async () => {
+  const handleSave = async (asNewVersion = false) => {
     if (!selectedObraId) {
         toast({ title: "Error", description: "Debe seleccionar una obra.", variant: "destructive" });
         return;
@@ -304,7 +305,7 @@ export default function NuevoPresupuestoPage() {
         name,
         totalAmount,
         status,
-        version,
+        version: asNewVersion ? version + 1 : version,
         attn,
         oferta,
         direccion,
@@ -315,42 +316,51 @@ export default function NuevoPresupuestoPage() {
     };
 
     try {
-        if (editId) {
+        if (editId) { // Editing existing budget
             const batch = writeBatch(db);
-            
-            // 1. Update Obra amount
             const obraRef = doc(db, "obras", selectedObraId);
             batch.update(obraRef, { amount: totalAmount * (1 + IVA_RATE) });
-            
-            // 2. Update Budget and its items
-            const budgetRef = doc(db, "budgets", editId);
-            batch.update(budgetRef, { ...budgetData, version: version + 1 });
 
-            // Sync items
-            const itemsCollectionRef = collection(db, "budgets", editId, "items");
-            const existingItemsSnapshot = await getDocs(itemsCollectionRef);
-            const existingItemsMap = new Map(existingItemsSnapshot.docs.map(d => [d.id, d]));
-
-            for(const item of items) {
-                if (item.id.startsWith('new-')) {
-                    const newItemRef = doc(collection(db, "budgets", editId, "items"));
-                    batch.set(newItemRef, { ...item, id: undefined });
-                } else {
-                    const itemRef = doc(db, "budgets", editId, "items", item.id);
-                    batch.update(itemRef, item);
-                    existingItemsMap.delete(item.id);
+            if (asNewVersion) {
+                // Create a new budget document with incremented version
+                const newCorrelative = (await getDocs(query(collection(db, "budgets"), where("obraId", "==", selectedObraId)))).size + 1;
+                const newBudgetRef = doc(collection(db, "budgets"));
+                batch.set(newBudgetRef, { ...budgetData, correlative: newCorrelative, createdAt: serverTimestamp() });
+                
+                // Copy items to the new budget
+                for(const item of items) {
+                    const newItemRef = doc(collection(newBudgetRef, "items"));
+                    const { id, ...itemData } = item;
+                    batch.set(newItemRef, itemData);
                 }
+                 toast({ title: "Éxito", description: `Nueva versión ${budgetData.version} del presupuesto creada.` });
+
+            } else { // Simple edit, update in place
+                const budgetRef = doc(db, "budgets", editId);
+                batch.update(budgetRef, budgetData);
+
+                const itemsCollectionRef = collection(db, "budgets", editId, "items");
+                const existingItemsSnapshot = await getDocs(itemsCollectionRef);
+                const existingItemsMap = new Map(existingItemsSnapshot.docs.map(d => [d.id, d]));
+
+                for(const item of items) {
+                    if (item.id.startsWith('new-')) {
+                        const newItemRef = doc(collection(db, "budgets", editId, "items"));
+                        batch.set(newItemRef, { ...item, id: undefined });
+                    } else {
+                        const itemRef = doc(db, "budgets", editId, "items", item.id);
+                        batch.update(itemRef, item);
+                        existingItemsMap.delete(item.id);
+                    }
+                }
+                existingItemsMap.forEach(docToDelete => batch.delete(docToDelete.ref));
+                toast({ title: "Éxito", description: "Presupuesto actualizado correctamente." });
             }
-            // Delete removed items
-            existingItemsMap.forEach(docToDelete => {
-                batch.delete(docToDelete.ref);
-            });
 
             await batch.commit();
 
         } else {
             // New budget
-            // Query outside transaction to get correlative
             const budgetsCol = collection(db, "budgets");
             const q = query(budgetsCol, where("obraId", "==", selectedObraId));
             const snapshot = await getDocs(q);
@@ -373,9 +383,9 @@ export default function NuevoPresupuestoPage() {
                    transaction.set(newItemRef, itemData);
                 }
             });
+             toast({ title: "Éxito", description: "Presupuesto guardado y monto de obra actualizado." });
         }
 
-        toast({ title: "Éxito", description: "Presupuesto guardado y monto de obra actualizado." });
         router.push("/presupuestos");
 
     } catch (error) {
@@ -539,10 +549,18 @@ export default function NuevoPresupuestoPage() {
                   <FileDown className="mr-2 h-4 w-4"/>
                   Exportar PDF
                 </Button>
-                <Button onClick={handleSave} disabled={isSaving}>
+                {editId && isSimpleEditMode ? (
+                  <Button onClick={() => handleSave(false)} disabled={isSaving}>
                     {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/>}
-                    {editId ? `Guardar Versión ${version + 1}` : 'Guardar Presupuesto'}
-                </Button>
+                    Guardar Cambios
+                  </Button>
+                ) : (
+                  <Button onClick={() => handleSave(!!editId)} disabled={isSaving}>
+                    {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/>}
+                    {editId ? `Guardar como Nueva Versión (${version + 1})` : 'Guardar Presupuesto'}
+                  </Button>
+                )}
+
             </div>
          </CardHeader>
          <CardContent>
