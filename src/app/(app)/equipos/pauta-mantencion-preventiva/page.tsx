@@ -26,22 +26,29 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/shared/date-picker";
-import { Loader2, Wrench } from "lucide-react";
+import { Loader2, Wrench, Printer } from "lucide-react";
 import { suggestMaintenancePlan, SuggestMaintenanceOutput } from "@/ai/flows/suggest-maintenance";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+
+type EquipmentStatus = "Operativo" | "En Mantención" | "Fuera de Servicio";
 
 type Equipment = {
   id: string;
   detail: string;
   category: string;
+  status: EquipmentStatus;
+  obraId?: string;
   lastMaintenance?: Timestamp;
   nextMaintenance?: Timestamp;
   hours?: number;
   mileage?: number;
   maintenanceHistory: MaintenanceRecord[];
+  obraName?: string;
 };
 
 type MaintenanceRecord = {
@@ -51,10 +58,16 @@ type MaintenanceRecord = {
     description: string;
 };
 
+type Obra = {
+    id: string;
+    name: string;
+}
+
 const WEEK_WIDTH = 30; // px for each week cell
 
 export default function PautaMantencionPage() {
   const [equipos, setEquipos] = React.useState<Equipment[]>([]);
+  const [obras, setObras] = React.useState<Obra[]>([]);
   const [selectedEquipo, setSelectedEquipo] = React.useState<Equipment | null>(null);
   const [isAiLoading, setIsAiLoading] = React.useState(false);
   const [maintenanceSuggestions, setMaintenanceSuggestions] = React.useState<SuggestMaintenanceOutput['suggestions']>([]);
@@ -68,21 +81,31 @@ export default function PautaMantencionPage() {
     };
   }, []);
 
-  const fetchEquipos = React.useCallback(async () => {
+  const fetchAllData = React.useCallback(async () => {
     try {
-      const equipoSnapshot = await getDocs(query(collection(db, "equipos"), orderBy("category")));
+        const [obrasSnapshot, equipoSnapshot] = await Promise.all([
+             getDocs(query(collection(db, "obras"), orderBy("name"))),
+             getDocs(query(collection(db, "equipos"), orderBy("category")))
+        ]);
+
+      const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Obra[];
+      setObras(obrasList);
+
       const equiposListPromises = equipoSnapshot.docs.map(
         async (doc: QueryDocumentSnapshot<DocumentData>) => {
           const data = doc.data();
+          const obraName = obrasList.find(o => o.id === data.obraId)?.name;
+          
           const historyQuery = query(collection(db, "equipos", doc.id, "maintenanceHistory"), orderBy("date", "desc"));
           const historySnapshot = await getDocs(historyQuery);
           const maintenanceHistory = historySnapshot.docs.map(d => ({ id: d.id, ...d.data() })) as MaintenanceRecord[];
-          const lastMaintenance = maintenanceHistory.length > 0 ? maintenanceHistory[0].date : data.lastMaintenance;
+          const lastMaintenance = maintenanceHistory.length > 0 ? historySnapshot.docs[0].data().date : data.lastMaintenance;
 
 
           return {
             id: doc.id,
             ...data,
+            obraName: obraName || 'Bodega Central',
             maintenanceHistory,
             lastMaintenance,
           } as Equipment;
@@ -97,8 +120,8 @@ export default function PautaMantencionPage() {
   }, [toast]);
   
   React.useEffect(() => {
-    fetchEquipos();
-  }, [fetchEquipos]);
+    fetchAllData();
+  }, [fetchAllData]);
 
   const handleSelectEquipo = async (equipo: Equipment) => {
     setSelectedEquipo(equipo);
@@ -163,13 +186,40 @@ export default function PautaMantencionPage() {
 
         toast({ title: "Éxito", description: "Mantención registrada y equipo actualizado."});
         setSelectedEquipo(null);
-        await fetchEquipos();
+        await fetchAllData();
 
     } catch (error) {
         console.error("Error saving maintenance: ", error);
         toast({ title: "Error", description: "No se pudo guardar el registro de mantención.", variant: "destructive" });
     }
   }
+
+  const handlePrint = () => {
+    const doc = new jsPDF();
+    doc.setFontSize(16);
+    doc.text("Pauta de Mantenimiento Preventivo", 14, 22);
+    doc.setFontSize(10);
+    doc.text(`Fecha del Informe: ${format(new Date(), 'PPP', { locale: es })}`, 14, 28);
+    
+    const tableBody = equipos.map(equipo => [
+        equipo.detail,
+        equipo.category,
+        equipo.obraName,
+        equipo.status,
+        equipo.lastMaintenance ? format(equipo.lastMaintenance.toDate(), 'dd-MM-yyyy') : 'N/A',
+        equipo.nextMaintenance ? format(equipo.nextMaintenance.toDate(), 'dd-MM-yyyy') : 'N/A',
+    ]);
+
+    autoTable(doc, {
+        startY: 35,
+        head: [['Equipo', 'Categoría', 'Ubicación', 'Estado', 'Última Mant.', 'Próxima Mant.']],
+        body: tableBody,
+        theme: 'striped',
+        headStyles: { fillColor: '#333', textColor: '#FFF' },
+    });
+
+    doc.save(`Pauta_Mantenimiento_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
+  };
   
   const months = eachMonthOfInterval(timelineRange);
   const weeks = eachWeekOfInterval(timelineRange, { weekStartsOn: 1 });
@@ -179,13 +229,19 @@ export default function PautaMantencionPage() {
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
-       <div className="flex flex-col space-y-2">
-        <h2 className="text-3xl font-bold tracking-tight font-headline">
-          Pauta de Mantención Preventiva
-        </h2>
-        <p className="text-muted-foreground">
-          Línea de tiempo de mantenimientos para todos los equipos registrados.
-        </p>
+       <div className="flex items-center justify-between space-y-2">
+            <div>
+                <h2 className="text-3xl font-bold tracking-tight font-headline">
+                Pauta de Mantención Preventiva
+                </h2>
+                <p className="text-muted-foreground">
+                Línea de tiempo de mantenimientos para todos los equipos registrados.
+                </p>
+            </div>
+            <Button onClick={handlePrint} variant="outline">
+                <Printer className="mr-2 h-4 w-4"/>
+                Imprimir Pauta
+            </Button>
       </div>
 
        <Card>
@@ -390,4 +446,3 @@ export default function PautaMantencionPage() {
     </div>
   );
 }
-
