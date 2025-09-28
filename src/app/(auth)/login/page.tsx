@@ -81,6 +81,15 @@ export default function LoginPage() {
          await signInWithEmailAndPassword(auth, email, password);
          router.push('/portal');
       } else {
+        const clientCheckQuery = query(
+          collection(db, "obras"),
+          where("clientEmail", "==", email.toLowerCase()),
+          limit(1)
+        );
+        const clientSnapshot = await getDocs(clientCheckQuery);
+        if (!clientSnapshot.empty) {
+             throw new Error("Este correo está registrado como cliente. Por favor, utiliza la pestaña 'Portal de Clientes'.");
+        }
         await signInWithEmailAndPassword(auth, email, password);
         router.push('/dashboard');
       }
