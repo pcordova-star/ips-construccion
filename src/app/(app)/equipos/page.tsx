@@ -146,6 +146,8 @@ export default function EquiposPage() {
   const [editingEquipo, setEditingEquipo] = React.useState<Equipment | null>(null);
   const [maintenanceSuggestions, setMaintenanceSuggestions] = React.useState<SuggestMaintenanceOutput['suggestions']>([]);
   const [isAiLoading, setIsAiLoading] = React.useState(false);
+  const [lastMaintenanceDate, setLastMaintenanceDate] = React.useState<Date | undefined>();
+  const [nextMaintenanceDate, setNextMaintenanceDate] = React.useState<Date | undefined>();
   
   const { toast } = useToast();
 
@@ -192,6 +194,8 @@ export default function EquiposPage() {
 
   const openFormDialog = (equipo: Equipment | null = null) => {
     setEditingEquipo(equipo);
+    setLastMaintenanceDate(equipo?.lastMaintenance?.toDate());
+    setNextMaintenanceDate(equipo?.nextMaintenance?.toDate());
     setIsFormDialogOpen(true);
   }
 
@@ -223,39 +227,34 @@ export default function EquiposPage() {
   const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const formData = new FormData(form);
-
-    const data = Object.fromEntries(formData.entries());
-
-    if (!data.category || !data.detail) {
+    
+    const equipoData: Partial<Omit<Equipment, 'id'>> & { [key: string]: any } = {
+        category: (form.elements.namedItem("category") as HTMLSelectElement).value,
+        detail: (form.elements.namedItem("detail") as HTMLInputElement).value,
+        status: (form.elements.namedItem("status") as HTMLSelectElement).value as EquipmentStatus,
+        obraId: (form.elements.namedItem("obraId") as HTMLSelectElement).value === 'bodega' ? undefined : (form.elements.namedItem("obraId") as HTMLSelectElement).value,
+        patent: (form.elements.namedItem("patent") as HTMLInputElement).value,
+        brand: (form.elements.namedItem("brand") as HTMLInputElement).value,
+        model: (form.elements.namedItem("model") as HTMLInputElement).value,
+        motorNumber: (form.elements.namedItem("motorNumber") as HTMLInputElement).value,
+        chassisNumber: (form.elements.namedItem("chassisNumber") as HTMLInputElement).value,
+        color: (form.elements.namedItem("color") as HTMLInputElement).value,
+        fuelType: (form.elements.namedItem("fuelType") as HTMLSelectElement).value as FuelType,
+        year: (form.elements.namedItem("year") as HTMLInputElement).value,
+        mileage: Number((form.elements.namedItem("mileage") as HTMLInputElement).value) || 0,
+        hours: Number((form.elements.namedItem("hours") as HTMLInputElement).value) || 0,
+    };
+    
+    if (!equipoData.category || !equipoData.detail) {
         toast({title: "Error", description: "Categoría y Detalle son campos requeridos.", variant: "destructive"});
         return;
     }
-
-    const obraIdValue = data.obraId as string;
-
-    const equipoData: Partial<Omit<Equipment, 'id'>> & { [key: string]: any } = {
-        category: data.category as string,
-        detail: data.detail as string,
-        status: data.status as EquipmentStatus,
-        obraId: obraIdValue === 'bodega' ? undefined : obraIdValue,
-        patent: data.patent as string,
-        brand: data.brand as string,
-        model: data.model as string,
-        motorNumber: data.motorNumber as string,
-        chassisNumber: data.chassisNumber as string,
-        color: data.color as string,
-        fuelType: data.fuelType as FuelType,
-        year: data.year as string,
-        mileage: Number(data.mileage) || 0,
-        hours: Number(data.hours) || 0,
-    };
     
-    if (data.lastMaintenance && data.lastMaintenance.toString().length > 0) {
-        equipoData.lastMaintenance = Timestamp.fromDate(new Date(data.lastMaintenance as string));
+    if (lastMaintenanceDate) {
+        equipoData.lastMaintenance = Timestamp.fromDate(lastMaintenanceDate);
     }
-    if (data.nextMaintenance && data.nextMaintenance.toString().length > 0) {
-        equipoData.nextMaintenance = Timestamp.fromDate(new Date(data.nextMaintenance as string));
+    if (nextMaintenanceDate) {
+        equipoData.nextMaintenance = Timestamp.fromDate(nextMaintenanceDate);
     }
 
 
@@ -615,11 +614,11 @@ export default function EquiposPage() {
                 <div className="lg:col-span-3 border-t pt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                    <div className="space-y-2">
                     <Label htmlFor="lastMaintenance">Última Mantención</Label>
-                    <DatePicker name="lastMaintenance" defaultDate={editingEquipo?.lastMaintenance?.toDate()} className="w-full"/>
+                    <DatePicker name="lastMaintenance" defaultDate={lastMaintenanceDate} onSelect={setLastMaintenanceDate} className="w-full"/>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="nextMaintenance">Próxima Mantención</Label>
-                    <DatePicker name="nextMaintenance" defaultDate={editingEquipo?.nextMaintenance?.toDate()} className="w-full"/>
+                    <DatePicker name="nextMaintenance" defaultDate={nextMaintenanceDate} onSelect={setNextMaintenanceDate} className="w-full"/>
                   </div>
                 </div>
 
