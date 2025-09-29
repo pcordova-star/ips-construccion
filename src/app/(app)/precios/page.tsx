@@ -26,6 +26,7 @@ import {
   DocumentData,
   orderBy,
   collectionGroup,
+  where,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { format } from "date-fns";
