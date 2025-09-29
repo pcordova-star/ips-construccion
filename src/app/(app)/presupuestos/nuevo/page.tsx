@@ -316,59 +316,44 @@ export default function NuevoPresupuestoPage() {
     };
 
     try {
-        if (editId) { // Editing existing budget
+        if (editId && !asNewVersion) { // Simple edit, update in place
             const batch = writeBatch(db);
-            const obraRef = doc(db, "obras", selectedObraId);
-            batch.update(obraRef, { amount: totalAmount * (1 + IVA_RATE) });
+            const budgetRef = doc(db, "budgets", editId);
+            batch.update(budgetRef, budgetData);
 
-            if (asNewVersion) {
-                // Create a new budget document with incremented version
-                const newCorrelative = (await getDocs(query(collection(db, "budgets"), where("obraId", "==", selectedObraId)))).size + 1;
-                const newBudgetRef = doc(collection(db, "budgets"));
-                batch.set(newBudgetRef, { ...budgetData, correlative: newCorrelative, createdAt: serverTimestamp() });
-                
-                // Copy items to the new budget
-                for(const item of items) {
-                    const newItemRef = doc(collection(newBudgetRef, "items"));
-                    const { id, ...itemData } = item;
+            const itemsCollectionRef = collection(db, "budgets", editId, "items");
+            const existingItemsSnapshot = await getDocs(itemsCollectionRef);
+            const existingItemsMap = new Map(existingItemsSnapshot.docs.map(d => [d.id, d]));
+
+            for(const item of items) {
+                const { id, ...itemData } = item;
+                if (id.startsWith('new-')) {
+                    const newItemRef = doc(collection(db, "budgets", editId, "items"));
                     batch.set(newItemRef, itemData);
+                } else {
+                    const itemRef = doc(db, "budgets", editId, "items", id);
+                    batch.update(itemRef, itemData);
+                    existingItemsMap.delete(id);
                 }
-                 toast({ title: "Éxito", description: `Nueva versión ${budgetData.version} del presupuesto creada.` });
-
-            } else { // Simple edit, update in place
-                const budgetRef = doc(db, "budgets", editId);
-                batch.update(budgetRef, budgetData);
-
-                const itemsCollectionRef = collection(db, "budgets", editId, "items");
-                const existingItemsSnapshot = await getDocs(itemsCollectionRef);
-                const existingItemsMap = new Map(existingItemsSnapshot.docs.map(d => [d.id, d]));
-
-                for(const item of items) {
-                    if (item.id.startsWith('new-')) {
-                        const newItemRef = doc(collection(db, "budgets", editId, "items"));
-                        batch.set(newItemRef, { ...item, id: undefined });
-                    } else {
-                        const itemRef = doc(db, "budgets", editId, "items", item.id);
-                        batch.update(itemRef, item);
-                        existingItemsMap.delete(item.id);
-                    }
-                }
-                existingItemsMap.forEach(docToDelete => batch.delete(docToDelete.ref));
-                toast({ title: "Éxito", description: "Presupuesto actualizado correctamente." });
             }
-
+            existingItemsMap.forEach(docToDelete => batch.delete(docToDelete.ref));
             await batch.commit();
+            toast({ title: "Éxito", description: "Presupuesto actualizado correctamente." });
+        } else { // New budget or new version
+             await runTransaction(db, async (transaction) => {
+                // Update obra amount only if the budget is approved or presented
+                if (status === 'Aprobado' || status === 'Presentado') {
+                    const obraRef = doc(db, "obras", selectedObraId);
+                    transaction.update(obraRef, { amount: totalAmount * (1 + IVA_RATE) });
+                }
 
-        } else {
-            // New budget
-            const budgetsCol = collection(db, "budgets");
-            const q = query(budgetsCol, where("obraId", "==", selectedObraId));
-            const snapshot = await getDocs(q);
-            const newCorrelative = snapshot.size + 1;
-
-            await runTransaction(db, async (transaction) => {
-                const obraRef = doc(db, "obras", selectedObraId);
-                transaction.update(obraRef, { amount: totalAmount * (1 + IVA_RATE) });
+                let newCorrelative = correlative;
+                if (!editId || asNewVersion) {
+                    const budgetsCol = collection(db, "budgets");
+                    const q = query(budgetsCol, where("obraId", "==", selectedObraId));
+                    const snapshot = await getDocs(q);
+                    newCorrelative = snapshot.size + 1;
+                }
 
                 const newBudgetRef = doc(collection(db, "budgets"));
                 transaction.set(newBudgetRef, { 
@@ -383,9 +368,14 @@ export default function NuevoPresupuestoPage() {
                    transaction.set(newItemRef, itemData);
                 }
             });
-             toast({ title: "Éxito", description: "Presupuesto guardado y monto de obra actualizado." });
-        }
 
+            if (asNewVersion) {
+                 toast({ title: "Éxito", description: `Nueva versión ${budgetData.version} del presupuesto creada.` });
+            } else {
+                 toast({ title: "Éxito", description: "Presupuesto guardado y monto de obra actualizado." });
+            }
+        }
+        
         router.push("/presupuestos");
 
     } catch (error) {
