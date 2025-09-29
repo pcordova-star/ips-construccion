@@ -148,6 +148,7 @@ export default function EquiposPage() {
   const [isAiLoading, setIsAiLoading] = React.useState(false);
   const [lastMaintenanceDate, setLastMaintenanceDate] = React.useState<Date | undefined>();
   const [nextMaintenanceDate, setNextMaintenanceDate] = React.useState<Date | undefined>();
+  const [maintenanceDate, setMaintenanceDate] = React.useState<Date | undefined>(new Date());
   
   const { toast } = useToast();
 
@@ -206,6 +207,7 @@ export default function EquiposPage() {
 
   const openMaintenanceDialog = async (equipo: Equipment) => {
     setEditingEquipo(equipo);
+    setMaintenanceDate(new Date());
     setIsMaintenanceDialogOpen(true);
     setIsAiLoading(true);
     try {
@@ -284,8 +286,7 @@ export default function EquiposPage() {
     const form = event.currentTarget;
     const formData = new FormData(form);
     const realizedBy = formData.get('realizedBy') as string;
-    const dateStr = formData.get('date') as string;
-    const date = dateStr ? new Date(dateStr) : new Date();
+    const date = maintenanceDate || new Date();
 
     const hours = formData.get('hours') ? Number(formData.get('hours')) : editingEquipo.hours;
     const mileage = formData.get('mileage') ? Number(formData.get('mileage')) : editingEquipo.mileage;
@@ -650,7 +651,7 @@ export default function EquiposPage() {
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                     <div className="space-y-2">
                         <Label htmlFor="date">Fecha de Mantención</Label>
-                        <DatePicker name="date" className="w-full"/>
+                        <DatePicker name="date" selected={maintenanceDate} onSelect={setMaintenanceDate} className="w-full"/>
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="realizedBy">Realizada por</Label>

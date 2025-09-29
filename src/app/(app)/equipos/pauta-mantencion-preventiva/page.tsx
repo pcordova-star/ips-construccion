@@ -71,6 +71,7 @@ export default function PautaMantencionPage() {
   const [selectedEquipo, setSelectedEquipo] = React.useState<Equipment | null>(null);
   const [isAiLoading, setIsAiLoading] = React.useState(false);
   const [maintenanceSuggestions, setMaintenanceSuggestions] = React.useState<SuggestMaintenanceOutput['suggestions']>([]);
+  const [maintenanceDate, setMaintenanceDate] = React.useState<Date | undefined>(new Date());
   const { toast } = useToast();
   
   const timelineRange = React.useMemo(() => {
@@ -125,6 +126,7 @@ export default function PautaMantencionPage() {
 
   const handleSelectEquipo = async (equipo: Equipment) => {
     setSelectedEquipo(equipo);
+    setMaintenanceDate(new Date());
     setIsAiLoading(true);
     try {
         const result = await suggestMaintenancePlan({ equipmentType: equipo.category });
@@ -144,8 +146,7 @@ export default function PautaMantencionPage() {
     const form = event.currentTarget;
     const formData = new FormData(form);
     const realizedBy = formData.get('realizedBy') as string;
-    const dateStr = formData.get('date') as string;
-    const date = dateStr ? new Date(dateStr) : new Date();
+    const date = maintenanceDate || new Date();
 
     const hours = formData.get('hours') ? Number(formData.get('hours')) : selectedEquipo.hours;
     const mileage = formData.get('mileage') ? Number(formData.get('mileage')) : selectedEquipo.mileage;
@@ -372,7 +373,7 @@ export default function PautaMantencionPage() {
                                 <h4 className="font-semibold border-b pb-2">Registrar Nueva Mantención</h4>
                                 <div className="space-y-2">
                                     <Label htmlFor="date">Fecha de Mantención</Label>
-                                    <DatePicker name="date" defaultDate={new Date()} className="w-full"/>
+                                    <DatePicker name="date" selected={maintenanceDate} onSelect={setMaintenanceDate} className="w-full"/>
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="realizedBy">Realizada por</Label>
@@ -448,5 +449,3 @@ export default function PautaMantencionPage() {
     </div>
   );
 }
-
-    
