@@ -48,10 +48,6 @@ export function Combobox({ options, value, onChange, placeholder, className }: C
     setOpen(false);
   };
   
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-      setInputValue(e.target.value);
-  }
-  
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (e.key === 'Enter' && inputValue) {
           e.preventDefault();
@@ -92,7 +88,7 @@ export function Combobox({ options, value, onChange, placeholder, className }: C
               {options.map((option) => (
                 <CommandItem
                   key={option.value}
-                  value={option.value}
+                  value={option.label}
                   onSelect={handleSelect}
                 >
                   <Check
