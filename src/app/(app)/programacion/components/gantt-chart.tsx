@@ -510,51 +510,65 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     try {
         const progressColRef = collection(db, "tasks", editingTask.id, "dailyProgress");
 
-        // Read outside transaction
-        const progressQuery = query(progressColRef, orderBy("date", "asc"));
-        const progressSnapshot = await getDocs(progressQuery);
-        const allProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
-        
         await runTransaction(db, async (transaction) => {
-            const previousEntries = allProgressEntries.filter(p => p.date.toDate().getTime() < finalDate.getTime());
-            const lastProgressBefore = previousEntries.length > 0 ? previousEntries[previousEntries.length - 1].progress : 0;
+            // Get all existing progress within the transaction
+            const progressQuery = query(progressColRef, orderBy("date", "asc"));
+            const progressSnapshot = await getDocs(progressQuery, { source: 'server' });
+            const allProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
             
-            let newAccumulatedProgress = lastProgressBefore + partialProgress;
-            if (newAccumulatedProgress > 100) {
-                newAccumulatedProgress = 100;
-            }
-            
-            const progressData = {
+            const newEntry = {
                 date: Timestamp.fromDate(finalDate),
-                progress: newAccumulatedProgress,
+                progress: 0, // Will be calculated
                 partialProgress: partialProgress,
                 notes: notes || ""
             };
 
-            const existingEntryForDay = allProgressEntries.find(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
-
-            if (editingProgress) { // Editing existing
-                const targetDocRef = doc(progressColRef, editingProgress.id);
-                transaction.update(targetDocRef, progressData);
-            } else if (existingEntryForDay) { // Overwriting today's entry
-                 const targetDocRef = doc(progressColRef, existingEntryForDay.id);
-                 transaction.update(targetDocRef, progressData);
-            } else { // New entry
-                const targetDocRef = doc(progressColRef);
-                transaction.set(targetDocRef, progressData);
+            let updatedEntries;
+            if (editingProgress) {
+                // Find and update the existing entry
+                updatedEntries = allProgressEntries.map(p => p.id === editingProgress.id ? { ...p, ...newEntry } : p);
+            } else {
+                 // Check if an entry for this day already exists
+                 const existingEntryIndex = allProgressEntries.findIndex(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
+                 if (existingEntryIndex > -1) {
+                     // Update existing entry for the day
+                     updatedEntries = [...allProgressEntries];
+                     updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntry };
+                 } else {
+                     // Add new entry and sort
+                     updatedEntries = [...allProgressEntries, { ...newEntry, id: 'new' }].sort((a,b) => a.date.toMillis() - b.date.toMillis());
+                 }
             }
-            
-            // Update subsequent entries
-            const entriesToUpdate = allProgressEntries
-                .filter(p => p.date.toDate().getTime() > finalDate.getTime())
-                .sort((a, b) => a.date.toMillis() - b.date.toMillis());
-            
-            let lastAccumulated = newAccumulatedProgress;
-            for (const entry of entriesToUpdate) {
-                lastAccumulated += entry.partialProgress || 0;
-                if(lastAccumulated > 100) lastAccumulated = 100;
-                const entryRef = doc(progressColRef, entry.id);
-                transaction.update(entryRef, { progress: lastAccumulated });
+
+            // Recalculate accumulated progress for all entries
+            let accumulatedProgress = 0;
+            const finalEntries = updatedEntries.map(entry => {
+                accumulatedProgress += entry.partialProgress || 0;
+                if (accumulatedProgress > 100) accumulatedProgress = 100;
+                return { ...entry, progress: accumulatedProgress };
+            });
+
+            // Commit changes to Firestore
+            for (const entry of finalEntries) {
+                if (entry.id === 'new') {
+                    // This is a new entry, need to add it.
+                    const newDocRef = doc(progressColRef);
+                    transaction.set(newDocRef, {
+                        date: entry.date,
+                        progress: entry.progress,
+                        partialProgress: entry.partialProgress,
+                        notes: entry.notes
+                    });
+                } else {
+                    // This is an existing entry, update it.
+                    const docRef = doc(progressColRef, entry.id);
+                    transaction.update(docRef, { 
+                        progress: entry.progress,
+                        partialProgress: entry.partialProgress,
+                        date: entry.date,
+                        notes: entry.notes
+                    });
+                }
             }
         });
 
