@@ -79,16 +79,29 @@ export function GanttTaskDialog({
                 <ScrollArea className="max-h-[70vh] p-1">
                 <form key={formKey} onSubmit={onFormSubmit} className="p-4">
                     <div className="grid gap-6 py-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="name">
-                                Nombre de la Partida
-                            </Label>
-                            <Input
-                                id="name"
-                                name="name"
-                                required
-                                defaultValue={editingTask?.name}
-                            />
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <div className="space-y-2 md:col-span-3">
+                                <Label htmlFor="name">
+                                    Nombre de la Partida
+                                </Label>
+                                <Input
+                                    id="name"
+                                    name="name"
+                                    required
+                                    defaultValue={editingTask?.name}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="itemNumber">
+                                    Número de Item
+                                </Label>
+                                <Input
+                                    id="itemNumber"
+                                    name="itemNumber"
+                                    defaultValue={editingTask?.itemNumber || ''}
+                                    placeholder="Ej: 1.2.3"
+                                />
+                            </div>
                         </div>
 
                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

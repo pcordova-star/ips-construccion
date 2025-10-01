@@ -108,6 +108,7 @@ type BudgetItem = {
   unitPrice: number;
   total: number;
   isParent: boolean;
+  itemNumber: string;
 };
 
 export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
@@ -265,6 +266,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
                     id: doc.id,
                     obraId: data.obraId,
                     name: data.name,
+                    itemNumber: data.itemNumber,
                     start: data.start as Timestamp,
                     end: data.end as Timestamp,
                     cost: data.cost,
@@ -356,6 +358,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     const form = event.currentTarget;
     const formData = new FormData(form);
     const name = formData.get("name") as string;
+    const itemNumber = formData.get("itemNumber") as string;
     const cost = Number(formData.get("cost") as string);
     const quantity = Number(formData.get("quantity") as string);
     const unit = formData.get("unit") as string;
@@ -376,6 +379,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
 
     const taskData = {
         name,
+        itemNumber,
         start: startTimestamp,
         end: endTimestamp,
         cost,
@@ -424,6 +428,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
             batch.set(taskRef, {
                 obraId: obra.id,
                 name: item.name,
+                itemNumber: item.itemNumber,
                 start: obra.startDate, 
                 end: obra.endDate,
                 progress: 0,
@@ -471,6 +476,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
             batch.set(taskRef, {
                 obraId: obra.id,
                 name: item.name,
+                itemNumber: item.itemNumber,
                 start: obra.startDate || Timestamp.now(), // Fallback to now
                 end: obra.endDate || Timestamp.now(), // Fallback to now
                 progress: 0,
@@ -692,6 +698,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
 
     // --- Task Table ---
     const tableBody = tasksState.map(task => [
+        task.itemNumber || '',
         task.name,
         `${task.progress}%`,
         format(task.start.toDate(), "dd-MM-yy"),
@@ -701,7 +708,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     
     autoTable(doc, {
         startY: lastY,
-        head: [['Partida', 'Avance', 'Inicio', 'Fin', 'Estado']],
+        head: [['Item', 'Partida', 'Avance', 'Inicio', 'Fin', 'Estado']],
         body: tableBody,
         theme: 'grid',
         headStyles: { fillColor: '#333', textColor: '#FFF' },
