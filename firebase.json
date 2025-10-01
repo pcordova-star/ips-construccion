@@ -10,7 +10,7 @@
     "source": "functions"
   },
   "storage": {
+    "bucket": "constructo-ips.appspot.com",
     "rules": "storage.rules"
   }
 }
-
