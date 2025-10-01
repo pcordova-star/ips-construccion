@@ -172,8 +172,6 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
       end: startOfDay(currentObra.endDate.toDate()),
     });
   
-    let lastKnownRealProgress: number | null = 0;
-
     const data = projectInterval.map(date => {
       const dateString = format(date, "yyyy-MM-dd");
   
@@ -218,23 +216,12 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
       });
 
       const realProgress = (cumulativeRealValue / totalProjectCost) * 100;
-      
       const firstReportDate = Math.min(...tasksToChart.flatMap(t => t.dailyProgress?.map(p => startOfDay(p.date.toDate()).getTime()) || [Infinity]));
-      
-      if (date.getTime() >= firstReportDate) {
-        if(realProgress > (lastKnownRealProgress || 0)) {
-          lastKnownRealProgress = realProgress > 100 ? 100 : realProgress;
-        }
-      } else {
-        lastKnownRealProgress = 0;
-      }
-      
-      const realProgressForChart = (date.getTime() >= projectInterval[0].getTime()) ? lastKnownRealProgress : 0;
 
       return {
         date: dateString,
         projected: projectedProgress > 100 ? 100 : projectedProgress,
-        real: realProgressForChart,
+        real: date.getTime() >= firstReportDate ? (realProgress > 100 ? 100 : realProgress) : null,
       };
     });
   
