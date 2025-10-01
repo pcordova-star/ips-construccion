@@ -208,7 +208,7 @@ export function CommunicationChannel({
 
 
   return (
-    <div className="flex flex-col h-[600px] border rounded-lg">
+    <div className="flex flex-col min-h-[200px] max-h-[600px] border rounded-lg">
       <ScrollArea className="flex-1 p-4" ref={scrollAreaRef}>
         <div className="space-y-6">
           {messages.map((msg) => {
