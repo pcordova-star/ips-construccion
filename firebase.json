@@ -8,6 +8,9 @@
       "npm --prefix functions run build"
     ],
     "source": "functions"
+  },
+  "storage": {
+    "rules": "storage.rules"
   }
 }
 

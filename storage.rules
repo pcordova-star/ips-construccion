@@ -1,0 +1,12 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Permite la lectura y escritura a cualquier usuario autenticado.
+    // Esto es seguro para la mayoría de las aplicaciones donde el acceso
+    // a los datos se controla a través de la lógica de la aplicación y Firestore.
+    match /{allPaths=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
