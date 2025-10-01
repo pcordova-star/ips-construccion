@@ -124,7 +124,6 @@ export default function ClientObraDashboardPage() {
     const router = useRouter();
     const obraId = params.obraId as string;
     const { toast } = useToast();
-    const printRef = React.useRef<HTMLDivElement>(null);
 
     React.useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -317,34 +316,59 @@ export default function ClientObraDashboardPage() {
 
     }, [obra, tasks]);
 
-    const handlePrint = async () => {
-    if (!printRef.current) return;
-    const canvas = await html2canvas(printRef.current, { scale: 2 });
-    const imgData = canvas.toDataURL('image/png');
-    
-    const pdf = new jsPDF('l', 'mm', 'a4');
-    const pdfWidth = pdf.internal.pageSize.getWidth();
-    const pdfHeight = pdf.internal.pageSize.getHeight();
-    const imgWidth = canvas.width;
-    const imgHeight = canvas.height;
-    const ratio = imgWidth / imgHeight;
-    const imgPdfWidth = pdfWidth;
-    const imgPdfHeight = imgPdfWidth / ratio;
-    
-    let heightLeft = imgPdfHeight;
-    let position = 0;
-    
-    pdf.addImage(imgData, 'PNG', 0, position, imgPdfWidth, imgPdfHeight);
-    heightLeft -= pdfHeight;
-    
-    while (heightLeft > 0) {
-        position = -pdfHeight + (heightLeft > 0 ? 0 : heightLeft);
-        pdf.addPage();
-        pdf.addImage(imgData, 'PNG', 0, position, imgPdfWidth, imgPdfHeight);
-        heightLeft -= pdfHeight;
-    }
+    const handlePrint = () => {
+        if (!obra) return;
+        
+        const doc = new jsPDF('p', 'mm', 'a4');
+        const margin = 15;
+        const pageWidth = doc.internal.pageSize.getWidth();
+        let y = margin;
+        
+        doc.setFontSize(18);
+        doc.text("Informe de Avance del Proyecto", pageWidth / 2, y, { align: 'center' });
+        y += 10;
+        
+        doc.setFontSize(14);
+        doc.text(obra.name, pageWidth / 2, y, { align: 'center' });
+        y += 8;
 
-    pdf.save(`Informe_Avance_${obra?.name.replace(/ /g, '_') || 'Proyecto'}.pdf`);
+        doc.setFontSize(10);
+        doc.text(`Fecha del Informe: ${format(new Date(), "PPP", { locale: es })}`, pageWidth / 2, y, { align: 'center' });
+        y += 15;
+        
+        const summaryData = [
+            ["Progreso General", `${projectSummary.totalProgress.toFixed(1)}%`],
+            ["Días Restantes", `${projectSummary.daysRemaining}`],
+            ["Tareas Críticas", `${projectSummary.delayedTasks}`],
+        ];
+
+        autoTable(doc, {
+            body: summaryData,
+            startY: y,
+            theme: 'grid',
+            styles: { fontSize: 10 },
+        });
+
+        y = (doc as any).lastAutoTable.finalY + 10;
+        
+        doc.setFontSize(12);
+        doc.text("Detalle de Avance por Partida", margin, y);
+        y += 5;
+
+        const tableBody = tasks.map(task => [
+            task.name,
+            `${task.progress}%`,
+            statusConfig[task.status].label,
+        ]);
+
+        autoTable(doc, {
+            head: [['Partida', 'Avance', 'Estado']],
+            body: tableBody,
+            startY: y,
+            theme: 'striped'
+        });
+
+        doc.save(`Informe_Avance_${obra.name.replace(/ /g, '_')}.pdf`);
   };
 
     const handleExportChecklistPDF = (protocol: CompletedChecklist) => {
@@ -443,10 +467,6 @@ export default function ClientObraDashboardPage() {
 
     return (
         <>
-            <div className="absolute left-[-9999px] top-0 -z-50 opacity-0" ref={printRef}>
-                <PrintableReport obra={obra} tasks={tasks} />
-            </div>
-
             <div className="relative h-64 md:h-80 w-full">
                 <Image
                     src="https://picsum.photos/seed/blueprint/1600/400"
