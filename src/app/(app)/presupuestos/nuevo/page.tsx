@@ -660,6 +660,7 @@ export default function NuevoPresupuestoPage() {
                                         onChange={(value) => handleItemSelect(index, value)}
                                         placeholder="Selecciona o crea una actividad..."
                                         className="bg-transparent h-full"
+                                        createLabel="partida"
                                     />
                                 )}
                             </TableCell>
@@ -673,6 +674,7 @@ export default function NuevoPresupuestoPage() {
                                         onChange={(value) => handleItemChange(index, 'unit', value)}
                                         placeholder="Unidad"
                                         className="bg-transparent h-full text-center"
+                                        createLabel="unidad"
                                     />
                                 )}
                             </TableCell>
@@ -754,6 +756,7 @@ export default function NuevoPresupuestoPage() {
     </div>
   );
 }
+
 
 
 
