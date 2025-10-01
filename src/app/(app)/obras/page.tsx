@@ -110,13 +110,11 @@ export default function ObrasPage() {
   const [selectedObra, setSelectedObra] = React.useState<Obra | null>(null);
   const [isNavigating, setIsNavigating] = React.useState<string | null>(null);
   
-  // State for form dates and amounts
   const [startDate, setStartDate] = React.useState<Date | undefined>();
   const [endDate, setEndDate] = React.useState<Date | undefined>();
   const [solicitaAnticipo, setSolicitaAnticipo] = React.useState(false);
   const [montoBruto, setMontoBruto] = React.useState("");
 
-  // States for Date History Dialog
   const [isHistoryDialogOpen, setIsHistoryDialogOpen] = React.useState(false);
   const [currentObraForHistory, setCurrentObraForHistory] = React.useState<Obra | null>(null);
   const [isEditHistoryDialogOpen, setIsEditHistoryDialogOpen] = React.useState(false);
@@ -170,16 +168,16 @@ export default function ObrasPage() {
   const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const formData = new FormData(form);
-    const name = formData.get("name") as string;
-    const description = formData.get("description") as string;
-    const clientName = formData.get("clientName") as string;
-    const clientEmail = formData.get("clientEmail") as string;
-    const amount = parseCurrency(formData.get("amount") as string);
-    const status = formData.get("status") as ObraStatus;
-    const reason = formData.get("reason") as string;
-    const solicitaAnticipoValue = formData.get("solicitaAnticipo") === 'on';
-    const anticipoPorcentaje = Number(formData.get("anticipoPorcentaje") as string);
+    const name = (form.elements.namedItem("name") as HTMLInputElement).value;
+    const description = (form.elements.namedItem("description") as HTMLTextAreaElement).value;
+    const clientName = (form.elements.namedItem("clientName") as HTMLInputElement).value;
+    const clientEmail = (form.elements.namedItem("clientEmail") as HTMLInputElement).value;
+    const amount = parseCurrency((form.elements.namedItem("amount") as HTMLInputElement).value);
+    const status = (form.elements.namedItem("status") as HTMLSelectElement).value as ObraStatus;
+    const reason = (form.elements.namedItem("reason") as HTMLTextAreaElement)?.value || "";
+    const solicitaAnticipoValue = (form.elements.namedItem("solicitaAnticipo") as HTMLInputElement).checked;
+    const anticipoPorcentaje = Number((form.elements.namedItem("anticipoPorcentaje") as HTMLInputElement)?.value || "0");
+    
 
     if (!name || !description || !clientName || !clientEmail || isNaN(amount) || !status ) {
         alert("Por favor complete todos los campos requeridos.");
@@ -247,7 +245,6 @@ export default function ObrasPage() {
       await fetchObras();
       setIsFormDialogOpen(false);
       setSelectedObra(null);
-      form.reset();
     } catch (e) {
       console.error("Error saving obra: ", e);
     }
@@ -432,11 +429,11 @@ export default function ObrasPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="startDate">Fecha de Inicio</Label>
-                    <DatePicker name="startDate" className="w-full" onSelect={setStartDate} defaultDate={selectedObra?.startDate?.toDate()} />
+                    <DatePicker name="startDate" className="w-full" onSelect={setStartDate} selected={startDate} />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="endDate">Fecha de Término</Label>
-                    <DatePicker name="endDate" className="w-full" onSelect={setEndDate} defaultDate={selectedObra?.endDate?.toDate()} />
+                    <DatePicker name="endDate" className="w-full" onSelect={setEndDate} selected={endDate} />
                   </div>
                 </div>
                  <div className="space-y-2">
