@@ -521,6 +521,11 @@ export default function NuevoPresupuestoPage() {
     return obras.find(o => o.id === selectedObraId);
   }, [selectedObraId, obras]);
 
+  const masterUnits = React.useMemo(() => {
+      const units = new Set(masterPrices.map(p => p.unit));
+      return Array.from(units).map(unit => ({ value: unit, label: unit }));
+  }, [masterPrices]);
+
 
   if (loading) {
       return (
@@ -659,7 +664,17 @@ export default function NuevoPresupuestoPage() {
                                 )}
                             </TableCell>
                             <TableCell className="p-0">
-                                <Input disabled={item.isParent} className="h-full w-full bg-transparent p-1 text-center" value={item.unit} onChange={e => handleItemChange(index, 'unit', e.target.value)}/>
+                                {item.isParent ? (
+                                    <Input disabled className="h-full w-full bg-transparent p-1 text-center"/>
+                                ) : (
+                                    <Combobox
+                                        options={masterUnits}
+                                        value={item.unit}
+                                        onChange={(value) => handleItemChange(index, 'unit', value)}
+                                        placeholder="Unidad"
+                                        className="bg-transparent h-full text-center"
+                                    />
+                                )}
                             </TableCell>
                             <TableCell className="p-0">
                                 <Input disabled={item.isParent} type="number" step="any" className="h-full w-full bg-transparent p-1 text-right" value={item.quantity} onChange={e => handleItemChange(index, 'quantity', Number(e.target.value))}/>
@@ -739,5 +754,6 @@ export default function NuevoPresupuestoPage() {
     </div>
   );
 }
+
 
 
