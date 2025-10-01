@@ -216,12 +216,11 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
       });
 
       const realProgress = (cumulativeRealValue / totalProjectCost) * 100;
-      const firstReportDate = Math.min(...tasksToChart.flatMap(t => t.dailyProgress?.map(p => startOfDay(p.date.toDate()).getTime()) || [Infinity]));
-
+      
       return {
         date: dateString,
         projected: projectedProgress > 100 ? 100 : projectedProgress,
-        real: date.getTime() >= firstReportDate ? (realProgress > 100 ? 100 : realProgress) : null,
+        real: realProgress > 100 ? 100 : realProgress,
       };
     });
   
@@ -499,73 +498,88 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     }
 
     const finalDate = startOfDay(progressDate);
+    
+    let newProgressEntry: DailyProgress | null = null;
+    let docIdToUpdate: string | null = null;
 
     try {
         const progressColRef = collection(db, "tasks", editingTask.id, "dailyProgress");
 
         await runTransaction(db, async (transaction) => {
-            // Get all existing progress within the transaction
             const progressQuery = query(progressColRef, orderBy("date", "asc"));
-            const progressSnapshot = await getDocs(progressQuery, { source: 'server' });
+            const progressSnapshot = await transaction.get(progressQuery);
             const allProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
             
-            const newEntry = {
+            const newEntryData = {
                 date: Timestamp.fromDate(finalDate),
-                progress: 0, // Will be calculated
                 partialProgress: partialProgress,
                 notes: notes || ""
             };
 
             let updatedEntries;
             if (editingProgress) {
-                // Find and update the existing entry
-                updatedEntries = allProgressEntries.map(p => p.id === editingProgress.id ? { ...p, ...newEntry } : p);
+                docIdToUpdate = editingProgress.id;
+                updatedEntries = allProgressEntries.map(p => p.id === editingProgress.id ? { ...p, ...newEntryData } : p);
             } else {
-                 // Check if an entry for this day already exists
                  const existingEntryIndex = allProgressEntries.findIndex(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
                  if (existingEntryIndex > -1) {
-                     // Update existing entry for the day
+                     docIdToUpdate = allProgressEntries[existingEntryIndex].id;
                      updatedEntries = [...allProgressEntries];
-                     updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntry };
+                     updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntryData };
                  } else {
-                     // Add new entry and sort
-                     updatedEntries = [...allProgressEntries, { ...newEntry, id: 'new' }].sort((a,b) => a.date.toMillis() - b.date.toMillis());
+                     updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }].sort((a,b) => a.date.toMillis() - b.date.toMillis());
                  }
             }
 
-            // Recalculate accumulated progress for all entries
             let accumulatedProgress = 0;
             const finalEntries = updatedEntries.map(entry => {
                 accumulatedProgress += entry.partialProgress || 0;
                 if (accumulatedProgress > 100) accumulatedProgress = 100;
-                return { ...entry, progress: accumulatedProgress };
-            });
-
-            // Commit changes to Firestore
-            for (const entry of finalEntries) {
-                if (entry.id === 'new') {
-                    // This is a new entry, need to add it.
-                    const newDocRef = doc(progressColRef);
-                    transaction.set(newDocRef, {
-                        date: entry.date,
-                        progress: entry.progress,
-                        partialProgress: entry.partialProgress,
-                        notes: entry.notes
-                    });
-                } else {
-                    // This is an existing entry, update it.
-                    const docRef = doc(progressColRef, entry.id);
-                    transaction.update(docRef, { 
-                        progress: entry.progress,
-                        partialProgress: entry.partialProgress,
-                        date: entry.date,
-                        notes: entry.notes
-                    });
+                const finalEntry = { ...entry, progress: accumulatedProgress };
+                
+                if (docIdToUpdate === entry.id || (entry.id === 'new' && entry.date.toMillis() === newEntryData.date.toMillis())) {
+                    newProgressEntry = finalEntry;
                 }
+
+                return finalEntry;
+            });
+            
+            for (const entry of finalEntries) {
+                const docRef = entry.id === 'new' ? doc(progressColRef) : doc(progressColRef, entry.id);
+                if(entry.id === 'new') {
+                     // @ts-ignore
+                    delete entry.id;
+                }
+                const { id, ...dataToSave } = entry;
+                transaction.set(docRef, dataToSave);
             }
         });
 
         toast({ title: "Éxito", description: "Avance guardado correctamente." });
+        
+        // --- START LOCAL STATE UPDATE ---
+        setTasksState(prevTasks => {
+            return prevTasks.map(task => {
+                if (task.id === editingTask.id) {
+                    const newDailyProgress = [...(task.dailyProgress || [])];
+                    const existingIndex = newDailyProgress.findIndex(p => p.id === docIdToUpdate);
+                    
+                    if (existingIndex > -1) {
+                         newDailyProgress[existingIndex] = newProgressEntry!;
+                    } else if (newProgressEntry) {
+                        newDailyProgress.push(newProgressEntry);
+                    }
+                    
+                    const updatedTask = { ...task, dailyProgress: newDailyProgress };
+                    const { progress, status } = getTaskStatus(updatedTask);
+                    return { ...updatedTask, progress, status };
+                }
+                return task;
+            });
+        });
+         // --- END LOCAL STATE UPDATE ---
+
+
         setIsProgressDialogOpen(false);
         setEditingTask(null);
         setEditingProgress(null);
