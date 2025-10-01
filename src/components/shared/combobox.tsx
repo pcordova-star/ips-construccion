@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -36,27 +37,24 @@ interface ComboboxProps {
 
 export function Combobox({ options, value, onChange, placeholder, className, createLabel = "partida" }: ComboboxProps) {
   const [open, setOpen] = React.useState(false)
-  const [inputValue, setInputValue] = React.useState(value || "");
-
-  React.useEffect(() => {
-    setInputValue(value || "");
-  }, [value]);
-
+  const [inputValue, setInputValue] = React.useState("");
+  
   const handleSelect = (currentValue: string) => {
-    const selectedOption = options.find(option => option.value.toLowerCase() === currentValue.toLowerCase());
-    const finalValue = selectedOption ? selectedOption.label : currentValue;
-    onChange(finalValue)
-    setInputValue(finalValue)
+    onChange(currentValue === value ? "" : currentValue)
     setOpen(false)
   }
-  
+
   const handleAddNew = () => {
     if (inputValue) {
       onChange(inputValue);
       setOpen(false);
+      setInputValue("");
     }
   };
 
+  const filteredOptions = options.filter(option => 
+    option.label.toLowerCase().includes(inputValue.toLowerCase())
+  );
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -74,29 +72,29 @@ export function Combobox({ options, value, onChange, placeholder, className, cre
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[400px] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
-        <Command shouldFilter={false}>
+        <Command>
           <CommandInput 
             placeholder="Buscar o crear..." 
             value={inputValue}
             onValueChange={setInputValue}
           />
           <CommandList>
-            <CommandEmpty>
-                <div className="p-2">
-                    <p className="text-sm text-center text-muted-foreground mb-2">No se encontró la {createLabel}.</p>
-                    <Button variant="outline" className="w-full" onClick={handleAddNew}>
-                        <PlusCircle className="mr-2 h-4 w-4" />
-                        Añadir la {createLabel}: "{inputValue}"
-                    </Button>
-                </div>
-            </CommandEmpty>
+            {filteredOptions.length === 0 && (
+                 <CommandEmpty>
+                    <div className="p-2">
+                        <p className="text-sm text-center text-muted-foreground mb-2">No se encontró la {createLabel}.</p>
+                        <Button variant="outline" className="w-full" onClick={handleAddNew}>
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Añadir la {createLabel}: "{inputValue}"
+                        </Button>
+                    </div>
+                </CommandEmpty>
+            )}
             <CommandGroup>
-              {options
-                .filter(option => option.label.toLowerCase().includes(inputValue.toLowerCase()))
-                .map((option) => (
+              {filteredOptions.map((option) => (
                 <CommandItem
                   key={option.value}
-                  value={option.value}
+                  value={option.label}
                   onSelect={handleSelect}
                 >
                   <Check
