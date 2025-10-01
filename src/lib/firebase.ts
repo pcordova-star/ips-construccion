@@ -11,7 +11,7 @@ import { getStorage } from "firebase/storage";
 const firebaseConfig = {
   "projectId": "constructo-ips",
   "appId": "1:508831492295:web:772c7b36f34778877436e2",
-  "storageBucket": "constructo-ips.appspot.com",
+  "storageBucket": "constructo-ips.firebasestorage.app",
   "apiKey": "AIzaSyBuofnf3NOUjfyR8BWL80h9WTxjWsrXMvE",
   "authDomain": "constructo-ips.firebaseapp.com",
   "messagingSenderId": "508831492295"

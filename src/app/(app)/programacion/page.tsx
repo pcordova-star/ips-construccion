@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -91,6 +92,7 @@ function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: str
                     fileUrl: downloadURL,
                     description: description,
                     createdAt: serverTimestamp(),
+                    uploader: auth.currentUser?.email
                 });
 
                 toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
