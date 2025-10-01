@@ -59,6 +59,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { Textarea } from "@/components/ui/textarea";
 import { Combobox } from "@/components/shared/combobox";
+import { formatCurrency, parseCurrency } from "@/lib/utils";
 
 
 const IVA_RATE = 0.19;
@@ -250,7 +251,11 @@ export default function NuevoPresupuestoPage() {
     const newItems = [...items];
     const currentItem = newItems[index];
     
-    (currentItem[field] as any) = value;
+    if (field === 'unitPrice') {
+        (currentItem[field] as any) = parseCurrency(value);
+    } else {
+        (currentItem[field] as any) = value;
+    }
     
     if (field === 'quantity' || field === 'unitPrice') {
         currentItem.total = currentItem.quantity * currentItem.unitPrice;
@@ -657,10 +662,16 @@ export default function NuevoPresupuestoPage() {
                                 <Input disabled={item.isParent} className="h-full w-full bg-transparent p-1 text-center" value={item.unit} onChange={e => handleItemChange(index, 'unit', e.target.value)}/>
                             </TableCell>
                             <TableCell className="p-0">
-                                <Input disabled={item.isParent} type="number" className="h-full w-full bg-transparent p-1 text-right" value={item.quantity} onChange={e => handleItemChange(index, 'quantity', Number(e.target.value))}/>
+                                <Input disabled={item.isParent} type="number" step="any" className="h-full w-full bg-transparent p-1 text-right" value={item.quantity} onChange={e => handleItemChange(index, 'quantity', Number(e.target.value))}/>
                             </TableCell>
                              <TableCell className="p-0">
-                                <Input disabled={item.isParent} type="number" className="h-full w-full bg-transparent p-1 text-right" value={item.unitPrice} onChange={e => handleItemChange(index, 'unitPrice', Number(e.target.value))}/>
+                                <Input 
+                                    disabled={item.isParent} 
+                                    type="text" 
+                                    className="h-full w-full bg-transparent p-1 text-right" 
+                                    value={formatCurrency(item.unitPrice)} 
+                                    onChange={e => handleItemChange(index, 'unitPrice', e.target.value)}
+                                />
                             </TableCell>
                             <TableCell className="font-bold p-1 text-right">
                                 {!item.isParent && item.total > 0 ? `$${item.total.toLocaleString("es-CL")}`: ''}
@@ -728,3 +739,4 @@ export default function NuevoPresupuestoPage() {
     </div>
   );
 }
+
