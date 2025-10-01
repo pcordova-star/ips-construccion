@@ -10,7 +10,6 @@ import {
   CardHeader,
   CardTitle,
   CardDescription,
-  CardFooter,
 } from "@/components/ui/card";
 import {
   Table,
@@ -28,15 +27,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import {
   collection,
   getDocs,
@@ -69,6 +59,7 @@ import autoTable from "jspdf-autotable";
 import { Textarea } from "@/components/ui/textarea";
 import { Combobox } from "@/components/shared/combobox";
 import { formatCurrency, parseCurrency } from "@/lib/utils";
+import { DatePicker } from "@/components/shared/date-picker";
 
 
 const IVA_RATE = 0.19;
@@ -739,13 +730,13 @@ export default function NuevoPresupuestoPage() {
                 <Table>
                   <TableHeader>
                       <TableRow>
-                          <TableHead className="w-16">ITEM</TableHead>
-                          <TableHead className="w-2/5">ACTIVIDAD</TableHead>
-                          <TableHead>UNIDAD</TableHead>
-                          <TableHead>CANTIDAD</TableHead>
-                          <TableHead>P.U. $</TableHead>
-                          <TableHead>P. TOTAL $</TableHead>
-                          <TableHead></TableHead>
+                          <TableHead className="w-[8%]">ITEM</TableHead>
+                          <TableHead className="w-[35%]">ACTIVIDAD</TableHead>
+                          <TableHead className="w-[10%]">UNIDAD</TableHead>
+                          <TableHead className="w-[10%]">CANTIDAD</TableHead>
+                          <TableHead className="w-[15%]">P.U. $</TableHead>
+                          <TableHead className="w-[15%]">P. TOTAL $</TableHead>
+                          <TableHead className="w-[7%]"></TableHead>
                       </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -770,7 +761,7 @@ export default function NuevoPresupuestoPage() {
                                 {item.isParent ? (
                                     <Input disabled className="h-full w-full bg-transparent p-1 text-center"/>
                                 ) : (
-                                    <Combobox
+                                     <Combobox
                                         options={masterUnits}
                                         value={item.unit}
                                         onChange={(value) => handleItemChange(index, 'unit', value)}
@@ -851,6 +842,7 @@ export default function NuevoPresupuestoPage() {
                     value={notas}
                     onChange={e => setNotas(e.target.value)}
                     rows={5}
+                    placeholder="Ej: Valores no incluyen obras adicionales. Precios válidos por 30 días..."
                 />
             </div>
          </CardContent>
@@ -858,5 +850,3 @@ export default function NuevoPresupuestoPage() {
     </div>
   );
 }
-
-    
