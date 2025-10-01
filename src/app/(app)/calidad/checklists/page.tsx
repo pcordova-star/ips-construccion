@@ -2,7 +2,7 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { HardHat, CheckSquare } from "lucide-react";
+import { HardHat, CheckSquare, Layers } from "lucide-react";
 import Link from "next/link";
 
 const checklistTemplates = [
@@ -29,6 +29,12 @@ const checklistTemplates = [
         href: "/calidad/checklists/fabricacion-calzada",
         icon: HardHat,
         description: "Verificación para la fabricación de calzadas de hormigón."
+    },
+    {
+        title: "Rotura y Reposición de Pavimentos",
+        href: "/calidad/checklists/rotura-reposicion-pavimentos",
+        icon: Layers,
+        description: "Control de calidad para trabajos de bacheo y reparación de pavimentos."
     },
     // Future checklists can be added here
     {
