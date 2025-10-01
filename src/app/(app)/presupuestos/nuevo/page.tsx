@@ -101,6 +101,20 @@ type MasterPriceItem = {
     unitPrice: number;
 };
 
+const naturalSort = (a: BudgetItem, b: BudgetItem) => {
+    const aParts = a.itemNumber.split('.').map(Number);
+    const bParts = b.itemNumber.split('.').map(Number);
+
+    for (let i = 0; i < Math.max(aParts.length, bParts.length); i++) {
+        const aPart = aParts[i] || 0;
+        const bPart = bParts[i] || 0;
+        if (aPart !== bPart) {
+            return aPart - bPart;
+        }
+    }
+    return 0;
+};
+
 
 export default function NuevoPresupuestoPage() {
   const [obras, setObras] = React.useState<Obra[]>([]);
@@ -205,12 +219,12 @@ export default function NuevoPresupuestoPage() {
                 setCondicion(data.condicion || "POR ACORDAR");
                 setNotas(data.notas || "1.- Considera 1 Excavadora, 1 Retroexcavadora, 3 Camiones.\n2.- No incluye cierres provisorios.\n3.- No incluye instalación de faenas.\n4.- No incluye remoción en roca ni agotamiento.\n5.- Considera plataforma IPS central, para seguimiento en tiempo real de la obra.");
 
-                const itemsQuery = query(collection(db, "budgets", editId, "items"), orderBy("itemNumber"));
+                const itemsQuery = query(collection(db, "budgets", editId, "items"));
                 const itemsSnapshot = await getDocs(itemsQuery);
                 const itemsList = itemsSnapshot.docs.map(
                     d => ({ id: d.id, ...d.data()}) as BudgetItem
                 );
-                setItems(itemsList);
+                setItems(itemsList.sort(naturalSort));
 
             } else {
                 toast({ title: "Error", description: "No se encontró el presupuesto a editar.", variant: "destructive"});
@@ -254,7 +268,7 @@ export default function NuevoPresupuestoPage() {
       parentId,
       itemNumber: newItemNumber,
     };
-    setItems(prevItems => [...prevItems, newItem]);
+    setItems(prevItems => [...prevItems, newItem].sort(naturalSort));
   };
 
   const handleItemChange = (index: number, field: keyof BudgetItem, value: any) => {
