@@ -2,11 +2,6 @@
 "use client";
 
 import * as React from "react";
-import {
-  getFunctions,
-  httpsCallable,
-  Functions,
-} from "firebase/functions";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import {
@@ -54,6 +49,9 @@ type LegalDocument = {
   createdAt: string;
 };
 
+const CLOUD_FUNCTION_URL = "https://us-central1-constructo-ips.cloudfunctions.net/uploadFile";
+
+
 export default function LegalPage() {
   const [documents, setDocuments] = React.useState<LegalDocument[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
@@ -95,16 +93,24 @@ export default function LegalPage() {
         const base64Content = fileContent.split(",")[1];
 
         try {
-            const functions = getFunctions();
-            const uploadFile = httpsCallable(functions, 'uploadFile');
-
-            const result = await uploadFile({
-                fileName: file.name,
-                fileBuffer: base64Content,
-                contentType: file.type,
+            const response = await fetch(CLOUD_FUNCTION_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    fileName: file.name,
+                    fileBuffer: base64Content,
+                    contentType: file.type,
+                }),
             });
 
-            const data = result.data as { fileUrl: string, fileName: string };
+            if (!response.ok) {
+                 const errorData = await response.json();
+                 throw new Error(errorData.error || 'Server error');
+            }
+
+            const data = await response.json() as { fileUrl: string, fileName: string };
 
             // Store metadata in Firestore
             await addDoc(collection(db, "legalDocuments"), {
@@ -127,9 +133,9 @@ export default function LegalPage() {
             toast({ title: "Éxito", description: "Documento subido y registrado correctamente." });
             setIsAddDialogOpen(false);
 
-        } catch (error) {
+        } catch (error: any) {
             console.error("Error uploading file:", error);
-            toast({ title: "Error de Subida", description: `No se pudo subir el archivo. ${error}`, variant: "destructive" });
+            toast({ title: "Error de Subida", description: `No se pudo subir el archivo: ${error.message}`, variant: "destructive" });
         } finally {
             setIsUploading(false);
         }
@@ -248,4 +254,3 @@ export default function LegalPage() {
     </div>
   );
 }
-

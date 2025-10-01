@@ -15,7 +15,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { getFunctions, httpsCallable } from "firebase/functions";
 
 export type Obra = {
   id: string;
@@ -39,6 +38,9 @@ export type Task = {
   isAdditional?: boolean;
   dailyProgress?: any[];
 };
+
+const CLOUD_FUNCTION_URL_PHOTO = "https://us-central1-constructo-ips.cloudfunctions.net/uploadProjectPhoto";
+
 
 function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: string }) {
     const [isOpen, setIsOpen] = React.useState(false);
@@ -67,17 +69,23 @@ function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: str
             const base64Content = fileContent.split(",")[1];
 
             try {
-                const functions = getFunctions();
-                const uploadProjectPhoto = httpsCallable(functions, 'uploadProjectPhoto');
-
-                const result = await uploadProjectPhoto({
-                    fileName: file.name,
-                    fileBuffer: base64Content,
-                    contentType: file.type,
-                    obraId: obraId,
+                const response = await fetch(CLOUD_FUNCTION_URL_PHOTO, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        fileName: file.name,
+                        fileBuffer: base64Content,
+                        contentType: file.type,
+                        obraId: obraId,
+                    })
                 });
 
-                const data = result.data as { fileUrl: string, fileName: string };
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || 'Server error');
+                }
+
+                const data = await response.json() as { fileUrl: string, fileName: string };
 
                 await addDoc(collection(db, "projectPhotos"), {
                     obraId: obraId,
@@ -89,9 +97,9 @@ function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: str
 
                 toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
                 setIsOpen(false);
-            } catch (error) {
+            } catch (error: any) {
                 console.error("Error uploading photo:", error);
-                toast({ title: "Error de Subida", description: "No se pudo subir la foto.", variant: "destructive" });
+                toast({ title: "Error de Subida", description: `No se pudo subir la foto: ${error.message}`, variant: "destructive" });
             } finally {
                 setIsUploading(false);
             }
