@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -46,6 +47,7 @@ import { Label } from "@/components/ui/label";
 import { collection, getDocs, query, addDoc, updateDoc, doc, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useToast } from "@/hooks/use-toast";
 
 type PersonStatus = "Activo" | "Inactivo";
 
@@ -68,6 +70,7 @@ export default function PersonalPage() {
   const [personnel, setPersonnel] = React.useState<Person[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
+  const { toast } = useToast();
 
   const fetchPersonnel = React.useCallback(async () => {
     try {
@@ -82,8 +85,9 @@ export default function PersonalPage() {
       setPersonnel(personnelList);
     } catch (error) {
       console.error("Error fetching personnel:", error);
+      toast({ title: "Error", description: "No se pudo cargar la lista de personal.", variant: "destructive" });
     }
-  }, []);
+  }, [toast]);
 
   React.useEffect(() => {
     fetchPersonnel();
@@ -111,33 +115,34 @@ export default function PersonalPage() {
     const position = formData.get("position") as string;
     const contact = formData.get("contact") as string;
 
-    if (!name || !rut || !company || !position || !contact ) return;
+    if (!name) {
+        toast({ title: "Campo Requerido", description: "El nombre del trabajador es obligatorio.", variant: "destructive"});
+        return;
+    }
     
-    // Placeholder for file upload logic
     if (selectedFile) {
         console.log("Uploading file:", selectedFile.name);
-        // Here you would typically upload the file to a service like Firebase Storage
-        // and get a URL to store in Firestore.
         alert(`Archivo "${selectedFile.name}" seleccionado y listo para ser subido.`);
     }
 
     try {
         const newPersonData = {
           name,
-          rut,
-          company,
-          position,
-          contact,
+          rut: rut || '',
+          company: company || '',
+          position: position || '',
+          contact: contact || '',
           status: "Activo" as PersonStatus,
-          // documentUrl: uploadedFileUrl // Example
         };
         await addDoc(collection(db, "personnel"), newPersonData);
+        toast({ title: "Éxito", description: `Se ha registrado a ${name} en el sistema.`});
         await fetchPersonnel();
         setIsAddDialogOpen(false);
         form.reset();
         setSelectedFile(null);
     } catch (e) {
         console.error("Error adding person: ", e);
+        toast({ title: "Error", description: "No se pudo registrar a la persona.", variant: "destructive"});
     }
   };
 
@@ -146,9 +151,11 @@ export default function PersonalPage() {
         const personRef = doc(db, "personnel", person.id);
         const newStatus = person.status === "Activo" ? "Inactivo" : "Activo";
         await updateDoc(personRef, { status: newStatus });
+        toast({ title: "Estado Actualizado", description: `El estado de ${person.name} ahora es ${newStatus}.`});
         await fetchPersonnel();
     } catch (e) {
         console.error("Error updating person status: ", e);
+        toast({ title: "Error", description: "No se pudo actualizar el estado de la persona.", variant: "destructive"});
     }
   };
 
@@ -235,19 +242,19 @@ export default function PersonalPage() {
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="rut">RUT</Label>
-                                    <Input id="rut" name="rut" required />
+                                    <Input id="rut" name="rut" />
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="company">Empresa</Label>
-                                    <Input id="company" name="company" required placeholder="Ej: Constructora IPS"/>
+                                    <Input id="company" name="company" placeholder="Ej: Constructora IPS"/>
                                 </div>
                                  <div className="space-y-2">
                                     <Label htmlFor="position">Cargo</Label>
-                                    <Input id="position" name="position" required placeholder="Ej: Carpintero, Eléctrico, Supervisor..."/>
+                                    <Input id="position" name="position" placeholder="Ej: Carpintero, Eléctrico..."/>
                                 </div>
                                  <div className="space-y-2">
                                     <Label htmlFor="contact">Teléfono de Contacto</Label>
-                                    <Input id="contact" name="contact" type="tel" required />
+                                    <Input id="contact" name="contact" type="tel" />
                                 </div>
                                 <div className="space-y-2">
                                   <Label htmlFor="documentation">Documentación (Contrato, ODI, etc.)</Label>
