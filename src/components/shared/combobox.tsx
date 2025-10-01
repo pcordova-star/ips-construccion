@@ -42,11 +42,10 @@ export function Combobox({ options, value, onChange, placeholder, className }: C
   }, [value]);
 
   const handleSelect = (currentValue: string) => {
-    // `currentValue` is the `value` prop from `CommandItem`, which is lowercase.
-    // We find the original option to get the proper `label` with correct casing.
+    // `currentValue` is the `value` prop from `CommandItem`, which is the activity name in lowercase
     const selectedOption = options.find(option => option.value === currentValue);
     const finalValue = selectedOption ? selectedOption.label : currentValue;
-
+    
     onChange(finalValue);
     setInputValue(finalValue);
     setOpen(false);
@@ -98,7 +97,7 @@ export function Combobox({ options, value, onChange, placeholder, className }: C
                   <Check
                     className={cn(
                       "mr-2 h-4 w-4",
-                      value.toLowerCase() === option.label.toLowerCase() ? "opacity-100" : "opacity-0"
+                      value.toLowerCase() === option.value.toLowerCase() ? "opacity-100" : "opacity-0"
                     )}
                   />
                   {option.label}
