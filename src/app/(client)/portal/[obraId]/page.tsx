@@ -210,10 +210,10 @@ export default function ClientObraDashboardPage() {
         fetchObraData();
 
         // Setup real-time listener for photos
-        const photosQuery = query(collection(db, "projectPhotos"), where("obraId", "==", obraId), orderBy("createdAt", "desc"));
+        const photosQuery = query(collection(db, "projectPhotos"), where("obraId", "==", obraId));
         const unsubscribePhotos = onSnapshot(photosQuery, (snapshot) => {
             const photosList = snapshot.docs.map(d => ({id: d.id, ...d.data()} as ProjectPhoto));
-            setPhotos(photosList);
+            setPhotos(photosList.sort((a,b) => b.createdAt.toMillis() - a.createdAt.toMillis()));
         });
 
         return () => unsubscribePhotos();
