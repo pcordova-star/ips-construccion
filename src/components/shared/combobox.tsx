@@ -43,9 +43,8 @@ export function Combobox({ options, value, onChange, placeholder, className }: C
   }, [value]);
 
   const handleSelect = (currentValue: string) => {
-    const newValue = currentValue === value ? "" : currentValue;
-    onChange(newValue);
-    setInputValue(newValue);
+    onChange(currentValue);
+    setInputValue(currentValue);
     setOpen(false);
   };
   
