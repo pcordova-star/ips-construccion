@@ -129,7 +129,7 @@ export default function NuevoPresupuestoPage() {
   const [direccion, setDireccion] = React.useState("");
   const [plazo, setPlazo] = React.useState("15 Días, a coordinar...");
   const [condicion, setCondicion] = React.useState("POR ACORDAR");
-  const [notas, setNotas] = React.useState("1.- Considera 1 Excavadora, 1 Retroexcavadora, 3 Camiones.\n2.- No incluye cierres provisorios.\n3.- No incluye instalación de faenas.\n4.- No incluye remoción en roca ni agotamiento.\n5.- Considera plataforma IPS central, para seguimiento en tiempo real de la obra.");
+  const [notas, setNotas] = React.useState("");
 
 
   const [name, setName] = React.useState("");
@@ -217,7 +217,7 @@ export default function NuevoPresupuestoPage() {
                 setDireccion(data.direccion || "");
                 setPlazo(data.plazo || "15 Días, a coordinar...");
                 setCondicion(data.condicion || "POR ACORDAR");
-                setNotas(data.notas || "1.- Considera 1 Excavadora, 1 Retroexcavadora, 3 Camiones.\n2.- No incluye cierres provisorios.\n3.- No incluye instalación de faenas.\n4.- No incluye remoción en roca ni agotamiento.\n5.- Considera plataforma IPS central, para seguimiento en tiempo real de la obra.");
+                setNotas(data.notas || "");
 
                 const itemsQuery = query(collection(db, "budgets", editId, "items"));
                 const itemsSnapshot = await getDocs(itemsQuery);
@@ -858,3 +858,5 @@ export default function NuevoPresupuestoPage() {
     </div>
   );
 }
+
+    
