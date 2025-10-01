@@ -1,10 +1,11 @@
+
 import { onCall } from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
 
 admin.initializeApp();
 const storage = admin.storage();
 
-export const uploadFile = onCall({ cors: true }, async (request) => {
+export const uploadFile = onCall(async (request) => {
   if (!request.auth) {
     throw new Error("Authentication required.");
   }
@@ -33,7 +34,7 @@ export const uploadFile = onCall({ cors: true }, async (request) => {
   return { fileUrl: url, fileName: fileName };
 });
 
-export const uploadProjectPhoto = onCall({ cors: true }, async (request) => {
+export const uploadProjectPhoto = onCall(async (request) => {
   if (!request.auth) {
     throw new Error("Authentication required.");
   }

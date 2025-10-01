@@ -44,6 +44,7 @@ type Person = {
   id: string;
   name: string;
   position: string;
+  rut: string;
 };
 
 type ValidationRouteItem = {
@@ -323,7 +324,7 @@ export default function ProcedimientoExcavacionesPage() {
                                         </SelectContent>
                                     </Select>
                                 </TableCell>
-                                <TableCell>{person?.position || 'N/A'}</TableCell>
+                                <TableCell>{person?.rut || 'N/A'}</TableCell>
                                 <TableCell>
                                     <DatePicker name={`ack-date-${item.id}`} defaultDate={item.date} onSelect={date => handleAcknowledgementChange(item.id, 'date', date)}/>
                                 </TableCell>
