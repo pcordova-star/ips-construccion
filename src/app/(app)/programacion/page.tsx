@@ -6,8 +6,8 @@ import { useSearchParams } from "next/navigation";
 import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs } from "firebase/firestore";
-import { db, auth } from "@/lib/firebase";
-import { getFunctions, httpsCallable } from "firebase/functions";
+import { db, auth, storage } from "@/lib/firebase";
+import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { Button } from "@/components/ui/button";
 import { FileText, Camera, Loader2 } from "lucide-react";
 import Link from "next/link";
@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+import { Progress } from "@/components/ui/progress";
 
 export type Obra = {
   id: string;
@@ -44,6 +45,7 @@ export type Task = {
 function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: string }) {
     const [isOpen, setIsOpen] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
+    const [uploadProgress, setUploadProgress] = React.useState(0);
     const { toast } = useToast();
 
     const handlePhotoUpload = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -57,53 +59,45 @@ function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: str
             return;
         }
 
-        if (!fileInput || !fileInput.files || !fileInput.files.length === 0) {
+        if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
             toast({ title: "Error", description: "Por favor, selecciona una foto.", variant: "destructive" });
             return;
         }
 
         const file = fileInput.files[0];
-        const reader = new FileReader();
+        setIsUploading(true);
+        setUploadProgress(0);
 
-        reader.onload = async (e) => {
-            if (!e.target?.result) return;
-            setIsUploading(true);
+        const storageRef = ref(storage, `projectPhotos/${obraId}/${Date.now()}_${file.name}`);
+        const uploadTask = uploadBytesResumable(storageRef, file);
 
-            const fileContent = e.target.result as string;
-            const base64Content = fileContent.split(",")[1];
-
-            try {
-                const functions = getFunctions();
-                const uploadProjectPhoto = httpsCallable(functions, 'uploadProjectPhoto');
-
-                const result = await uploadProjectPhoto({
-                    fileName: file.name,
-                    fileBuffer: base64Content,
-                    contentType: file.type,
-                    obraId: obraId,
-                });
+        uploadTask.on(
+            "state_changed",
+            (snapshot) => {
+                const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                setUploadProgress(progress);
+            },
+            (error) => {
+                console.error("Upload error:", error);
+                toast({ title: "Error de Subida", description: `No se pudo subir la foto: ${error.message}`, variant: "destructive" });
+                setIsUploading(false);
+            },
+            async () => {
+                const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
                 
-                const data = result.data as { fileUrl: string, fileName: string };
-
                 await addDoc(collection(db, "projectPhotos"), {
                     obraId: obraId,
-                    fileName: data.fileName,
-                    fileUrl: data.fileUrl,
+                    fileName: file.name,
+                    fileUrl: downloadURL,
                     description: description,
                     createdAt: serverTimestamp(),
                 });
 
                 toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
                 setIsOpen(false);
-            } catch (error: any) {
-                console.error("Error uploading photo:", error);
-                toast({ title: "Error de Subida", description: `No se pudo subir la foto: ${error.message}`, variant: "destructive" });
-            } finally {
                 setIsUploading(false);
             }
-        };
-
-        reader.readAsDataURL(file);
+        );
     };
 
     return (
@@ -125,11 +119,17 @@ function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: str
                     <div className="py-4 space-y-4">
                         <div className="space-y-2">
                             <Label htmlFor="photoFile">Archivo de Foto</Label>
-                            <Input id="photoFile" name="photoFile" type="file" required accept="image/*"/>
+                            <Input id="photoFile" name="photoFile" type="file" required accept="image/*" disabled={isUploading}/>
                         </div>
+                        {isUploading && (
+                            <div className="space-y-2">
+                                <Progress value={uploadProgress} />
+                                <p className="text-sm text-muted-foreground text-center">Subiendo... {Math.round(uploadProgress)}%</p>
+                            </div>
+                        )}
                         <div className="space-y-2">
                              <Label htmlFor="description">Descripción (Opcional)</Label>
-                             <Textarea id="description" name="description" placeholder="Ej: Avance de la instalación de moldajes en Losa 2."/>
+                             <Textarea id="description" name="description" placeholder="Ej: Avance de la instalación de moldajes en Losa 2." disabled={isUploading}/>
                         </div>
                     </div>
                     <DialogFooter>
