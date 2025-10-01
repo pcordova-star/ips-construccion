@@ -25,6 +25,7 @@ import {
   UserCheck,
   Building,
   Upload,
+  UserCog,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -32,6 +33,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
@@ -44,12 +46,24 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { collection, getDocs, query, addDoc, updateDoc, doc, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 
 type PersonStatus = "Activo" | "Inactivo";
+
+type Obra = {
+    id: string;
+    name: string;
+};
 
 type Person = {
   id: string;
@@ -59,6 +73,8 @@ type Person = {
   position: string;
   contact: string;
   status: PersonStatus;
+  obraId?: string;
+  obraName?: string;
 };
 
 const statusVariant: { [key in PersonStatus]: { variant: "default" | "secondary", label: string } } = {
@@ -68,30 +84,41 @@ const statusVariant: { [key in PersonStatus]: { variant: "default" | "secondary"
 
 export default function PersonalPage() {
   const [personnel, setPersonnel] = React.useState<Person[]>([]);
+  const [obras, setObras] = React.useState<Obra[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
+  const [isAssignDialogOpen, setIsAssignDialogOpen] = React.useState(false);
+  const [selectedPerson, setSelectedPerson] = React.useState<Person | null>(null);
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const { toast } = useToast();
 
-  const fetchPersonnel = React.useCallback(async () => {
+  const fetchAllData = React.useCallback(async () => {
     try {
-      const personnelCol = collection(db, "personnel");
-      const personnelSnapshot = await getDocs(query(personnelCol, orderBy("name")));
-      const personnelList = personnelSnapshot.docs.map(
-        (doc: QueryDocumentSnapshot<DocumentData>) => ({
-          id: doc.id,
-          ...doc.data(),
-        })
-      ) as Person[];
-      setPersonnel(personnelList);
+        const [personnelSnapshot, obrasSnapshot] = await Promise.all([
+            getDocs(query(collection(db, "personnel"), orderBy("name"))),
+            getDocs(query(collection(db, "obras"), orderBy("name")))
+        ]);
+
+        const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Obra[];
+        setObras(obrasList);
+
+        const personnelList = personnelSnapshot.docs.map(
+            (doc: QueryDocumentSnapshot<DocumentData>) => {
+                 const data = doc.data() as Omit<Person, 'obraName'>;
+                 const obraName = obrasList.find(o => o.id === data.obraId)?.name;
+                 return { ...data, id: doc.id, obraName: obraName };
+            }
+        ) as Person[];
+        setPersonnel(personnelList);
+
     } catch (error) {
-      console.error("Error fetching personnel:", error);
+      console.error("Error fetching data:", error);
       toast({ title: "Error", description: "No se pudo cargar la lista de personal.", variant: "destructive" });
     }
   }, [toast]);
 
   React.useEffect(() => {
-    fetchPersonnel();
-  }, [fetchPersonnel]);
+    fetchAllData();
+  }, [fetchAllData]);
 
 
   const activePersonnelCount = React.useMemo(() => {
@@ -136,7 +163,7 @@ export default function PersonalPage() {
         };
         await addDoc(collection(db, "personnel"), newPersonData);
         toast({ title: "Éxito", description: `Se ha registrado a ${name} en el sistema.`});
-        await fetchPersonnel();
+        await fetchAllData();
         setIsAddDialogOpen(false);
         form.reset();
         setSelectedFile(null);
@@ -146,13 +173,36 @@ export default function PersonalPage() {
     }
   };
 
+  const handleAssignObra = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedPerson) return;
+    
+    const formData = new FormData(event.currentTarget);
+    const obraId = formData.get("obraId") as string;
+    
+    try {
+        const personRef = doc(db, "personnel", selectedPerson.id);
+        await updateDoc(personRef, {
+            obraId: obraId === 'bodega' ? null : obraId
+        });
+        toast({ title: "Asignación Exitosa", description: `${selectedPerson.name} ha sido asignado.`});
+        await fetchAllData();
+        setIsAssignDialogOpen(false);
+        setSelectedPerson(null);
+    } catch (e) {
+        console.error("Error assigning obra:", e);
+        toast({ title: "Error", description: "No se pudo asignar la obra.", variant: "destructive"});
+    }
+  };
+
+
   const togglePersonStatus = async (person: Person) => {
     try {
         const personRef = doc(db, "personnel", person.id);
         const newStatus = person.status === "Activo" ? "Inactivo" : "Activo";
         await updateDoc(personRef, { status: newStatus });
         toast({ title: "Estado Actualizado", description: `El estado de ${person.name} ahora es ${newStatus}.`});
-        await fetchPersonnel();
+        await fetchAllData();
     } catch (e) {
         console.error("Error updating person status: ", e);
         toast({ title: "Error", description: "No se pudo actualizar el estado de la persona.", variant: "destructive"});
@@ -166,6 +216,11 @@ export default function PersonalPage() {
         setSelectedFile(null);
     }
   };
+  
+  const openAssignDialog = (person: Person) => {
+    setSelectedPerson(person);
+    setIsAssignDialogOpen(true);
+  }
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -288,7 +343,7 @@ export default function PersonalPage() {
                 <TableHead>RUT</TableHead>
                 <TableHead>Empresa</TableHead>
                 <TableHead>Cargo</TableHead>
-                <TableHead>Contacto</TableHead>
+                <TableHead>Ubicación</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
@@ -302,7 +357,11 @@ export default function PersonalPage() {
                         <TableCell>{person.rut}</TableCell>
                         <TableCell>{person.company}</TableCell>
                         <TableCell>{person.position}</TableCell>
-                        <TableCell>{person.contact}</TableCell>
+                        <TableCell>
+                            <Badge variant={person.obraId ? "default" : "secondary"}>
+                                {person.obraName || "Bodega Central"}
+                            </Badge>
+                        </TableCell>
                         <TableCell>
                          <Badge variant={statusInfo.variant}>
                             {statusInfo.label}
@@ -317,10 +376,16 @@ export default function PersonalPage() {
                             </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                            <DropdownMenuItem>Ver Ficha</DropdownMenuItem>
-                            <DropdownMenuItem>Editar</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => togglePersonStatus(person)}>Cambiar Estado</DropdownMenuItem>
-                            <DropdownMenuItem>Ver Documentación</DropdownMenuItem>
+                                <DropdownMenuItem>Ver Ficha</DropdownMenuItem>
+                                <DropdownMenuItem>Editar</DropdownMenuItem>
+                                <DropdownMenuSeparator/>
+                                <DropdownMenuItem onClick={() => openAssignDialog(person)}>
+                                    <UserCog className="mr-2 h-4 w-4"/>
+                                    Asignar a Obra
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => togglePersonStatus(person)}>Cambiar Estado</DropdownMenuItem>
+                                <DropdownMenuSeparator/>
+                                <DropdownMenuItem>Ver Documentación</DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
                         </TableCell>
@@ -331,6 +396,39 @@ export default function PersonalPage() {
           </Table>
         </CardContent>
       </Card>
+      
+      {/* Assign Obra Dialog */}
+      <Dialog open={isAssignDialogOpen} onOpenChange={setIsAssignDialogOpen}>
+          <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Asignar a Obra</DialogTitle>
+                <DialogDescription>
+                    Selecciona la obra a la que deseas asignar a <span className="font-bold">{selectedPerson?.name}</span>.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleAssignObra}>
+                <div className="py-4">
+                    <Label htmlFor="obraId">Obra de Destino</Label>
+                    <Select name="obraId" required defaultValue={selectedPerson?.obraId || 'bodega'}>
+                        <SelectTrigger id="obraId">
+                            <SelectValue placeholder="Selecciona una obra..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="bodega">Bodega Central</SelectItem>
+                            {obras.map(obra => (
+                                <SelectItem key={obra.id} value={obra.id}>{obra.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <DialogFooter>
+                    <Button type="button" variant="outline" onClick={() => setIsAssignDialogOpen(false)}>Cancelar</Button>
+                    <Button type="submit">Guardar Asignación</Button>
+                </DialogFooter>
+              </form>
+          </DialogContent>
+      </Dialog>
+
     </div>
   );
 }
