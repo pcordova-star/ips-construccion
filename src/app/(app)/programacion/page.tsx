@@ -6,7 +6,8 @@ import { useSearchParams } from "next/navigation";
 import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs } from "firebase/firestore";
-import { db, storage } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
+import { getFunctions, httpsCallable } from "firebase/functions";
 import { Button } from "@/components/ui/button";
 import { FileText, Camera, Loader2 } from "lucide-react";
 import Link from "next/link";
@@ -39,9 +40,6 @@ export type Task = {
   dailyProgress?: any[];
 };
 
-const CLOUD_FUNCTION_URL_PHOTO = "https://us-central1-constructo-ips.cloudfunctions.net/uploadProjectPhoto";
-
-
 function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: string }) {
     const [isOpen, setIsOpen] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
@@ -53,7 +51,12 @@ function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: str
         const fileInput = form.elements.namedItem("photoFile") as HTMLInputElement;
         const description = (form.elements.namedItem("description") as HTMLTextAreaElement).value;
 
-        if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+        if (!auth.currentUser) {
+            toast({ title: "Error", description: "Debes estar autenticado para subir fotos.", variant: "destructive" });
+            return;
+        }
+
+        if (!fileInput || !fileInput.files || !fileInput.files.length === 0) {
             toast({ title: "Error", description: "Por favor, selecciona una foto.", variant: "destructive" });
             return;
         }
@@ -69,23 +72,17 @@ function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: str
             const base64Content = fileContent.split(",")[1];
 
             try {
-                const response = await fetch(CLOUD_FUNCTION_URL_PHOTO, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        fileName: file.name,
-                        fileBuffer: base64Content,
-                        contentType: file.type,
-                        obraId: obraId,
-                    })
+                const functions = getFunctions();
+                const uploadProjectPhoto = httpsCallable(functions, 'uploadProjectPhoto');
+
+                const result = await uploadProjectPhoto({
+                    fileName: file.name,
+                    fileBuffer: base64Content,
+                    contentType: file.type,
+                    obraId: obraId,
                 });
-
-                if (!response.ok) {
-                    const errorData = await response.json();
-                    throw new Error(errorData.error || 'Server error');
-                }
-
-                const data = await response.json() as { fileUrl: string, fileName: string };
+                
+                const data = result.data as { fileUrl: string, fileName: string };
 
                 await addDoc(collection(db, "projectPhotos"), {
                     obraId: obraId,

@@ -3,7 +3,8 @@
 
 import * as React from "react";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
+import { getFunctions, httpsCallable } from "firebase/functions";
 import {
   Table,
   TableBody,
@@ -49,9 +50,6 @@ type LegalDocument = {
   createdAt: string;
 };
 
-const CLOUD_FUNCTION_URL = "https://us-central1-constructo-ips.cloudfunctions.net/uploadFile";
-
-
 export default function LegalPage() {
   const [documents, setDocuments] = React.useState<LegalDocument[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
@@ -76,6 +74,11 @@ export default function LegalPage() {
     const form = event.currentTarget;
     const fileInput = form.elements.namedItem("documentFile") as HTMLInputElement;
 
+    if (!auth.currentUser) {
+        toast({ title: "Error", description: "Debes estar autenticado para subir archivos.", variant: "destructive" });
+        return;
+    }
+
     if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
       toast({ title: "Error", description: "Por favor, selecciona un archivo.", variant: "destructive" });
       return;
@@ -93,24 +96,16 @@ export default function LegalPage() {
         const base64Content = fileContent.split(",")[1];
 
         try {
-            const response = await fetch(CLOUD_FUNCTION_URL, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    fileName: file.name,
-                    fileBuffer: base64Content,
-                    contentType: file.type,
-                }),
+            const functions = getFunctions();
+            const uploadFile = httpsCallable(functions, 'uploadFile');
+            
+            const result = await uploadFile({
+                fileName: file.name,
+                fileBuffer: base64Content,
+                contentType: file.type,
             });
 
-            if (!response.ok) {
-                 const errorData = await response.json();
-                 throw new Error(errorData.error || 'Server error');
-            }
-
-            const data = await response.json() as { fileUrl: string, fileName: string };
+            const data = result.data as { fileUrl: string, fileName: string };
 
             // Store metadata in Firestore
             await addDoc(collection(db, "legalDocuments"), {
