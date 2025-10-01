@@ -29,6 +29,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
   collection,
   getDocs,
   query,
@@ -50,7 +59,7 @@ import { db } from "@/lib/firebase";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Loader2, PlusCircle, Trash2, Save, FileDown, Plus } from "lucide-react";
+import { Loader2, PlusCircle, Trash2, Save, FileDown, Plus, Upload } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Icons } from "@/components/icons";
 import { format } from "date-fns";
@@ -99,6 +108,7 @@ export default function NuevoPresupuestoPage() {
   const [items, setItems] = React.useState<BudgetItem[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [isSaving, setIsSaving] = React.useState(false);
+  const [isMassUploadOpen, setIsMassUploadOpen] = React.useState(false);
   
   const [attn, setAttn] = React.useState("MARCO LEIVA");
   const [oferta, setOferta] = React.useState("MOVIMIENTO DE TIERRA / ASFALTO");
@@ -510,6 +520,61 @@ export default function NuevoPresupuestoPage() {
     };
   };
 
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const text = e.target?.result as string;
+        try {
+            const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
+            // Skip header if it exists
+            const dataLines = lines[0].toLowerCase().includes('actividad') ? lines.slice(1) : lines;
+            
+            const newItems: BudgetItem[] = dataLines.map((line, index) => {
+                const parts = line.split(',');
+                const [activity, unit, quantity, unitPrice] = parts;
+
+                const newItemNumber = (items.filter(i => !i.isParent).length + index + 1).toString();
+
+                const parsedQuantity = parseFloat(quantity?.replace('.', '').replace(',', '.') || '0');
+                const parsedUnitPrice = parseCurrency(unitPrice || '0');
+
+                return {
+                    id: `new-mass-${Date.now()}-${index}`,
+                    name: activity || '',
+                    unit: unit || '',
+                    quantity: isNaN(parsedQuantity) ? 0 : parsedQuantity,
+                    unitPrice: isNaN(parsedUnitPrice) ? 0 : parsedUnitPrice,
+                    total: (isNaN(parsedQuantity) || isNaN(parsedUnitPrice)) ? 0 : parsedQuantity * parsedUnitPrice,
+                    isParent: false,
+                    parentId: null,
+                    itemNumber: `1.${newItemNumber}`
+                };
+            }).filter(item => item.name); // Filter out empty lines
+
+            if (newItems.length > 0) {
+                 // Remove placeholder item if it's the only one
+                const placeholderIndex = items.findIndex(i => i.isParent && i.name === '');
+                if (items.length === 1 && placeholderIndex !== -1) {
+                    setItems(newItems);
+                } else {
+                    setItems(prev => [...prev, ...newItems]);
+                }
+                toast({ title: "Éxito", description: `${newItems.length} partidas han sido cargadas.`});
+                setIsMassUploadOpen(false);
+            } else {
+                 toast({ title: "Error", description: "No se pudieron encontrar partidas válidas en el archivo.", variant: "destructive" });
+            }
+
+        } catch (error) {
+             toast({ title: "Error de Formato", description: "El archivo no tiene el formato CSV esperado (Actividad,Unidad,Cantidad,P.U.).", variant: "destructive" });
+        }
+    };
+    reader.readAsText(file);
+  }
+
   const totals = React.useMemo(() => {
     const subtotal = items.reduce((sum, item) => sum + (item.total || 0), 0);
     const iva = subtotal * IVA_RATE;
@@ -545,6 +610,29 @@ export default function NuevoPresupuestoPage() {
            </div>
             <div className="flex gap-2">
                 <Button variant="outline" onClick={() => router.push('/presupuestos')}>Cancelar</Button>
+                 <Dialog open={isMassUploadOpen} onOpenChange={setIsMassUploadOpen}>
+                    <DialogTrigger asChild>
+                        <Button variant="secondary">
+                            <Upload className="mr-2 h-4 w-4"/>
+                            Carga Masiva de Items
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Carga Masiva desde CSV</DialogTitle>
+                            <DialogDescription>
+                                Selecciona un archivo CSV con las columnas: Actividad, Unidad, Cantidad, P.U. (sin encabezado).
+                            </DialogDescription>
+                        </DialogHeader>
+                        <div className="py-4">
+                            <Input type="file" accept=".csv" onChange={handleFileUpload} />
+                            <p className="text-xs text-muted-foreground mt-2">
+                                Ejemplo de una línea en el archivo: <br/>
+                                <code className="bg-muted p-1 rounded">Instalación de faenas,un,1,500000</code>
+                            </p>
+                        </div>
+                    </DialogContent>
+                </Dialog>
                 <Button onClick={handleExportPDF} variant="secondary">
                   <FileDown className="mr-2 h-4 w-4"/>
                   Exportar PDF
@@ -756,7 +844,3 @@ export default function NuevoPresupuestoPage() {
     </div>
   );
 }
-
-
-
-
