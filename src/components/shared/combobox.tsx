@@ -35,19 +35,20 @@ interface ComboboxProps {
 
 export function Combobox({ options, value, onChange, placeholder, className }: ComboboxProps) {
   const [open, setOpen] = React.useState(false)
-  const [inputValue, setInputValue] = React.useState("");
+  const [inputValue, setInputValue] = React.useState(value || "");
 
-  const handleSelect = (selectedValue: string) => {
-    // `selectedValue` is the `value` prop from `CommandItem`, which is the activity name in lowercase
-    const selectedOption = options.find(option => option.value === selectedValue);
-    const finalLabel = selectedOption ? selectedOption.label : selectedValue;
-    onChange(finalLabel);
-    setOpen(false);
-  };
+  const handleSelect = (currentValue: string) => {
+    const selectedOption = options.find(option => option.value === currentValue);
+    const finalValue = selectedOption ? selectedOption.label : currentValue;
+    onChange(finalValue)
+    setInputValue(finalValue)
+    setOpen(false)
+  }
   
   const handleAddNew = () => {
     if (inputValue) {
       onChange(inputValue);
+      setInputValue(inputValue);
       setOpen(false);
     }
   };
@@ -63,17 +64,16 @@ export function Combobox({ options, value, onChange, placeholder, className }: C
           className={cn("w-full justify-between font-normal h-full hover:bg-muted/50 rounded-none", className)}
         >
           <span className="truncate">
-            {value
-              ? options.find((option) => option.label.toLowerCase() === value.toLowerCase())?.label || value
-              : placeholder || "Seleccionar..."}
+            {value || (placeholder || "Seleccionar...")}
           </span>
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[400px] p-0">
-        <Command>
+      <PopoverContent className="w-[400px] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
+        <Command shouldFilter={false}>
           <CommandInput 
             placeholder="Buscar o crear actividad..." 
+            value={inputValue}
             onValueChange={setInputValue}
           />
           <CommandList>
@@ -87,7 +87,9 @@ export function Combobox({ options, value, onChange, placeholder, className }: C
                 </div>
             </CommandEmpty>
             <CommandGroup>
-              {options.map((option) => (
+              {options
+                .filter(option => option.label.toLowerCase().includes(inputValue.toLowerCase()))
+                .map((option) => (
                 <CommandItem
                   key={option.value}
                   value={option.value}
@@ -96,7 +98,7 @@ export function Combobox({ options, value, onChange, placeholder, className }: C
                   <Check
                     className={cn(
                       "mr-2 h-4 w-4",
-                      value.toLowerCase() === option.value.toLowerCase() ? "opacity-100" : "opacity-0"
+                      value === option.label ? "opacity-100" : "opacity-0"
                     )}
                   />
                   {option.label}

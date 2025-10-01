@@ -268,7 +268,7 @@ export default function NuevoPresupuestoPage() {
       const newItems = [...items];
       const currentItem = newItems[index];
       
-      const selectedMasterItem = masterPrices.find(mp => mp.value === value);
+      const selectedMasterItem = masterPrices.find(mp => mp.label.toLowerCase() === value.toLowerCase());
 
       currentItem.name = value;
       if (selectedMasterItem) {
@@ -739,4 +739,5 @@ export default function NuevoPresupuestoPage() {
     </div>
   );
 }
+
 
