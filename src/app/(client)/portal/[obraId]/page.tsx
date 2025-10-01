@@ -5,7 +5,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { collection, getDocs, query, where, Timestamp, doc, getDoc, orderBy, deleteDoc } from 'firebase/firestore';
+import { collection, getDocs, query, where, Timestamp, doc, getDoc, orderBy, onSnapshot } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import type { Task, DailyProgress } from '@/app/(app)/programacion/lib/types';
 import { getTaskStatus, statusConfig } from '@/app/(app)/programacion/lib/types';
@@ -19,7 +19,7 @@ import { CommunicationChannel } from '@/app/(app)/obras/[obraId]/components/comm
 import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertTriangle, CalendarClock, Target, Hourglass, Bell, Printer, FileDown, FileArchive, Wrench, Eye } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Target, Hourglass, Bell, Printer, FileDown, FileArchive, Wrench, Eye, Camera } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { PrintableReport } from '@/app/(app)/programacion/components/printable-report';
@@ -96,6 +96,15 @@ type AlertItem = {
     type: 'warning' | 'info';
 }
 
+type ProjectPhoto = {
+    id: string;
+    obraId: string;
+    fileName: string;
+    fileUrl: string;
+    description: string;
+    createdAt: Timestamp;
+}
+
 
 export default function ClientObraDashboardPage() {
     const [tasks, setTasks] = React.useState<Task[]>([]);
@@ -103,6 +112,7 @@ export default function ClientObraDashboardPage() {
     const [personnel, setPersonnel] = React.useState<Person[]>([]);
     const [equipos, setEquipos] = React.useState<Equipment[]>([]);
     const [checklists, setChecklists] = React.useState<CompletedChecklist[]>([]);
+    const [photos, setPhotos] = React.useState<ProjectPhoto[]>([]);
     const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
     const [loading, setLoading] = React.useState(true);
     const [error, setError] = React.useState<string | null>(null);
@@ -184,8 +194,7 @@ export default function ClientObraDashboardPage() {
                 const checklistsSnap = await getDocs(checklistsQuery);
                 const checklistsList = checklistsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }) as CompletedChecklist);
                 setChecklists(checklistsList);
-
-
+                
                 if (obraData.startDate && obraData.endDate && fetchedTasks.length > 0) {
                     generateChartData(obraData, fetchedTasks);
                 }
@@ -199,6 +208,15 @@ export default function ClientObraDashboardPage() {
         };
 
         fetchObraData();
+
+        // Setup real-time listener for photos
+        const photosQuery = query(collection(db, "projectPhotos"), where("obraId", "==", obraId), orderBy("createdAt", "desc"));
+        const unsubscribePhotos = onSnapshot(photosQuery, (snapshot) => {
+            const photosList = snapshot.docs.map(d => ({id: d.id, ...d.data()} as ProjectPhoto));
+            setPhotos(photosList);
+        });
+
+        return () => unsubscribePhotos();
 
     }, [obraId, user]);
     
@@ -525,6 +543,25 @@ export default function ClientObraDashboardPage() {
                                 />
                             </CardContent>
                         </Card>
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2"><Camera /> Galería de Avance</CardTitle>
+                                <CardDescription>Registro fotográfico del progreso de la obra.</CardDescription>
+                            </CardHeader>
+                            <CardContent className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                                {photos.map(photo => (
+                                    <a key={photo.id} href={photo.fileUrl} target="_blank" rel="noopener noreferrer" className="group space-y-2">
+                                        <div className="aspect-square relative rounded-lg overflow-hidden border">
+                                            <Image src={photo.fileUrl} alt={photo.description || 'Foto de la obra'} fill objectFit="cover" className="group-hover:scale-105 transition-transform" />
+                                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
+                                            <FileDown className="absolute top-2 right-2 h-5 w-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                                        </div>
+                                        <p className="text-xs text-muted-foreground truncate" title={photo.description}>{photo.description || format(photo.createdAt.toDate(), 'PPP', {locale: es})}</p>
+                                    </a>
+                                ))}
+                                {photos.length === 0 && <p className="col-span-full text-center text-muted-foreground p-8">Aún no hay fotos de avance para esta obra.</p>}
+                            </CardContent>
+                        </Card>
                          <Card>
                             <CardHeader>
                                 <CardTitle>Protocolos de Calidad</CardTitle>
@@ -712,4 +749,3 @@ export default function ClientObraDashboardPage() {
         </>
     );
 }
-

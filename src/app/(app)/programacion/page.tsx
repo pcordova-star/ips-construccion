@@ -6,12 +6,17 @@ import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, getDocs } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs } from "firebase/firestore";
+import { db, storage } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
-import { FileText } from "lucide-react";
+import { FileText, Camera, Loader2 } from "lucide-react";
 import Link from "next/link";
-import { PrintableReport } from "./components/printable-report";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { getFunctions, httpsCallable } from "firebase/functions";
 
 export type Obra = {
   id: string;
@@ -35,6 +40,107 @@ export type Task = {
   isAdditional?: boolean;
   dailyProgress?: any[];
 };
+
+function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: string }) {
+    const [isOpen, setIsOpen] = React.useState(false);
+    const [isUploading, setIsUploading] = React.useState(false);
+    const { toast } = useToast();
+
+    const handlePhotoUpload = async (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const fileInput = form.elements.namedItem("photoFile") as HTMLInputElement;
+        const description = (form.elements.namedItem("description") as HTMLTextAreaElement).value;
+
+        if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+            toast({ title: "Error", description: "Por favor, selecciona una foto.", variant: "destructive" });
+            return;
+        }
+
+        const file = fileInput.files[0];
+        const reader = new FileReader();
+
+        reader.onload = async (e) => {
+            if (!e.target?.result) return;
+            setIsUploading(true);
+
+            const fileContent = e.target.result as string;
+            const base64Content = fileContent.split(",")[1];
+
+            try {
+                const functions = getFunctions();
+                const uploadProjectPhoto = httpsCallable(functions, 'uploadProjectPhoto');
+
+                const result = await uploadProjectPhoto({
+                    fileName: file.name,
+                    fileBuffer: base64Content,
+                    contentType: file.type,
+                    obraId: obraId,
+                });
+
+                const data = result.data as { fileUrl: string, fileName: string };
+
+                await addDoc(collection(db, "projectPhotos"), {
+                    obraId: obraId,
+                    fileName: data.fileName,
+                    fileUrl: data.fileUrl,
+                    description: description,
+                    createdAt: serverTimestamp(),
+                });
+
+                toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
+                setIsOpen(false);
+            } catch (error) {
+                console.error("Error uploading photo:", error);
+                toast({ title: "Error de Subida", description: "No se pudo subir la foto.", variant: "destructive" });
+            } finally {
+                setIsUploading(false);
+            }
+        };
+
+        reader.readAsDataURL(file);
+    };
+
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>
+                <Button variant="outline" disabled={!obraId}>
+                    <Camera className="mr-2 h-4 w-4" />
+                    Subir Foto de Avance
+                </Button>
+            </DialogTrigger>
+            <DialogContent>
+                <form onSubmit={handlePhotoUpload}>
+                    <DialogHeader>
+                        <DialogTitle>Subir Foto de Avance</DialogTitle>
+                        <DialogDescription>
+                            Sube una nueva foto para la obra: <span className="font-bold">{obraName}</span>. Esta será visible para el cliente.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="py-4 space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="photoFile">Archivo de Foto</Label>
+                            <Input id="photoFile" name="photoFile" type="file" required accept="image/*"/>
+                        </div>
+                        <div className="space-y-2">
+                             <Label htmlFor="description">Descripción (Opcional)</Label>
+                             <Textarea id="description" name="description" placeholder="Ej: Avance de la instalación de moldajes en Losa 2."/>
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" type="button" onClick={() => setIsOpen(false)} disabled={isUploading}>
+                            Cancelar
+                        </Button>
+                        <Button type="submit" disabled={isUploading}>
+                            {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Camera className="mr-2 h-4 w-4"/>}
+                            Subir Foto
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    )
+}
 
 
 export default function ProgramacionPage() {
@@ -83,6 +189,7 @@ export default function ProgramacionPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+            {selectedObra && <UploadPhotoDialog obraId={selectedObra.id} obraName={selectedObra.name} />}
            <Button variant="outline" asChild>
                 <Link href="/programacion/estado-pago">
                     <FileText className="mr-2 h-4 w-4" />
