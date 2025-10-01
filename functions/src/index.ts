@@ -14,7 +14,7 @@ export const uploadFile = onCall(async (request) => {
     throw new Error("Invalid file data provided.");
   }
 
-  const bucket = storage.bucket("constructo-ips.appspot.com");
+  const bucket = storage.bucket();
   const file = bucket.file(`legalDocuments/${Date.now()}_${fileName}`);
 
   // Decode the base64 string to a Buffer
@@ -43,7 +43,7 @@ export const uploadProjectPhoto = onCall(async (request) => {
     throw new Error("Invalid photo data provided.");
   }
   
-  const bucket = storage.bucket("constructo-ips.appspot.com");
+  const bucket = storage.bucket();
   const file = bucket.file(`projectPhotos/${obraId}/${Date.now()}_${fileName}`);
 
   const buffer = Buffer.from(fileBuffer, "base64");

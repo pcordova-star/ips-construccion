@@ -29,6 +29,7 @@ export type Task = {
   id: string;
   obraId: string;
   name: string;
+  itemNumber?: string;
   start: Timestamp;
   end: Timestamp;
   progress: number;
