@@ -1,4 +1,3 @@
-
 "use client"
 
 import * as React from "react"
@@ -43,8 +42,13 @@ export function Combobox({ options, value, onChange, placeholder, className }: C
   }, [value]);
 
   const handleSelect = (currentValue: string) => {
-    onChange(currentValue);
-    setInputValue(currentValue);
+    // `currentValue` is the `value` prop from `CommandItem`, which is lowercase.
+    // We find the original option to get the proper `label` with correct casing.
+    const selectedOption = options.find(option => option.value === currentValue);
+    const finalValue = selectedOption ? selectedOption.label : currentValue;
+
+    onChange(finalValue);
+    setInputValue(finalValue);
     setOpen(false);
   };
   
@@ -67,7 +71,7 @@ export function Combobox({ options, value, onChange, placeholder, className }: C
           className={cn("w-full justify-between font-normal h-full hover:bg-muted/50 rounded-none", className)}
         >
           {value
-            ? options.find((option) => option.value.toLowerCase() === value.toLowerCase())?.label || value
+            ? options.find((option) => option.label.toLowerCase() === value.toLowerCase())?.label || value
             : placeholder || "Seleccionar..."}
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
@@ -88,13 +92,13 @@ export function Combobox({ options, value, onChange, placeholder, className }: C
               {options.map((option) => (
                 <CommandItem
                   key={option.value}
-                  value={option.label}
+                  value={option.value}
                   onSelect={handleSelect}
                 >
                   <Check
                     className={cn(
                       "mr-2 h-4 w-4",
-                      value === option.value ? "opacity-100" : "opacity-0"
+                      value.toLowerCase() === option.label.toLowerCase() ? "opacity-100" : "opacity-0"
                     )}
                   />
                   {option.label}
