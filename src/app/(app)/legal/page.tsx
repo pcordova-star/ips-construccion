@@ -2,9 +2,9 @@
 "use client";
 
 import * as React from "react";
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
-import { db, auth } from "@/lib/firebase";
-import { getFunctions, httpsCallable } from "firebase/functions";
+import { addDoc, collection, serverTimestamp, getDocs, query, orderBy } from "firebase/firestore";
+import { db, auth, storage } from "@/lib/firebase";
+import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import {
   Table,
   TableBody,
@@ -42,6 +42,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Progress } from "@/components/ui/progress";
 
 type LegalDocument = {
   id: string;
@@ -54,14 +55,24 @@ export default function LegalPage() {
   const [documents, setDocuments] = React.useState<LegalDocument[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isUploading, setIsUploading] = React.useState(false);
+  const [uploadProgress, setUploadProgress] = React.useState(0);
   const [filter, setFilter] = React.useState("");
   const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
   
   const { toast } = useToast();
 
   const fetchDocuments = React.useCallback(async () => {
-    // This part can be re-enabled if you want to show documents from Firestore
-    // For now, it's just a placeholder as upload will add to the list manually.
+    setIsLoading(true);
+    const docsCol = collection(db, "legalDocuments");
+    const q = query(docsCol, orderBy("createdAt", "desc"));
+    const snapshot = await getDocs(q);
+    const docsList = snapshot.docs.map(doc => ({
+        id: doc.id,
+        fileName: doc.data().fileName,
+        fileUrl: doc.data().fileUrl,
+        createdAt: doc.data().createdAt ? format(doc.data().createdAt.toDate(), "dd-MM-yyyy HH:mm", { locale: es }) : "Fecha no disponible",
+    }));
+    setDocuments(docsList);
     setIsLoading(false);
   }, []);
 
@@ -85,58 +96,38 @@ export default function LegalPage() {
     }
     
     const file = fileInput.files[0];
-    const reader = new FileReader();
+    setIsUploading(true);
+    setUploadProgress(0);
 
-    reader.onload = async (e) => {
-        if (!e.target?.result) return;
-        
-        setIsUploading(true);
-        
-        const fileContent = e.target.result as string;
-        const base64Content = fileContent.split(",")[1];
+    const storageRef = ref(storage, `legalDocuments/${Date.now()}_${file.name}`);
+    const uploadTask = uploadBytesResumable(storageRef, file);
 
-        try {
-            const functions = getFunctions();
-            const uploadFile = httpsCallable(functions, 'uploadFile');
+    uploadTask.on(
+        "state_changed",
+        (snapshot) => {
+            const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+            setUploadProgress(progress);
+        },
+        (error) => {
+            console.error("Upload error:", error);
+            toast({ title: "Error de Subida", description: `No se pudo subir el archivo: ${error.message}`, variant: "destructive"});
+            setIsUploading(false);
+        },
+        async () => {
+            const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
             
-            const result = await uploadFile({
-                fileName: file.name,
-                fileBuffer: base64Content,
-                contentType: file.type,
-            });
-
-            const data = result.data as { fileUrl: string, fileName: string };
-
-            // Store metadata in Firestore
             await addDoc(collection(db, "legalDocuments"), {
-                fileName: data.fileName,
-                fileUrl: data.fileUrl,
+                fileName: file.name,
+                fileUrl: downloadURL,
                 createdAt: serverTimestamp(),
             });
 
-             // Add to local state to show immediately
-            setDocuments(prev => [
-                {
-                    id: `local-${Date.now()}`,
-                    fileName: data.fileName,
-                    fileUrl: data.fileUrl,
-                    createdAt: format(new Date(), "dd-MM-yyyy HH:mm", { locale: es }),
-                },
-                ...prev
-            ]);
-            
             toast({ title: "Éxito", description: "Documento subido y registrado correctamente." });
-            setIsAddDialogOpen(false);
-
-        } catch (error: any) {
-            console.error("Error uploading file:", error);
-            toast({ title: "Error de Subida", description: `No se pudo subir el archivo: ${error.message}`, variant: "destructive" });
-        } finally {
             setIsUploading(false);
+            setIsAddDialogOpen(false);
+            await fetchDocuments(); // Re-fetch to update the list
         }
-    };
-    
-    reader.readAsDataURL(file);
+    );
   };
   
   const filteredFiles = React.useMemo(() => {
@@ -187,9 +178,17 @@ export default function LegalPage() {
                                     Selecciona un archivo para subir al repositorio seguro.
                                 </DialogDescription>
                             </DialogHeader>
-                            <div className="py-4">
-                                <Label htmlFor="documentFile">Archivo</Label>
-                                <Input id="documentFile" name="documentFile" type="file" required />
+                            <div className="py-4 space-y-4">
+                                <div>
+                                    <Label htmlFor="documentFile">Archivo</Label>
+                                    <Input id="documentFile" name="documentFile" type="file" required disabled={isUploading}/>
+                                </div>
+                                {isUploading && (
+                                    <div className="space-y-2">
+                                        <Progress value={uploadProgress} />
+                                        <p className="text-sm text-muted-foreground text-center">Subiendo... {Math.round(uploadProgress)}%</p>
+                                    </div>
+                                )}
                             </div>
                             <DialogFooter>
                                 <Button variant="outline" type="button" onClick={() => setIsAddDialogOpen(false)} disabled={isUploading}>
@@ -218,7 +217,7 @@ export default function LegalPage() {
               {isLoading ? (
                 <TableRow>
                     <TableCell colSpan={3} className="h-24 text-center">
-                        Cargando documentos...
+                        <Loader2 className="mx-auto h-6 w-6 animate-spin"/>
                     </TableCell>
                 </TableRow>
               ) : filteredFiles.length === 0 ? (
