@@ -78,7 +78,7 @@ type DateHistoryItem = {
     reason?: string;
 };
 
-type Obra = {
+export type Obra = {
   id: string;
   name: string;
   description: string;
@@ -175,7 +175,10 @@ export default function ObrasPage() {
     const amount = parseCurrency((form.elements.namedItem("amount") as HTMLInputElement).value);
     const status = (form.elements.namedItem("status") as HTMLSelectElement).value as ObraStatus;
     const reason = (form.elements.namedItem("reason") as HTMLTextAreaElement)?.value || "";
-    const solicitaAnticipoValue = (form.elements.namedItem("solicitaAnticipo") as HTMLInputElement).checked;
+    
+    // Read from state for Switch component
+    const solicitaAnticipoValue = solicitaAnticipo;
+    
     const anticipoPorcentaje = Number((form.elements.namedItem("anticipoPorcentaje") as HTMLInputElement)?.value || "0");
     
 
@@ -198,9 +201,15 @@ export default function ObrasPage() {
       status,
       solicitaAnticipo: solicitaAnticipoValue,
       anticipoPorcentaje: solicitaAnticipoValue ? anticipoPorcentaje : 0,
-      ...(startDate && { startDate: Timestamp.fromDate(startDate) }),
-      ...(endDate && { endDate: Timestamp.fromDate(endDate) }),
     };
+    
+    // Conditionally add dates to avoid saving undefined
+    if (startDate) {
+        obraData.startDate = Timestamp.fromDate(startDate);
+    }
+     if (endDate) {
+        obraData.endDate = Timestamp.fromDate(endDate);
+    }
     
     try {
         if(selectedObra) {
@@ -429,11 +438,11 @@ export default function ObrasPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="startDate">Fecha de Inicio</Label>
-                    <DatePicker name="startDate" className="w-full" onSelect={setStartDate} selected={startDate} />
+                    <DatePicker name="startDate" className="w-full" onSelect={setStartDate} selected={startDate} defaultDate={selectedObra?.startDate?.toDate()} />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="endDate">Fecha de Término</Label>
-                    <DatePicker name="endDate" className="w-full" onSelect={setEndDate} selected={endDate} />
+                    <DatePicker name="endDate" className="w-full" onSelect={setEndDate} selected={endDate} defaultDate={selectedObra?.endDate?.toDate()} />
                   </div>
                 </div>
                  <div className="space-y-2">
@@ -694,3 +703,5 @@ export default function ObrasPage() {
     </div>
   );
 }
+
+    
