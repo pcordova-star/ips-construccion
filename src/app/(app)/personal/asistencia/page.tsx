@@ -6,8 +6,6 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
-  CardDescription,
 } from "@/components/ui/card";
 import {
   Table,
@@ -29,12 +27,14 @@ import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { Label } from "@/components/ui/label";
 import { Loader2, Save, FileDown, ChevronLeft, ChevronRight, Check, X, Hand } from "lucide-react";
-import { format, getDaysInMonth, startOfMonth, addMonths, subMonths, isWeekend, setDate, getDate } from "date-fns";
+import { format, getDaysInMonth, startOfMonth, addMonths, subMonths, isWeekend, setDate } from "date-fns";
 import { es } from "date-fns/locale";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { holidays } from "@/lib/holidays";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 
 type Obra = {
@@ -178,7 +178,11 @@ export default function AsistenciaPage() {
     
     const body = personnel.map(p => {
         const attendanceRow = daysOfMonth.map(day => {
-            const dateKey = format(setDate(currentMonth, day), "yyyy-MM-dd");
+            const date = setDate(currentMonth, day);
+            const holidayKey = format(date, 'MM-dd');
+            if (isWeekend(date) || holidays[holidayKey]) return holidays[holidayKey] ? 'F' : '';
+
+            const dateKey = format(date, "yyyy-MM-dd");
             const status = attendance.get(dateKey)?.[p.id];
             return status ? statusMap[status].symbol : '';
         });
@@ -200,7 +204,6 @@ export default function AsistenciaPage() {
   
   const daysInMonth = getDaysInMonth(currentMonth);
   const daysArray = Array.from({ length: daysInMonth }, (_, i) => i + 1);
-  const startOfMonthDay = startOfMonth(currentMonth).getDay(); // 0=Sun, 1=Mon...
   
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -261,6 +264,7 @@ export default function AsistenciaPage() {
             ) : !selectedObraId ? (
                 <p className="text-center text-muted-foreground py-10">Por favor, selecciona una obra para comenzar.</p>
             ) : (
+              <TooltipProvider>
                 <div className="overflow-x-auto border rounded-lg">
                 <Table className="min-w-full">
                     <TableHeader>
@@ -269,13 +273,21 @@ export default function AsistenciaPage() {
                             {daysArray.map(day => {
                                 const date = setDate(currentMonth, day);
                                 const isWknd = isWeekend(date);
+                                const holidayKey = format(date, "MM-dd");
+                                const holidayName = holidays[holidayKey];
+                                
                                 return (
-                                    <TableHead key={day} className={cn("text-center p-1 h-16 w-12 min-w-12", isWknd && 'bg-muted')}>
-                                        <div className="flex flex-col items-center">
-                                            <span className="text-xs text-muted-foreground">{format(date, 'EEE', {locale: es})}</span>
-                                            <span className="font-bold text-lg">{day}</span>
-                                        </div>
-                                    </TableHead>
+                                  <Tooltip key={day}>
+                                    <TooltipTrigger asChild>
+                                      <TableHead className={cn("text-center p-1 h-16 w-12 min-w-12", (isWknd || holidayName) && 'bg-muted')}>
+                                          <div className="flex flex-col items-center">
+                                              <span className="text-xs text-muted-foreground">{format(date, 'EEE', {locale: es})}</span>
+                                              <span className="font-bold text-lg">{day}</span>
+                                          </div>
+                                      </TableHead>
+                                    </TooltipTrigger>
+                                    {holidayName && <TooltipContent><p>{holidayName}</p></TooltipContent>}
+                                  </Tooltip>
                                 );
                             })}
                         </TableRow>
@@ -285,12 +297,15 @@ export default function AsistenciaPage() {
                             <TableRow key={person.id}>
                                 <TableCell className="sticky left-0 bg-background font-medium w-48 min-w-48">{person.name}</TableCell>
                                 {daysArray.map(day => {
-                                     const dateKey = format(setDate(currentMonth, day), "yyyy-MM-dd");
+                                     const date = setDate(currentMonth, day);
+                                     const dateKey = format(date, "yyyy-MM-dd");
                                      const status = attendance.get(dateKey)?.[person.id] || 'Presente';
-                                     const isWknd = isWeekend(setDate(currentMonth, day));
+                                     const isWknd = isWeekend(date);
+                                     const holidayKey = format(date, 'MM-dd');
+                                     const holidayName = holidays[holidayKey];
                                      const StatusIcon = statusMap[status]?.icon || Check;
                                      
-                                     if(isWknd) {
+                                     if(isWknd || holidayName) {
                                          return <TableCell key={day} className="bg-muted" />;
                                      }
 
@@ -336,6 +351,7 @@ export default function AsistenciaPage() {
                     </TableBody>
                 </Table>
                 </div>
+              </TooltipProvider>
             )}
           </CardContent>
       </Card>
