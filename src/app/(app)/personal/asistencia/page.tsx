@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { DatePicker } from "@/components/shared/date-picker";
-import { collection, getDocs, query, where, orderBy, addDoc, serverTimestamp, Timestamp, doc, setDoc } from "firebase/firestore";
+import { collection, getDocs, query, where, orderBy, addDoc, serverTimestamp, Timestamp, doc, setDoc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { Label } from "@/components/ui/label";
@@ -268,4 +268,3 @@ export default function AsistenciaPage() {
     </div>
   );
 }
-
