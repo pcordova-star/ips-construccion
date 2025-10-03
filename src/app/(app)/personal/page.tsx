@@ -26,6 +26,7 @@ import {
   Building,
   Upload,
   UserCog,
+  CalendarCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -57,6 +58,7 @@ import { collection, getDocs, query, addDoc, updateDoc, doc, DocumentData, Query
 import { db } from "@/lib/firebase";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
+import Link from "next/link";
 
 type PersonStatus = "Activo" | "Inactivo";
 
@@ -257,6 +259,19 @@ export default function PersonalPage() {
               Empresas externas con personal en obra.
             </p>
           </CardContent>
+        </Card>
+        <Card asChild className="hover:shadow-md transition-shadow cursor-pointer">
+            <Link href="/personal/asistencia">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Control de Asistencia</CardTitle>
+                    <CalendarCheck className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                    <p className="text-xs text-muted-foreground">
+                    Registra la asistencia diaria del personal por obra y genera informes.
+                    </p>
+                </CardContent>
+            </Link>
         </Card>
       </div>
 
