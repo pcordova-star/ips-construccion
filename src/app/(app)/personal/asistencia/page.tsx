@@ -26,7 +26,7 @@ import { collection, getDocs, query, where, orderBy, setDoc, doc, getDoc, Timest
 import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { Label } from "@/components/ui/label";
-import { Loader2, Save, FileDown, ChevronLeft, ChevronRight, Check, X, Hand } from "lucide-react";
+import { Loader2, Save, FileDown, ChevronLeft, ChevronRight, Check, X, Hand, Hourglass, Info } from "lucide-react";
 import { format, getDaysInMonth, startOfMonth, addMonths, subMonths, isWeekend, setDate } from "date-fns";
 import { es } from "date-fns/locale";
 import jsPDF from "jspdf";
@@ -35,6 +35,9 @@ import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { holidays } from "@/lib/holidays";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Icons } from "@/components/icons";
 
 
 type Obra = {
@@ -48,16 +51,23 @@ type Person = {
   rut: string;
 };
 
-type AttendanceStatus = "Presente" | "Ausente" | "Licencia";
+type AttendanceStatus = "Presente" | "Ausente" | "Licencia" | "Permiso";
 
-type DailyAttendance = {
-    [personId: string]: AttendanceStatus;
+type DailyAttendanceRecord = {
+    status: AttendanceStatus;
+    hours?: number;
+    notes?: string;
 };
 
-const statusMap: Record<AttendanceStatus, { icon: React.ElementType, label: string, symbol: string }> = {
-    'Presente': { icon: Check, label: 'Presente', symbol: 'P' },
-    'Ausente': { icon: X, label: 'Ausente', symbol: 'A' },
-    'Licencia': { icon: Hand, label: 'Licencia', symbol: 'L' },
+type DailyAttendance = {
+    [personId: string]: DailyAttendanceRecord;
+};
+
+const statusMap: Record<AttendanceStatus, { icon: React.ElementType, label: string, symbol: string, color: string }> = {
+    'Presente': { icon: Check, label: 'Presente', symbol: 'P', color: 'text-green-600' },
+    'Ausente': { icon: X, label: 'Ausente', symbol: 'A', color: 'text-red-600' },
+    'Licencia': { icon: Hand, label: 'Licencia Médica', symbol: 'L.M', color: 'text-yellow-600' },
+    'Permiso': { icon: Hourglass, label: 'Permiso', symbol: 'P*', color: 'text-blue-600' },
 };
 
 
@@ -69,6 +79,7 @@ export default function AsistenciaPage() {
   const [attendance, setAttendance] = React.useState<Map<string, DailyAttendance>>(new Map()); // Key: yyyy-MM-dd
   const [loading, setLoading] = React.useState(false);
   const [isSaving, setIsSaving] = React.useState(false);
+  const [openPopover, setOpenPopover] = React.useState<string | null>(null);
 
   const { toast } = useToast();
 
@@ -117,12 +128,15 @@ export default function AsistenciaPage() {
   }, [selectedObraId, currentMonth, fetchPersonnelAndAttendance]);
 
 
-  const handleStatusChange = (personId: string, day: number, status: AttendanceStatus) => {
+  const handleStatusChange = (personId: string, day: number, newRecord: Partial<DailyAttendanceRecord>) => {
     const dateKey = format(setDate(currentMonth, day), "yyyy-MM-dd");
     setAttendance(prev => {
         const newMap = new Map(prev);
         const dayAttendance = newMap.get(dateKey) || {};
-        dayAttendance[personId] = status;
+        const currentRecord = dayAttendance[personId] || { status: 'Presente' };
+        
+        dayAttendance[personId] = { ...currentRecord, ...newRecord };
+        
         newMap.set(dateKey, dayAttendance);
         return newMap;
     });
@@ -168,38 +182,73 @@ export default function AsistenciaPage() {
     const obra = obras.find(o => o.id === selectedObraId);
     const doc = new jsPDF('l', 'mm', 'a4'); // Landscape
     
-    doc.setFontSize(16);
-    doc.text(`Informe de Asistencia Mensual - ${format(currentMonth, 'MMMM yyyy', { locale: es })}`, 14, 22);
-    doc.setFontSize(12);
-    doc.text(`Obra: ${obra?.name}`, 14, 32);
-
-    const daysOfMonth = Array.from({ length: getDaysInMonth(currentMonth) }, (_, i) => i + 1);
-    const head = [["Trabajador", ...daysOfMonth.map(String)]];
+    const logoImg = new Image();
+    logoImg.src = '/logoips.png';
     
-    const body = personnel.map(p => {
-        const attendanceRow = daysOfMonth.map(day => {
-            const date = setDate(currentMonth, day);
-            const holidayKey = format(date, 'MM-dd');
-            if (isWeekend(date) || holidays[holidayKey]) return holidays[holidayKey] ? 'F' : '';
+    logoImg.onload = () => {
+        doc.addImage(logoImg, 'PNG', 14, 10, 20, 20);
+        doc.setFontSize(18);
+        doc.setFont("helvetica", "bold");
+        doc.text("INFORME DE ASISTENCIA MENSUAL", doc.internal.pageSize.getWidth() / 2, 20, { align: 'center' });
+        
+        doc.setFontSize(12);
+        doc.setFont("helvetica", "normal");
+        doc.text(`Obra: ${obra?.name}`, 14, 35);
+        doc.text(`Periodo: ${format(currentMonth, 'MMMM yyyy', { locale: es })}`, doc.internal.pageSize.getWidth() - 14, 35, { align: 'right'});
 
-            const dateKey = format(date, "yyyy-MM-dd");
-            const status = attendance.get(dateKey)?.[p.id];
-            return status ? statusMap[status].symbol : '';
+        const daysOfMonth = Array.from({ length: getDaysInMonth(currentMonth) }, (_, i) => i + 1);
+        const head = [["Trabajador", ...daysOfMonth.map(String), "P", "A", "L.M", "P*"]];
+        
+        const body = personnel.map(p => {
+            let present = 0, absent = 0, license = 0, permission = 0;
+            const attendanceRow = daysOfMonth.map(day => {
+                const date = setDate(currentMonth, day);
+                const holidayKey = format(date, 'MM-dd');
+                if (isWeekend(date)) return 'S'; // Sábado/Domingo
+                if (holidays[holidayKey]) return 'F';
+
+                const dateKey = format(date, "yyyy-MM-dd");
+                const record = attendance.get(dateKey)?.[p.id];
+                const status = record?.status || 'Presente';
+                
+                switch(status) {
+                    case 'Presente': present++; break;
+                    case 'Ausente': absent++; break;
+                    case 'Licencia': license++; break;
+                    case 'Permiso': permission++; break;
+                }
+                const symbol = statusMap[status].symbol;
+                return record?.notes ? `${symbol}*` : symbol;
+            });
+            return [p.name, ...attendanceRow, present, absent, license, permission];
         });
-        return [p.name, ...attendanceRow];
-    });
 
-    autoTable(doc, {
-        startY: 40,
-        head: head,
-        body: body,
-        theme: 'grid',
-        headStyles: { halign: 'center', fillColor: '#333', textColor: '#FFF' },
-        styles: { fontSize: 8, cellPadding: 1, halign: 'center' },
-        columnStyles: { 0: { halign: 'left', fontStyle: 'bold' } },
-    });
-    
-    doc.save(`Asistencia_${obra?.name?.replace(/ /g, '_')}_${format(currentMonth, 'yyyy-MM')}.pdf`);
+        autoTable(doc, {
+            startY: 45,
+            head: head,
+            body: body,
+            theme: 'grid',
+            headStyles: { halign: 'center', fillColor: '#333', textColor: '#FFF', fontSize: 8 },
+            styles: { fontSize: 7, cellPadding: 1, halign: 'center' },
+            columnStyles: { 0: { halign: 'left', fontStyle: 'bold' } },
+        });
+
+        let finalY = (doc as any).lastAutoTable.finalY + 10;
+        
+        doc.setFontSize(10);
+        doc.text("Simbología:", 14, finalY);
+        autoTable(doc, {
+          startY: finalY + 2,
+          theme: 'plain',
+          body: [
+            ['P: Presente', 'A: Ausente', 'L.M: Licencia Médica', 'P*: Permiso'],
+            ['S: Sábado/Domingo', 'F: Feriado', '*: El registro tiene notas', ''],
+          ],
+          styles: { fontSize: 8 },
+        });
+        
+        doc.save(`Asistencia_${obra?.name?.replace(/ /g, '_')}_${format(currentMonth, 'yyyy-MM')}.pdf`);
+    }
   };
   
   const daysInMonth = getDaysInMonth(currentMonth);
@@ -299,11 +348,12 @@ export default function AsistenciaPage() {
                                 {daysArray.map(day => {
                                      const date = setDate(currentMonth, day);
                                      const dateKey = format(date, "yyyy-MM-dd");
-                                     const status = attendance.get(dateKey)?.[person.id] || 'Presente';
+                                     const record = attendance.get(dateKey)?.[person.id] || { status: 'Presente' };
                                      const isWknd = isWeekend(date);
                                      const holidayKey = format(date, 'MM-dd');
                                      const holidayName = holidays[holidayKey];
-                                     const StatusIcon = statusMap[status]?.icon || Check;
+                                     const StatusIcon = statusMap[record.status]?.icon || Check;
+                                     const popoverKey = `${person.id}-${day}`;
                                      
                                      if(isWknd || holidayName) {
                                          return <TableCell key={day} className="bg-muted" />;
@@ -311,36 +361,38 @@ export default function AsistenciaPage() {
 
                                      return (
                                         <TableCell key={day} className="text-center p-1">
-                                            <Popover>
+                                            <Popover open={openPopover === popoverKey} onOpenChange={(open) => setOpenPopover(open ? popoverKey : null)}>
                                                 <PopoverTrigger asChild>
-                                                    <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full">
-                                                        <StatusIcon className={cn(
-                                                            status === 'Presente' && 'text-green-600',
-                                                            status === 'Ausente' && 'text-red-600',
-                                                            status === 'Licencia' && 'text-yellow-600',
-                                                        )} />
+                                                    <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full relative">
+                                                        <StatusIcon className={cn(statusMap[record.status]?.color)} />
+                                                        {record.notes && <Info className="absolute -top-1 -right-1 h-3 w-3 text-blue-500 fill-blue-500"/>}
                                                     </Button>
                                                 </PopoverTrigger>
-                                                <PopoverContent className="w-auto p-1">
-                                                    <div className="flex flex-col gap-1">
-                                                        {Object.entries(statusMap).map(([key, value]) => (
-                                                            <Button 
-                                                                key={key} 
-                                                                variant="ghost" 
-                                                                size="sm"
-                                                                className="justify-start"
-                                                                onClick={() => handleStatusChange(person.id, day, key as AttendanceStatus)}
-                                                            >
-                                                                <value.icon className={cn(
-                                                                    'mr-2 h-4 w-4',
-                                                                    key === 'Presente' && 'text-green-600',
-                                                                    key === 'Ausente' && 'text-red-600',
-                                                                    key === 'Licencia' && 'text-yellow-600',
-                                                                )} />
-                                                                {value.label}
-                                                            </Button>
-                                                        ))}
+                                                <PopoverContent className="w-64 p-4 space-y-4">
+                                                    <div className="space-y-2">
+                                                      <h4 className="font-medium leading-none">Editar Asistencia</h4>
+                                                      <p className="text-sm text-muted-foreground">{person.name} - {format(date, "dd/MM/yyyy")}</p>
                                                     </div>
+                                                    <div className="space-y-2">
+                                                        <Label>Estado</Label>
+                                                        <Select value={record.status} onValueChange={(value) => handleStatusChange(person.id, day, { status: value as AttendanceStatus })}>
+                                                            <SelectTrigger><SelectValue/></SelectTrigger>
+                                                            <SelectContent>
+                                                                {Object.entries(statusMap).map(([key, value]) => (
+                                                                    <SelectItem key={key} value={key}>{value.label}</SelectItem>
+                                                                ))}
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </div>
+                                                    <div className="space-y-2">
+                                                        <Label>Horas Trabajadas</Label>
+                                                        <Input type="number" defaultValue={record.hours} onBlur={(e) => handleStatusChange(person.id, day, { hours: Number(e.target.value) })} placeholder="Ej: 9"/>
+                                                    </div>
+                                                    <div className="space-y-2">
+                                                        <Label>Notas</Label>
+                                                        <Textarea defaultValue={record.notes} onBlur={(e) => handleStatusChange(person.id, day, { notes: e.target.value })} placeholder="Ej: 2 horas extras"/>
+                                                    </div>
+                                                    <Button size="sm" className="w-full" onClick={() => setOpenPopover(null)}>Cerrar</Button>
                                                 </PopoverContent>
                                             </Popover>
                                         </TableCell>
