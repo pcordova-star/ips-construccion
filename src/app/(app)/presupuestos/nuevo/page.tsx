@@ -135,6 +135,7 @@ export default function NuevoPresupuestoPage() {
   const [correlative, setCorrelative] = React.useState(0);
   const [version, setVersion] = React.useState(1);
   const [status, setStatus] = React.useState<"Borrador" | "Presentado" | "Aprobado" | "Rechazado">("Borrador");
+  const [budgetDate, setBudgetDate] = React.useState<Date | undefined>(new Date());
   
   const { toast } = useToast();
   const searchParams = useSearchParams();
@@ -217,6 +218,7 @@ export default function NuevoPresupuestoPage() {
                 setPlazo(data.plazo || "15 Días, a coordinar...");
                 setCondicion(data.condicion || "POR ACORDAR");
                 setNotas(data.notas || "");
+                setBudgetDate(data.budgetDate ? data.budgetDate.toDate() : new Date());
 
                 const itemsQuery = query(collection(db, "budgets", editId, "items"));
                 const itemsSnapshot = await getDocs(itemsQuery);
@@ -340,6 +342,7 @@ export default function NuevoPresupuestoPage() {
         plazo,
         condicion,
         notas,
+        budgetDate: budgetDate ? Timestamp.fromDate(budgetDate) : serverTimestamp(),
         updatedAt: serverTimestamp(),
     };
 
@@ -435,7 +438,7 @@ export default function NuevoPresupuestoPage() {
         autoTable(doc, {
             body: [
                 [{content: `Versión: ${version}`, styles: {halign: 'center'}}],
-                [{content: `Fecha: ${format(new Date(), 'dd-MM-yyyy')}`, styles: {halign: 'center'}}]
+                [{content: `Fecha: ${format(budgetDate || new Date(), 'dd-MM-yyyy')}`, styles: {halign: 'center'}}]
             ],
             startY: 15,
             tableWidth: 40,
@@ -665,7 +668,7 @@ export default function NuevoPresupuestoPage() {
             </div>
          </CardHeader>
          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
                  <div className="space-y-2">
                     <Label>Nombre del Presupuesto</Label>
                     <Input value={name} onChange={e => setName(e.target.value)} placeholder="Ej: Presupuesto Inicial, Adicional N°1..."/>
@@ -705,6 +708,10 @@ export default function NuevoPresupuestoPage() {
                             <SelectItem value="Rechazado">Rechazado</SelectItem>
                         </SelectContent>
                     </Select>
+                 </div>
+                  <div className="space-y-2">
+                    <Label>Fecha del Presupuesto</Label>
+                    <DatePicker name="budgetDate" defaultDate={budgetDate} onSelect={setBudgetDate}/>
                  </div>
             </div>
 
@@ -858,3 +865,4 @@ export default function NuevoPresupuestoPage() {
     </div>
   );
 }
+

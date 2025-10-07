@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -72,7 +73,7 @@ type Budget = {
     obraId: string;
     correlative: number;
     name: string;
-    createdAt: Timestamp;
+    budgetDate: Timestamp;
     totalAmount: number;
     status: "Borrador" | "Presentado" | "Aprobado" | "Rechazado";
 }
@@ -218,7 +219,7 @@ export default function PresupuestosPage() {
                 <TableHead>N°</TableHead>
                 <TableHead>Nombre</TableHead>
                 <TableHead>Obra</TableHead>
-                <TableHead>Fecha Creación</TableHead>
+                <TableHead>Fecha</TableHead>
                 <TableHead>Monto Total</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
@@ -232,7 +233,7 @@ export default function PresupuestosPage() {
                         <TableCell className="font-medium">{budget.correlative?.toString().padStart(4, '0')}</TableCell>
                         <TableCell>{budget.name}</TableCell>
                         <TableCell>{budget.obraName}</TableCell>
-                        <TableCell>{budget.createdAt ? format(budget.createdAt.toDate(), 'dd-MM-yyyy', { locale: es }) : 'N/A'}</TableCell>
+                        <TableCell>{budget.budgetDate ? format(budget.budgetDate.toDate(), 'dd-MM-yyyy', { locale: es }) : 'N/A'}</TableCell>
                         <TableCell>${budget.totalAmount.toLocaleString('es-CL')}</TableCell>
                         <TableCell>
                             <Badge variant={statusInfo.variant}>
@@ -293,3 +294,4 @@ export default function PresupuestosPage() {
     </div>
   );
 }
+
