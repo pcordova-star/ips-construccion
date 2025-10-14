@@ -120,6 +120,14 @@ type BudgetItem = {
   itemNumber: string;
 };
 
+function assertId(id: unknown, label: string): string {
+    if (typeof id !== "string" || !id.trim()) {
+      throw new Error(`${label} inválido o vacío`);
+    }
+    return id;
+}
+
+
 export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   const [tasksState, setTasksState] = React.useState<Task[]>([]);
   const [isTaskDialogOpen, setIsTaskDialogOpen] = React.useState(false);
@@ -591,6 +599,8 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   const handleProgressFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!editingTask || !progressDate) return;
+
+    const taskId = assertId(editingTask.id, "Task ID");
   
     const form = event.currentTarget;
     const formData = new FormData(form);
@@ -605,7 +615,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     const finalDate = startOfDay(progressDate);
   
     try {
-      const taskRef = doc(db, "tasks", editingTask.id);
+      const taskRef = doc(db, "tasks", taskId);
       const progressColRef = collection(taskRef, "dailyProgress");
   
       await runTransaction(db, async (transaction) => {
