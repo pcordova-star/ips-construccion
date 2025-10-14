@@ -83,6 +83,7 @@ export function GanttDailyProgressDialog({
   const [editingProgress, setEditingProgress] = React.useState<DailyProgress | null>(null);
   const [progressDate, setProgressDate] = React.useState<Date | undefined>(new Date());
   const [currentPartialProgress, setCurrentPartialProgress] = React.useState<number | string>("");
+  const [notes, setNotes] = React.useState<string>("");
   const [deletingProgressId, setDeletingProgressId] = React.useState<string | null>(null);
 
   const { toast } = useToast();
@@ -118,36 +119,37 @@ export function GanttDailyProgressDialog({
       setTask(null);
       setEditingProgress(null);
       setCurrentPartialProgress("");
+      setNotes("");
       setProgressDate(new Date());
     }
   }, [isOpen, taskId, onOpenChange, toast]);
 
 
-  const handleFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     
-    try {
-        const validatedTaskId = assertId(taskId, "Task ID");
+    const validatedTaskId = assertId(taskId, "Task ID");
 
-        const form = event.currentTarget;
-        const formData = new FormData(form);
-        const partialProgress = Number(formData.get("progress") as string);
-        const notes = formData.get("notes") as string | undefined;
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const partialProgress = Number(formData.get("progress") as string);
+    const notesValue = formData.get("notes") as string | undefined;
 
-        if (isNaN(partialProgress) || partialProgress < 0) {
-        toast({ title: "Error", description: "El avance debe ser un número positivo.", variant: "destructive" });
-        return;
-        }
-        
-        if (!progressDate) {
-        toast({ title: "Error", description: "Debes seleccionar una fecha para el avance.", variant: "destructive" });
-        return;
-        }
-
-        const finalDate = startOfDay(progressDate);
-        
-        setIsSaving(true);
+    if (isNaN(partialProgress) || partialProgress < 0) {
+      toast({ title: "Error", description: "El avance debe ser un número positivo.", variant: "destructive" });
+      return;
+    }
     
+    if (!progressDate) {
+      toast({ title: "Error", description: "Debes seleccionar una fecha para el avance.", variant: "destructive" });
+      return;
+    }
+
+    const finalDate = startOfDay(progressDate);
+    
+    setIsSaving(true);
+
+    try {
         const taskRef = doc(db, "tasks", validatedTaskId);
         const progressColRef = collection(taskRef, "dailyProgress");
         
@@ -159,7 +161,7 @@ export function GanttDailyProgressDialog({
             const newEntryData = {
                 date: Timestamp.fromDate(finalDate),
                 partialProgress: partialProgress,
-                notes: notes || ""
+                notes: notesValue || ""
             };
 
             let updatedEntries;
@@ -168,7 +170,7 @@ export function GanttDailyProgressDialog({
                 const existingEntryIndex = allProgressEntries.findIndex(p => p.id === editingProgress.id);
                 if (existingEntryIndex > -1) {
                     updatedEntries = [...allProgressEntries];
-                    updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntryData };
+                    updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryEntryIndex], ...newEntryData };
                 } else {
                     // Fallback if editing entry not found, treat as new
                     updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
@@ -178,7 +180,7 @@ export function GanttDailyProgressDialog({
                 if (sameDateIndex > -1) {
                     updatedEntries = [...allProgressEntries];
                     updatedEntries[sameDateIndex].partialProgress = partialProgress;
-                    updatedEntries[sameDateIndex].notes = notes || "";
+                    updatedEntries[sameDateIndex].notes = notesValue || "";
                 } else {
                      updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
                 }
@@ -203,7 +205,9 @@ export function GanttDailyProgressDialog({
       toast({ title: "Éxito", description: "Avance guardado correctamente." });
       setEditingProgress(null);
       setCurrentPartialProgress("");
+      setNotes("");
       setProgressDate(new Date());
+      onSave(); // Notify parent to refresh if needed
 
     } catch (error: any) {
       console.error("Error saving daily progress:", error);
@@ -211,7 +215,7 @@ export function GanttDailyProgressDialog({
     } finally {
         setIsSaving(false);
     }
-  }, [taskId, progressDate, editingProgress, toast]);
+  };
   
    const confirmDeleteProgress = async () => {
     if (!deletingProgressId || !task) return;
@@ -231,11 +235,13 @@ export function GanttDailyProgressDialog({
     setEditingProgress(progress);
     setProgressDate(progress.date.toDate());
     setCurrentPartialProgress(progress.partialProgress || "");
+    setNotes(progress.notes || "");
   }
 
   const handleCancelEdit = () => {
     setEditingProgress(null);
     setCurrentPartialProgress("");
+    setNotes("");
     setProgressDate(new Date());
   }
 
@@ -325,7 +331,8 @@ export function GanttDailyProgressDialog({
                     <Textarea
                       id="notes"
                       name="notes"
-                      defaultValue={editingProgress?.notes ?? ""}
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
                       placeholder="Ej: Se completó el hormigonado de la viga V-101..."
                     />
                   </div>
@@ -371,3 +378,5 @@ export function GanttDailyProgressDialog({
     </Dialog>
   );
 }
+
+    
