@@ -121,8 +121,6 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   const [editingTask, setEditingTask] = React.useState<Task | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [deletingTaskId, setDeletingTaskId] = React.useState<string | null>(null);
-  const [isDeleteProgressDialogOpen, setIsDeleteProgressDialogOpen] = React.useState(false);
-  const [deletingProgressInfo, setDeletingProgressInfo] = React.useState<{taskId: string, progressId: string} | null>(null);
   const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
   const [filter, setFilter] = React.useState<TaskFilter>("all");
   
@@ -317,12 +315,6 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     setIsDeleteDialogOpen(true);
   }
 
-  const openDeleteProgressDialog = (taskId: string, progressId: string) => {
-      setDeletingProgressInfo({ taskId, progressId });
-      setIsDeleteProgressDialogOpen(true);
-  }
-
-
   const handleTaskFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!obra?.id) {
@@ -483,23 +475,6 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
         setIsDeleteDialogOpen(false);
         setDeletingTaskId(null);
     }
-  }
-
-  const confirmDeleteProgress = async () => {
-      if (!deletingProgressInfo) return;
-      const { taskId, progressId } = deletingProgressInfo;
-      try {
-          await deleteDoc(doc(db, "tasks", taskId, "dailyProgress", progressId));
-          toast({ title: "Éxito", description: "El registro de avance ha sido eliminado."});
-      } catch (error) {
-          console.error("Error deleting progress entry:", error);
-          toast({ title: "Error", description: "No se pudo eliminar el registro de avance.", variant: "destructive" });
-      } finally {
-          setIsDeleteProgressDialogOpen(false);
-          setDeletingProgressInfo(null);
-          setIsProgressDialogOpen(false); 
-          setEditingTask(null);
-      }
   }
 
   const handlePrint = async () => {
@@ -815,7 +790,6 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
             setIsProgressDialogOpen(false);
             setEditingTask(null);
         }}
-        onDeleteProgress={openDeleteProgressDialog}
       />
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
@@ -829,21 +803,6 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction onClick={handleDeleteTask}>Eliminar Tarea</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      
-      <AlertDialog open={isDeleteProgressDialogOpen} onOpenChange={setIsDeleteProgressDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>¿Eliminar este registro de avance?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Esta acción no se puede deshacer. El registro de avance será eliminado permanentemente.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setDeletingProgressInfo(null)}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDeleteProgress}>Eliminar</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

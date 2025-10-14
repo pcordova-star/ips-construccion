@@ -21,38 +21,61 @@ import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, startOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { Edit, Trash2 } from 'lucide-react';
+import { Edit, Loader2, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { collection, doc, runTransaction, Timestamp, query, orderBy } from 'firebase/firestore';
+import { collection, doc, runTransaction, Timestamp, query, orderBy, getDocs, getDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 interface GanttDailyProgressDialogProps {
     isOpen: boolean;
     onOpenChange: (isOpen: boolean) => void;
     task: Task | null;
     onSave: () => void;
-    onDeleteProgress: (taskId: string, progressId: string) => void;
 }
 
 export function GanttDailyProgressDialog({ 
     isOpen, 
     onOpenChange, 
-    task,
+    task: initialTask,
     onSave,
-    onDeleteProgress,
 }: GanttDailyProgressDialogProps) {
+    const [task, setTask] = React.useState<Task | null>(initialTask);
+    const [loadingTask, setLoadingTask] = React.useState(true);
     const [editingProgress, setEditingProgress] = React.useState<DailyProgress | null>(null);
     const [progressDate, setProgressDate] = React.useState<Date | undefined>(new Date());
     const [currentPartialProgress, setCurrentPartialProgress] = React.useState<number | string>('');
+    const [deletingProgressId, setDeletingProgressId] = React.useState<string | null>(null);
+
     const { toast } = useToast();
 
     React.useEffect(() => {
-        if(isOpen) {
+        const fetchTask = async () => {
+            if (initialTask?.id) {
+                setLoadingTask(true);
+                const taskRef = doc(db, "tasks", initialTask.id);
+                const progressColRef = collection(taskRef, "dailyProgress");
+
+                const [taskSnap, progressSnap] = await Promise.all([
+                    getDoc(taskRef),
+                    getDocs(query(progressColRef, orderBy("date", "asc")))
+                ]);
+
+                if (taskSnap.exists()) {
+                    const dailyProgress = progressSnap.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
+                    setTask({ ...taskSnap.data(), id: taskSnap.id, dailyProgress } as Task);
+                }
+                setLoadingTask(false);
+            }
+        };
+
+        if (isOpen) {
+            fetchTask();
             setEditingProgress(null);
             setProgressDate(new Date());
             setCurrentPartialProgress('');
         }
-    }, [isOpen]);
+    }, [isOpen, initialTask?.id]);
     
     const handleEditProgress = (progressEntry: DailyProgress) => {
         setEditingProgress(progressEntry);
@@ -128,12 +151,33 @@ export function GanttDailyProgressDialog({
             toast({ title: "Error", description: `Hubo un error al guardar el avance: ${error.message}`, variant: "destructive" });
         }
     };
+    
+    const confirmDeleteProgress = async () => {
+      if (!deletingProgressId || !task?.id) return;
+      try {
+          await deleteDoc(doc(db, "tasks", task.id, "dailyProgress", deletingProgressId));
+          toast({ title: "Éxito", description: "El registro de avance ha sido eliminado."});
+          onSave(); // This will trigger a re-fetch in the parent
+      } catch (error) {
+          console.error("Error deleting progress entry:", error);
+          toast({ title: "Error", description: "No se pudo eliminar el registro de avance.", variant: "destructive" });
+      } finally {
+          setDeletingProgressId(null);
+      }
+  }
 
 
-    const sortedDailyProgress = React.useMemo(() => {
-        return task?.dailyProgress?.slice().sort((a, b) => a.date.toMillis() - b.date.toMillis());
-    }, [task?.dailyProgress]);
-
+    if (loadingTask) {
+        return (
+            <Dialog open={isOpen} onOpenChange={onOpenChange}>
+                 <DialogContent>
+                    <div className="flex justify-center items-center h-48">
+                        <Loader2 className="h-8 w-8 animate-spin" />
+                    </div>
+                </DialogContent>
+            </Dialog>
+        )
+    }
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -160,7 +204,7 @@ export function GanttDailyProgressDialog({
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {sortedDailyProgress && sortedDailyProgress.map(p => (
+                                    {task?.dailyProgress?.map(p => (
                                         <TableRow key={p.id}>
                                             <TableCell>{format(p.date.toDate(), 'dd-MM-yyyy', { locale: es })}</TableCell>
                                             <TableCell>{p.partialProgress || 0}%</TableCell>
@@ -169,7 +213,7 @@ export function GanttDailyProgressDialog({
                                                 <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEditProgress(p)}>
                                                     <Edit className="h-4 w-4" />
                                                 </Button>
-                                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => task && onDeleteProgress(task.id, p.id)}>
+                                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setDeletingProgressId(p.id)}>
                                                     <Trash2 className="h-4 w-4 text-destructive" />
                                                 </Button>
                                             </TableCell>
@@ -226,6 +270,22 @@ export function GanttDailyProgressDialog({
                         </DialogFooter>
                     </form>
                 </div>
+
+                <AlertDialog open={!!deletingProgressId} onOpenChange={(open) => !open && setDeletingProgressId(null)}>
+                    <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>¿Eliminar este registro de avance?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                        Esta acción no se puede deshacer. El registro de avance será eliminado permanentemente.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel onClick={() => setDeletingProgressId(null)}>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction onClick={confirmDeleteProgress}>Eliminar</AlertDialogAction>
+                    </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+
             </DialogContent>
         </Dialog>
     )
