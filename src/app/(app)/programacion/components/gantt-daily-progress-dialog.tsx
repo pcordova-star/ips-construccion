@@ -27,7 +27,7 @@ interface GanttDailyProgressDialogProps {
     onOpenChange: (isOpen: boolean) => void;
     task: Task | null;
     editingProgress: DailyProgress | null;
-    onFormSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
+    onFormSubmit: (event: React.FormEvent<HTMLFormElement>, taskId: string) => void;
     onEditProgress: (task: Task, progress: DailyProgress) => void;
     onDeleteProgress: (taskId: string, progressId: string) => void;
     progressDate: Date | undefined;
@@ -108,7 +108,7 @@ export function GanttDailyProgressDialog({
                             </Table>
                         </ScrollArea>
                     </div>
-                    <form onSubmit={onFormSubmit} key={editingProgress?.id || 'new'}>
+                    <form onSubmit={(e) => task && onFormSubmit(e, task.id)} key={editingProgress?.id || 'new'}>
                         <div className="grid gap-4 py-4">
                             <div className="space-y-2">
                                 <Label htmlFor="date">

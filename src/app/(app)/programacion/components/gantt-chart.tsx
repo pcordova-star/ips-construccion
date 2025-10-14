@@ -483,9 +483,9 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     }
   }
 
-  const handleProgressFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleProgressFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>, taskId: string) => {
     event.preventDefault();
-    if (!editingTask || !progressDate) return;
+    if (!taskId || !progressDate) return;
 
     const form = event.currentTarget;
     const formData = new FormData(form);
@@ -503,7 +503,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     let docIdToUpdate: string | null = null;
 
     try {
-        const progressColRef = collection(db, "tasks", editingTask.id, "dailyProgress");
+        const progressColRef = collection(db, "tasks", taskId, "dailyProgress");
 
         await runTransaction(db, async (transaction) => {
             const progressQuery = query(progressColRef, orderBy("date", "asc"));
@@ -560,7 +560,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
         // --- START LOCAL STATE UPDATE ---
         setTasksState(prevTasks => {
             return prevTasks.map(task => {
-                if (task.id === editingTask.id) {
+                if (task.id === taskId) {
                     const newDailyProgress = [...(task.dailyProgress || [])];
                     const existingIndex = newDailyProgress.findIndex(p => p.id === docIdToUpdate);
                     
@@ -588,7 +588,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
         console.error("Error saving daily progress:", error);
         toast({ title: "Error", description: `Hubo un error al guardar el avance: ${error.message}`, variant: "destructive" });
     }
-  }, [editingTask, editingProgress, progressDate, toast]);
+  }, [editingProgress, progressDate, toast]);
 
 
   const handleDeleteTask = async () => {
