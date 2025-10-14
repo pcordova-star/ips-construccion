@@ -58,7 +58,6 @@ import {
   onSnapshot,
   getDocs,
   limit,
-  runTransaction,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
@@ -120,7 +119,6 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   const [approvedBudgets, setApprovedBudgets] = React.useState<ApprovedBudget[]>([]);
   const [selectedBudgetId, setSelectedBudgetId] = React.useState<string | undefined>();
   const [editingTask, setEditingTask] = React.useState<Task | null>(null);
-  const [editingProgress, setEditingProgress] = React.useState<DailyProgress | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [deletingTaskId, setDeletingTaskId] = React.useState<string | null>(null);
   const [isDeleteProgressDialogOpen, setIsDeleteProgressDialogOpen] = React.useState(false);
@@ -132,7 +130,6 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
 
   const [startDate, setStartDate] = React.useState<Date | undefined>();
   const [endDate, setEndDate] = React.useState<Date | undefined>();
-  const [progressDate, setProgressDate] = React.useState<Date | undefined>(new Date());
   
   const timelineRef = React.useRef<HTMLDivElement>(null);
   const printRef = React.useRef<HTMLDivElement>(null);
@@ -312,15 +309,6 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   
   const openProgressDialog = (task: Task) => {
     setEditingTask(task);
-    setEditingProgress(null);
-    setProgressDate(new Date());
-    setIsProgressDialogOpen(true);
-  }
-
-  const handleEditProgress = (task: Task, progressEntry: DailyProgress) => {
-    setEditingTask(task);
-    setEditingProgress(progressEntry);
-    setProgressDate(progressEntry.date.toDate());
     setIsProgressDialogOpen(true);
   }
 
@@ -482,76 +470,6 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
         toast({ title: "Error", description: "No se pudo actualizar la programación desde el presupuesto.", variant: "destructive"});
     }
   }
-
- const handleProgressFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>, taskId: string) => {
-    event.preventDefault();
-    if (!taskId || !progressDate) return;
-
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    const partialProgress = Number(formData.get("progress") as string);
-    const notes = formData.get("notes") as string | undefined;
-
-    if (isNaN(partialProgress) || partialProgress < 0) {
-        toast({ title: "Error", description: "El avance debe ser un número positivo.", variant: "destructive" });
-        return;
-    }
-
-    const finalDate = startOfDay(progressDate);
-
-    try {
-        const progressColRef = collection(db, "tasks", taskId, "dailyProgress");
-
-        await runTransaction(db, async (transaction) => {
-            const progressQuery = query(progressColRef, orderBy("date", "asc"));
-            const progressSnapshot = await transaction.get(progressQuery);
-            const allProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
-            
-            const newEntryData = {
-                date: Timestamp.fromDate(finalDate),
-                partialProgress: partialProgress,
-                notes: notes || ""
-            };
-
-            let updatedEntries;
-            const existingEntryIndex = allProgressEntries.findIndex(p => p.id === editingProgress?.id || startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
-            
-            if (existingEntryIndex > -1) {
-                // Editing an existing entry
-                updatedEntries = [...allProgressEntries];
-                updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntryData };
-            } else {
-                // Adding a new entry
-                updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }].sort((a,b) => a.date.toMillis() - b.date.toMillis());
-            }
-
-            let accumulatedProgress = 0;
-            const finalEntriesToSave = updatedEntries.map(entry => {
-                accumulatedProgress += entry.partialProgress || 0;
-                if (accumulatedProgress > 100) accumulatedProgress = 100;
-                return { ...entry, progress: accumulatedProgress };
-            });
-            
-            for (const entry of finalEntriesToSave) {
-                const docRef = entry.id === 'new' ? doc(progressColRef) : doc(progressColRef, entry.id);
-                const { id, ...dataToSave } = entry;
-                transaction.set(docRef, dataToSave);
-            }
-        });
-
-        toast({ title: "Éxito", description: "Avance guardado correctamente." });
-        
-        // This will trigger the onSnapshot listener to update the state automatically.
-        setIsProgressDialogOpen(false);
-        setEditingTask(null);
-        setEditingProgress(null);
-
-    } catch (error: any) {
-        console.error("Error saving daily progress:", error);
-        toast({ title: "Error", description: `Hubo un error al guardar el avance: ${error.message}`, variant: "destructive" });
-    }
-  }, [editingProgress, progressDate, toast]);
-
 
   const handleDeleteTask = async () => {
     if (!deletingTaskId || !obra?.id) return;
@@ -893,12 +811,11 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
         isOpen={isProgressDialogOpen}
         onOpenChange={setIsProgressDialogOpen}
         task={editingTask}
-        editingProgress={editingProgress}
-        onFormSubmit={handleProgressFormSubmit}
-        onEditProgress={handleEditProgress}
+        onSave={() => {
+            setIsProgressDialogOpen(false);
+            setEditingTask(null);
+        }}
         onDeleteProgress={openDeleteProgressDialog}
-        progressDate={progressDate}
-        setProgressDate={setProgressDate}
       />
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>

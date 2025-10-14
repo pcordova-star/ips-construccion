@@ -19,47 +19,117 @@ import { DatePicker } from '@/components/shared/date-picker';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { format } from 'date-fns';
+import { format, startOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Edit, Trash2 } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { collection, doc, runTransaction, Timestamp, query, orderBy } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 interface GanttDailyProgressDialogProps {
     isOpen: boolean;
     onOpenChange: (isOpen: boolean) => void;
     task: Task | null;
-    editingProgress: DailyProgress | null;
-    onFormSubmit: (event: React.FormEvent<HTMLFormElement>, taskId: string) => void;
-    onEditProgress: (task: Task, progress: DailyProgress) => void;
+    onSave: () => void;
     onDeleteProgress: (taskId: string, progressId: string) => void;
-    progressDate: Date | undefined;
-    setProgressDate: (date: Date | undefined) => void;
 }
 
 export function GanttDailyProgressDialog({ 
     isOpen, 
     onOpenChange, 
     task,
-    editingProgress,
-    onFormSubmit,
-    onEditProgress,
+    onSave,
     onDeleteProgress,
-    progressDate,
-    setProgressDate,
 }: GanttDailyProgressDialogProps) {
+    const [editingProgress, setEditingProgress] = React.useState<DailyProgress | null>(null);
+    const [progressDate, setProgressDate] = React.useState<Date | undefined>(new Date());
     const [currentPartialProgress, setCurrentPartialProgress] = React.useState<number | string>('');
+    const { toast } = useToast();
 
     React.useEffect(() => {
         if(isOpen) {
-             if (editingProgress) {
-                setProgressDate(editingProgress.date.toDate());
-                setCurrentPartialProgress(editingProgress.partialProgress || 0);
-            } else {
-                setProgressDate(new Date());
-                setCurrentPartialProgress('');
-            }
+            setEditingProgress(null);
+            setProgressDate(new Date());
+            setCurrentPartialProgress('');
         }
-    }, [isOpen, editingProgress, setProgressDate]);
+    }, [isOpen]);
     
+    const handleEditProgress = (progressEntry: DailyProgress) => {
+        setEditingProgress(progressEntry);
+        setProgressDate(progressEntry.date.toDate());
+        setCurrentPartialProgress(progressEntry.partialProgress || 0);
+    }
+    
+    const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!task || !progressDate) return;
+
+        const form = event.currentTarget;
+        const formData = new FormData(form);
+        const partialProgress = Number(formData.get("progress") as string);
+        const notes = formData.get("notes") as string | undefined;
+
+        if (isNaN(partialProgress) || partialProgress < 0) {
+            toast({ title: "Error", description: "El avance debe ser un número positivo.", variant: "destructive" });
+            return;
+        }
+
+        const finalDate = startOfDay(progressDate);
+
+        try {
+            const progressColRef = collection(db, "tasks", task.id, "dailyProgress");
+
+            await runTransaction(db, async (transaction) => {
+                const progressQuery = query(progressColRef, orderBy("date", "asc"));
+                const progressSnapshot = await transaction.get(progressQuery);
+                const allProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
+                
+                const newEntryData = {
+                    date: Timestamp.fromDate(finalDate),
+                    partialProgress: partialProgress,
+                    notes: notes || ""
+                };
+
+                let updatedEntries;
+                const existingEntryIndex = allProgressEntries.findIndex(p => p.id === editingProgress?.id);
+                
+                if (existingEntryIndex > -1) {
+                    updatedEntries = [...allProgressEntries];
+                    updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntryData };
+                } else {
+                    const sameDateIndex = allProgressEntries.findIndex(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
+                    if(sameDateIndex > -1) {
+                        updatedEntries = [...allProgressEntries];
+                        updatedEntries[sameDateIndex] = {...updatedEntries[sameDateIndex], ...newEntryData};
+                    } else {
+                        updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }].sort((a,b) => a.date.toMillis() - b.date.toMillis());
+                    }
+                }
+
+                let accumulatedProgress = 0;
+                const finalEntriesToSave = updatedEntries.map(entry => {
+                    accumulatedProgress += entry.partialProgress || 0;
+                    if (accumulatedProgress > 100) accumulatedProgress = 100;
+                    return { ...entry, progress: accumulatedProgress };
+                });
+                
+                finalEntriesToSave.forEach(entry => {
+                    const docRef = entry.id === 'new' ? doc(progressColRef) : doc(progressColRef, entry.id);
+                    const { id, ...dataToSave } = entry;
+                    transaction.set(docRef, dataToSave);
+                });
+            });
+
+            toast({ title: "Éxito", description: "Avance guardado correctamente." });
+            onSave();
+
+        } catch (error: any) {
+            console.error("Error saving daily progress:", error);
+            toast({ title: "Error", description: `Hubo un error al guardar el avance: ${error.message}`, variant: "destructive" });
+        }
+    };
+
+
     const sortedDailyProgress = React.useMemo(() => {
         return task?.dailyProgress?.slice().sort((a, b) => a.date.toMillis() - b.date.toMillis());
     }, [task?.dailyProgress]);
@@ -96,7 +166,7 @@ export function GanttDailyProgressDialog({
                                             <TableCell>{p.partialProgress || 0}%</TableCell>
                                             <TableCell className="font-bold">{p.progress}%</TableCell>
                                             <TableCell className="text-right">
-                                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => task && onEditProgress(task, p)}>
+                                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEditProgress(p)}>
                                                     <Edit className="h-4 w-4" />
                                                 </Button>
                                                 <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => task && onDeleteProgress(task.id, p.id)}>
@@ -109,7 +179,7 @@ export function GanttDailyProgressDialog({
                             </Table>
                         </ScrollArea>
                     </div>
-                    <form onSubmit={(e) => task && onFormSubmit(e, task.id)} key={editingProgress?.id || 'new'}>
+                    <form onSubmit={handleFormSubmit} key={editingProgress?.id || 'new'}>
                         <div className="grid gap-4 py-4">
                             <div className="space-y-2">
                                 <Label htmlFor="date">
