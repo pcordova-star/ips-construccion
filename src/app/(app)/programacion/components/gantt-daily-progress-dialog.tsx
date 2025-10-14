@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from 'react';
@@ -116,7 +117,7 @@ export function GanttDailyProgressDialog({
                                 </Label>
                                 <DatePicker
                                     name="date"
-                                    defaultDate={progressDate}
+                                    selected={progressDate}
                                     onSelect={setProgressDate}
                                     className="w-full"
                                 />

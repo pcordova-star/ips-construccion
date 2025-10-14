@@ -483,7 +483,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     }
   }
 
-  const handleProgressFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>, taskId: string) => {
+ const handleProgressFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>, taskId: string) => {
     event.preventDefault();
     if (!taskId || !progressDate) return;
 
@@ -498,9 +498,6 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     }
 
     const finalDate = startOfDay(progressDate);
-    
-    let newProgressEntry: DailyProgress | null = null;
-    let docIdToUpdate: string | null = null;
 
     try {
         const progressColRef = collection(db, "tasks", taskId, "dailyProgress");
@@ -517,39 +514,26 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
             };
 
             let updatedEntries;
-            if (editingProgress) {
-                docIdToUpdate = editingProgress.id;
-                updatedEntries = allProgressEntries.map(p => p.id === editingProgress.id ? { ...p, ...newEntryData } : p);
+            const existingEntryIndex = allProgressEntries.findIndex(p => p.id === editingProgress?.id || startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
+            
+            if (existingEntryIndex > -1) {
+                // Editing an existing entry
+                updatedEntries = [...allProgressEntries];
+                updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntryData };
             } else {
-                 const existingEntryIndex = allProgressEntries.findIndex(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
-                 if (existingEntryIndex > -1) {
-                     docIdToUpdate = allProgressEntries[existingEntryIndex].id;
-                     updatedEntries = [...allProgressEntries];
-                     updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntryData };
-                 } else {
-                     updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }].sort((a,b) => a.date.toMillis() - b.date.toMillis());
-                 }
+                // Adding a new entry
+                updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }].sort((a,b) => a.date.toMillis() - b.date.toMillis());
             }
 
             let accumulatedProgress = 0;
-            const finalEntries = updatedEntries.map(entry => {
+            const finalEntriesToSave = updatedEntries.map(entry => {
                 accumulatedProgress += entry.partialProgress || 0;
                 if (accumulatedProgress > 100) accumulatedProgress = 100;
-                const finalEntry = { ...entry, progress: accumulatedProgress };
-                
-                if (docIdToUpdate === entry.id || (entry.id === 'new' && entry.date.toMillis() === newEntryData.date.toMillis())) {
-                    newProgressEntry = finalEntry;
-                }
-
-                return finalEntry;
+                return { ...entry, progress: accumulatedProgress };
             });
             
-            for (const entry of finalEntries) {
+            for (const entry of finalEntriesToSave) {
                 const docRef = entry.id === 'new' ? doc(progressColRef) : doc(progressColRef, entry.id);
-                if(entry.id === 'new') {
-                     // @ts-ignore
-                    delete entry.id;
-                }
                 const { id, ...dataToSave } = entry;
                 transaction.set(docRef, dataToSave);
             }
@@ -557,29 +541,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
 
         toast({ title: "Éxito", description: "Avance guardado correctamente." });
         
-        // --- START LOCAL STATE UPDATE ---
-        setTasksState(prevTasks => {
-            return prevTasks.map(task => {
-                if (task.id === taskId) {
-                    const newDailyProgress = [...(task.dailyProgress || [])];
-                    const existingIndex = newDailyProgress.findIndex(p => p.id === docIdToUpdate);
-                    
-                    if (existingIndex > -1) {
-                         newDailyProgress[existingIndex] = newProgressEntry!;
-                    } else if (newProgressEntry) {
-                        newDailyProgress.push(newProgressEntry);
-                    }
-                    
-                    const updatedTask = { ...task, dailyProgress: newDailyProgress };
-                    const { progress, status } = getTaskStatus(updatedTask);
-                    return { ...updatedTask, progress, status };
-                }
-                return task;
-            });
-        });
-         // --- END LOCAL STATE UPDATE ---
-
-
+        // This will trigger the onSnapshot listener to update the state automatically.
         setIsProgressDialogOpen(false);
         setEditingTask(null);
         setEditingProgress(null);
