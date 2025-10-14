@@ -43,7 +43,7 @@ import { es } from "date-fns/locale";
 import type { Task, DailyProgress } from "../lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface GanttDailyProgressDialogProps {
@@ -114,9 +114,9 @@ export function GanttDailyProgressDialog({
 
   const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!task) return;
+    if (!taskId) return;
 
-    const validatedTaskId = assertId(task.id, "Task ID");
+    const validatedTaskId = assertId(taskId, "Task ID");
 
     const form = event.currentTarget;
     const formData = new FormData(form);
