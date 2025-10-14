@@ -113,9 +113,8 @@ export function GanttDailyProgressDialog({
   }, [isOpen, taskId, onOpenChange, toast]);
 
 
-  const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!taskId) return;
 
     const validatedTaskId = assertId(taskId, "Task ID");
 
@@ -201,7 +200,7 @@ export function GanttDailyProgressDialog({
     } finally {
         setIsSaving(false);
     }
-  };
+  }, [taskId, progressDate, editingProgress, toast]);
   
    const confirmDeleteProgress = async () => {
     if (!deletingProgressId || !task) return;
@@ -235,7 +234,7 @@ export function GanttDailyProgressDialog({
       <DialogContent className="sm:max-w-3xl">
         {loading || !task ? (
           <DialogHeader>
-            <DialogTitle>Cargando...</DialogTitle>
+             <DialogTitle>Cargando...</DialogTitle>
              <DialogDescription>
                 Buscando información de la tarea.
             </DialogDescription>
