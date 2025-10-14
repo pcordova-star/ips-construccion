@@ -119,6 +119,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   const [approvedBudgets, setApprovedBudgets] = React.useState<ApprovedBudget[]>([]);
   const [selectedBudgetId, setSelectedBudgetId] = React.useState<string | undefined>();
   const [editingTask, setEditingTask] = React.useState<Task | null>(null);
+  const [editingTaskId, setEditingTaskId] = React.useState<string | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [deletingTaskId, setDeletingTaskId] = React.useState<string | null>(null);
   const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
@@ -306,7 +307,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   };
   
   const openProgressDialog = (task: Task) => {
-    setEditingTask(task);
+    setEditingTaskId(task.id);
     setIsProgressDialogOpen(true);
   }
 
@@ -785,10 +786,10 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
       <GanttDailyProgressDialog
         isOpen={isProgressDialogOpen}
         onOpenChange={setIsProgressDialogOpen}
-        task={editingTask}
+        taskId={editingTaskId}
         onSave={() => {
             setIsProgressDialogOpen(false);
-            setEditingTask(null);
+            setEditingTaskId(null);
         }}
       />
 

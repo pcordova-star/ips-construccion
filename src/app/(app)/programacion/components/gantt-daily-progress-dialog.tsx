@@ -77,9 +77,9 @@ export function GanttDailyProgressDialog({
 
         if (isOpen) {
             fetchTask();
-            setEditingProgress(null);
-            setProgressDate(new Date());
-            setCurrentPartialProgress('');
+        } else {
+            setTask(null);
+            setLoadingTask(true);
         }
     }, [isOpen, taskId, toast]);
     
@@ -106,7 +106,8 @@ export function GanttDailyProgressDialog({
         const finalDate = startOfDay(progressDate);
 
         try {
-            const progressColRef = collection(db, "tasks", taskId, "dailyProgress");
+            const taskRef = doc(db, "tasks", taskId);
+            const progressColRef = collection(taskRef, "dailyProgress");
 
             await runTransaction(db, async (transaction) => {
                 const progressQuery = query(progressColRef, orderBy("date", "asc"));
@@ -120,7 +121,7 @@ export function GanttDailyProgressDialog({
                 };
 
                 let updatedEntries;
-                const existingEntryIndex = allProgressEntries.findIndex(p => p.id === editingProgress?.id);
+                const existingEntryIndex = editingProgress ? allProgressEntries.findIndex(p => p.id === editingProgress.id) : -1;
                 
                 if (existingEntryIndex > -1) {
                     updatedEntries = [...allProgressEntries];
@@ -128,9 +129,11 @@ export function GanttDailyProgressDialog({
                 } else {
                     const sameDateIndex = allProgressEntries.findIndex(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
                     if(sameDateIndex > -1) {
+                         // If an entry for the same date exists, update it.
                         updatedEntries = [...allProgressEntries];
                         updatedEntries[sameDateIndex] = {...updatedEntries[sameDateIndex], ...newEntryData};
                     } else {
+                         // Otherwise, add a new one and re-sort.
                         updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }].sort((a,b) => a.date.toMillis() - b.date.toMillis());
                     }
                 }
@@ -143,14 +146,18 @@ export function GanttDailyProgressDialog({
                 });
                 
                 finalEntriesToSave.forEach(entry => {
-                    const docRef = entry.id === 'new' ? doc(progressColRef) : doc(progressColRef, entry.id);
                     const { id, ...dataToSave } = entry;
+                    const docRef = id === 'new' ? doc(progressColRef) : doc(progressColRef, id);
                     transaction.set(docRef, dataToSave);
                 });
             });
 
             toast({ title: "Éxito", description: "Avance guardado correctamente." });
             onSave();
+            setEditingProgress(null);
+            setProgressDate(new Date());
+            setCurrentPartialProgress('');
+
 
         } catch (error: any) {
             console.error("Error saving daily progress:", error);
@@ -179,6 +186,9 @@ export function GanttDailyProgressDialog({
                  <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Cargando...</DialogTitle>
+                         <DialogDescription>
+                            Cargando detalles de la tarea y su historial de avance.
+                        </DialogDescription>
                     </DialogHeader>
                     <div className="flex justify-center items-center h-48">
                         <Loader2 className="h-8 w-8 animate-spin" />
