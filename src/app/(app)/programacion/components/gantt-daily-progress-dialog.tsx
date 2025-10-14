@@ -30,17 +30,17 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 interface GanttDailyProgressDialogProps {
     isOpen: boolean;
     onOpenChange: (isOpen: boolean) => void;
-    task: Task | null;
+    taskId: string | null;
     onSave: () => void;
 }
 
 export function GanttDailyProgressDialog({ 
     isOpen, 
     onOpenChange, 
-    task: initialTask,
+    taskId,
     onSave,
 }: GanttDailyProgressDialogProps) {
-    const [task, setTask] = React.useState<Task | null>(initialTask);
+    const [task, setTask] = React.useState<Task | null>(null);
     const [loadingTask, setLoadingTask] = React.useState(true);
     const [editingProgress, setEditingProgress] = React.useState<DailyProgress | null>(null);
     const [progressDate, setProgressDate] = React.useState<Date | undefined>(new Date());
@@ -51,21 +51,27 @@ export function GanttDailyProgressDialog({
 
     React.useEffect(() => {
         const fetchTask = async () => {
-            if (initialTask?.id) {
+            if (taskId) {
                 setLoadingTask(true);
-                const taskRef = doc(db, "tasks", initialTask.id);
+                const taskRef = doc(db, "tasks", taskId);
                 const progressColRef = collection(taskRef, "dailyProgress");
 
-                const [taskSnap, progressSnap] = await Promise.all([
-                    getDoc(taskRef),
-                    getDocs(query(progressColRef, orderBy("date", "asc")))
-                ]);
+                try {
+                    const [taskSnap, progressSnap] = await Promise.all([
+                        getDoc(taskRef),
+                        getDocs(query(progressColRef, orderBy("date", "asc")))
+                    ]);
 
-                if (taskSnap.exists()) {
-                    const dailyProgress = progressSnap.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
-                    setTask({ ...taskSnap.data(), id: taskSnap.id, dailyProgress } as Task);
+                    if (taskSnap.exists()) {
+                        const dailyProgress = progressSnap.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
+                        setTask({ ...taskSnap.data(), id: taskSnap.id, dailyProgress } as Task);
+                    }
+                } catch (error) {
+                    console.error("Error fetching task details:", error);
+                    toast({ title: "Error", description: "No se pudieron cargar los detalles de la tarea.", variant: "destructive"});
+                } finally {
+                    setLoadingTask(false);
                 }
-                setLoadingTask(false);
             }
         };
 
@@ -75,7 +81,7 @@ export function GanttDailyProgressDialog({
             setProgressDate(new Date());
             setCurrentPartialProgress('');
         }
-    }, [isOpen, initialTask?.id]);
+    }, [isOpen, taskId, toast]);
     
     const handleEditProgress = (progressEntry: DailyProgress) => {
         setEditingProgress(progressEntry);
@@ -85,7 +91,7 @@ export function GanttDailyProgressDialog({
     
     const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (!task || !progressDate) return;
+        if (!taskId || !progressDate) return;
 
         const form = event.currentTarget;
         const formData = new FormData(form);
@@ -100,7 +106,7 @@ export function GanttDailyProgressDialog({
         const finalDate = startOfDay(progressDate);
 
         try {
-            const progressColRef = collection(db, "tasks", task.id, "dailyProgress");
+            const progressColRef = collection(db, "tasks", taskId, "dailyProgress");
 
             await runTransaction(db, async (transaction) => {
                 const progressQuery = query(progressColRef, orderBy("date", "asc"));
@@ -153,9 +159,9 @@ export function GanttDailyProgressDialog({
     };
     
     const confirmDeleteProgress = async () => {
-      if (!deletingProgressId || !task?.id) return;
+      if (!deletingProgressId || !taskId) return;
       try {
-          await deleteDoc(doc(db, "tasks", task.id, "dailyProgress", deletingProgressId));
+          await deleteDoc(doc(db, "tasks", taskId, "dailyProgress", deletingProgressId));
           toast({ title: "Éxito", description: "El registro de avance ha sido eliminado."});
           onSave(); // This will trigger a re-fetch in the parent
       } catch (error) {
