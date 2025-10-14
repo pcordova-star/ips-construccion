@@ -5,7 +5,7 @@
 import * as React from "react";
 import * as ReactDOM from "react-dom";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, FilePlus, DollarSign, ListFilter, FileInput, RefreshCcw, Trash2, Printer } from "lucide-react";
+import { PlusCircle, FilePlus, DollarSign, ListFilter, FileInput, RefreshCcw, Trash2, Printer, Edit, CalendarPlus } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   AlertDialog,
@@ -22,6 +22,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator
 } from "@/components/ui/dropdown-menu";
 import {
   Dialog,
@@ -58,6 +59,8 @@ import {
   onSnapshot,
   getDocs,
   limit,
+  runTransaction,
+  getDoc
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
@@ -68,7 +71,6 @@ import { GanttTimeline } from "./gantt-timeline";
 import { GanttTable } from "./gantt-table";
 import { useToast } from "@/hooks/use-toast";
 import type { Obra } from "../page";
-import { GanttDailyProgressDialog } from "./gantt-daily-progress-dialog";
 import { ProgressChart } from "@/components/shared/progress-chart";
 import { eachDayOfInterval, differenceInDays, format, startOfDay } from "date-fns";
 import { es } from "date-fns/locale";
@@ -78,6 +80,13 @@ import html2canvas from 'html2canvas';
 import autoTable from "jspdf-autotable";
 import { createRoot } from "react-dom/client";
 import { Icons } from "@/components/icons";
+import { Loader2 } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { DatePicker } from "@/components/shared/date-picker";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
 
 interface GanttChartProps {
   obra: Obra | null;
@@ -119,12 +128,16 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   const [approvedBudgets, setApprovedBudgets] = React.useState<ApprovedBudget[]>([]);
   const [selectedBudgetId, setSelectedBudgetId] = React.useState<string | undefined>();
   const [editingTask, setEditingTask] = React.useState<Task | null>(null);
-  const [editingTaskId, setEditingTaskId] = React.useState<string | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [deletingTaskId, setDeletingTaskId] = React.useState<string | null>(null);
   const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
   const [filter, setFilter] = React.useState<TaskFilter>("all");
   
+  const [progressDate, setProgressDate] = React.useState<Date | undefined>(new Date());
+  const [editingProgress, setEditingProgress] = React.useState<DailyProgress | null>(null);
+  const [currentPartialProgress, setCurrentPartialProgress] = React.useState<number | string>('');
+  const [deletingProgressId, setDeletingProgressId] = React.useState<string | null>(null);
+
   const { toast } = useToast();
 
   const [startDate, setStartDate] = React.useState<Date | undefined>();
@@ -307,7 +320,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   };
   
   const openProgressDialog = (task: Task) => {
-    setEditingTaskId(task.id);
+    setEditingTask(task);
     setIsProgressDialogOpen(true);
   }
 
@@ -574,6 +587,99 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     doc.save(`Informe_Avance_${obra.name.replace(/ /g, '_')}.pdf`);
   };
 
+  const handleProgressFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editingTask || !progressDate) return;
+  
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const partialProgress = Number(formData.get("progress") as string);
+    const notes = formData.get("notes") as string | undefined;
+  
+    if (isNaN(partialProgress) || partialProgress < 0) {
+      toast({ title: "Error", description: "El avance debe ser un número positivo.", variant: "destructive" });
+      return;
+    }
+  
+    const finalDate = startOfDay(progressDate);
+  
+    try {
+      const taskRef = doc(db, "tasks", editingTask.id);
+      const progressColRef = collection(taskRef, "dailyProgress");
+  
+      await runTransaction(db, async (transaction) => {
+        const progressQuery = query(progressColRef, orderBy("date", "asc"));
+        const progressSnapshot = await transaction.get(progressQuery);
+        const allProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
+  
+        const newEntryData = {
+          date: Timestamp.fromDate(finalDate),
+          partialProgress: partialProgress,
+          notes: notes || ""
+        };
+  
+        let updatedEntries;
+        const existingEntryIndex = editingProgress ? allProgressEntries.findIndex(p => p.id === editingProgress.id) : -1;
+  
+        if (existingEntryIndex > -1) {
+          updatedEntries = [...allProgressEntries];
+          updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntryData };
+        } else {
+          const sameDateIndex = allProgressEntries.findIndex(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
+          if (sameDateIndex > -1) {
+            updatedEntries = [...allProgressEntries];
+            updatedEntries[sameDateIndex] = { ...updatedEntries[sameDateIndex], ...newEntryData };
+          } else {
+            updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }].sort((a, b) => a.date.toMillis() - b.date.toMillis());
+          }
+        }
+  
+        let accumulatedProgress = 0;
+        const finalEntriesToSave = updatedEntries.map(entry => {
+          accumulatedProgress += entry.partialProgress || 0;
+          if (accumulatedProgress > 100) accumulatedProgress = 100;
+          return { ...entry, progress: accumulatedProgress };
+        });
+  
+        // Here we must get the full list of docs again to delete the ones not present in finalEntriesToSave
+        const currentDocsIds = finalEntriesToSave.map(e => e.id).filter(id => id !== 'new');
+        allProgressEntries.forEach(existingEntry => {
+            if (!currentDocsIds.includes(existingEntry.id)) {
+                transaction.delete(doc(progressColRef, existingEntry.id));
+            }
+        });
+
+        finalEntriesToSave.forEach(entry => {
+          const { id, ...dataToSave } = entry;
+          const docRef = id === 'new' ? doc(progressColRef) : doc(progressColRef, id);
+          transaction.set(docRef, dataToSave);
+        });
+      });
+  
+      toast({ title: "Éxito", description: "Avance guardado correctamente." });
+      setIsProgressDialogOpen(false);
+  
+    } catch (error: any) {
+      console.error("Error saving daily progress:", error);
+      toast({ title: "Error", description: `Hubo un error al guardar el avance: ${error.message}`, variant: "destructive" });
+    }
+  };
+
+  const confirmDeleteProgress = async () => {
+    if (!deletingProgressId || !editingTask) return;
+    try {
+        await deleteDoc(doc(db, "tasks", editingTask.id, "dailyProgress", deletingProgressId));
+        toast({ title: "Éxito", description: "El registro de avance ha sido eliminado."});
+        const updatedTask = { ...editingTask, dailyProgress: editingTask.dailyProgress?.filter(p => p.id !== deletingProgressId) };
+        setEditingTask(updatedTask);
+    } catch (error) {
+        console.error("Error deleting progress entry:", error);
+        toast({ title: "Error", description: "No se pudo eliminar el registro de avance.", variant: "destructive" });
+    } finally {
+        setDeletingProgressId(null);
+    }
+}
+
 
   const hasTasks = tasksState.length > 0;
   const latestBudget = approvedBudgets.sort((a,b) => b.version - a.version)[0];
@@ -783,15 +889,69 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
         </div>
       )}
       
-      <GanttDailyProgressDialog
-        isOpen={isProgressDialogOpen}
-        onOpenChange={setIsProgressDialogOpen}
-        taskId={editingTaskId}
-        onSave={() => {
-            setIsProgressDialogOpen(false);
-            setEditingTaskId(null);
-        }}
-      />
+      <Dialog open={isProgressDialogOpen} onOpenChange={(open) => { if (!open) setEditingTask(null); setIsProgressDialogOpen(open); }}>
+        <DialogContent className="sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>{editingProgress ? "Editar" : "Registrar"} Avance Diario</DialogTitle>
+            <DialogDescription>Tarea: <span className="font-semibold">{editingTask?.name}</span></DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div className="md:border-r pr-8">
+              <h4 className="font-semibold mb-4 text-center">Historial de Avances</h4>
+              <ScrollArea className="h-72">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Fecha</TableHead>
+                      <TableHead>% Parcial</TableHead>
+                      <TableHead>% Acum.</TableHead>
+                      <TableHead className="text-right">Acción</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {editingTask?.dailyProgress?.map(p => (
+                      <TableRow key={p.id}>
+                        <TableCell>{format(p.date.toDate(), 'dd-MM-yyyy', { locale: es })}</TableCell>
+                        <TableCell>{p.partialProgress || 0}%</TableCell>
+                        <TableCell className="font-bold">{p.progress}%</TableCell>
+                        <TableCell className="text-right">
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditingProgress(p); setProgressDate(p.date.toDate()); setCurrentPartialProgress(p.partialProgress || 0); }}>
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setDeletingProgressId(p.id)}>
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </ScrollArea>
+            </div>
+            <form onSubmit={handleProgressFormSubmit} key={editingProgress?.id || 'new'}>
+              <div className="grid gap-4 py-4">
+                <div className="space-y-2">
+                  <Label htmlFor="date">Fecha del Avance</Label>
+                  <DatePicker name="date" selected={progressDate} onSelect={setProgressDate} className="w-full" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="progress">% Avance Parcial del Día</Label>
+                  <Input id="progress" name="progress" type="number" min="0" max="100" value={currentPartialProgress} onChange={(e) => setCurrentPartialProgress(e.target.value)} required placeholder="Ej: 10 para un 10%" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="notes">Notas (Opcional)</Label>
+                  <Textarea id="notes" name="notes" defaultValue={editingProgress?.notes ?? ''} placeholder="Ej: Se completó el hormigonado de la viga V-101..." />
+                </div>
+              </div>
+              <DialogFooter className="mt-4">
+                <Button type="button" variant="outline" onClick={() => setIsProgressDialogOpen(false)}>Cancelar</Button>
+                <Button type="submit" disabled={!progressDate}>Guardar Avance</Button>
+              </DialogFooter>
+            </form>
+          </div>
+        </DialogContent>
+      </Dialog>
+
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
@@ -807,6 +967,21 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+        <AlertDialog open={!!deletingProgressId} onOpenChange={(open) => !open && setDeletingProgressId(null)}>
+            <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>¿Eliminar este registro de avance?</AlertDialogTitle>
+                <AlertDialogDescription>
+                Esta acción no se puede deshacer. El registro de avance será eliminado permanentemente.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setDeletingProgressId(null)}>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={confirmDeleteProgress}>Eliminar</AlertDialogAction>
+            </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     </div>
   );
 }
