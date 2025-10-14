@@ -44,7 +44,16 @@ import { es } from "date-fns/locale";
 import type { Task, DailyProgress } from "../lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { 
+    AlertDialog, 
+    AlertDialogAction, 
+    AlertDialogCancel, 
+    AlertDialogContent, 
+    AlertDialogDescription, 
+    AlertDialogFooter, 
+    AlertDialogHeader,
+    AlertDialogTitle
+} from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface GanttDailyProgressDialogProps {
@@ -99,6 +108,7 @@ export function GanttDailyProgressDialog({
         } else {
           toast({ title: "Error", description: "La tarea no fue encontrada.", variant: "destructive" });
           onOpenChange(false);
+          setLoading(false);
         }
       });
       
@@ -115,28 +125,29 @@ export function GanttDailyProgressDialog({
 
   const handleFormSubmit = React.useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
-    const validatedTaskId = assertId(taskId, "Task ID");
-
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    const partialProgress = Number(formData.get("progress") as string);
-    const notes = formData.get("notes") as string | undefined;
-
-    if (isNaN(partialProgress) || partialProgress < 0) {
-      toast({ title: "Error", description: "El avance debe ser un número positivo.", variant: "destructive" });
-      return;
-    }
     
-    if (!progressDate) {
-      toast({ title: "Error", description: "Debes seleccionar una fecha para el avance.", variant: "destructive" });
-      return;
-    }
-
-    const finalDate = startOfDay(progressDate);
-    
-    setIsSaving(true);
     try {
+        const validatedTaskId = assertId(taskId, "Task ID");
+
+        const form = event.currentTarget;
+        const formData = new FormData(form);
+        const partialProgress = Number(formData.get("progress") as string);
+        const notes = formData.get("notes") as string | undefined;
+
+        if (isNaN(partialProgress) || partialProgress < 0) {
+        toast({ title: "Error", description: "El avance debe ser un número positivo.", variant: "destructive" });
+        return;
+        }
+        
+        if (!progressDate) {
+        toast({ title: "Error", description: "Debes seleccionar una fecha para el avance.", variant: "destructive" });
+        return;
+        }
+
+        const finalDate = startOfDay(progressDate);
+        
+        setIsSaving(true);
+    
         const taskRef = doc(db, "tasks", validatedTaskId);
         const progressColRef = collection(taskRef, "dailyProgress");
         
@@ -235,9 +246,7 @@ export function GanttDailyProgressDialog({
         {loading || !task ? (
           <DialogHeader>
              <DialogTitle>Cargando...</DialogTitle>
-             <DialogDescription>
-                Buscando información de la tarea.
-            </DialogDescription>
+             <DialogDescription>Buscando información de la tarea.</DialogDescription>
             <div className="flex justify-center items-center h-96">
               <Loader2 className="h-8 w-8 animate-spin" />
             </div>
