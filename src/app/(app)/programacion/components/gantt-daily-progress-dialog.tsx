@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -160,10 +159,9 @@ export function GanttDailyProgressDialog({
       const finalDate = startOfDay(progressDate);
 
       await runTransaction(db, async (transaction) => {
-        
         const progressColRef = collection(taskRef, "dailyProgress");
         const progressQuery = query(progressColRef, orderBy("date", "asc"));
-        const progressSnapshot = await transaction.get(query(progressColRef));
+        const progressSnapshot = await getDocs(progressQuery); // Read outside transaction for setup
         const currentProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
           
           const newEntryData = {
@@ -202,6 +200,7 @@ export function GanttDailyProgressDialog({
               return { ...entry, progress: accumulatedProgress };
           });
 
+          // Perform writes in transaction
           finalEntriesToSave.forEach(entry => {
               const { id, ...dataToSave } = entry;
               let docRef;

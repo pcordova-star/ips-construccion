@@ -75,17 +75,16 @@ export const getTaskStatus = (task: Omit<Task, "status" | "id" | "obraId">): {st
   if (isAfter(startDate, today)) return {status: "upcoming", progress: currentProgress};
 
   // If the task is for today or in the past and not completed, check its progress.
-  const duration = differenceInDays(endDate, startDate) + 1;
-  const daysPassed = differenceInDays(today, startDate) + 1;
+  const duration = differenceInDays(endDate, startDate); // Duration is now exclusive of the last day for calculation
+  const daysPassed = differenceInDays(today, startDate);
   
   if (duration <= 0 || daysPassed < 0) {
-      // If task hasn't started or duration is invalid, but it's not upcoming or delayed, it's on-track.
       return {status: "on-track", progress: currentProgress};
   }
 
   const expectedProgress = (daysPassed / duration) * 100;
 
-  if (currentProgress < expectedProgress - 20) return {status: "at-risk", progress: currentProgress};
+  if (currentProgress < expectedProgress - 20) return {status: "delayed", progress: currentProgress};
   if (currentProgress < expectedProgress - 10) return {status: "at-risk", progress: currentProgress};
 
   return {status: "on-track", progress: currentProgress};
