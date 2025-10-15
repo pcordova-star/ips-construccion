@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -54,6 +55,7 @@ import {
     AlertDialogTitle
 } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+
 
 interface GanttDailyProgressDialogProps {
   isOpen: boolean;
@@ -128,7 +130,7 @@ export function GanttDailyProgressDialog({
     
     let validatedTaskId: string;
     try {
-        validatedTaskId = assertId(taskId, "Task ID");
+        validatedTaskId = assertId(taskId, "Task ID para guardar avance");
     } catch (error: any) {
         toast({ title: "Error de Validación", description: error.message, variant: "destructive" });
         return;
@@ -152,56 +154,57 @@ export function GanttDailyProgressDialog({
     const finalDate = startOfDay(progressDate);
     
     setIsSaving(true);
-    const progressColRef = collection(db, "tasks", validatedTaskId, "dailyProgress");
-
+    
     try {
-        await runTransaction(db, async (transaction) => {
-            const progressQuery = query(progressColRef, orderBy("date", "asc"));
-            const progressSnapshot = await transaction.get(progressQuery);
-            const allProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
-            
-            const newEntryData = {
-                date: Timestamp.fromDate(finalDate),
-                partialProgress: partialProgress,
-                notes: notesValue || ""
-            };
+      const progressColRef = collection(db, "tasks", validatedTaskId, "dailyProgress");
+      
+      await runTransaction(db, async (transaction) => {
+          const progressQuery = query(progressColRef, orderBy("date", "asc"));
+          const progressSnapshot = await transaction.get(progressQuery);
+          const allProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
+          
+          const newEntryData = {
+              date: Timestamp.fromDate(finalDate),
+              partialProgress: partialProgress,
+              notes: notesValue || ""
+          };
 
-            let updatedEntries;
-            
-            if (editingProgress) { // Editing an existing entry
-                const existingEntryIndex = allProgressEntries.findIndex(p => p.id === editingProgress.id);
-                if (existingEntryIndex > -1) {
-                    updatedEntries = [...allProgressEntries];
-                    updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntryData };
-                } else {
-                    updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
-                }
-            } else { // Adding a new entry or updating one for the same day
-                const sameDateIndex = allProgressEntries.findIndex(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
-                if (sameDateIndex > -1) {
-                    updatedEntries = [...allProgressEntries];
-                    updatedEntries[sameDateIndex].partialProgress = partialProgress;
-                    updatedEntries[sameDateIndex].notes = notesValue || "";
-                } else {
-                     updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
-                }
-            }
-            
-            updatedEntries.sort((a, b) => a.date.toMillis() - b.date.toMillis());
+          let updatedEntries;
+          
+          if (editingProgress) { // Editing an existing entry
+              const existingEntryIndex = allProgressEntries.findIndex(p => p.id === editingProgress.id);
+              if (existingEntryIndex > -1) {
+                  updatedEntries = [...allProgressEntries];
+                  updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntryData };
+              } else {
+                  updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
+              }
+          } else { // Adding a new entry or updating one for the same day
+              const sameDateIndex = allProgressEntries.findIndex(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
+              if (sameDateIndex > -1) {
+                  updatedEntries = [...allProgressEntries];
+                  updatedEntries[sameDateIndex].partialProgress = partialProgress;
+                  updatedEntries[sameDateIndex].notes = notesValue || "";
+              } else {
+                   updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
+              }
+          }
+          
+          updatedEntries.sort((a, b) => a.date.toMillis() - b.date.toMillis());
 
-            let accumulatedProgress = 0;
-            const finalEntriesToSave = updatedEntries.map(entry => {
-                accumulatedProgress += entry.partialProgress || 0;
-                if (accumulatedProgress > 100) accumulatedProgress = 100;
-                return { ...entry, progress: accumulatedProgress };
-            });
+          let accumulatedProgress = 0;
+          const finalEntriesToSave = updatedEntries.map(entry => {
+              accumulatedProgress += entry.partialProgress || 0;
+              if (accumulatedProgress > 100) accumulatedProgress = 100;
+              return { ...entry, progress: accumulatedProgress };
+          });
 
-            finalEntriesToSave.forEach(entry => {
-                const { id, ...dataToSave } = entry;
-                const docRef = id === 'new' ? doc(progressColRef) : doc(progressColRef, id);
-                transaction.set(docRef, dataToSave);
-            });
-        });
+          finalEntriesToSave.forEach(entry => {
+              const { id, ...dataToSave } = entry;
+              const docRef = id === 'new' ? doc(progressColRef) : doc(progressColRef, id);
+              transaction.set(docRef, dataToSave);
+          });
+      });
 
       toast({ title: "Éxito", description: "Avance guardado correctamente." });
       setEditingProgress(null);
@@ -223,7 +226,6 @@ export function GanttDailyProgressDialog({
     try {
         await deleteDoc(doc(db, "tasks", task.id, "dailyProgress", deletingProgressId));
         toast({ title: "Éxito", description: "El registro de avance ha sido eliminado."});
-        // State will be updated by the onSnapshot listener
     } catch (error) {
         console.error("Error deleting progress entry:", error);
         toast({ title: "Error", description: "No se pudo eliminar el registro de avance.", variant: "destructive" });
