@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -38,7 +37,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Trash2, Edit } from "lucide-react";
+import { Loader2, Trash2, Edit, AlertTriangle } from "lucide-react";
 import { format, startOfDay } from "date-fns";
 import { es } from "date-fns/locale";
 import type { Task, DailyProgress } from "../lib/types";
@@ -55,7 +54,7 @@ import {
     AlertDialogTitle
 } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 
 interface GanttDailyProgressDialogProps {
   isOpen: boolean;
@@ -86,21 +85,36 @@ export function GanttDailyProgressDialog({
   const [currentPartialProgress, setCurrentPartialProgress] = React.useState<number | string>("");
   const [notes, setNotes] = React.useState<string>("");
   const [deletingProgressId, setDeletingProgressId] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const [validatedTaskId, setValidatedTaskId] = React.useState<string | null>(null);
 
   const { toast } = useToast();
 
   React.useEffect(() => {
-    if (!isOpen || !taskId) {
+    if (!isOpen) {
         setTask(null);
         setEditingProgress(null);
         setCurrentPartialProgress("");
         setNotes("");
         setProgressDate(new Date());
+        setError(null);
+        setValidatedTaskId(null);
+        return;
+    }
+    
+    let currentTaskId: string;
+    try {
+        currentTaskId = assertId(taskId, "Task ID");
+        setValidatedTaskId(currentTaskId);
+        setError(null);
+    } catch (e: any) {
+        setError(e.message);
+        setLoading(false);
         return;
     }
 
     setLoading(true);
-    const taskRef = doc(db, "tasks", taskId);
+    const taskRef = doc(db, "tasks", currentTaskId);
     
     const unsubscribe = onSnapshot(taskRef, async (docSnap) => {
         if (docSnap.exists()) {
@@ -114,28 +128,27 @@ export function GanttDailyProgressDialog({
             );
             
             setTask({ ...taskData, dailyProgress });
-            setLoading(false);
         } else {
-            toast({ title: "Error", description: "La tarea no fue encontrada.", variant: "destructive" });
-            onOpenChange(false);
-            setLoading(false);
+            setError("La tarea no fue encontrada.");
         }
+        setLoading(false);
+    }, (err) => {
+        console.error("Error fetching task:", err);
+        setError("Error al cargar la tarea.");
+        setLoading(false);
     });
     
     return () => unsubscribe();
-  }, [isOpen, taskId, onOpenChange, toast]);
+  }, [isOpen, taskId]);
 
   const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    
-    let validatedTaskId: string;
-    try {
-        validatedTaskId = assertId(taskId, "Task ID para guardar avance");
-    } catch (error: any) {
-        toast({ title: "Error de Validación", description: error.message, variant: "destructive" });
+
+    if (!validatedTaskId) {
+        toast({ title: "Error Crítico", description: "El ID de la tarea no es válido. No se puede guardar.", variant: "destructive" });
         return;
     }
-
+    
     const form = event.currentTarget;
     const formData = new FormData(form);
     const partialProgress = Number(formData.get("progress") as string);
@@ -171,7 +184,7 @@ export function GanttDailyProgressDialog({
 
           let updatedEntries;
           
-          if (editingProgress) { // Editing an existing entry
+          if (editingProgress) {
               const existingEntryIndex = allProgressEntries.findIndex(p => p.id === editingProgress.id);
               if (existingEntryIndex > -1) {
                   updatedEntries = [...allProgressEntries];
@@ -179,7 +192,7 @@ export function GanttDailyProgressDialog({
               } else {
                   updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
               }
-          } else { // Adding a new entry or updating one for the same day
+          } else {
               const sameDateIndex = allProgressEntries.findIndex(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
               if (sameDateIndex > -1) {
                   updatedEntries = [...allProgressEntries];
@@ -207,10 +220,7 @@ export function GanttDailyProgressDialog({
       });
 
       toast({ title: "Éxito", description: "Avance guardado correctamente." });
-      setEditingProgress(null);
-      setCurrentPartialProgress("");
-      setNotes("");
-      setProgressDate(new Date());
+      handleCancelEdit();
       onSave();
 
     } catch (error: any) {
@@ -252,7 +262,7 @@ export function GanttDailyProgressDialog({
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-3xl">
-        {loading || !task ? (
+        {loading ? (
           <DialogHeader>
              <DialogTitle>Cargando...</DialogTitle>
              <DialogDescription>Buscando información de la tarea.</DialogDescription>
@@ -260,6 +270,18 @@ export function GanttDailyProgressDialog({
               <Loader2 className="h-8 w-8 animate-spin" />
             </div>
           </DialogHeader>
+        ) : error ? (
+            <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertTitle>Error al Cargar</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+            </Alert>
+        ) : !task ? (
+             <Alert>
+                <AlertTriangle className="h-4 w-4" />
+                <AlertTitle>No se encontró la tarea</AlertTitle>
+                <AlertDescription>No se pudo encontrar la información para la tarea seleccionada.</AlertDescription>
+            </Alert>
         ) : (
           <>
             <DialogHeader>
