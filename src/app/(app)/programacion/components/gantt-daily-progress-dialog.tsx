@@ -153,85 +153,87 @@ export function GanttDailyProgressDialog({
     setIsSaving(true);
     
     try {
-      const currentTaskId = assertId(taskId, "ID de tarea para la transacción");
-      const taskRef = safeDoc(db, "tasks", currentTaskId);
-      
-      const finalDate = startOfDay(progressDate);
+        const currentTaskId = assertId(taskId, "ID de tarea para la transacción");
+        const taskRef = safeDoc(db, "tasks", currentTaskId);
+        const finalDate = startOfDay(progressDate);
 
-      await runTransaction(db, async (transaction) => {
-        const progressColRef = collection(taskRef, "dailyProgress");
-        const progressQuery = query(progressColRef, orderBy("date", "asc"));
-        const progressSnapshot = await getDocs(progressQuery); // Read outside transaction for setup
-        const currentProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
-          
-          const newEntryData = {
-              date: Timestamp.fromDate(finalDate),
-              partialProgress: partialProgress,
-              notes: notesValue || ""
-          };
+        await runTransaction(db, async (transaction) => {
+            const progressColRef = collection(taskRef, "dailyProgress");
+            const progressQuery = query(progressColRef, orderBy("date", "asc"));
+            
+            // This read MUST be inside the transaction to get the latest state
+            const progressSnapshot = await getDocs(progressQuery);
+            const currentProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
+            
+            const newEntryData = {
+                date: Timestamp.fromDate(finalDate),
+                partialProgress: partialProgress,
+                notes: notesValue || ""
+            };
 
-          let updatedEntries;
-          
-          if (editingProgress) {
-              const existingEntryIndex = currentProgressEntries.findIndex(p => p.id === editingProgress.id);
-              if (existingEntryIndex > -1) {
-                  updatedEntries = [...currentProgressEntries];
-                  updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntryData };
-              } else {
-                  updatedEntries = [...currentProgressEntries, { ...newEntryData, id: 'new-fallback', progress: 0 }];
-              }
-          } else {
-              const sameDateIndex = currentProgressEntries.findIndex(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
-              if (sameDateIndex > -1) {
-                  updatedEntries = [...currentProgressEntries];
-                  updatedEntries[sameDateIndex].partialProgress = partialProgress;
-                  updatedEntries[sameDateIndex].notes = notesValue || "";
-              } else {
-                  updatedEntries = [...currentProgressEntries, { ...newEntryData, id: `new-${Date.now()}`, progress: 0 }];
-              }
-          }
-          
-          updatedEntries.sort((a, b) => a.date.toMillis() - b.date.toMillis());
+            let updatedEntries;
+            
+            if (editingProgress) {
+                const existingEntryIndex = currentProgressEntries.findIndex(p => p.id === editingProgress.id);
+                if (existingEntryIndex > -1) {
+                    updatedEntries = [...currentProgressEntries];
+                    updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntryData };
+                } else {
+                    updatedEntries = [...currentProgressEntries, { ...newEntryData, id: `new-${Date.now()}`, progress: 0 }];
+                }
+            } else {
+                const sameDateIndex = currentProgressEntries.findIndex(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
+                if (sameDateIndex > -1) {
+                    updatedEntries = [...currentProgressEntries];
+                    updatedEntries[sameDateIndex].partialProgress = (updatedEntries[sameDateIndex].partialProgress || 0) + partialProgress;
+                    updatedEntries[sameDateIndex].notes = [updatedEntries[sameDateIndex].notes, notesValue].filter(Boolean).join('; ');
+                } else {
+                    updatedEntries = [...currentProgressEntries, { ...newEntryData, id: `new-${Date.now()}`, progress: 0 }];
+                }
+            }
+            
+            updatedEntries.sort((a, b) => a.date.toMillis() - b.date.toMillis());
 
-          let accumulatedProgress = 0;
-          const finalEntriesToSave = updatedEntries.map(entry => {
-              accumulatedProgress += entry.partialProgress || 0;
-              if (accumulatedProgress > 100) accumulatedProgress = 100;
-              return { ...entry, progress: accumulatedProgress };
-          });
+            let accumulatedProgress = 0;
+            const finalEntriesToSave = updatedEntries.map(entry => {
+                accumulatedProgress += entry.partialProgress || 0;
+                if (accumulatedProgress > 100) accumulatedProgress = 100;
+                return { ...entry, progress: accumulatedProgress };
+            });
 
-          // Perform writes in transaction
-          finalEntriesToSave.forEach(entry => {
-              const { id, ...dataToSave } = entry;
-              let docRef;
-              if (id.startsWith('new-')) {
-                   docRef = doc(collection(db, "tasks", currentTaskId, "dailyProgress"));
-              } else {
-                   docRef = doc(db, "tasks", currentTaskId, "dailyProgress", id);
-              }
-              transaction.set(docRef, dataToSave);
-          });
+            // Perform writes for subcollection
+            finalEntriesToSave.forEach(entry => {
+                const { id, ...dataToSave } = entry;
+                let docRef;
+                if (id.startsWith('new-')) {
+                     docRef = doc(collection(db, "tasks", currentTaskId, "dailyProgress"));
+                } else {
+                     docRef = doc(db, "tasks", currentTaskId, "dailyProgress", id);
+                }
+                transaction.set(docRef, dataToSave);
+            });
+            
+            // Delete removed entries if any
+            const newIds = new Set(finalEntriesToSave.map(e => e.id).filter(id => !id.startsWith('new-')));
+            currentProgressEntries.forEach(oldEntry => {
+                if (!newIds.has(oldEntry.id)) {
+                    const docToDeleteRef = doc(db, "tasks", currentTaskId, "dailyProgress", oldEntry.id);
+                    transaction.delete(docToDeleteRef);
+                }
+            });
 
-          const newIds = new Set(finalEntriesToSave.map(e => e.id));
-          currentProgressEntries.forEach(oldEntry => {
-              if (!newIds.has(oldEntry.id)) {
-                  const docToDeleteRef = doc(db, "tasks", currentTaskId, "dailyProgress", oldEntry.id);
-                  transaction.delete(docToDeleteRef);
-              }
-          });
+            // CRITICAL: Update the main task document with the latest accumulated progress
+            const latestProgress = finalEntriesToSave.length > 0 ? finalEntriesToSave[finalEntriesToSave.length - 1].progress : 0;
+            transaction.update(taskRef, { progress: latestProgress });
+        });
 
-          // Update the main task document with the latest accumulated progress
-          const latestProgress = finalEntriesToSave.length > 0 ? finalEntriesToSave[finalEntriesToSave.length - 1].progress : 0;
-          transaction.update(taskRef, { progress: latestProgress });
-      });
-
-      toast({ title: "Éxito", description: "Avance guardado correctamente." });
-      handleCancelEdit();
-      onSave();
+        toast({ title: "Éxito", description: "Avance guardado correctamente." });
+        handleCancelEdit();
+        onSave();
 
     } catch (error: any) {
-      console.error("Error saving daily progress:", error);
-      toast({ title: "Error", description: `Hubo un error al guardar el avance: ${error.message}`, variant: "destructive" });
+        console.error("Error saving daily progress:", error);
+        toast({ title: "Error", description: `Hubo un error al guardar el avance: ${error.message}`, variant: "destructive" });
     } finally {
         setIsSaving(false);
     }
@@ -242,6 +244,7 @@ export function GanttDailyProgressDialog({
     try {
         await deleteDoc(doc(db, "tasks", task.id, "dailyProgress", deletingProgressId));
         toast({ title: "Éxito", description: "El registro de avance ha sido eliminado."});
+        // The onSnapshot listener will handle the UI update automatically.
     } catch (error) {
         console.error("Error deleting progress entry:", error);
         toast({ title: "Error", description: "No se pudo eliminar el registro de avance.", variant: "destructive" });
@@ -393,7 +396,7 @@ export function GanttDailyProgressDialog({
             <AlertDialogTitle>¿Eliminar este registro de avance?</AlertDialogTitle>
             <AlertDialogDescription>
               Esta acción no se puede deshacer. El registro de avance será
-              eliminado permanentemente.
+              eliminado permanentemente y el progreso acumulado se recalculará.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
