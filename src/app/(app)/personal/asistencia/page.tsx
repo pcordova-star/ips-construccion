@@ -27,7 +27,7 @@ import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { Label } from "@/components/ui/label";
 import { Loader2, Save, FileDown, ChevronLeft, ChevronRight, Check, X, Hand, Hourglass, Info } from "lucide-react";
-import { format, getDaysInMonth, startOfMonth, addMonths, subMonths, isWeekend, setDate } from "date-fns";
+import { format, getDaysInMonth, startOfMonth, addMonths, subMonths, isWeekend, setDate, isFuture, startOfToday, isSameMonth } from "date-fns";
 import { es } from "date-fns/locale";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -181,7 +181,11 @@ export default function AsistenciaPage() {
     }
     const obra = obras.find(o => o.id === selectedObraId);
     const doc = new jsPDF('l', 'mm', 'a4'); // Landscape
-    
+
+    const today = new Date();
+    const isCurrentMonthReport = isSameMonth(currentMonth, today);
+    const lastDayOfMonth = isCurrentMonthReport ? today.getDate() : getDaysInMonth(currentMonth);
+
     const logoImg = new Image();
     logoImg.src = '/logoips.png';
     
@@ -196,7 +200,7 @@ export default function AsistenciaPage() {
         doc.text(`Obra: ${obra?.name}`, 14, 35);
         doc.text(`Periodo: ${format(currentMonth, 'MMMM yyyy', { locale: es })}`, doc.internal.pageSize.getWidth() - 14, 35, { align: 'right'});
 
-        const daysOfMonth = Array.from({ length: getDaysInMonth(currentMonth) }, (_, i) => i + 1);
+        const daysOfMonth = Array.from({ length: lastDayOfMonth }, (_, i) => i + 1);
         const head = [["Trabajador", ...daysOfMonth.map(String), "P", "A", "L.M", "P*"]];
         
         const body = personnel.map(p => {
@@ -253,6 +257,7 @@ export default function AsistenciaPage() {
   
   const daysInMonth = getDaysInMonth(currentMonth);
   const daysArray = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+  const today = startOfToday();
   
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -352,6 +357,7 @@ export default function AsistenciaPage() {
                                      const isWknd = isWeekend(date);
                                      const holidayKey = format(date, 'MM-dd');
                                      const holidayName = holidays[holidayKey];
+                                     const isFutureDay = isFuture(date) && !isSameMonth(date, today);
                                      const StatusIcon = statusMap[record.status]?.icon || Check;
                                      const popoverKey = `${person.id}-${day}`;
                                      
@@ -360,7 +366,7 @@ export default function AsistenciaPage() {
                                      }
 
                                      return (
-                                        <TableCell key={day} className="text-center p-1">
+                                        <TableCell key={day} className={cn("text-center p-1", isFutureDay && "bg-slate-50")}>
                                             <Popover open={openPopover === popoverKey} onOpenChange={(open) => setOpenPopover(open ? popoverKey : null)}>
                                                 <PopoverTrigger asChild>
                                                     <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full relative">
