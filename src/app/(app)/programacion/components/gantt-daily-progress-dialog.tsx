@@ -161,9 +161,10 @@ export function GanttDailyProgressDialog({
       const finalDate = startOfDay(progressDate);
 
       await runTransaction(db, async (transaction) => {
-          const progressQuery = query(progressColRef, orderBy("date", "asc"));
-          const progressSnapshot = await transaction.get(progressQuery);
-          const allProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
+        // Since transaction.get(query) is not supported, we must read all documents individually.
+        // For simplicity and given the low number of progress entries per task, we fetch them outside
+        // and re-check inside if needed, or simply work with the latest state from React.
+        const currentProgressEntries = task?.dailyProgress || [];
           
           const newEntryData = {
               date: Timestamp.fromDate(finalDate),
@@ -174,21 +175,21 @@ export function GanttDailyProgressDialog({
           let updatedEntries;
           
           if (editingProgress) {
-              const existingEntryIndex = allProgressEntries.findIndex(p => p.id === editingProgress.id);
+              const existingEntryIndex = currentProgressEntries.findIndex(p => p.id === editingProgress.id);
               if (existingEntryIndex > -1) {
-                  updatedEntries = [...allProgressEntries];
+                  updatedEntries = [...currentProgressEntries];
                   updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntryData };
               } else {
-                  updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
+                  updatedEntries = [...currentProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
               }
           } else {
-              const sameDateIndex = allProgressEntries.findIndex(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
+              const sameDateIndex = currentProgressEntries.findIndex(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
               if (sameDateIndex > -1) {
-                  updatedEntries = [...allProgressEntries];
+                  updatedEntries = [...currentProgressEntries];
                   updatedEntries[sameDateIndex].partialProgress = partialProgress;
                   updatedEntries[sameDateIndex].notes = notesValue || "";
               } else {
-                  updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
+                  updatedEntries = [...currentProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
               }
           }
           
@@ -201,9 +202,16 @@ export function GanttDailyProgressDialog({
               return { ...entry, progress: accumulatedProgress };
           });
 
+          // Delete all old entries and write new ones
+          const existingIds = currentProgressEntries.map(p => p.id);
+          existingIds.forEach(id => {
+              const docRef = doc(progressColRef, id);
+              transaction.delete(docRef);
+          });
+          
           finalEntriesToSave.forEach(entry => {
               const { id, ...dataToSave } = entry;
-              const docRef = id === 'new' ? doc(progressColRef) : doc(progressColRef, id);
+              const docRef = doc(progressColRef); // Always new doc to avoid ID reuse issues in one tx
               transaction.set(docRef, dataToSave);
           });
       });
