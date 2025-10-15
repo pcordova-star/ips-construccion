@@ -156,14 +156,14 @@ export function GanttDailyProgressDialog({
     try {
       const currentTaskId = assertId(taskId, "ID de tarea para la transacción");
       const taskRef = safeDoc(db, "tasks", currentTaskId);
-      const progressColRef = collection(taskRef, "dailyProgress");
       
       const finalDate = startOfDay(progressDate);
 
       await runTransaction(db, async (transaction) => {
         
+        const progressColRef = collection(taskRef, "dailyProgress");
         const progressQuery = query(progressColRef, orderBy("date", "asc"));
-        const progressSnapshot = await getDocs(progressQuery);
+        const progressSnapshot = await transaction.get(query(progressColRef));
         const currentProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
           
           const newEntryData = {
