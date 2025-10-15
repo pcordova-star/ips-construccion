@@ -81,7 +81,6 @@ export function GanttDailyProgressDialog({
   const [notes, setNotes] = React.useState<string>("");
   const [deletingProgressId, setDeletingProgressId] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [validatedTaskId, setValidatedTaskId] = React.useState<string | null>(null);
 
   const { toast } = useToast();
 
@@ -93,14 +92,12 @@ export function GanttDailyProgressDialog({
         setNotes("");
         setProgressDate(new Date());
         setError(null);
-        setValidatedTaskId(null);
         return;
     }
     
     let currentTaskId: string;
     try {
         currentTaskId = assertId(taskId, "Task ID");
-        setValidatedTaskId(currentTaskId);
         setError(null);
     } catch (e: any) {
         setError(e.message);
@@ -138,7 +135,7 @@ export function GanttDailyProgressDialog({
 
   const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    
+
     const form = event.currentTarget;
     const formData = new FormData(form);
     const partialProgress = Number(formData.get("progress") as string);
@@ -154,60 +151,59 @@ export function GanttDailyProgressDialog({
       return;
     }
 
-    const finalDate = startOfDay(progressDate);
-    
     setIsSaving(true);
     
     try {
+      const currentTaskId = assertId(taskId, "ID de tarea para la transacción");
+      const progressColRef = collection(doc(db, "tasks", currentTaskId), "dailyProgress");
+      const finalDate = startOfDay(progressDate);
+
       await runTransaction(db, async (transaction) => {
-        const currentTaskId = assertId(validatedTaskId, "Task ID from state");
-        const progressColRef = collection(doc(db, "tasks", currentTaskId), "dailyProgress");
+          const progressQuery = query(progressColRef, orderBy("date", "asc"));
+          const progressSnapshot = await transaction.get(progressQuery);
+          const allProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
+          
+          const newEntryData = {
+              date: Timestamp.fromDate(finalDate),
+              partialProgress: partialProgress,
+              notes: notesValue || ""
+          };
 
-        const progressQuery = query(progressColRef, orderBy("date", "asc"));
-        const progressSnapshot = await transaction.get(progressQuery);
-        const allProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
-        
-        const newEntryData = {
-            date: Timestamp.fromDate(finalDate),
-            partialProgress: partialProgress,
-            notes: notesValue || ""
-        };
+          let updatedEntries;
+          
+          if (editingProgress) {
+              const existingEntryIndex = allProgressEntries.findIndex(p => p.id === editingProgress.id);
+              if (existingEntryIndex > -1) {
+                  updatedEntries = [...allProgressEntries];
+                  updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntryData };
+              } else {
+                  updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
+              }
+          } else {
+              const sameDateIndex = allProgressEntries.findIndex(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
+              if (sameDateIndex > -1) {
+                  updatedEntries = [...allProgressEntries];
+                  updatedEntries[sameDateIndex].partialProgress = partialProgress;
+                  updatedEntries[sameDateIndex].notes = notesValue || "";
+              } else {
+                  updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
+              }
+          }
+          
+          updatedEntries.sort((a, b) => a.date.toMillis() - b.date.toMillis());
 
-        let updatedEntries;
-        
-        if (editingProgress) {
-            const existingEntryIndex = allProgressEntries.findIndex(p => p.id === editingProgress.id);
-            if (existingEntryIndex > -1) {
-                updatedEntries = [...allProgressEntries];
-                updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntryData };
-            } else {
-                updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
-            }
-        } else {
-            const sameDateIndex = allProgressEntries.findIndex(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
-            if (sameDateIndex > -1) {
-                updatedEntries = [...allProgressEntries];
-                updatedEntries[sameDateIndex].partialProgress = partialProgress;
-                updatedEntries[sameDateIndex].notes = notesValue || "";
-            } else {
-                 updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
-            }
-        }
-        
-        updatedEntries.sort((a, b) => a.date.toMillis() - b.date.toMillis());
+          let accumulatedProgress = 0;
+          const finalEntriesToSave = updatedEntries.map(entry => {
+              accumulatedProgress += entry.partialProgress || 0;
+              if (accumulatedProgress > 100) accumulatedProgress = 100;
+              return { ...entry, progress: accumulatedProgress };
+          });
 
-        let accumulatedProgress = 0;
-        const finalEntriesToSave = updatedEntries.map(entry => {
-            accumulatedProgress += entry.partialProgress || 0;
-            if (accumulatedProgress > 100) accumulatedProgress = 100;
-            return { ...entry, progress: accumulatedProgress };
-        });
-
-        finalEntriesToSave.forEach(entry => {
-            const { id, ...dataToSave } = entry;
-            const docRef = id === 'new' ? doc(progressColRef) : doc(progressColRef, id);
-            transaction.set(docRef, dataToSave);
-        });
+          finalEntriesToSave.forEach(entry => {
+              const { id, ...dataToSave } = entry;
+              const docRef = id === 'new' ? doc(progressColRef) : doc(progressColRef, id);
+              transaction.set(docRef, dataToSave);
+          });
       });
 
       toast({ title: "Éxito", description: "Avance guardado correctamente." });
