@@ -10,7 +10,7 @@ import type { DocumentReference } from "firebase/firestore";
  */
 export function assertId(v: unknown, label: string): string {
   if (typeof v !== "string" || !v.trim()) {
-    throw new Error(`ID inválido para ${label}: el valor debe ser un string no vacío.`);
+    throw new Error(`[PSC] ${label} inválido o vacío`);
   }
   return v.trim();
 }
@@ -23,6 +23,6 @@ export function assertId(v: unknown, label: string): string {
  * @throws An error if any segment is invalid.
  */
 export function safeDoc(db: ReturnType<typeof getFirestore>, ...segments: string[]): DocumentReference {
-  segments.forEach((s, i) => assertId(s, `el segmento de ruta en la posición ${i}`));
+  segments.forEach((s, i) => assertId(s, `segmento de ruta en la posición ${i}`));
   return doc(db, segments.join('/'));
 }
