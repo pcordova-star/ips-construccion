@@ -166,23 +166,27 @@ export default function NuevoEstadoDePagoPage() {
         const tasksQuery = query(tasksCol, where("obraId", "==", obraId), orderBy("start"));
         
         const paymentStatusCol = collection(db, "estadosDePago");
-        const prevPaymentsQuery = currentCorrelative 
-          ? query(paymentStatusCol, where("obraId", "==", obraId), where("status", "!=", "Cancelado"), where("correlative", "<", currentCorrelative))
-          : query(paymentStatusCol, where("obraId", "==", obraId), where("status", "!=", "Cancelado"));
+        // Simplified query to avoid composite index requirement
+        const allPaymentsQuery = query(paymentStatusCol, where("obraId", "==", obraId), orderBy("correlative"));
 
-        const [taskSnapshot, prevPaymentsSnapshot] = await Promise.all([
+        const [taskSnapshot, allPaymentsSnapshot] = await Promise.all([
             getDocs(tasksQuery),
-            getDocs(prevPaymentsQuery)
+            getDocs(allPaymentsQuery)
         ]);
 
         const tasksList = taskSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as Task);
         setTasks(tasksList);
         
-        const prevPaymentsList = prevPaymentsSnapshot.docs.map(doc => doc.data() as PaymentStatus).sort((a, b) => a.correlative - b.correlative);
+        const allPayments = allPaymentsSnapshot.docs.map(doc => doc.data() as PaymentStatus);
+        
+        const prevPaymentsList = allPayments
+            .filter(p => p.status !== 'Cancelado' && (!currentCorrelative || p.correlative < currentCorrelative));
+            
         setPreviousPayments(prevPaymentsList);
         
         const newProgressMap = new Map<string, number>();
         if (prevPaymentsList.length > 0) {
+            // The list is already sorted by correlative
             const latestPayment = prevPaymentsList[prevPaymentsList.length - 1];
             latestPayment.tasks.forEach(task => {
                 newProgressMap.set(task.id, task.progress);
@@ -191,7 +195,7 @@ export default function NuevoEstadoDePagoPage() {
         setPreviousProgressMap(newProgressMap);
 
         if (!isEditMode) {
-             const newCorrelative = prevPaymentsSnapshot.docs.filter(doc => doc.data().status !== 'Cancelado').length + 1;
+             const newCorrelative = allPayments.filter(p => p.status !== 'Cancelado').length + 1;
              setCorrelative(newCorrelative);
         }
 
@@ -550,6 +554,7 @@ export default function NuevoEstadoDePagoPage() {
     </div>
   );
 }
+
 
 
 
