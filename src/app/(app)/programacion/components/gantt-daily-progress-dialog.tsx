@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -161,10 +162,10 @@ export function GanttDailyProgressDialog({
       const finalDate = startOfDay(progressDate);
 
       await runTransaction(db, async (transaction) => {
-        // Since transaction.get(query) is not supported, we must read all documents individually.
-        // For simplicity and given the low number of progress entries per task, we fetch them outside
-        // and re-check inside if needed, or simply work with the latest state from React.
-        const currentProgressEntries = task?.dailyProgress || [];
+          
+        const progressQuery = query(progressColRef, orderBy("date", "asc"));
+        const progressSnapshot = await getDocs(progressQuery);
+        const currentProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
           
           const newEntryData = {
               date: Timestamp.fromDate(finalDate),
@@ -180,16 +181,19 @@ export function GanttDailyProgressDialog({
                   updatedEntries = [...currentProgressEntries];
                   updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntryData };
               } else {
-                  updatedEntries = [...currentProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
+                  // This case should ideally not happen if editing, but as a fallback
+                  updatedEntries = [...currentProgressEntries, { ...newEntryData, id: 'new-fallback', progress: 0 }];
               }
           } else {
               const sameDateIndex = currentProgressEntries.findIndex(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
               if (sameDateIndex > -1) {
+                  // Update existing entry for the same day
                   updatedEntries = [...currentProgressEntries];
                   updatedEntries[sameDateIndex].partialProgress = partialProgress;
                   updatedEntries[sameDateIndex].notes = notesValue || "";
               } else {
-                  updatedEntries = [...currentProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
+                  // Add a new entry
+                  updatedEntries = [...currentProgressEntries, { ...newEntryData, id: `new-${Date.now()}`, progress: 0 }];
               }
           }
           
@@ -202,23 +206,32 @@ export function GanttDailyProgressDialog({
               return { ...entry, progress: accumulatedProgress };
           });
 
-          // Delete all old entries and write new ones
-          const existingIds = currentProgressEntries.map(p => p.id);
-          existingIds.forEach(id => {
-              const docRef = doc(progressColRef, id);
-              transaction.delete(docRef);
-          });
-          
+          // Perform writes in transaction
           finalEntriesToSave.forEach(entry => {
               const { id, ...dataToSave } = entry;
-              const docRef = doc(progressColRef); // Always new doc to avoid ID reuse issues in one tx
+              let docRef;
+              if (id.startsWith('new-')) {
+                   docRef = doc(collection(db, "tasks", currentTaskId, "dailyProgress"));
+              } else {
+                   docRef = doc(db, "tasks", currentTaskId, "dailyProgress", id);
+              }
               transaction.set(docRef, dataToSave);
           });
+
+          // Delete entries that are no longer in the list (if any were merged or removed logic was added)
+          const newIds = new Set(finalEntriesToSave.map(e => e.id));
+          currentProgressEntries.forEach(oldEntry => {
+              if (!newIds.has(oldEntry.id)) {
+                  const docToDeleteRef = doc(db, "tasks", currentTaskId, "dailyProgress", oldEntry.id);
+                  transaction.delete(docToDeleteRef);
+              }
+          });
+
       });
 
       toast({ title: "Éxito", description: "Avance guardado correctamente." });
       handleCancelEdit();
-      onSave();
+      onSave(); // This will trigger the parent component to re-render if needed.
 
     } catch (error: any) {
       console.error("Error saving daily progress:", error);
