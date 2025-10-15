@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -89,46 +88,51 @@ export function GanttDailyProgressDialog({
   const { toast } = useToast();
 
   React.useEffect(() => {
-    if (isOpen && taskId) {
-      setLoading(true);
-      const taskRef = doc(db, "tasks", taskId);
-      
-      const unsubscribe = onSnapshot(taskRef, async (docSnap) => {
-        if (docSnap.exists()) {
-          const taskData = { id: docSnap.id, ...docSnap.data() } as Task;
-          
-          const progressColRef = collection(taskRef, "dailyProgress");
-          const progressQuery = query(progressColRef, orderBy("date", "asc"));
-          const progressSnapshot = await getDocs(progressQuery);
-          const dailyProgress = progressSnapshot.docs.map(
-            (d) => ({ id: d.id, ...d.data() } as DailyProgress)
-          );
-          
-          setTask({ ...taskData, dailyProgress });
-          setLoading(false);
-        } else {
-          toast({ title: "Error", description: "La tarea no fue encontrada.", variant: "destructive" });
-          onOpenChange(false);
-          setLoading(false);
-        }
-      });
-      
-      return () => unsubscribe();
-    } else {
-      // Reset states when closing
-      setTask(null);
-      setEditingProgress(null);
-      setCurrentPartialProgress("");
-      setNotes("");
-      setProgressDate(new Date());
+    if (!isOpen || !taskId) {
+        setTask(null);
+        setEditingProgress(null);
+        setCurrentPartialProgress("");
+        setNotes("");
+        setProgressDate(new Date());
+        return;
     }
-  }, [isOpen, taskId, onOpenChange, toast]);
 
+    setLoading(true);
+    const taskRef = doc(db, "tasks", taskId);
+    
+    const unsubscribe = onSnapshot(taskRef, async (docSnap) => {
+        if (docSnap.exists()) {
+            const taskData = { id: docSnap.id, ...docSnap.data() } as Task;
+            
+            const progressColRef = collection(taskRef, "dailyProgress");
+            const progressQuery = query(progressColRef, orderBy("date", "asc"));
+            const progressSnapshot = await getDocs(progressQuery);
+            const dailyProgress = progressSnapshot.docs.map(
+                (d) => ({ id: d.id, ...d.data() } as DailyProgress)
+            );
+            
+            setTask({ ...taskData, dailyProgress });
+            setLoading(false);
+        } else {
+            toast({ title: "Error", description: "La tarea no fue encontrada.", variant: "destructive" });
+            onOpenChange(false);
+            setLoading(false);
+        }
+    });
+    
+    return () => unsubscribe();
+  }, [isOpen, taskId, onOpenChange, toast]);
 
   const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     
-    const validatedTaskId = assertId(taskId, "Task ID");
+    let validatedTaskId: string;
+    try {
+        validatedTaskId = assertId(taskId, "Task ID");
+    } catch (error: any) {
+        toast({ title: "Error de Validación", description: error.message, variant: "destructive" });
+        return;
+    }
 
     const form = event.currentTarget;
     const formData = new FormData(form);
@@ -148,11 +152,9 @@ export function GanttDailyProgressDialog({
     const finalDate = startOfDay(progressDate);
     
     setIsSaving(true);
+    const progressColRef = collection(db, "tasks", validatedTaskId, "dailyProgress");
 
     try {
-        const taskRef = doc(db, "tasks", validatedTaskId);
-        const progressColRef = collection(taskRef, "dailyProgress");
-        
         await runTransaction(db, async (transaction) => {
             const progressQuery = query(progressColRef, orderBy("date", "asc"));
             const progressSnapshot = await transaction.get(progressQuery);
@@ -170,9 +172,8 @@ export function GanttDailyProgressDialog({
                 const existingEntryIndex = allProgressEntries.findIndex(p => p.id === editingProgress.id);
                 if (existingEntryIndex > -1) {
                     updatedEntries = [...allProgressEntries];
-                    updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryEntryIndex], ...newEntryData };
+                    updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntryData };
                 } else {
-                    // Fallback if editing entry not found, treat as new
                     updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
                 }
             } else { // Adding a new entry or updating one for the same day
@@ -207,7 +208,7 @@ export function GanttDailyProgressDialog({
       setCurrentPartialProgress("");
       setNotes("");
       setProgressDate(new Date());
-      onSave(); // Notify parent to refresh if needed
+      onSave();
 
     } catch (error: any) {
       console.error("Error saving daily progress:", error);
@@ -378,5 +379,3 @@ export function GanttDailyProgressDialog({
     </Dialog>
   );
 }
-
-    
