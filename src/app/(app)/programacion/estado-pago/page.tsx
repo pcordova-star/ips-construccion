@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -285,7 +286,7 @@ export default function EstadoDePagoListPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>¿Estás seguro de que quieres cancelar este documento?</AlertDialogTitle>
             <AlertDialogDescription>
-              Esta acción marcará el Estado de Pago N° <span className="font-bold">{selectedStatus?.correlative.toString().padStart(4, '0')}</span> como "Cancelado". El número de correlativo quedará disponible para un futuro documento. Esta acción no se puede deshacer.
+              Esta acción marcará el Estado de Pago N° <span className="font-bold">{selectedStatus?.correlative.toString().padStart(4, '0')}</span> como "Cancelado". El número de correlativo NO se reutilizará. Esta acción no se puede deshacer.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -297,3 +298,4 @@ export default function EstadoDePagoListPage() {
     </div>
   );
 }
+
