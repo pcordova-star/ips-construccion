@@ -139,14 +139,6 @@ export function GanttDailyProgressDialog({
   const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     
-    let currentTaskId: string;
-    try {
-        currentTaskId = assertId(taskId, "Task ID");
-    } catch (e: any) {
-        toast({ title: "Error Crítico", description: e.message, variant: "destructive" });
-        return;
-    }
-    
     const form = event.currentTarget;
     const formData = new FormData(form);
     const partialProgress = Number(formData.get("progress") as string);
@@ -167,54 +159,55 @@ export function GanttDailyProgressDialog({
     setIsSaving(true);
     
     try {
-      const progressColRef = collection(doc(db, "tasks", currentTaskId), "dailyProgress");
-      
       await runTransaction(db, async (transaction) => {
-          const progressQuery = query(progressColRef, orderBy("date", "asc"));
-          const progressSnapshot = await transaction.get(progressQuery);
-          const allProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
-          
-          const newEntryData = {
-              date: Timestamp.fromDate(finalDate),
-              partialProgress: partialProgress,
-              notes: notesValue || ""
-          };
+        const currentTaskId = assertId(validatedTaskId, "Task ID from state");
+        const progressColRef = collection(doc(db, "tasks", currentTaskId), "dailyProgress");
 
-          let updatedEntries;
-          
-          if (editingProgress) {
-              const existingEntryIndex = allProgressEntries.findIndex(p => p.id === editingProgress.id);
-              if (existingEntryIndex > -1) {
-                  updatedEntries = [...allProgressEntries];
-                  updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntryData };
-              } else {
-                  updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
-              }
-          } else {
-              const sameDateIndex = allProgressEntries.findIndex(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
-              if (sameDateIndex > -1) {
-                  updatedEntries = [...allProgressEntries];
-                  updatedEntries[sameDateIndex].partialProgress = partialProgress;
-                  updatedEntries[sameDateIndex].notes = notesValue || "";
-              } else {
-                   updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
-              }
-          }
-          
-          updatedEntries.sort((a, b) => a.date.toMillis() - b.date.toMillis());
+        const progressQuery = query(progressColRef, orderBy("date", "asc"));
+        const progressSnapshot = await transaction.get(progressQuery);
+        const allProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
+        
+        const newEntryData = {
+            date: Timestamp.fromDate(finalDate),
+            partialProgress: partialProgress,
+            notes: notesValue || ""
+        };
 
-          let accumulatedProgress = 0;
-          const finalEntriesToSave = updatedEntries.map(entry => {
-              accumulatedProgress += entry.partialProgress || 0;
-              if (accumulatedProgress > 100) accumulatedProgress = 100;
-              return { ...entry, progress: accumulatedProgress };
-          });
+        let updatedEntries;
+        
+        if (editingProgress) {
+            const existingEntryIndex = allProgressEntries.findIndex(p => p.id === editingProgress.id);
+            if (existingEntryIndex > -1) {
+                updatedEntries = [...allProgressEntries];
+                updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntryData };
+            } else {
+                updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
+            }
+        } else {
+            const sameDateIndex = allProgressEntries.findIndex(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
+            if (sameDateIndex > -1) {
+                updatedEntries = [...allProgressEntries];
+                updatedEntries[sameDateIndex].partialProgress = partialProgress;
+                updatedEntries[sameDateIndex].notes = notesValue || "";
+            } else {
+                 updatedEntries = [...allProgressEntries, { ...newEntryData, id: 'new', progress: 0 }];
+            }
+        }
+        
+        updatedEntries.sort((a, b) => a.date.toMillis() - b.date.toMillis());
 
-          finalEntriesToSave.forEach(entry => {
-              const { id, ...dataToSave } = entry;
-              const docRef = id === 'new' ? doc(progressColRef) : doc(progressColRef, id);
-              transaction.set(docRef, dataToSave);
-          });
+        let accumulatedProgress = 0;
+        const finalEntriesToSave = updatedEntries.map(entry => {
+            accumulatedProgress += entry.partialProgress || 0;
+            if (accumulatedProgress > 100) accumulatedProgress = 100;
+            return { ...entry, progress: accumulatedProgress };
+        });
+
+        finalEntriesToSave.forEach(entry => {
+            const { id, ...dataToSave } = entry;
+            const docRef = id === 'new' ? doc(progressColRef) : doc(progressColRef, id);
+            transaction.set(docRef, dataToSave);
+        });
       });
 
       toast({ title: "Éxito", description: "Avance guardado correctamente." });
