@@ -62,17 +62,13 @@ export const statusConfig: Record<
   },
 };
 
-export const getTaskStatus = (task: Omit<Task, "status" | "progress" | "id" | "obraId">): {status: TaskStatus, progress: number} => {
+export const getTaskStatus = (task: Omit<Task, "status" | "id" | "obraId">): {status: TaskStatus, progress: number} => {
   const today = startOfDay(new Date());
   const startDate = startOfDay(task.start.toDate());
   const endDate = startOfDay(task.end.toDate());
 
-  // Find the latest progress entry based on date
-  const latestProgressEntry = task.dailyProgress && task.dailyProgress.length > 0 
-    ? task.dailyProgress.sort((a,b) => b.date.toMillis() - a.date.toMillis())[0] 
-    : null;
-  
-  const currentProgress = latestProgressEntry ? latestProgressEntry.progress : 0;
+  // Use the progress from the main task document, which should be the latest accumulated value
+  const currentProgress = task.progress || 0;
 
   if (currentProgress >= 100) return {status: "completed", progress: 100};
   if (isAfter(today, endDate) && currentProgress < 100) return {status: "delayed", progress: currentProgress};
@@ -82,10 +78,10 @@ export const getTaskStatus = (task: Omit<Task, "status" | "progress" | "id" | "o
   const duration = differenceInDays(endDate, startDate) + 1;
   const daysPassed = differenceInDays(today, startDate) + 1;
   
-  // If the task hasn't started or duration is invalid, but it's not upcoming or delayed, it's on track by default for today.
-  if (duration <= 0) return {status: "on-track", progress: currentProgress}; 
-  if (daysPassed < 0) return {status: "upcoming", progress: currentProgress};
-
+  if (duration <= 0 || daysPassed < 0) {
+      // If task hasn't started or duration is invalid, but it's not upcoming or delayed, it's on-track.
+      return {status: "on-track", progress: currentProgress};
+  }
 
   const expectedProgress = (daysPassed / duration) * 100;
 

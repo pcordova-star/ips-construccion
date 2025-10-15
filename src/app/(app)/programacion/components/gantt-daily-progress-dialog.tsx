@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -137,10 +138,8 @@ export function GanttDailyProgressDialog({
   const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    const partialProgress = Number(formData.get("progress") as string);
-    const notesValue = formData.get("notes") as string | undefined;
+    const partialProgress = Number(currentPartialProgress);
+    const notesValue = notes;
 
     if (isNaN(partialProgress) || partialProgress < 0) {
       toast({ title: "Error", description: "El avance debe ser un número positivo.", variant: "destructive" });
@@ -162,7 +161,7 @@ export function GanttDailyProgressDialog({
       const finalDate = startOfDay(progressDate);
 
       await runTransaction(db, async (transaction) => {
-          
+        
         const progressQuery = query(progressColRef, orderBy("date", "asc"));
         const progressSnapshot = await getDocs(progressQuery);
         const currentProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
@@ -181,18 +180,15 @@ export function GanttDailyProgressDialog({
                   updatedEntries = [...currentProgressEntries];
                   updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntryData };
               } else {
-                  // This case should ideally not happen if editing, but as a fallback
                   updatedEntries = [...currentProgressEntries, { ...newEntryData, id: 'new-fallback', progress: 0 }];
               }
           } else {
               const sameDateIndex = currentProgressEntries.findIndex(p => startOfDay(p.date.toDate()).getTime() === finalDate.getTime());
               if (sameDateIndex > -1) {
-                  // Update existing entry for the same day
                   updatedEntries = [...currentProgressEntries];
                   updatedEntries[sameDateIndex].partialProgress = partialProgress;
                   updatedEntries[sameDateIndex].notes = notesValue || "";
               } else {
-                  // Add a new entry
                   updatedEntries = [...currentProgressEntries, { ...newEntryData, id: `new-${Date.now()}`, progress: 0 }];
               }
           }
@@ -206,7 +202,6 @@ export function GanttDailyProgressDialog({
               return { ...entry, progress: accumulatedProgress };
           });
 
-          // Perform writes in transaction
           finalEntriesToSave.forEach(entry => {
               const { id, ...dataToSave } = entry;
               let docRef;
@@ -218,7 +213,6 @@ export function GanttDailyProgressDialog({
               transaction.set(docRef, dataToSave);
           });
 
-          // Delete entries that are no longer in the list (if any were merged or removed logic was added)
           const newIds = new Set(finalEntriesToSave.map(e => e.id));
           currentProgressEntries.forEach(oldEntry => {
               if (!newIds.has(oldEntry.id)) {
@@ -227,11 +221,14 @@ export function GanttDailyProgressDialog({
               }
           });
 
+          // Update the main task document with the latest accumulated progress
+          const latestProgress = finalEntriesToSave.length > 0 ? finalEntriesToSave[finalEntriesToSave.length - 1].progress : 0;
+          transaction.update(taskRef, { progress: latestProgress });
       });
 
       toast({ title: "Éxito", description: "Avance guardado correctamente." });
       handleCancelEdit();
-      onSave(); // This will trigger the parent component to re-render if needed.
+      onSave();
 
     } catch (error: any) {
       console.error("Error saving daily progress:", error);
