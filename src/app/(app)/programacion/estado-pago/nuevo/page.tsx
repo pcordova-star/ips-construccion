@@ -65,6 +65,14 @@ type Obra = {
   anticipoPorcentaje?: number;
 }
 
+type PaymentStatusTask = {
+    id: string;
+    name: string;
+    cost: number;
+    progress: number;
+};
+
+
 type PaymentStatus = {
     id: string;
     obraId: string;
@@ -72,7 +80,7 @@ type PaymentStatus = {
     cutoffDate: Timestamp;
     totalAmount: number;
     status: "Generado" | "Aprobado" | "Observado" | "Cancelado";
-    tasks: Task[]; // Snapshot of tasks at the moment of creation
+    tasks: PaymentStatusTask[];
 };
 
 export default function NuevoEstadoDePagoPage() {
@@ -84,6 +92,7 @@ export default function NuevoEstadoDePagoPage() {
   const [cutoffDate, setCutoffDate] = React.useState<Date | undefined>(new Date());
   const [correlative, setCorrelative] = React.useState<number>(0);
   const [previousPayments, setPreviousPayments] = React.useState<PaymentStatus[]>([]);
+  const [previousProgressMap, setPreviousProgressMap] = React.useState<Map<string, number>>(new Map());
   
   const { toast } = useToast();
   const searchParams = useSearchParams();
@@ -131,7 +140,6 @@ export default function NuevoEstadoDePagoPage() {
                 setSelectedObraId(data.obraId);
                 setCutoffDate(data.cutoffDate.toDate());
                 setCorrelative(data.correlative);
-                // When editing, we want to see the latest progress, so we fetch tasks
                 await handleObraSelection(data.obraId, data.correlative); 
             } else {
                 toast({ title: "Error", description: "No se encontró el estado de pago a editar.", variant: "destructive"});
@@ -147,8 +155,6 @@ export default function NuevoEstadoDePagoPage() {
 
   const handleObraSelection = async (obraId: string, currentCorrelative?: number) => {
     if (isEditMode && selectedObraId === obraId) {
-        // If we are editing and just re-selecting the same obra, we might not need to re-fetch everything
-        // unless we want to "refresh" data. For now, let's keep it simple.
         await fetchTasksForObra(obraId);
         return;
     };
@@ -160,7 +166,6 @@ export default function NuevoEstadoDePagoPage() {
         const tasksQuery = query(tasksCol, where("obraId", "==", obraId), orderBy("start"));
         
         const paymentStatusCol = collection(db, "estadosDePago");
-        // Fetch all previous payments for this obra, except the one we are editing
         const prevPaymentsQuery = currentCorrelative 
           ? query(paymentStatusCol, where("obraId", "==", obraId), where("status", "!=", "Cancelado"), where("correlative", "<", currentCorrelative))
           : query(paymentStatusCol, where("obraId", "==", obraId), where("status", "!=", "Cancelado"));
@@ -173,9 +178,18 @@ export default function NuevoEstadoDePagoPage() {
         const tasksList = taskSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as Task);
         setTasks(tasksList);
         
-        const prevPaymentsList = prevPaymentsSnapshot.docs.map(doc => doc.data() as PaymentStatus);
+        const prevPaymentsList = prevPaymentsSnapshot.docs.map(doc => doc.data() as PaymentStatus).sort((a, b) => a.correlative - b.correlative);
         setPreviousPayments(prevPaymentsList);
         
+        const newProgressMap = new Map<string, number>();
+        if (prevPaymentsList.length > 0) {
+            const latestPayment = prevPaymentsList[prevPaymentsList.length - 1];
+            latestPayment.tasks.forEach(task => {
+                newProgressMap.set(task.id, task.progress);
+            });
+        }
+        setPreviousProgressMap(newProgressMap);
+
         if (!isEditMode) {
              const newCorrelative = prevPaymentsSnapshot.docs.filter(doc => doc.data().status !== 'Cancelado').length + 1;
              setCorrelative(newCorrelative);
@@ -233,23 +247,28 @@ export default function NuevoEstadoDePagoPage() {
             ]
           });
           
-          const tableBody = tasks.map(task => [
-              task.name,
-              `$${task.cost.toLocaleString("es-CL")}`,
-              `${task.progress}%`,
-              `$${(task.cost * (task.progress / 100)).toLocaleString("es-CL", {maximumFractionDigits: 0})}`
-          ]);
+          const tableBody = tasks.map(task => {
+              const prevProgress = previousProgressMap.get(task.id) || 0;
+              return [
+                task.name,
+                `$${task.cost.toLocaleString("es-CL")}`,
+                `${prevProgress}%`,
+                `${task.progress}%`,
+                `$${(task.cost * (task.progress / 100)).toLocaleString("es-CL", {maximumFractionDigits: 0})}`
+              ]
+          });
 
           autoTable(doc, {
               startY: (doc as any).lastAutoTable.finalY + 5,
-              head: [['Actividad / Partida', 'Costo Total Partida', 'Avance Físico', 'Monto Avance']],
+              head: [['Actividad / Partida', 'Costo Total Partida', '% Av. Anterior', '% Av. Actual', 'Monto Avance']],
               body: tableBody,
               theme: 'striped',
               headStyles: { fillColor: '#343a40', textColor: '#fff' },
               columnStyles: {
                   1: { halign: 'right' },
                   2: { halign: 'center' },
-                  3: { halign: 'right', fontStyle: 'bold' },
+                  3: { halign: 'center' },
+                  4: { halign: 'right', fontStyle: 'bold' },
               }
           });
 
@@ -442,14 +461,15 @@ export default function NuevoEstadoDePagoPage() {
                         <TableRow>
                         <TableHead className="w-[40%] text-black font-semibold">Actividad / Partida</TableHead>
                         <TableHead className="text-black font-semibold">Costo Total Partida</TableHead>
-                        <TableHead className="text-black font-semibold">Avance Físico</TableHead>
+                        <TableHead className="text-black font-semibold">% Av. Anterior</TableHead>
+                        <TableHead className="text-black font-semibold">% Av. Actual</TableHead>
                         <TableHead className="text-right text-black font-semibold">Monto Avance</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {loading && !isEditMode ? (
                         <TableRow>
-                            <TableCell colSpan={4} className="h-24 text-center">
+                            <TableCell colSpan={5} className="h-24 text-center">
                             Cargando partidas...
                             </TableCell>
                         </TableRow>
@@ -458,6 +478,7 @@ export default function NuevoEstadoDePagoPage() {
                             <TableRow key={task.id}>
                             <TableCell className="font-medium">{task.name}</TableCell>
                             <TableCell>${task.cost.toLocaleString("es-CL")}</TableCell>
+                            <TableCell>{previousProgressMap.get(task.id) || 0}%</TableCell>
                             <TableCell>{task.progress}%</TableCell>
                             <TableCell className="text-right font-semibold">
                                 ${(task.cost * (task.progress / 100)).toLocaleString("es-CL", {maximumFractionDigits: 0})}
@@ -466,7 +487,7 @@ export default function NuevoEstadoDePagoPage() {
                         ))
                         ) : (
                         <TableRow>
-                            <TableCell colSpan={4} className="h-24 text-center">
+                            <TableCell colSpan={5} className="h-24 text-center">
                             Selecciona una obra para ver sus partidas.
                             </TableCell>
                         </TableRow>
@@ -475,36 +496,36 @@ export default function NuevoEstadoDePagoPage() {
                     {tasks.length > 0 && (
                         <TableFooter className="text-sm">
                              <TableRow>
-                                <TableCell colSpan={3} className="text-right font-medium">Subtotal a la fecha</TableCell>
+                                <TableCell colSpan={4} className="text-right font-medium">Subtotal a la fecha</TableCell>
                                 <TableCell className="text-right font-bold">${totals.subtotalNeto.toLocaleString("es-CL", {maximumFractionDigits: 0})}</TableCell>
                             </TableRow>
                              <TableRow>
-                                <TableCell colSpan={3} className="text-right font-medium text-red-600">Descuento E.P. Anteriores</TableCell>
+                                <TableCell colSpan={4} className="text-right font-medium text-red-600">Descuento E.P. Anteriores</TableCell>
                                 <TableCell className="text-right font-bold text-red-600">-${totals.previousPaymentsTotal.toLocaleString("es-CL", {maximumFractionDigits: 0})}</TableCell>
                             </TableRow>
                              <TableRow className="bg-gray-100">
-                                <TableCell colSpan={3} className="text-right font-bold">Monto a Pagar (Neto)</TableCell>
+                                <TableCell colSpan={4} className="text-right font-bold">Monto a Pagar (Neto)</TableCell>
                                 <TableCell className="text-right font-bold">${totals.montoAPagar.toLocaleString("es-CL", {maximumFractionDigits: 0})}</TableCell>
                             </TableRow>
 
                             {selectedObra?.solicitaAnticipo && (
                                 <>
                                     <TableRow>
-                                        <TableCell colSpan={3} className="text-right font-medium text-red-600">Descuento Anticipo ({selectedObra.anticipoPorcentaje}%)</TableCell>
+                                        <TableCell colSpan={4} className="text-right font-medium text-red-600">Descuento Anticipo ({selectedObra.anticipoPorcentaje}%)</TableCell>
                                         <TableCell className="text-right font-bold text-red-600">-${totals.descuentoAnticipo.toLocaleString("es-CL", {maximumFractionDigits: 0})}</TableCell>
                                     </TableRow>
                                      <TableRow>
-                                        <TableCell colSpan={3} className="text-right font-medium">Monto Imponible</TableCell>
+                                        <TableCell colSpan={4} className="text-right font-medium">Monto Imponible</TableCell>
                                         <TableCell className="text-right font-bold">${totals.montoImponible.toLocaleString("es-CL", {maximumFractionDigits: 0})}</TableCell>
                                     </TableRow>
                                 </>
                             )}
                             <TableRow>
-                                <TableCell colSpan={3} className="text-right font-medium">IVA (19%)</TableCell>
+                                <TableCell colSpan={4} className="text-right font-medium">IVA (19%)</TableCell>
                                 <TableCell className="text-right font-bold">${totals.totalIva.toLocaleString("es-CL", {maximumFractionDigits: 0})}</TableCell>
                             </TableRow>
                             <TableRow className="bg-gray-200">
-                                <TableCell colSpan={3} className="text-right font-bold text-base">TOTAL ESTADO DE PAGO</TableCell>
+                                <TableCell colSpan={4} className="text-right font-bold text-base">TOTAL ESTADO DE PAGO</TableCell>
                                 <TableCell className="text-right font-bold text-base">${totals.totalGeneral.toLocaleString("es-CL", {maximumFractionDigits: 0})}</TableCell>
                             </TableRow>
                         </TableFooter>
@@ -529,5 +550,6 @@ export default function NuevoEstadoDePagoPage() {
     </div>
   );
 }
+
 
 
