@@ -54,20 +54,15 @@ import {
     AlertDialogTitle
 } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { assertId, safeDoc } from "@/lib/firestore-utils";
+
 
 interface GanttDailyProgressDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   taskId: string | null;
   onSave: () => void;
-}
-
-function assertId(id: unknown, label: string): string {
-  if (typeof id !== "string" || !id.trim()) {
-    throw new Error(`${label} inválido o vacío`);
-  }
-  return id;
 }
 
 
@@ -143,9 +138,12 @@ export function GanttDailyProgressDialog({
 
   const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
-    if (!validatedTaskId) {
-        toast({ title: "Error Crítico", description: "El ID de la tarea no es válido. No se puede guardar.", variant: "destructive" });
+    
+    let currentTaskId: string;
+    try {
+        currentTaskId = assertId(taskId, "Task ID");
+    } catch (e: any) {
+        toast({ title: "Error Crítico", description: e.message, variant: "destructive" });
         return;
     }
     
@@ -169,7 +167,7 @@ export function GanttDailyProgressDialog({
     setIsSaving(true);
     
     try {
-      const progressColRef = collection(db, "tasks", validatedTaskId, "dailyProgress");
+      const progressColRef = collection(doc(db, "tasks", currentTaskId), "dailyProgress");
       
       await runTransaction(db, async (transaction) => {
           const progressQuery = query(progressColRef, orderBy("date", "asc"));
