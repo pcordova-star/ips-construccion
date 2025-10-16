@@ -74,9 +74,19 @@ import jsPDF from "jspdf";
 import html2canvas from 'html2canvas';
 import { GanttDailyProgressDialog } from "./gantt-daily-progress-dialog";
 
+type ProjectPhoto = {
+    id: string;
+    obraId: string;
+    fileName: string;
+    fileUrl: string;
+    description: string;
+    photoDate: any; // Timestamp
+    createdAt: any; // Timestamp
+}
 interface GanttChartProps {
   obra: Obra | null;
   tasks: Task[];
+  photos: ProjectPhoto[];
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
   totalProgress: number;
 }
@@ -100,7 +110,7 @@ type BudgetItem = {
   itemNumber: string;
 };
 
-export function GanttChart({ obra, tasks, setTasks, totalProgress }: GanttChartProps) {
+export function GanttChart({ obra, tasks, photos, setTasks, totalProgress }: GanttChartProps) {
   const [tasksState, setTasksState] = React.useState<Task[]>([]);
   const [isTaskDialogOpen, setIsTaskDialogOpen] = React.useState(false);
   const [isProgressDialogOpen, setIsProgressDialogOpen] = React.useState(false);
@@ -432,7 +442,7 @@ export function GanttChart({ obra, tasks, setTasks, totalProgress }: GanttChartP
     <div className="space-y-4">
         {/* Div para la impresión, oculto en la vista normal */}
         <div className="absolute top-0 left-0 -z-50 opacity-0">
-             <PrintableReport ref={printRef} obra={obra} tasks={tasksState} />
+             <PrintableReport ref={printRef} obra={obra} tasks={tasksState} photos={photos} totalProgress={totalProgress}/>
         </div>
         
         {obra ? (

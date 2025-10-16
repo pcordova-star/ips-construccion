@@ -290,7 +290,7 @@ export default function ProgramacionPage() {
         </div>
       </div>
       <div className="mt-8">
-        <GanttChart obra={selectedObra} tasks={tasks} setTasks={setTasks} totalProgress={totalProgress}/>
+        <GanttChart obra={selectedObra} tasks={tasks} setTasks={setTasks} photos={photos} totalProgress={totalProgress}/>
       </div>
       
        {selectedObra && (
