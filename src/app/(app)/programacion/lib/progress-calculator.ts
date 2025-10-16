@@ -38,6 +38,7 @@ export function buildPlannedSeriesFromTasks(
   projectStart: Date,
   projectEnd: Date
 ): ProjectPlannedPoint[] {
+  if (!tasks || tasks.length === 0) return [];
   const totalProjectCost = tasks.reduce((sum, task) => sum + task.cost, 0);
   if (totalProjectCost === 0) return [];
 
@@ -59,6 +60,8 @@ export function buildPlannedSeriesFromTasks(
           taskPlannedProgress = (daysPassed / duration) * 100;
         }
       }
+      if(taskPlannedProgress < 0) taskPlannedProgress = 0;
+      if(taskPlannedProgress > 100) taskPlannedProgress = 100;
       cumulativeProjectedValue += task.cost * (taskPlannedProgress / 100);
     });
 
@@ -75,6 +78,7 @@ export function buildActualSeriesFromTasks(
   projectStart: Date,
   projectEnd: Date
 ): ProjectActualPoint[] {
+  if (!tasks || tasks.length === 0) return [];
   const totalProjectCost = tasks.reduce((sum, task) => sum + task.cost, 0);
   if (totalProjectCost === 0) return [];
 
