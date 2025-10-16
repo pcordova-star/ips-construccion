@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -61,6 +62,9 @@ function minDate(a: Date, b: Date) {
 }
 
 function fmtDay(d: Date) {
+  if (!d || isNaN(d.getTime())) {
+    return "-";
+  }
   return new Intl.DateTimeFormat("es-CL", { timeZone: TZ, day: "2-digit", month: "2-digit" }).format(d);
 }
 
@@ -207,7 +211,7 @@ export function ProgressChart({
   const planned = React.useMemo<ProjectPlannedPoint[]>(() => {
     if (plannedSeries && plannedSeries.length) return plannedSeries.map(s => ({ date: atLocalMidnight(s.date), planned: s.planned }));
     return buildPlannedSeriesLinear(pStart, pEnd);
-  }, [plannedSeries, pStart, pEnd]);
+  }, [plannedSeries, pStart.getTime(), pEnd.getTime()]);
 
   // Series reales: usa provistas o calcula a partir de tasks
   const actual = React.useMemo<ProjectActualPoint[]>(() => {
@@ -219,23 +223,23 @@ export function ProgressChart({
     }
     // Sin datos: devuelve 0% al inicio
     return [{ date: pStart, actual: 0 }];
-  }, [actualSeries, tasks, pStart, pEnd]);
+  }, [actualSeries, tasks, pStart.getTime(), pEnd.getTime()]);
 
   // Ventana/dominio de gráfico según regla
   const windowCfg = React.useMemo(() => computeChartWindow({
     plannedStart: pStart,
     plannedEnd: pEnd,
     actualSeries: actual,
-  }), [pStart, pEnd, actual]);
+  }), [pStart.getTime(), pEnd.getTime(), actual]);
 
   // Aplica recorte al rango final (evita líneas posteriores a xEnd)
   const plannedClamped = React.useMemo(
     () => clampSeriesToWindow(planned, windowCfg.xEnd),
-    [planned, windowCfg.xEnd]
+    [planned, windowCfg.xEnd.getTime()]
   );
   const actualClamped = React.useMemo(
     () => clampSeriesToWindow(actual, windowCfg.xEnd),
-    [actual, windowCfg.xEnd]
+    [actual, windowCfg.xEnd.getTime()]
   );
 
   // Fusiona para Recharts
