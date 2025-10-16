@@ -11,7 +11,7 @@ import type { Task, DailyProgress } from '@/app/(app)/programacion/lib/types';
 import { getTaskStatus, statusConfig } from '@/app/(app)/programacion/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { format, differenceInDays, eachDayOfInterval, startOfDay } from 'date-fns';
+import { format, differenceInDays, eachDayOfInterval, startOfDay, isAfter } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { ProgressChart } from '@/components/shared/progress-chart';
 import { Badge } from '@/components/ui/badge';
@@ -224,10 +224,14 @@ export default function ClientObraDashboardPage() {
 
         const totalProjectCost = allTasks.reduce((sum, task) => sum + task.cost, 0);
         if (totalProjectCost === 0) return;
+        
+        const today = startOfDay(new Date());
+        const plannedEndDate = startOfDay(currentObra.endDate.toDate());
+        const chartEndDate = isAfter(today, plannedEndDate) ? today : plannedEndDate;
 
         const projectInterval = eachDayOfInterval({
             start: startOfDay(currentObra.startDate.toDate()),
-            end: startOfDay(currentObra.endDate.toDate()),
+            end: chartEndDate,
         });
         
         const data = projectInterval.map(date => {

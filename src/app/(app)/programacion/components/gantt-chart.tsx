@@ -69,7 +69,7 @@ import { GanttTable } from "./gantt-table";
 import { useToast } from "@/hooks/use-toast";
 import type { Obra } from "../page";
 import { ProgressChart } from "@/components/shared/progress-chart";
-import { eachDayOfInterval, differenceInDays, format, startOfDay } from "date-fns";
+import { eachDayOfInterval, differenceInDays, format, startOfDay, isAfter } from "date-fns";
 import { es } from "date-fns/locale";
 import { PrintableReport } from "./printable-report";
 import jsPDF from "jspdf";
@@ -160,10 +160,14 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
       setChartData([]);
       return;
     }
+    
+    const today = startOfDay(new Date());
+    const plannedEndDate = startOfDay(currentObra.endDate.toDate());
+    const chartEndDate = isAfter(today, plannedEndDate) ? today : plannedEndDate;
   
     const projectInterval = eachDayOfInterval({
       start: startOfDay(currentObra.startDate.toDate()),
-      end: startOfDay(currentObra.endDate.toDate()),
+      end: chartEndDate,
     });
   
     const data = projectInterval.map(date => {
