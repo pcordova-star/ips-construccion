@@ -81,6 +81,7 @@ interface GanttChartProps {
   obra: Obra | null;
   tasks: Task[];
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
+  totalProgress: number;
 }
 
 type ChartDataPoint = {
@@ -108,7 +109,7 @@ type BudgetItem = {
   itemNumber: string;
 };
 
-export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
+export function GanttChart({ obra, tasks, setTasks, totalProgress }: GanttChartProps) {
   const [tasksState, setTasksState] = React.useState<Task[]>([]);
   const [isTaskDialogOpen, setIsTaskDialogOpen] = React.useState(false);
   const [isProgressDialogOpen, setIsProgressDialogOpen] = React.useState(false);
@@ -162,22 +163,22 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     const plannedEndDate = startOfDay(currentObra.endDate.toDate());
     const today = startOfDay(new Date());
     
-    const isProjectComplete = allTasks.every(t => t.progress >= 100);
+    const isProjectComplete = totalProgress >= 100;
 
-    let finalChartEndDate;
-
+    let finalChartEndDate = plannedEndDate;
+    
     if (isProjectComplete) {
-        const lastProgressDate = allTasks
-            .flatMap(t => t.dailyProgress || [])
-            .reduce((latest, entry) => {
-                const entryDate = startOfDay(entry.date.toDate());
-                return isAfter(entryDate, latest) ? entryDate : latest;
-            }, new Date(0));
-        
-        finalChartEndDate = isAfter(lastProgressDate, plannedEndDate) ? lastProgressDate : plannedEndDate;
+      const lastProgressDate = allTasks
+        .flatMap(t => t.dailyProgress || [])
+        .reduce((latest, entry) => {
+          const entryDate = startOfDay(entry.date.toDate());
+          return isAfter(entryDate, latest) ? entryDate : latest;
+        }, new Date(0));
+      finalChartEndDate = isAfter(lastProgressDate, plannedEndDate) ? lastProgressDate : plannedEndDate;
     } else {
-        finalChartEndDate = isAfter(today, plannedEndDate) ? today : plannedEndDate;
+      finalChartEndDate = isAfter(today, plannedEndDate) ? today : plannedEndDate;
     }
+
 
     const projectInterval = eachDayOfInterval({
         start: projectStartDate,
@@ -213,34 +214,22 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
       // --- Real Progress Calculation ---
       let cumulativeRealValue = 0;
       
-      const allTasksCompletedOnDate = tasksToChart.every(task => {
-        const latestEntry = task.dailyProgress
-            ?.filter(p => startOfDay(p.date.toDate()) <= date)
-            .sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
-        return (latestEntry?.progress || 0) >= 100;
-      });
-
-      if (allTasksCompletedOnDate) {
-        cumulativeRealValue = totalProjectCost;
-      } else {
-        tasksToChart.forEach(task => {
+      tasksToChart.forEach(task => {
           let taskRealProgress = 0;
           if (task.dailyProgress && task.dailyProgress.length > 0) {
             const relevantProgressEntries = task.dailyProgress
                 .filter(p => startOfDay(p.date.toDate()) <= date);
 
             if (relevantProgressEntries.length > 0) {
-              // Find the latest entry for that day or before
               const latestEntry = relevantProgressEntries.sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
               taskRealProgress = latestEntry.progress;
             }
           }
           cumulativeRealValue += task.cost * (taskRealProgress / 100);
         });
-      }
-
+      
       let realProgress = (cumulativeRealValue / totalProjectCost) * 100;
-      if (realProgress > 99.4) realProgress = 100;
+      if (realProgress > 99.5) realProgress = 100;
       
       return {
         date: dateString,
@@ -250,7 +239,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     });
   
     setChartData(data);
-  }, [filter]);
+  }, [filter, totalProgress]);
 
 
   React.useEffect(() => {
@@ -605,7 +594,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
 
   const hasTasks = tasksState.length > 0;
   const latestBudget = approvedBudgets.sort((a,b) => b.version - a.version)[0];
-  const isProjectComplete = tasksState.length > 0 && tasksState.every(t => t.progress >= 100);
+  const isProjectComplete = totalProgress >= 100;
 
   return (
     <div className="space-y-4">

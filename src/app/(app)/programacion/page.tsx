@@ -198,6 +198,27 @@ export default function ProgramacionPage() {
   const selectedObra = React.useMemo(() => {
     return obras.find(o => o.id === selectedObraId) || null;
   }, [selectedObraId, obras]);
+  
+  const totalProgress = React.useMemo(() => {
+    if (tasks.length === 0) return 0;
+
+    if (tasks.every(t => t.progress >= 100)) {
+        return 100;
+    }
+
+    const totalCost = tasks.reduce((sum, task) => sum + task.cost, 0);
+    if (totalCost === 0) return 0;
+    
+    const weightedProgress = tasks.reduce((sum, task) => {
+        return sum + (task.cost * (task.progress / 100));
+    }, 0);
+    
+    const overallProgress = (weightedProgress / totalCost) * 100;
+    
+    return overallProgress > 99.5 ? 100 : overallProgress;
+
+  }, [tasks]);
+
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6 print:hidden">
@@ -239,7 +260,7 @@ export default function ProgramacionPage() {
         </div>
       </div>
       <div className="mt-8">
-        <GanttChart obra={selectedObra} tasks={tasks} setTasks={setTasks} />
+        <GanttChart obra={selectedObra} tasks={tasks} setTasks={setTasks} totalProgress={totalProgress}/>
       </div>
     </div>
   );
