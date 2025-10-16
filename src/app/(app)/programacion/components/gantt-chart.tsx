@@ -154,18 +154,22 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     }
 
     const tasksToChart = filter === 'additional' ? allTasks.filter(t => t.isAdditional) : allTasks;
-    const totalProjectCost = tasksToChart.reduce((sum, task) => sum + task.cost, 0);
-    if (totalProjectCost === 0) {
-        setChartData([]);
-        return;
-    }
+    let totalProjectCost = tasksToChart.reduce((sum, task) => sum + task.cost, 0);
+    if (totalProjectCost === 0) totalProjectCost = 1;
+
 
     const projectStartDate = startOfDay(currentObra.startDate.toDate());
     const plannedEndDate = startOfDay(currentObra.endDate.toDate());
     const today = startOfDay(new Date());
     
-    // Check if all tasks are at 100%
-    const isProjectComplete = tasksToChart.every(t => t.progress >= 100);
+    let isProjectComplete = allTasks.every(t => t.progress >= 100);
+    if (allTasks.length > 0) {
+        const totalWeightedProgress = allTasks.reduce((sum, task) => sum + (task.cost * (task.progress / 100)), 0);
+        if ((totalWeightedProgress / totalProjectCost) >= 1) {
+            isProjectComplete = true;
+        }
+    }
+
 
     let finalChartEndDate;
     if (isProjectComplete) {
@@ -229,11 +233,9 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
         cumulativeRealValue += task.cost * (taskRealProgress / 100);
       });
 
-      let realProgress;
+      let realProgress = (cumulativeRealValue / totalProjectCost) * 100;
       if (isProjectComplete) {
-          realProgress = 100;
-      } else {
-          realProgress = (cumulativeRealValue / totalProjectCost) * 100;
+         if (date >= finalChartEndDate) realProgress = 100;
       }
       
       return {
@@ -599,6 +601,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
 
   const hasTasks = tasksState.length > 0;
   const latestBudget = approvedBudgets.sort((a,b) => b.version - a.version)[0];
+  const isProjectComplete = tasksState.length > 0 && tasksState.every(t => t.progress >= 100);
 
   return (
     <div className="space-y-4">
@@ -664,7 +667,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
                 </CardDescription>
           </CardHeader>
           <CardContent>
-              <ProgressChart data={chartData} />
+              <ProgressChart data={chartData} showTodayLine={!isProjectComplete} />
           </CardContent>
         </Card>
       )}
