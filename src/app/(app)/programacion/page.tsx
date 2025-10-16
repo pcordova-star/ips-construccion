@@ -18,6 +18,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Progress } from "@/components/ui/progress";
+import { getTaskStatus, DailyProgress } from './lib/types';
+
 
 export type Obra = {
   id: string;
@@ -40,7 +42,7 @@ export type Task = {
   quantity: number;
   unit: string;
   isAdditional?: boolean;
-  dailyProgress?: any[];
+  dailyProgress?: DailyProgress[];
 };
 
 function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: string }) {
