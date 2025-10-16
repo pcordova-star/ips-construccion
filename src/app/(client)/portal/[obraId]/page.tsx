@@ -189,10 +189,10 @@ export default function ClientObraDashboardPage() {
       const plannedEndDate = startOfDay(currentObra.endDate.toDate());
       const today = startOfDay(new Date());
 
-      let isProjectComplete = allTasks.every(t => t.progress >= 100);
+      const allTasksCompleted = allTasks.every(t => t.progress >= 100);
       
       let finalChartEndDate;
-      if (isProjectComplete) {
+      if (allTasksCompleted) {
           const lastProgressDate = allTasks
               .flatMap(t => t.dailyProgress || [])
               .reduce((latest, entry) => {
@@ -237,6 +237,7 @@ export default function ClientObraDashboardPage() {
   
           // --- Real Progress Calculation ---
           let cumulativeRealValue = 0;
+          let areAllTasksCompletedOnDate = true;
           allTasks.forEach(task => {
               let taskRealProgress = 0;
               if (task.dailyProgress && task.dailyProgress.length > 0) {
@@ -247,12 +248,15 @@ export default function ClientObraDashboardPage() {
                     taskRealProgress = relevantProgressEntry.progress;
                 }
               }
+              if (taskRealProgress < 100) areAllTasksCompletedOnDate = false;
               cumulativeRealValue += task.cost * (taskRealProgress / 100);
           });
           
-          let realProgress = (cumulativeRealValue / totalProjectCost) * 100;
-          if (isProjectComplete && date >= finalChartEndDate) {
+          let realProgress;
+          if (areAllTasksCompletedOnDate) {
               realProgress = 100;
+          } else {
+              realProgress = (cumulativeRealValue / totalProjectCost) * 100;
           }
   
           return {
@@ -807,3 +811,5 @@ export default function ClientObraDashboardPage() {
         </>
     );
 }
+
+    

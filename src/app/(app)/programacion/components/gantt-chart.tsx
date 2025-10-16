@@ -163,13 +163,6 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     const today = startOfDay(new Date());
     
     let isProjectComplete = allTasks.every(t => t.progress >= 100);
-    if (allTasks.length > 0) {
-        const totalWeightedProgress = allTasks.reduce((sum, task) => sum + (task.cost * (task.progress / 100)), 0);
-        if ((totalWeightedProgress / totalProjectCost) >= 1) {
-            isProjectComplete = true;
-        }
-    }
-
 
     let finalChartEndDate;
     if (isProjectComplete) {
@@ -218,6 +211,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   
       // --- Real Progress Calculation ---
       let cumulativeRealValue = 0;
+      let allTasksCompletedOnDate = true;
       tasksToChart.forEach(task => {
         let taskRealProgress = 0;
         if (task.dailyProgress && task.dailyProgress.length > 0) {
@@ -230,12 +224,15 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
             taskRealProgress = latestEntry.progress;
           }
         }
+        if (taskRealProgress < 100) allTasksCompletedOnDate = false;
         cumulativeRealValue += task.cost * (taskRealProgress / 100);
       });
 
-      let realProgress = (cumulativeRealValue / totalProjectCost) * 100;
-      if (isProjectComplete) {
-         if (date >= finalChartEndDate) realProgress = 100;
+      let realProgress;
+      if (allTasksCompletedOnDate) {
+          realProgress = 100;
+      } else {
+          realProgress = (cumulativeRealValue / totalProjectCost) * 100;
       }
       
       return {
@@ -839,3 +836,5 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     </div>
   );
 }
+
+    
