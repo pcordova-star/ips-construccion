@@ -143,12 +143,12 @@ export default function ClientObraDashboardPage() {
         const totalCost = tasks.reduce((sum, task) => sum + task.cost, 0);
         
         if (totalCost > 0) {
-            if (tasks.every(t => t.progress >= 100)) {
+             if (tasks.every(t => t.progress >= 100)) {
                 totalProgress = 100;
             } else {
                 const weightedProgress = tasks.reduce((sum, task) => sum + (task.cost * (task.progress / 100)), 0);
                 const overallProgress = (weightedProgress / totalCost) * 100;
-                 if (overallProgress > 99.4 && overallProgress < 100) {
+                if (overallProgress > 99.4 && overallProgress < 100) {
                     totalProgress = 100;
                 } else {
                     totalProgress = overallProgress;

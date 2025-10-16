@@ -81,7 +81,6 @@ interface GanttChartProps {
   obra: Obra | null;
   tasks: Task[];
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
-  totalProgress: number;
 }
 
 type TaskFilter = "all" | "additional";
@@ -103,7 +102,7 @@ type BudgetItem = {
   itemNumber: string;
 };
 
-export function GanttChart({ obra, tasks, setTasks, totalProgress }: GanttChartProps) {
+export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   const [tasksState, setTasksState] = React.useState<Task[]>([]);
   const [isTaskDialogOpen, setIsTaskDialogOpen] = React.useState(false);
   const [isProgressDialogOpen, setIsProgressDialogOpen] = React.useState(false);
