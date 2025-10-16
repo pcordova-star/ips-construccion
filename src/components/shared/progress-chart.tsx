@@ -22,8 +22,8 @@ export type DailyProgress = {
 export type Task = {
   id: string;
   cost: number;              // costo de la tarea (para ponderar)
-  start: string | Date;      // Corregido desde `startDate` para coincidir con el uso real
-  end: string | Date;        // Corregido desde `endDate` para coincidir con el uso real
+  start: string | Date;
+  end: string | Date;
   // Subcolección con el % acumulado de LA TAREA por fecha
   dailyProgress?: DailyProgress[];
 };
@@ -61,7 +61,7 @@ function minDate(a: Date, b: Date) {
 }
 
 function fmtDay(d: Date) {
-    if (!d || isNaN(d.getTime())) { // <-- ESTA ES LA LÍNEA CLAVE DE LA CORRECCIÓN
+    if (!d || isNaN(d.getTime())) {
       return "-";
     }
     return new Intl.DateTimeFormat("es-CL", { timeZone: TZ, day: "2-digit", month: "2-digit" }).format(d);
@@ -322,3 +322,5 @@ export function ProgressChart({
     </div>
   );
 }
+
+    
