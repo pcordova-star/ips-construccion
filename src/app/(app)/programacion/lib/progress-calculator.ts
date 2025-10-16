@@ -1,7 +1,9 @@
+
 import {
   eachDayOfInterval,
   differenceInDays,
   startOfDay,
+  isToday,
 } from "date-fns";
 import { es } from "date-fns/locale";
 import type { Task, DailyProgress } from "./types";
@@ -15,6 +17,8 @@ export type SeriesPoint = {
 };
 
 // --- Date Utils ---
+const TZ = "America/Santiago";
+
 export function atLocalMidnight(d: Date | string): Date {
   if (!d || (typeof d === 'string' && !d.trim())) return new Date('invalid');
   const base = typeof d === "string" ? new Date(d) : new Date(d);
@@ -31,7 +35,7 @@ export function fmtDay(d: Date): string {
     if (!d || isNaN(d.getTime())) {
       return "-";
     }
-    return new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", day: "2-digit", month: "2-digit" }).format(d);
+    return new Intl.DateTimeFormat("es-CL", { timeZone: TZ, day: "2-digit", month: "2-digit" }).format(d);
 }
 
 // --- Series Calculation ---
@@ -89,8 +93,13 @@ export function buildActualSeriesFromTasks(
     start: projectStart,
     end: maxDate(projectEnd, new Date()), // Extend to today if project is ongoing
   });
+  
+  const out: ProjectActualPoint[] = [];
+  let projectCompleted = false;
 
-  return interval.map((date) => {
+  for (const date of interval) {
+    if (projectCompleted) break; // Stop generating points after completion
+
     let cumulativeRealValue = 0;
     tasks.forEach((task) => {
       let taskRealProgress = 0;
@@ -106,11 +115,17 @@ export function buildActualSeriesFromTasks(
     });
 
     const realProgress = (cumulativeRealValue / totalProjectCost) * 100;
-    return {
+    
+    out.push({
       date,
       actual: realProgress > 100 ? 100 : realProgress,
-    };
-  });
+    });
+    
+    if (realProgress >= 99.9) {
+        projectCompleted = true;
+    }
+  }
+  return out;
 }
 
 // --- Chart Window and Merging ---
@@ -119,20 +134,20 @@ export function computeChartWindow(params: {
   plannedStart: Date;
   plannedEnd: Date;
   actualSeries: ProjectActualPoint[];
+  totalProgress: number;
 }) {
-  const { plannedStart, plannedEnd, actualSeries } = params;
+  const { plannedStart, plannedEnd, actualSeries, totalProgress } = params;
   const today = atLocalMidnight(new Date());
 
-  // Find the first day the project reached 100% (or very close to it)
-  const completionEntry = actualSeries.find(p => p.actual >= 99.9);
-
-  if (completionEntry) {
-    // Project is complete. End the chart on the day it was completed.
-    return {
-      xStart: plannedStart,
-      xEnd: atLocalMidnight(completionEntry.date),
-      showToday: false,
-    };
+  if (totalProgress >= 99.9) {
+    const completionEntry = actualSeries.find(p => p.actual >= 99.9);
+    if (completionEntry) {
+        return {
+          xStart: plannedStart,
+          xEnd: atLocalMidnight(completionEntry.date),
+          showToday: false,
+        };
+    }
   }
 
   // Project is ongoing. Extend chart to today or planned end, whichever is later.
@@ -140,7 +155,7 @@ export function computeChartWindow(params: {
   return {
     xStart: plannedStart,
     xEnd: end,
-    showToday: true,
+    showToday: isToday(end) || end > today,
   };
 }
 
