@@ -541,7 +541,7 @@ export function GanttChart({ obra, tasks, setTasks, totalProgress }: GanttChartP
           </div>
         )}
       
-      {obra && hasTasks && (
+      {obra && hasTasks && obra.startDate && obra.endDate && (
         <Card>
           <CardHeader>
               <CardTitle>Curva S de Avance del Proyecto</CardTitle>
@@ -553,8 +553,8 @@ export function GanttChart({ obra, tasks, setTasks, totalProgress }: GanttChartP
           </CardHeader>
           <CardContent>
               <ProgressChart
-                plannedStart={obra.startDate!.toDate()}
-                plannedEnd={obra.endDate!.toDate()}
+                plannedStart={obra.startDate.toDate()}
+                plannedEnd={obra.endDate.toDate()}
                 tasks={filteredTasks}
               />
           </CardContent>

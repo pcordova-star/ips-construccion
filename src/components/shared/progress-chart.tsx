@@ -23,8 +23,8 @@ export type DailyProgress = {
 export type Task = {
   id: string;
   cost: number;              // costo de la tarea (para ponderar)
-  start: string | Date;
-  end: string | Date;
+  start: string | Date;      // Corregido desde `startDate` para coincidir con el uso real
+  end: string | Date;        // Corregido desde `endDate` para coincidir con el uso real
   // Subcolección con el % acumulado de LA TAREA por fecha
   dailyProgress?: DailyProgress[];
 };
@@ -62,10 +62,10 @@ function minDate(a: Date, b: Date) {
 }
 
 function fmtDay(d: Date) {
-  if (!d || isNaN(d.getTime())) {
-    return "-";
-  }
-  return new Intl.DateTimeFormat("es-CL", { timeZone: TZ, day: "2-digit", month: "2-digit" }).format(d);
+    if (!d || isNaN(d.getTime())) { // <-- ESTA ES LA LÍNEA CLAVE DE LA CORRECCIÓN
+      return "-";
+    }
+    return new Intl.DateTimeFormat("es-CL", { timeZone: TZ, day: "2-digit", month: "2-digit" }).format(d);
 }
 
 // ===================== Construcción de series =====================
@@ -211,7 +211,7 @@ export function ProgressChart({
   const planned = React.useMemo<ProjectPlannedPoint[]>(() => {
     if (plannedSeries && plannedSeries.length) return plannedSeries.map(s => ({ date: atLocalMidnight(s.date), planned: s.planned }));
     return buildPlannedSeriesLinear(pStart, pEnd);
-  }, [plannedSeries, pStart.getTime(), pEnd.getTime()]);
+  }, [plannedSeries, pStart, pEnd]);
 
   // Series reales: usa provistas o calcula a partir de tasks
   const actual = React.useMemo<ProjectActualPoint[]>(() => {
@@ -223,23 +223,23 @@ export function ProgressChart({
     }
     // Sin datos: devuelve 0% al inicio
     return [{ date: pStart, actual: 0 }];
-  }, [actualSeries, tasks, pStart.getTime(), pEnd.getTime()]);
+  }, [actualSeries, tasks, pStart, pEnd]);
 
   // Ventana/dominio de gráfico según regla
   const windowCfg = React.useMemo(() => computeChartWindow({
     plannedStart: pStart,
     plannedEnd: pEnd,
     actualSeries: actual,
-  }), [pStart.getTime(), pEnd.getTime(), actual]);
+  }), [pStart, pEnd, actual]);
 
   // Aplica recorte al rango final (evita líneas posteriores a xEnd)
   const plannedClamped = React.useMemo(
     () => clampSeriesToWindow(planned, windowCfg.xEnd),
-    [planned, windowCfg.xEnd.getTime()]
+    [planned, windowCfg.xEnd]
   );
   const actualClamped = React.useMemo(
     () => clampSeriesToWindow(actual, windowCfg.xEnd),
-    [actual, windowCfg.xEnd.getTime()]
+    [actual, windowCfg.xEnd]
   );
 
   // Fusiona para Recharts
@@ -279,7 +279,7 @@ export function ProgressChart({
           />
           <Tooltip
             labelFormatter={(v) => `Fecha: ${fmtDay(new Date(v))}`}
-            formatter={(val: number, name) => [`${Math.round(val)}%`, name === "planned" ? "Programado" : "Real"]}
+            formatter={(val: number, name) => [val === undefined || val === null ? '0%' : `${Math.round(val)}%`, name === "planned" ? "Programado" : "Real"]}
           />
           <Legend />
 

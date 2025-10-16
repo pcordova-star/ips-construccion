@@ -140,13 +140,20 @@ export default function ClientObraDashboardPage() {
         }
 
         let totalProgress = 0;
-        if (tasks.every(t => t.progress >= 100)) {
-            totalProgress = 100;
-        } else {
-            const totalCost = tasks.reduce((sum, task) => sum + task.cost, 0);
-            const weightedProgress = tasks.reduce((sum, task) => sum + (task.cost * (task.progress / 100)), 0);
-            const overallProgress = totalCost > 0 ? (weightedProgress / totalCost) * 100 : 0;
-            totalProgress = overallProgress > 99.4 ? 100 : overallProgress;
+        const totalCost = tasks.reduce((sum, task) => sum + task.cost, 0);
+        
+        if (totalCost > 0) {
+            if (tasks.every(t => t.progress >= 100)) {
+                totalProgress = 100;
+            } else {
+                const weightedProgress = tasks.reduce((sum, task) => sum + (task.cost * (task.progress / 100)), 0);
+                const overallProgress = (weightedProgress / totalCost) * 100;
+                 if (overallProgress > 99.4 && overallProgress < 100) {
+                    totalProgress = 100;
+                } else {
+                    totalProgress = overallProgress;
+                }
+            }
         }
         
         const daysRemaining = obra.endDate ? differenceInDays(obra.endDate.toDate(), new Date()) : 0;
@@ -479,19 +486,21 @@ export default function ClientObraDashboardPage() {
                 </div>
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
                    <div className="lg:col-span-2 space-y-8">
-                       <Card>
-                           <CardHeader>
-                               <CardTitle>Curva S de Avance del Proyecto</CardTitle>
-                               <CardDescription>Comparación del avance físico programado versus el avance real ejecutado.</CardDescription>
-                           </CardHeader>
-                           <CardContent>
-                               <ProgressChart
-                                 plannedStart={obra.startDate!.toDate()}
-                                 plannedEnd={obra.endDate!.toDate()}
-                                 tasks={tasks}
-                               />
-                           </CardContent>
-                       </Card>
+                       {obra.startDate && obra.endDate && (
+                           <Card>
+                               <CardHeader>
+                                   <CardTitle>Curva S de Avance del Proyecto</CardTitle>
+                                   <CardDescription>Comparación del avance físico programado versus el avance real ejecutado.</CardDescription>
+                               </CardHeader>
+                               <CardContent>
+                                   <ProgressChart
+                                     plannedStart={obra.startDate.toDate()}
+                                     plannedEnd={obra.endDate.toDate()}
+                                     tasks={tasks}
+                                   />
+                               </CardContent>
+                           </Card>
+                       )}
                         <Card>
                             <CardHeader>
                                 <CardTitle>Canal de Comunicación</CardTitle>
