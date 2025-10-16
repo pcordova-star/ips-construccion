@@ -237,27 +237,32 @@ export default function ClientObraDashboardPage() {
   
           // --- Real Progress Calculation ---
           let cumulativeRealValue = 0;
-          let areAllTasksCompletedOnDate = true;
-          allTasks.forEach(task => {
-              let taskRealProgress = 0;
-              if (task.dailyProgress && task.dailyProgress.length > 0) {
-                const relevantProgressEntry = task.dailyProgress
-                    .filter(p => startOfDay(p.date.toDate()) <= date)
-                    .sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
-                if(relevantProgressEntry) {
-                    taskRealProgress = relevantProgressEntry.progress;
-                }
-              }
-              if (taskRealProgress < 100) areAllTasksCompletedOnDate = false;
-              cumulativeRealValue += task.cost * (taskRealProgress / 100);
+          const allTasksCompletedOnDate = allTasks.every(task => {
+            const latestEntry = task.dailyProgress
+                ?.filter(p => startOfDay(p.date.toDate()) <= date)
+                .sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
+            return (latestEntry?.progress || 0) >= 100;
           });
-          
-          let realProgress;
-          if (areAllTasksCompletedOnDate) {
-              realProgress = 100;
+
+          if (allTasksCompletedOnDate) {
+              cumulativeRealValue = totalProjectCost;
           } else {
-              realProgress = (cumulativeRealValue / totalProjectCost) * 100;
+              allTasks.forEach(task => {
+                  let taskRealProgress = 0;
+                  if (task.dailyProgress && task.dailyProgress.length > 0) {
+                    const relevantProgressEntry = task.dailyProgress
+                        .filter(p => startOfDay(p.date.toDate()) <= date)
+                        .sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
+                    if(relevantProgressEntry) {
+                        taskRealProgress = relevantProgressEntry.progress;
+                    }
+                  }
+                  cumulativeRealValue += task.cost * (taskRealProgress / 100);
+              });
           }
+          
+          let realProgress = (cumulativeRealValue / totalProjectCost) * 100;
+          if (realProgress > 99.4) realProgress = 100;
   
           return {
               date: dateString,
@@ -811,5 +816,3 @@ export default function ClientObraDashboardPage() {
         </>
     );
 }
-
-    

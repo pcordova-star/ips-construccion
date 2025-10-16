@@ -162,10 +162,10 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     const plannedEndDate = startOfDay(currentObra.endDate.toDate());
     const today = startOfDay(new Date());
     
-    let isProjectComplete = allTasks.every(t => t.progress >= 100);
+    const areAllTasksCompleted = allTasks.every(t => t.progress >= 100);
 
     let finalChartEndDate;
-    if (isProjectComplete) {
+    if (areAllTasksCompleted) {
         const lastProgressDate = allTasks
             .flatMap(t => t.dailyProgress || [])
             .reduce((latest, entry) => {
@@ -174,6 +174,7 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
             }, new Date(0));
         
         finalChartEndDate = isAfter(lastProgressDate, plannedEndDate) ? lastProgressDate : plannedEndDate;
+
     } else {
         finalChartEndDate = isAfter(today, plannedEndDate) ? today : plannedEndDate;
     }
@@ -211,29 +212,35 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
   
       // --- Real Progress Calculation ---
       let cumulativeRealValue = 0;
-      let allTasksCompletedOnDate = true;
-      tasksToChart.forEach(task => {
-        let taskRealProgress = 0;
-        if (task.dailyProgress && task.dailyProgress.length > 0) {
-          const relevantProgressEntries = task.dailyProgress
-              .filter(p => startOfDay(p.date.toDate()) <= date);
-
-          if (relevantProgressEntries.length > 0) {
-            // Find the latest entry for that day or before
-            const latestEntry = relevantProgressEntries.sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
-            taskRealProgress = latestEntry.progress;
-          }
-        }
-        if (taskRealProgress < 100) allTasksCompletedOnDate = false;
-        cumulativeRealValue += task.cost * (taskRealProgress / 100);
+      
+      const allTasksCompletedOnDate = tasksToChart.every(task => {
+        const latestEntry = task.dailyProgress
+            ?.filter(p => startOfDay(p.date.toDate()) <= date)
+            .sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
+        return (latestEntry?.progress || 0) >= 100;
       });
 
-      let realProgress;
       if (allTasksCompletedOnDate) {
-          realProgress = 100;
+        cumulativeRealValue = totalProjectCost;
       } else {
-          realProgress = (cumulativeRealValue / totalProjectCost) * 100;
+        tasksToChart.forEach(task => {
+          let taskRealProgress = 0;
+          if (task.dailyProgress && task.dailyProgress.length > 0) {
+            const relevantProgressEntries = task.dailyProgress
+                .filter(p => startOfDay(p.date.toDate()) <= date);
+
+            if (relevantProgressEntries.length > 0) {
+              // Find the latest entry for that day or before
+              const latestEntry = relevantProgressEntries.sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
+              taskRealProgress = latestEntry.progress;
+            }
+          }
+          cumulativeRealValue += task.cost * (taskRealProgress / 100);
+        });
       }
+
+      let realProgress = (cumulativeRealValue / totalProjectCost) * 100;
+      if (realProgress > 99.4) realProgress = 100;
       
       return {
         date: dateString,
@@ -836,5 +843,3 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     </div>
   );
 }
-
-    
