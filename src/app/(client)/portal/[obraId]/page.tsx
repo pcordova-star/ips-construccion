@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from 'react';
@@ -132,6 +131,43 @@ export default function ClientObraDashboardPage() {
         return () => unsubscribe();
     }, []);
 
+    const projectSummary = React.useMemo(() => {
+        if (!obra || tasks.length === 0) {
+            return {
+                totalProgress: 0,
+                daysRemaining: 0,
+                delayedTasks: 0,
+                alerts: [],
+            };
+        }
+
+        const totalCost = tasks.reduce((sum, task) => sum + task.cost, 0);
+        const weightedProgress = tasks.reduce((sum, task) => sum + (task.cost * (task.progress / 100)), 0);
+        const totalProgress = totalCost > 0 ? (weightedProgress / totalCost) * 100 : 0;
+
+        const daysRemaining = obra.endDate ? differenceInDays(obra.endDate.toDate(), new Date()) : 0;
+        
+        const delayedTasks = tasks.filter(t => t.status === 'delayed').length;
+        
+        const alerts: AlertItem[] = tasks
+            .filter(t => t.status === 'delayed' || t.status === 'at-risk')
+            .map(t => ({
+                message: `La tarea "${t.name}" está ${t.status === 'delayed' ? 'retrasada' : 'en riesgo'}.`,
+                date: t.end.toDate(),
+                type: 'warning'
+            }))
+            .sort((a,b) => a.date.getTime() - b.date.getTime())
+            .slice(0, 3);
+            
+        return {
+            totalProgress,
+            daysRemaining: Math.max(0, daysRemaining),
+            delayedTasks,
+            alerts
+        };
+
+    }, [obra, tasks]);
+
     const generateChartData = React.useCallback((currentObra: Obra, allTasks: Task[]) => {
         if (!currentObra.startDate || !currentObra.endDate || allTasks.length === 0) {
             setChartData([]);
@@ -148,27 +184,26 @@ export default function ClientObraDashboardPage() {
         const plannedEndDate = startOfDay(currentObra.endDate.toDate());
         const today = startOfDay(new Date());
 
-        const totalProgress = allTasks.reduce((acc, task) => acc + (task.cost * (task.progress/100)), 0) / totalProjectCost * 100;
-        
-        let chartEndDate;
-        
-        if (totalProgress >= 100) {
+        let finalChartEndDate;
+        const isProjectComplete = projectSummary.totalProgress >= 100;
+
+        if (isProjectComplete) {
             const lastProgressDate = allTasks
                 .flatMap(t => t.dailyProgress || [])
                 .reduce((latest, entry) => {
                     const entryDate = startOfDay(entry.date.toDate());
-                    return entryDate > latest ? entryDate : latest;
+                    return isAfter(entryDate, latest) ? entryDate : latest;
                 }, new Date(0));
             
-            chartEndDate = isAfter(lastProgressDate, plannedEndDate) ? lastProgressDate : plannedEndDate;
+            finalChartEndDate = isAfter(lastProgressDate, plannedEndDate) ? lastProgressDate : plannedEndDate;
         } else {
-            chartEndDate = isAfter(today, plannedEndDate) ? today : plannedEndDate;
+            finalChartEndDate = isAfter(today, plannedEndDate) ? today : plannedEndDate;
         }
 
 
         const projectInterval = eachDayOfInterval({
             start: projectStartDate,
-            end: chartEndDate,
+            end: finalChartEndDate,
         });
         
         const data = projectInterval.map(date => {
@@ -221,7 +256,7 @@ export default function ClientObraDashboardPage() {
         });
 
         setChartData(data);
-    }, []);
+    }, [projectSummary.totalProgress]);
 
     React.useEffect(() => {
         if (!user || !obraId) return;
@@ -310,43 +345,6 @@ export default function ClientObraDashboardPage() {
 
     }, [obraId, user, generateChartData]);
     
-    const projectSummary = React.useMemo(() => {
-        if (!obra || tasks.length === 0) {
-            return {
-                totalProgress: 0,
-                daysRemaining: 0,
-                delayedTasks: 0,
-                alerts: [],
-            };
-        }
-
-        const totalCost = tasks.reduce((sum, task) => sum + task.cost, 0);
-        const weightedProgress = tasks.reduce((sum, task) => sum + (task.cost * (task.progress / 100)), 0);
-        const totalProgress = totalCost > 0 ? (weightedProgress / totalCost) * 100 : 0;
-
-        const daysRemaining = obra.endDate ? differenceInDays(obra.endDate.toDate(), new Date()) : 0;
-        
-        const delayedTasks = tasks.filter(t => t.status === 'delayed').length;
-        
-        const alerts: AlertItem[] = tasks
-            .filter(t => t.status === 'delayed' || t.status === 'at-risk')
-            .map(t => ({
-                message: `La tarea "${t.name}" está ${t.status === 'delayed' ? 'retrasada' : 'en riesgo'}.`,
-                date: t.end.toDate(),
-                type: 'warning'
-            }))
-            .sort((a,b) => a.date.getTime() - b.date.getTime())
-            .slice(0, 3);
-            
-        return {
-            totalProgress,
-            daysRemaining: Math.max(0, daysRemaining),
-            delayedTasks,
-            alerts
-        };
-
-    }, [obra, tasks]);
-
     const handlePrint = () => {
         if (!obra) return;
         
@@ -800,3 +798,5 @@ export default function ClientObraDashboardPage() {
         </>
     );
 }
+
+    

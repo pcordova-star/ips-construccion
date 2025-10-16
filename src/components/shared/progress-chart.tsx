@@ -1,5 +1,4 @@
 
-
 "use client"
 
 import {
@@ -100,5 +99,7 @@ export function ProgressChart({ data, showTodayLine = true }: ProgressChartProps
     </ResponsiveContainer>
   )
 }
+
+    
 
     
