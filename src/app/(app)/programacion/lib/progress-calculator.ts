@@ -16,7 +16,10 @@ export type SeriesPoint = {
 
 // --- Date Utils ---
 export function atLocalMidnight(d: Date | string): Date {
+  if (!d || (typeof d === 'string' && !d.trim())) return new Date('invalid');
   const base = typeof d === "string" ? new Date(d) : new Date(d);
+  if (isNaN(base.getTime())) return new Date('invalid');
+  // Normaliza a las 00:00 local (evita desfases por TZ)
   return new Date(base.getFullYear(), base.getMonth(), base.getDate());
 }
 
@@ -78,7 +81,7 @@ export function buildActualSeriesFromTasks(
   projectStart: Date,
   projectEnd: Date
 ): ProjectActualPoint[] {
-  if (!tasks || tasks.length === 0) return [];
+   if (!tasks || tasks.length === 0) return [];
   const totalProjectCost = tasks.reduce((sum, task) => sum + task.cost, 0);
   if (totalProjectCost === 0) return [];
 
@@ -116,28 +119,23 @@ export function computeChartWindow(params: {
   plannedStart: Date;
   plannedEnd: Date;
   actualSeries: ProjectActualPoint[];
-  totalProgress: number;
 }) {
-  const { plannedStart, plannedEnd, actualSeries, totalProgress } = params;
+  const { plannedStart, plannedEnd, actualSeries } = params;
   const today = atLocalMidnight(new Date());
 
-  if (totalProgress >= 99.9) {
-    let lastProgressDate = plannedEnd;
-    const lastRealEntry = actualSeries
-        .filter(p => p.actual > 0)
-        .sort((a, b) => b.date.getTime() - a.date.getTime())[0];
+  // Find the first day the project reached 100% (or very close to it)
+  const completionEntry = actualSeries.find(p => p.actual >= 99.9);
 
-    if(lastRealEntry) {
-        lastProgressDate = lastRealEntry.date;
-    }
-
+  if (completionEntry) {
+    // Project is complete. End the chart on the day it was completed.
     return {
       xStart: plannedStart,
-      xEnd: lastProgressDate,
+      xEnd: atLocalMidnight(completionEntry.date),
       showToday: false,
     };
   }
 
+  // Project is ongoing. Extend chart to today or planned end, whichever is later.
   const end = maxDate(plannedEnd, today);
   return {
     xStart: plannedStart,
@@ -145,6 +143,7 @@ export function computeChartWindow(params: {
     showToday: true,
   };
 }
+
 
 export function clampSeriesToWindow<T extends { date: Date }>(series: T[], xEnd: Date): T[] {
   const endTs = atLocalMidnight(xEnd).getTime();
