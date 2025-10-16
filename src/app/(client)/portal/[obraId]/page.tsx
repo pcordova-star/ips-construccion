@@ -259,9 +259,14 @@ export default function ClientObraDashboardPage() {
         fetchObraData();
 
         // Setup real-time listener for photos
-        const photosQuery = query(collection(db, "projectPhotos"), where("obraId", "==", obraId), orderBy("photoDate", "desc"));
+        const photosQuery = query(collection(db, "projectPhotos"), where("obraId", "==", obraId));
         const unsubscribePhotos = onSnapshot(photosQuery, (snapshot) => {
             const photosList = snapshot.docs.map(d => ({id: d.id, ...d.data()} as ProjectPhoto));
+            photosList.sort((a, b) => {
+                if (!b.photoDate) return -1;
+                if (!a.photoDate) return 1;
+                return b.photoDate.toMillis() - a.photoDate.toMillis();
+            });
             setPhotos(photosList);
         });
 
@@ -536,7 +541,7 @@ export default function ClientObraDashboardPage() {
                                             <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
                                             <FileDown className="absolute top-2 right-2 h-5 w-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
                                         </div>
-                                        <p className="text-xs text-muted-foreground" title={photo.description}>{format(photo.photoDate.toDate(), 'PPP', {locale: es})}</p>
+                                        <p className="text-xs text-muted-foreground" title={photo.description}>{photo.photoDate ? format(photo.photoDate.toDate(), 'PPP', {locale: es}) : 'Fecha no disponible'}</p>
                                     </a>
                                 ))}
                                 {photos.length === 0 && <p className="col-span-full text-center text-muted-foreground p-8">Aún no hay fotos de avance para esta obra.</p>}
