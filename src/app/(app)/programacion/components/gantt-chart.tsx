@@ -149,39 +149,41 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
 
   const generateChartData = React.useCallback((currentObra: Obra, allTasks: Task[]) => {
     if (!currentObra.startDate || !currentObra.endDate || allTasks.length === 0) {
-      setChartData([]);
-      return;
+        setChartData([]);
+        return;
     }
-  
+
     const tasksToChart = filter === 'additional' ? allTasks.filter(t => t.isAdditional) : allTasks;
     const totalProjectCost = tasksToChart.reduce((sum, task) => sum + task.cost, 0);
-
     if (totalProjectCost === 0) {
-      setChartData([]);
-      return;
+        setChartData([]);
+        return;
     }
-    
-    const today = startOfDay(new Date());
+
+    const projectStartDate = startOfDay(currentObra.startDate.toDate());
     const plannedEndDate = startOfDay(currentObra.endDate.toDate());
+    const today = startOfDay(new Date());
     
-    const totalProgress = tasksToChart.reduce((acc, task) => acc + (task.cost * (task.progress/100)), 0) / totalProjectCost * 100;
+    // Check if all tasks are at 100%
+    const isProjectComplete = tasksToChart.every(t => t.progress >= 100);
 
-    let chartEndDate;
-
-    if (totalProgress >= 100) {
-        const lastProgressDate = allTasks.flatMap(t => t.dailyProgress || [])
+    let finalChartEndDate;
+    if (isProjectComplete) {
+        const lastProgressDate = allTasks
+            .flatMap(t => t.dailyProgress || [])
             .reduce((latest, entry) => {
-                const entryDate = entry.date.toDate();
-                return entryDate > latest ? entryDate : latest;
+                const entryDate = startOfDay(entry.date.toDate());
+                return isAfter(entryDate, latest) ? entryDate : latest;
             }, new Date(0));
-        chartEndDate = isAfter(lastProgressDate, plannedEndDate) ? lastProgressDate : plannedEndDate;
+        
+        finalChartEndDate = isAfter(lastProgressDate, plannedEndDate) ? lastProgressDate : plannedEndDate;
     } else {
-        chartEndDate = isAfter(today, plannedEndDate) ? today : plannedEndDate;
+        finalChartEndDate = isAfter(today, plannedEndDate) ? today : plannedEndDate;
     }
-  
+
     const projectInterval = eachDayOfInterval({
-      start: startOfDay(currentObra.startDate.toDate()),
-      end: chartEndDate,
+        start: projectStartDate,
+        end: finalChartEndDate,
     });
   
     const data = projectInterval.map(date => {
@@ -227,7 +229,12 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
         cumulativeRealValue += task.cost * (taskRealProgress / 100);
       });
 
-      const realProgress = (cumulativeRealValue / totalProjectCost) * 100;
+      let realProgress;
+      if (isProjectComplete) {
+          realProgress = 100;
+      } else {
+          realProgress = (cumulativeRealValue / totalProjectCost) * 100;
+      }
       
       return {
         date: dateString,

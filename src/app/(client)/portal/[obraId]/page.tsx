@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from 'react';
@@ -142,7 +143,14 @@ export default function ClientObraDashboardPage() {
         }
 
         const totalCost = tasks.reduce((sum, task) => sum + task.cost, 0);
-        const weightedProgress = tasks.reduce((sum, task) => sum + (task.cost * (task.progress / 100)), 0);
+        
+        let weightedProgress;
+        if (tasks.every(t => t.progress >= 100)) {
+            weightedProgress = totalCost;
+        } else {
+            weightedProgress = tasks.reduce((sum, task) => sum + (task.cost * (task.progress / 100)), 0);
+        }
+        
         const totalProgress = totalCost > 0 ? (weightedProgress / totalCost) * 100 : 0;
 
         const daysRemaining = obra.endDate ? differenceInDays(obra.endDate.toDate(), new Date()) : 0;
@@ -173,20 +181,20 @@ export default function ClientObraDashboardPage() {
             setChartData([]);
             return;
         }
-
+    
         const totalProjectCost = allTasks.reduce((sum, task) => sum + task.cost, 0);
         if (totalProjectCost === 0) {
             setChartData([]);
             return;
         }
-
+    
         const projectStartDate = startOfDay(currentObra.startDate.toDate());
         const plannedEndDate = startOfDay(currentObra.endDate.toDate());
         const today = startOfDay(new Date());
 
-        let finalChartEndDate;
-        const isProjectComplete = projectSummary.totalProgress >= 100;
+        const isProjectComplete = allTasks.every(t => t.progress >= 100);
 
+        let finalChartEndDate;
         if (isProjectComplete) {
             const lastProgressDate = allTasks
                 .flatMap(t => t.dailyProgress || [])
@@ -200,7 +208,6 @@ export default function ClientObraDashboardPage() {
             finalChartEndDate = isAfter(today, plannedEndDate) ? today : plannedEndDate;
         }
 
-
         const projectInterval = eachDayOfInterval({
             start: projectStartDate,
             end: finalChartEndDate,
@@ -208,16 +215,15 @@ export default function ClientObraDashboardPage() {
         
         const data = projectInterval.map(date => {
             const dateString = format(date, "yyyy-MM-dd");
-
+    
             // --- Projected Progress Calculation ---
             let cumulativeProjectedValue = 0;
             allTasks.forEach(task => {
                 const taskStart = startOfDay(task.start.toDate());
                 const taskEnd = startOfDay(task.end.toDate());
-                
                 let taskPlannedProgress = 0;
                 const duration = differenceInDays(taskEnd, taskStart) + 1;
-
+    
                 if (date >= taskStart && duration > 0) {
                     if (date >= taskEnd) {
                         taskPlannedProgress = 100;
@@ -231,32 +237,38 @@ export default function ClientObraDashboardPage() {
                 cumulativeProjectedValue += task.cost * (taskPlannedProgress / 100);
             });
             const projectedProgress = (cumulativeProjectedValue / totalProjectCost) * 100;
-
+    
             // --- Real Progress Calculation ---
             let cumulativeRealValue = 0;
             allTasks.forEach(task => {
                 let taskRealProgress = 0;
                 if (task.dailyProgress && task.dailyProgress.length > 0) {
-                    const relevantProgressEntry = task.dailyProgress
+                  const relevantProgressEntry = task.dailyProgress
                       .filter(p => startOfDay(p.date.toDate()) <= date)
                       .sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
-                    if(relevantProgressEntry) {
-                        taskRealProgress = relevantProgressEntry.progress;
-                    }
+                  if(relevantProgressEntry) {
+                      taskRealProgress = relevantProgressEntry.progress;
+                  }
                 }
                 cumulativeRealValue += task.cost * (taskRealProgress / 100);
             });
-            const realProgress = (cumulativeRealValue / totalProjectCost) * 100;
-
+            
+            let realProgress;
+            if (isProjectComplete) {
+                realProgress = 100;
+            } else {
+                realProgress = (cumulativeRealValue / totalProjectCost) * 100;
+            }
+    
             return {
                 date: dateString,
                 projected: projectedProgress > 100 ? 100 : projectedProgress,
                 real: realProgress > 0 ? (realProgress > 100 ? 100 : realProgress) : 0, 
             };
         });
-
+    
         setChartData(data);
-    }, [projectSummary.totalProgress]);
+    }, []);
 
     React.useEffect(() => {
         if (!user || !obraId) return;
@@ -798,5 +810,3 @@ export default function ClientObraDashboardPage() {
         </>
     );
 }
-
-    
