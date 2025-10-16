@@ -73,7 +73,11 @@ export const getTaskStatus = (task: Omit<Task, "status" | "progress"> & { progre
   if (task.dailyProgress && task.dailyProgress.length > 0) {
     const latestProgressEntry = task.dailyProgress.sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
     currentProgress = latestProgressEntry.progress || 0;
+  } else if (task.progress) {
+    // Fallback to the main progress field if dailyProgress is not available for some reason
+    currentProgress = task.progress;
   }
+
 
   if (currentProgress >= 100) return {status: "completed", progress: 100};
   if (isAfter(today, endDate) && currentProgress < 100) return {status: "delayed", progress: currentProgress};
