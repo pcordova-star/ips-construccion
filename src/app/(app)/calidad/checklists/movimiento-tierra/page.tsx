@@ -58,32 +58,32 @@ const initialChecklistItems = [
     {
         variable: "CONTROL DE PLANOS",
         criterios: [
-            { text: "El trazado y replanteo del movimiento de tierra, corresponde con lo especificado en los planos", cumple: false, noCumple: false, observacion: "" },
-            { text: "Los volúmenes de materiales retirados y/o rellenos mediante el movimiento de tierra, corresponde con los planos", cumple: false, noCumple: false, observacion: "" },
-            { text: "Las dimensiones geométricas de las excavaciones y/o terraplenes corresponden con los planos.", cumple: false, noCumple: false, observacion: "" },
-            { text: "Los taludes (pendientes) de los movimientos de tierra corresponde con lo especificado en los planos", cumple: false, noCumple: false, observacion: "" },
+            { text: "El trazado y replanteo del movimiento de tierra, corresponde con lo especificado en los planos", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Los volúmenes de materiales retirados y/o rellenos mediante el movimiento de tierra, corresponde con los planos", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Las dimensiones geométricas de las excavaciones y/o terraplenes corresponden con los planos.", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Los taludes (pendientes) de los movimientos de tierra corresponde con lo especificado en los planos", cumple: false, noCumple: false, noAplica: false, observacion: "" },
         ]
     },
     {
         variable: "CONTROL DE ESPECIFICACIONES",
         criterios: [
-            { text: "Los cortes y rellenos (Taludes) se realizan de acuerdo con las especificaciones técnicas de construcción.", cumple: false, noCumple: false, observacion: "" },
+            { text: "Los cortes y rellenos (Taludes) se realizan de acuerdo con las especificaciones técnicas de construcción.", cumple: false, noCumple: false, noAplica: false, observacion: "" },
         ]
     },
     {
         variable: "CONTROL DE MATERIALES",
         criterios: [
-            { text: "Los materiales para relleno y compactación cumplen con las ETC.", cumple: false, noCumple: false, observacion: "" },
+            { text: "Los materiales para relleno y compactación cumplen con las ETC.", cumple: false, noCumple: false, noAplica: false, observacion: "" },
         ]
     },
     {
         variable: "EJECUCIÓN",
         criterios: [
-            { text: "Descapote y limpieza del terreno", cumple: false, noCumple: false, observacion: "" },
-            { text: "Colocación de puntos de referencia (ubicación y nivel)", cumple: false, noCumple: false, observacion: "" },
-            { text: "El replanteo se verifica con instrumentos de topografía o método 3:4:5", cumple: false, noCumple: false, observacion: "" },
-            { text: "El equipo utilizado para el movimiento de tierras es el adecuado", cumple: false, noCumple: false, observacion: "" },
-            { text: "El cerramiento y señalización se va disponiendo de acuerdo con el avance del movimiento de tierra.", cumple: false, noCumple: false, observacion: "" },
+            { text: "Descapote y limpieza del terreno", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Colocación de puntos de referencia (ubicación y nivel)", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "El replanteo se verifica con instrumentos de topografía o método 3:4:5", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "El equipo utilizado para el movimiento de tierras es el adecuado", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "El cerramiento y señalización se va disponiendo de acuerdo con el avance del movimiento de tierra.", cumple: false, noCumple: false, noAplica: false, observacion: "" },
         ]
     }
 ];
@@ -193,7 +193,7 @@ export default function ChecklistMovimientoTierraPage() {
 
     const tableBody = checklistData.flatMap(group => 
         group.criterios.map((criterio, index) => {
-            const status = criterio.cumple ? 'Sí' : (criterio.noCumple ? 'No' : 'N/A');
+            const status = criterio.cumple ? 'Sí' : (criterio.noCumple ? 'No' : (criterio.noAplica ? 'N/A' : ''));
             if (index === 0) {
                 return [{ content: group.variable, rowSpan: group.criterios.length, styles: { valign: 'middle', fontStyle: 'bold' } }, criterio.text, status, criterio.observacion];
             }
@@ -203,7 +203,7 @@ export default function ChecklistMovimientoTierraPage() {
 
     autoTable(doc, {
         startY: finalY + 5,
-        head: [['Variable', 'Criterio', 'Cumple', 'Observaciones']],
+        head: [['Variable', 'Criterio', 'Estado', 'Observaciones']],
         body: tableBody,
         theme: 'striped',
         didParseCell: function (data) {
@@ -240,9 +240,15 @@ export default function ChecklistMovimientoTierraPage() {
     if (field === 'cumple' && value === true) {
         criterio.cumple = true;
         criterio.noCumple = false;
+        criterio.noAplica = false;
     } else if (field === 'noCumple' && value === true) {
         criterio.cumple = false;
         criterio.noCumple = true;
+        criterio.noAplica = false;
+    } else if (field === 'noAplica' && value === true) {
+        criterio.cumple = false;
+        criterio.noCumple = false;
+        criterio.noAplica = true;
     } else {
         (criterio as any)[field] = value;
     }
@@ -409,6 +415,7 @@ export default function ChecklistMovimientoTierraPage() {
                         <TableHead className="w-2/5">Criterios</TableHead>
                         <TableHead className="text-center">Cumple</TableHead>
                         <TableHead className="text-center">No Cumple</TableHead>
+                        <TableHead className="text-center">N/A</TableHead>
                         <TableHead className="w-1/3">Observaciones</TableHead>
                     </TableRow>
                 </TableHeader>
@@ -438,6 +445,13 @@ export default function ChecklistMovimientoTierraPage() {
                                         checked={criterio.noCumple}
                                         onCheckedChange={(checked) => handleChecklistChange(groupIndex, criterioIndex, 'noCumple', checked)}
                                         aria-label={`No Cumple: ${criterio.text}`} 
+                                    />
+                                  </TableCell>
+                                  <TableCell className="text-center">
+                                    <Checkbox
+                                        checked={criterio.noAplica}
+                                        onCheckedChange={(checked) => handleChecklistChange(groupIndex, criterioIndex, 'noAplica', checked)}
+                                        aria-label={`No Aplica: ${criterio.text}`} 
                                     />
                                   </TableCell>
                                   <TableCell>

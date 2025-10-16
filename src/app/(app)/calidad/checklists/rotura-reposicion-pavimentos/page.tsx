@@ -58,40 +58,40 @@ const initialChecklistItems = [
     {
         variable: "A. Demolición y Preparación",
         criterios: [
-            { text: "Permisos y señalización de tránsito implementados correctamente", cumple: false, noCumple: false, observacion: "" },
-            { text: "Corte de pavimento con disco diamantado, asegurando bordes limpios y verticales", cumple: false, noCumple: false, observacion: "" },
-            { text: "Profundidad de corte y demolición según especificaciones", cumple: false, noCumple: false, observacion: "" },
-            { text: "Retiro y manejo adecuado de escombros de la zona de trabajo", cumple: false, noCumple: false, observacion: "" },
-            { text: "Protección de servicios subterráneos existentes (agua, gas, electricidad)", cumple: false, noCumple: false, observacion: "" },
+            { text: "Permisos y señalización de tránsito implementados correctamente", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Corte de pavimento con disco diamantado, asegurando bordes limpios y verticales", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Profundidad de corte y demolición según especificaciones", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Retiro y manejo adecuado de escombros de la zona de trabajo", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Protección de servicios subterráneos existentes (agua, gas, electricidad)", cumple: false, noCumple: false, noAplica: false, observacion: "" },
         ]
     },
     {
         variable: "B. Preparación de la Base",
         criterios: [
-            { text: "Excavación y retiro de material de base contaminado o inadecuado", cumple: false, noCumple: false, observacion: "" },
-            { text: "Nivelación y compactación de la subrasante", cumple: false, noCumple: false, observacion: "" },
-            { text: "Base granular cumple con espesor y densidad especificada (ej. >=95% Proctor Mod.)", cumple: false, noCumple: false, observacion: "" },
-            { text: "Superficie de la base limpia, seca y libre de material suelto", cumple: false, noCumple: false, observacion: "" },
-            { text: "Aplicación de riego de liga (imprimación) uniforme y en cantidad correcta (para asfalto)", cumple: false, noCumple: false, observacion: "" },
+            { text: "Excavación y retiro de material de base contaminado o inadecuado", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Nivelación y compactación de la subrasante", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Base granular cumple con espesor y densidad especificada (ej. >=95% Proctor Mod.)", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Superficie de la base limpia, seca y libre de material suelto", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Aplicación de riego de liga (imprimación) uniforme y en cantidad correcta (para asfalto)", cumple: false, noCumple: false, noAplica: false, observacion: "" },
         ]
     },
     {
         variable: "C. Reposición de Pavimento",
         criterios: [
-            { text: "Temperatura de la mezcla asfáltica en rango adecuado al momento de la colocación", cumple: false, noCumple: false, observacion: "" },
-            { text: "Espesor de la capa de reposición (asfalto u hormigón) cumple con diseño", cumple: false, noCumple: false, observacion: "" },
-            { text: "Compactación de la mezcla asfáltica correcta, logrando densidad requerida", cumple: false, noCumple: false, observacion: "" },
-            { text: "Calidad del hormigón (asentamiento/cono de Abrams) dentro de los rangos permitidos", cumple: false, noCumple: false, observacion: "" },
-            { text: "Curado del hormigón realizado según procedimiento especificado", cumple: false, noCumple: false, observacion: "" },
+            { text: "Temperatura de la mezcla asfáltica en rango adecuado al momento de la colocación", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Espesor de la capa de reposición (asfalto u hormigón) cumple con diseño", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Compactación de la mezcla asfáltica correcta, logrando densidad requerida", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Calidad del hormigón (asentamiento/cono de Abrams) dentro de los rangos permitidos", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Curado del hormigón realizado según procedimiento especificado", cumple: false, noCumple: false, noAplica: false, observacion: "" },
         ]
     },
     {
         variable: "D. Terminación y Controles",
         criterios: [
-            { text: "Nivelación y lisura de la superficie enrasada con el pavimento existente", cumple: false, noCumple: false, observacion: "" },
-            { text: "Sellado de juntas entre pavimento nuevo y existente es impermeable y uniforme", cumple: false, noCumple: false, observacion: "" },
-            { text: "Limpieza final del área de trabajo, retiro de materiales sobrantes", cumple: false, noCumple: false, observacion: "" },
-            { text: "Retiro de señalización de tránsito una vez habilitado el paso", cumple: false, noCumple: false, observacion: "" },
+            { text: "Nivelación y lisura de la superficie enrasada con el pavimento existente", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Sellado de juntas entre pavimento nuevo y existente es impermeable y uniforme", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Limpieza final del área de trabajo, retiro de materiales sobrantes", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Retiro de señalización de tránsito una vez habilitado el paso", cumple: false, noCumple: false, noAplica: false, observacion: "" },
         ]
     }
 ];
@@ -198,7 +198,7 @@ export default function ChecklistRoturaReposicionPavimentosPage() {
 
     const tableBody = checklistData.flatMap(group => 
         group.criterios.map((criterio, index) => {
-            const status = criterio.cumple ? 'Sí' : (criterio.noCumple ? 'No' : 'N/A');
+            const status = criterio.cumple ? 'Sí' : (criterio.noCumple ? 'No' : (criterio.noAplica ? 'N/A' : ''));
             if (index === 0) {
                 return [{ content: group.variable, rowSpan: group.criterios.length, styles: { valign: 'middle', fontStyle: 'bold' } }, criterio.text, status, criterio.observacion];
             }
@@ -208,7 +208,7 @@ export default function ChecklistRoturaReposicionPavimentosPage() {
 
     autoTable(doc, {
         startY: finalY + 5,
-        head: [['Variable', 'Criterio', 'Cumple', 'Observaciones']],
+        head: [['Variable', 'Criterio', 'Estado', 'Observaciones']],
         body: tableBody,
         theme: 'striped',
         didParseCell: function (data) {
@@ -245,9 +245,15 @@ export default function ChecklistRoturaReposicionPavimentosPage() {
     if (field === 'cumple' && value === true) {
         criterio.cumple = true;
         criterio.noCumple = false;
+        criterio.noAplica = false;
     } else if (field === 'noCumple' && value === true) {
         criterio.cumple = false;
         criterio.noCumple = true;
+        criterio.noAplica = false;
+    } else if (field === 'noAplica' && value === true) {
+        criterio.cumple = false;
+        criterio.noCumple = false;
+        criterio.noAplica = true;
     } else {
         (criterio as any)[field] = value;
     }
@@ -400,6 +406,7 @@ export default function ChecklistRoturaReposicionPavimentosPage() {
                         <TableHead className="w-2/5">Criterios</TableHead>
                         <TableHead className="text-center">Cumple</TableHead>
                         <TableHead className="text-center">No Cumple</TableHead>
+                        <TableHead className="text-center">N/A</TableHead>
                         <TableHead className="w-1/3">Observaciones</TableHead>
                     </TableRow>
                 </TableHeader>
@@ -429,6 +436,13 @@ export default function ChecklistRoturaReposicionPavimentosPage() {
                                         checked={criterio.noCumple}
                                         onCheckedChange={(checked) => handleChecklistChange(groupIndex, criterioIndex, 'noCumple', checked)}
                                         aria-label={`No Cumple: ${criterio.text}`} 
+                                    />
+                                  </TableCell>
+                                  <TableCell className="text-center">
+                                    <Checkbox
+                                        checked={criterio.noAplica}
+                                        onCheckedChange={(checked) => handleChecklistChange(groupIndex, criterioIndex, 'noAplica', checked)}
+                                        aria-label={`No Aplica: ${criterio.text}`} 
                                     />
                                   </TableCell>
                                   <TableCell>

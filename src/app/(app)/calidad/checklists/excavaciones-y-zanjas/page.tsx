@@ -58,25 +58,25 @@ const initialChecklistItems = [
     {
         variable: "A. Preparación y planificación",
         criterios: [
-            { text: "Estudio de mecánica de suelos disponible", cumple: false, noCumple: false, observacion: "" },
-            { text: "Plan aprobado y permisos vigentes", cumple: false, noCumple: false, observacion: "" },
-            { text: "Zona señalizada y delimitada", cumple: false, noCumple: false, observacion: "" },
-            { text: "Inducción de seguridad realizada", cumple: false, noCumple: false, observacion: "" },
-            { text: "Redes subterráneas marcadas", cumple: false, noCumple: false, observacion: "" },
+            { text: "Estudio de mecánica de suelos disponible", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Plan aprobado y permisos vigentes", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Zona señalizada y delimitada", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Inducción de seguridad realizada", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Redes subterráneas marcadas", cumple: false, noCumple: false, noAplica: false, observacion: "" },
         ]
     },
     {
         variable: "B. Antes de ejecutar movimientos de tierra",
         criterios: [
-            { text: "Maquinarias con mantención al día", cumple: false, noCumple: false, observacion: "" },
-            { text: "Operadores autorizados y con licencia", cumple: false, noCumple: false, observacion: "" },
-            { text: "Alarmas, luces y señaladores presentes", cumple: false, noCumple: false, observacion: "" },
-            { text: "Zona de seguridad (≥1,5 m del radio de giro)", cumple: false, noCumple: false, observacion: "" },
-            { text: "Exc. y zanjas con entibación, rampas, barandas si es necesario", cumple: false, noCumple: false, observacion: "" },
-            { text: "Borde libre de obstáculos (≥0,5 m)", cumple: false, noCumple: false, observacion: "" },
-            { text: "Pasarelas con rodapiés si existen excavaciones", cumple: false, noCumple: false, observacion: "" },
-            { text: "EPP completo y en buenas condiciones", cumple: false, noCumple: false, observacion: "" },
-            { text: "Verificación del clima – detener si hay riesgos", cumple: false, noCumple: false, observacion: "" },
+            { text: "Maquinarias con mantención al día", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Operadores autorizados y con licencia", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Alarmas, luces y señaladores presentes", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Zona de seguridad (≥1,5 m del radio de giro)", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Exc. y zanjas con entibación, rampas, barandas si es necesario", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Borde libre de obstáculos (≥0,5 m)", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Pasarelas con rodapiés si existen excavaciones", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "EPP completo y en buenas condiciones", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Verificación del clima – detener si hay riesgos", cumple: false, noCumple: false, noAplica: false, observacion: "" },
         ]
     }
 ];
@@ -190,7 +190,7 @@ export default function ChecklistExcavacionesZanjasPage() {
     // Puntos de Verificación
     const tableBody = checklistData.flatMap(group => 
         group.criterios.map((criterio, index) => {
-            const status = criterio.cumple ? 'Sí' : (criterio.noCumple ? 'No' : 'N/A');
+            const status = criterio.cumple ? 'Sí' : (criterio.noCumple ? 'No' : (criterio.noAplica ? 'N/A' : ''));
             if (index === 0) {
                 return [{ content: group.variable, rowSpan: group.criterios.length, styles: { valign: 'middle', fontStyle: 'bold' } }, criterio.text, status, criterio.observacion];
             }
@@ -199,7 +199,7 @@ export default function ChecklistExcavacionesZanjasPage() {
     );
 
     autoTable(doc, {
-        head: [['Variable', 'Criterio', 'Cumple', 'Observaciones']],
+        head: [['Variable', 'Criterio', 'Estado', 'Observaciones']],
         body: tableBody,
         startY: finalY + 5,
         theme: 'striped',
@@ -238,9 +238,15 @@ export default function ChecklistExcavacionesZanjasPage() {
     if (field === 'cumple' && value === true) {
         criterio.cumple = true;
         criterio.noCumple = false;
+        criterio.noAplica = false;
     } else if (field === 'noCumple' && value === true) {
         criterio.cumple = false;
         criterio.noCumple = true;
+        criterio.noAplica = false;
+    } else if (field === 'noAplica' && value === true) {
+        criterio.cumple = false;
+        criterio.noCumple = false;
+        criterio.noAplica = true;
     } else {
         (criterio as any)[field] = value;
     }
@@ -407,6 +413,7 @@ export default function ChecklistExcavacionesZanjasPage() {
                         <TableHead className="w-2/5">Criterios</TableHead>
                         <TableHead className="text-center">Cumple</TableHead>
                         <TableHead className="text-center">No Cumple</TableHead>
+                        <TableHead className="text-center">N/A</TableHead>
                         <TableHead className="w-1/3">Observaciones</TableHead>
                     </TableRow>
                 </TableHeader>
@@ -436,6 +443,13 @@ export default function ChecklistExcavacionesZanjasPage() {
                                         checked={criterio.noCumple}
                                         onCheckedChange={(checked) => handleChecklistChange(groupIndex, criterioIndex, 'noCumple', checked)}
                                         aria-label={`No Cumple: ${criterio.text}`} 
+                                    />
+                                  </TableCell>
+                                   <TableCell className="text-center">
+                                    <Checkbox
+                                        checked={criterio.noAplica}
+                                        onCheckedChange={(checked) => handleChecklistChange(groupIndex, criterioIndex, 'noAplica', checked)}
+                                        aria-label={`No Aplica: ${criterio.text}`} 
                                     />
                                   </TableCell>
                                   <TableCell>

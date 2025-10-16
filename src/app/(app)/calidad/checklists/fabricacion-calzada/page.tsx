@@ -58,30 +58,30 @@ const initialChecklistItems = [
     {
         variable: "B. Preparación de base y sub-base",
         criterios: [
-            { text: "Subrasante adecuadamente preparada (nivelación, escarificado, compactación)", cumple: false, noCumple: false, observacion: "" },
-            { text: "Base estabilizada de calzada: Densidad >= 95% D.M.C. o >= 80% densidad relativa", cumple: false, noCumple: false, observacion: "" },
-            { text: "Compactación controlada por ensayo “in situ” NCh 1516, cada <= 350 m² o 1 por cada 50 ml", cumple: false, noCumple: false, observacion: "" },
-            { text: "Homogeneidad de compactación: cuadrícula de control con mínimo 50 puntos por cuadra (~110 m)", cumple: false, noCumple: false, observacion: "" },
-            { text: "Ensayos de calidad (Granulométrico, Atterberg, Los Ángeles, CBR)", cumple: false, noCumple: false, observacion: "" },
+            { text: "Subrasante adecuadamente preparada (nivelación, escarificado, compactación)", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Base estabilizada de calzada: Densidad >= 95% D.M.C. o >= 80% densidad relativa", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Compactación controlada por ensayo “in situ” NCh 1516, cada <= 350 m² o 1 por cada 50 ml", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Homogeneidad de compactación: cuadrícula de control con mínimo 50 puntos por cuadra (~110 m)", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Ensayos de calidad (Granulométrico, Atterberg, Los Ángeles, CBR)", cumple: false, noCumple: false, noAplica: false, observacion: "" },
         ]
     },
     {
         variable: "C. Fabricación de la calzada (pavimento de hormigón)",
         criterios: [
-            { text: "Existencia y calidad de equipos y maquinarias", cumple: false, noCumple: false, observacion: "" },
-            { text: "Verificación de calidad del hormigón fresco (ensayos, dosificación)", cumple: false, noCumple: false, observacion: "" },
-            { text: "Correcto curado (membrana, otros métodos)", cumple: false, noCumple: false, observacion: "" },
-            { text: "Cumplimiento de moldaje de calzada y bordes", cumple: false, noCumple: false, observacion: "" },
-            { text: "Verificación de niveles, pendientes, bombeo (drenaje adecuado)", cumple: false, noCumple: false, observacion: "" },
-            { text: "Revisión del tipo y ejecución de juntas (dilatación, contracción, etc.)", cumple: false, noCumple: false, observacion: "" },
+            { text: "Existencia y calidad de equipos y maquinarias", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Verificación de calidad del hormigón fresco (ensayos, dosificación)", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Correcto curado (membrana, otros métodos)", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Cumplimiento de moldaje de calzada y bordes", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Verificación de niveles, pendientes, bombeo (drenaje adecuado)", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Revisión del tipo y ejecución de juntas (dilatación, contracción, etc.)", cumple: false, noCumple: false, noAplica: false, observacion: "" },
         ]
     },
     {
         variable: "D. Soleras, solerillas y zarpa",
         criterios: [
-            { text: "Calidad y dimensiones correctas conforme a diseño", cumple: false, noCumple: false, observacion: "" },
-            { text: "Alineamiento, asentamiento y nivelación adecuados", cumple: false, noCumple: false, observacion: "" },
-            { text: "Juntas separadas y rellenas según especificaciones", cumple: false, noCumple: false, observacion: "" },
+            { text: "Calidad y dimensiones correctas conforme a diseño", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Alineamiento, asentamiento y nivelación adecuados", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Juntas separadas y rellenas según especificaciones", cumple: false, noCumple: false, noAplica: false, observacion: "" },
         ]
     }
 ];
@@ -191,7 +191,7 @@ export default function ChecklistFabricacionCalzadaPage() {
 
     const tableBody = checklistData.flatMap(group => 
         group.criterios.map((criterio, index) => {
-            const status = criterio.cumple ? 'Sí' : (criterio.noCumple ? 'No' : 'N/A');
+            const status = criterio.cumple ? 'Sí' : (criterio.noCumple ? 'No' : (criterio.noAplica ? 'N/A' : ''));
             if (index === 0) {
                 return [{ content: group.variable, rowSpan: group.criterios.length, styles: { valign: 'middle', fontStyle: 'bold' } }, criterio.text, status, criterio.observacion];
             }
@@ -201,7 +201,7 @@ export default function ChecklistFabricacionCalzadaPage() {
 
     autoTable(doc, {
         startY: finalY + 5,
-        head: [['Variable', 'Criterio', 'Cumple', 'Observaciones']],
+        head: [['Variable', 'Criterio', 'Estado', 'Observaciones']],
         body: tableBody,
         theme: 'striped',
         didParseCell: function (data) {
@@ -238,9 +238,15 @@ export default function ChecklistFabricacionCalzadaPage() {
     if (field === 'cumple' && value === true) {
         criterio.cumple = true;
         criterio.noCumple = false;
+        criterio.noAplica = false;
     } else if (field === 'noCumple' && value === true) {
         criterio.cumple = false;
         criterio.noCumple = true;
+        criterio.noAplica = false;
+    } else if (field === 'noAplica' && value === true) {
+        criterio.cumple = false;
+        criterio.noCumple = false;
+        criterio.noAplica = true;
     } else {
         (criterio as any)[field] = value;
     }
@@ -407,6 +413,7 @@ export default function ChecklistFabricacionCalzadaPage() {
                         <TableHead className="w-2/5">Criterios</TableHead>
                         <TableHead className="text-center">Cumple</TableHead>
                         <TableHead className="text-center">No Cumple</TableHead>
+                        <TableHead className="text-center">N/A</TableHead>
                         <TableHead className="w-1/3">Observaciones</TableHead>
                     </TableRow>
                 </TableHeader>
@@ -436,6 +443,13 @@ export default function ChecklistFabricacionCalzadaPage() {
                                         checked={criterio.noCumple}
                                         onCheckedChange={(checked) => handleChecklistChange(groupIndex, criterioIndex, 'noCumple', checked)}
                                         aria-label={`No Cumple: ${criterio.text}`} 
+                                    />
+                                  </TableCell>
+                                   <TableCell className="text-center">
+                                    <Checkbox
+                                        checked={criterio.noAplica}
+                                        onCheckedChange={(checked) => handleChecklistChange(groupIndex, criterioIndex, 'noAplica', checked)}
+                                        aria-label={`No Aplica: ${criterio.text}`} 
                                     />
                                   </TableCell>
                                   <TableCell>

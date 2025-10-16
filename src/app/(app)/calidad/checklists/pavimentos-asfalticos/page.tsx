@@ -58,49 +58,49 @@ const initialChecklistItems = [
     {
         variable: "A: Imprimación Bituminosa (CC 04.03)",
         criterios: [
-            { text: "Superficie a tratar: limpia y nivelada", cumple: false, noCumple: false, observacion: "" },
-            { text: "Tipo y calidad del betún (bitumen): según especificaciones", cumple: false, noCumple: false, observacion: "" },
-            { text: "Temperatura de aplicación adecuada", cumple: false, noCumple: false, observacion: "" },
-            { text: "Tiempo de absorción correcto antes de siguiente capa", cumple: false, noCumple: false, observacion: "" },
-            { text: "Cantidad suficiente de imprimación aplicada según proyecto", cumple: false, noCumple: false, observacion: "" },
+            { text: "Superficie a tratar: limpia y nivelada", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Tipo y calidad del betún (bitumen): según especificaciones", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Temperatura de aplicación adecuada", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Tiempo de absorción correcto antes de siguiente capa", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Cantidad suficiente de imprimación aplicada según proyecto", cumple: false, noCumple: false, noAplica: false, observacion: "" },
         ]
     },
     {
         variable: "B: Concreto Asfáltico (CC 04.04) - Materiales y control de calidad",
         criterios: [
-            { text: "Calidad de agregados (grueso, fino y filler)", cumple: false, noCumple: false, observacion: "" },
-            { text: "Gradación correcta de la mezcla", cumple: false, noCumple: false, observacion: "" },
-            { text: "Calidad del asfalto certificada por ensayos", cumple: false, noCumple: false, observacion: "" },
+            { text: "Calidad de agregados (grueso, fino y filler)", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Gradación correcta de la mezcla", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Calidad del asfalto certificada por ensayos", cumple: false, noCumple: false, noAplica: false, observacion: "" },
         ]
     },
      {
         variable: "B: Concreto Asfáltico (CC 04.04) - Mezcla y colocación",
         criterios: [
-            { text: "Mezcla asfáltica conforme a diseño", cumple: false, noCumple: false, observacion: "" },
-            { text: "Temperatura adecuada de la mezcla al momento de colocación", cumple: false, noCumple: false, observacion: "" },
-            { text: "Inicio oportuno de compactación tras colocación", cumple: false, noCumple: false, observacion: "" },
+            { text: "Mezcla asfáltica conforme a diseño", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Temperatura adecuada de la mezcla al momento de colocación", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Inicio oportuno de compactación tras colocación", cumple: false, noCumple: false, noAplica: false, observacion: "" },
         ]
     },
     {
         variable: "B: Concreto Asfáltico (CC 04.04) - Ensayos y densidad",
         criterios: [
-            { text: "Muestreo para ensayo de mezcla realizado", cumple: false, noCumple: false, observacion: "" },
-            { text: "Espesores de capa correctos según especificaciones", cumple: false, noCumple: false, observacion: "" },
-            { text: "Densidad acorde al método Marshall (entre 97-102 %)", cumple: false, noCumple: false, observacion: "" },
+            { text: "Muestreo para ensayo de mezcla realizado", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Espesores de capa correctos según especificaciones", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Densidad acorde al método Marshall (entre 97-102 %)", cumple: false, noCumple: false, noAplica: false, observacion: "" },
         ]
     },
     {
         variable: "B: Concreto Asfáltico (CC 04.04) - Terminación y control superficial",
         criterios: [
-            { text: "Lisura de superficie: sin irregularidades", cumple: false, noCumple: false, observacion: "" },
-            { text: "Contenido de asfalto dentro del rango especificado", cumple: false, noCumple: false, observacion: "" },
+            { text: "Lisura de superficie: sin irregularidades", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Contenido de asfalto dentro del rango especificado", cumple: false, noCumple: false, noAplica: false, observacion: "" },
         ]
     },
     {
         variable: "C: Pendientes, drenaje y alineamientos",
         criterios: [
-            { text: "Niveles, pendientes y bombeo visualizados y correctos", cumple: false, noCumple: false, observacion: "" },
-            { text: "Adecuado drenaje superficial", cumple: false, noCumple: false, observacion: "" },
+            { text: "Niveles, pendientes y bombeo visualizados y correctos", cumple: false, noCumple: false, noAplica: false, observacion: "" },
+            { text: "Adecuado drenaje superficial", cumple: false, noCumple: false, noAplica: false, observacion: "" },
         ]
     }
 ];
@@ -210,7 +210,7 @@ export default function ChecklistPavimentosAsfalticosPage() {
 
     const tableBody = checklistData.flatMap(group => 
         group.criterios.map((criterio, index) => {
-            const status = criterio.cumple ? 'Sí' : (criterio.noCumple ? 'No' : 'N/A');
+            const status = criterio.cumple ? 'Sí' : (criterio.noCumple ? 'No' : (criterio.noAplica ? 'N/A' : ''));
             if (index === 0) {
                 return [{ content: group.variable, rowSpan: group.criterios.length, styles: { valign: 'middle', fontStyle: 'bold' } }, criterio.text, status, criterio.observacion];
             }
@@ -220,7 +220,7 @@ export default function ChecklistPavimentosAsfalticosPage() {
 
     autoTable(doc, {
         startY: finalY + 5,
-        head: [['Variable', 'Criterio', 'Cumple', 'Observaciones']],
+        head: [['Variable', 'Criterio', 'Estado', 'Observaciones']],
         body: tableBody,
         theme: 'striped',
         didParseCell: function (data) {
@@ -257,9 +257,15 @@ export default function ChecklistPavimentosAsfalticosPage() {
     if (field === 'cumple' && value === true) {
         criterio.cumple = true;
         criterio.noCumple = false;
+        criterio.noAplica = false;
     } else if (field === 'noCumple' && value === true) {
         criterio.cumple = false;
         criterio.noCumple = true;
+        criterio.noAplica = false;
+    } else if (field === 'noAplica' && value === true) {
+        criterio.cumple = false;
+        criterio.noCumple = false;
+        criterio.noAplica = true;
     } else {
         (criterio as any)[field] = value;
     }
@@ -426,6 +432,7 @@ export default function ChecklistPavimentosAsfalticosPage() {
                         <TableHead className="w-2/5">Criterios</TableHead>
                         <TableHead className="text-center">Cumple</TableHead>
                         <TableHead className="text-center">No Cumple</TableHead>
+                        <TableHead className="text-center">N/A</TableHead>
                         <TableHead className="w-1/3">Observaciones</TableHead>
                     </TableRow>
                 </TableHeader>
@@ -455,6 +462,13 @@ export default function ChecklistPavimentosAsfalticosPage() {
                                         checked={criterio.noCumple}
                                         onCheckedChange={(checked) => handleChecklistChange(groupIndex, criterioIndex, 'noCumple', checked)}
                                         aria-label={`No Cumple: ${criterio.text}`} 
+                                    />
+                                  </TableCell>
+                                  <TableCell className="text-center">
+                                    <Checkbox
+                                        checked={criterio.noAplica}
+                                        onCheckedChange={(checked) => handleChecklistChange(groupIndex, criterioIndex, 'noAplica', checked)}
+                                        aria-label={`No Aplica: ${criterio.text}`} 
                                     />
                                   </TableCell>
                                   <TableCell>
