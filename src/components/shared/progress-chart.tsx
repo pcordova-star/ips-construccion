@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -12,89 +13,50 @@ import {
   ReferenceLine,
   ResponsiveContainer,
 } from "recharts";
-import { eachDayOfInterval, format, differenceInDays, isToday, startOfDay } from "date-fns";
+import { format, startOfDay, isToday } from "date-fns";
 import { es } from "date-fns/locale";
 import type { Task } from "@/app/(app)/programacion/lib/types";
-
-type ChartDataPoint = {
-  date: string;
-  projected: number | null;
-  real: number | null;
-};
+import { 
+    buildActualSeriesFromTasks,
+    buildPlannedSeriesFromTasks,
+    computeChartWindow,
+    clampSeriesToWindow,
+    mergeSeries,
+    atLocalMidnight,
+    fmtDay,
+} from "@/app/(app)/programacion/lib/progress-calculator";
 
 interface ProgressChartProps {
   plannedStart: Date;
   plannedEnd: Date;
   tasks: Task[];
+  totalProgress: number;
 }
 
-export function ProgressChart({ plannedStart, plannedEnd, tasks }: ProgressChartProps) {
-  const [data, setData] = React.useState<ChartDataPoint[]>([]);
+export function ProgressChart({ plannedStart, plannedEnd, tasks, totalProgress }: ProgressChartProps) {
+  const pStart = atLocalMidnight(plannedStart);
+  const pEnd = atLocalMidnight(plannedEnd);
 
-  React.useEffect(() => {
-    if (!plannedStart || !plannedEnd || tasks.length === 0) {
-      setData([]);
-      return;
-    }
+  const planned = React.useMemo(() => buildPlannedSeriesFromTasks(tasks, pStart, pEnd), [tasks, pStart, pEnd]);
+  const actual = React.useMemo(() => buildActualSeriesFromTasks(tasks, pStart, pEnd), [tasks, pStart, pEnd]);
 
-    const totalProjectCost = tasks.reduce((sum, task) => sum + task.cost, 0);
-    if (totalProjectCost === 0) return;
+  const windowCfg = React.useMemo(() => computeChartWindow({
+    plannedStart: pStart,
+    plannedEnd: pEnd,
+    actualSeries: actual,
+    totalProgress,
+  }), [pStart, pEnd, actual, totalProgress]);
 
-    const projectInterval = eachDayOfInterval({
-      start: plannedStart,
-      end: plannedEnd,
-    });
-
-    const chartData = projectInterval.map(date => {
-      const dateString = format(date, "yyyy-MM-dd");
-
-      // Calculate projected progress
-      let cumulativeProjectedValue = 0;
-      tasks.forEach(task => {
-        const taskStart = startOfDay(task.start.toDate());
-        const taskEnd = startOfDay(task.end.toDate());
-        let taskPlannedProgress = 0;
-        if (date >= taskStart) {
-          const duration = differenceInDays(taskEnd, taskStart) + 1;
-          if (date >= taskEnd) {
-            taskPlannedProgress = 100;
-          } else if (duration > 0) {
-            const daysPassed = differenceInDays(date, taskStart) + 1;
-            taskPlannedProgress = (daysPassed / duration) * 100;
-          }
-        }
-        cumulativeProjectedValue += task.cost * (taskPlannedProgress / 100);
-      });
-      const projectedProgress = (cumulativeProjectedValue / totalProjectCost) * 100;
-
-      // Calculate real progress
-      let cumulativeRealValue = 0;
-      tasks.forEach(task => {
-        let taskRealProgress = 0;
-        if (task.dailyProgress && task.dailyProgress.length > 0) {
-          const relevantProgressEntry = task.dailyProgress
-            .filter(p => startOfDay(p.date.toDate()) <= date)
-            .sort((a, b) => b.date.toMillis() - a.date.toMillis())[0];
-          
-          if (relevantProgressEntry) {
-            taskRealProgress = relevantProgressEntry.progress;
-          }
-        }
-        cumulativeRealValue += task.cost * (taskRealProgress / 100);
-      });
-      const realProgress = (cumulativeRealValue / totalProjectCost) * 100;
-
-      return {
-        date: dateString,
-        projected: projectedProgress > 100 ? 100 : projectedProgress,
-        real: realProgress > 0 ? (realProgress > 100 ? 100 : realProgress) : null,
-      };
-    });
-
-    setData(chartData);
-  }, [plannedStart, plannedEnd, tasks]);
+  const plannedClamped = React.useMemo(() => clampSeriesToWindow(planned, windowCfg.xEnd), [planned, windowCfg.xEnd]);
+  const actualClamped = React.useMemo(() => clampSeriesToWindow(actual, windowCfg.xEnd), [actual, windowCfg.xEnd]);
+  const data = React.useMemo(() => mergeSeries(plannedClamped, actualClamped), [plannedClamped, actualClamped]);
   
-  const today = new Date();
+  const today = atLocalMidnight(new Date());
+
+  const xDomain: [number, number] = [
+    windowCfg.xStart.getTime(),
+    windowCfg.xEnd.getTime(),
+  ];
 
   return (
     <div className="w-full h-80">
@@ -111,7 +73,10 @@ export function ProgressChart({ plannedStart, plannedEnd, tasks }: ProgressChart
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis
                     dataKey="date"
-                    tickFormatter={(tick) => format(new Date(tick + 'T00:00:00'), "dd/MM")}
+                    type="number"
+                    scale="time"
+                    domain={xDomain}
+                    tickFormatter={(tick) => fmtDay(new Date(tick))}
                     interval="preserveStartEnd"
                     minTickGap={30}
                 />
@@ -120,28 +85,28 @@ export function ProgressChart({ plannedStart, plannedEnd, tasks }: ProgressChart
                     domain={[0, 100]}
                 />
                 <Tooltip
-                    labelFormatter={(label) => format(new Date(label + 'T00:00:00'), "PPP", { locale: es })}
+                    labelFormatter={(label) => format(new Date(label), "PPP", { locale: es })}
                     formatter={(value: number, name: string) => [`${value.toFixed(2)}%`, name === "projected" ? "Programado" : "Real"]}
                 />
                 <Legend />
                 <Line
                     type="monotone"
                     dataKey="projected"
-                    stroke="#8884d8"
                     name="Programado"
+                    stroke="#8884d8"
                     dot={false}
                     strokeWidth={2}
                 />
                 <Line
                     type="monotone"
                     dataKey="real"
-                    stroke="#ff7300"
                     name="Real"
+                    stroke="#ff7300"
                     dot={false}
                     strokeWidth={2}
                 />
-                {isToday(today) && plannedStart && plannedEnd && today >= plannedStart && today <= plannedEnd && (
-                   <ReferenceLine x={format(today, 'yyyy-MM-dd')} stroke="red" label="Hoy" />
+                {windowCfg.showToday && (
+                   <ReferenceLine x={today.getTime()} stroke="red" label={{ value: "Hoy", position: 'insideTopRight' }} />
                 )}
             </LineChart>
         </ResponsiveContainer>

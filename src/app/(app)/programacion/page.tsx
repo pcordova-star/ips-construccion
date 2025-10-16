@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Progress } from "@/components/ui/progress";
-import { getTaskStatus, DailyProgress } from './lib/types';
+import { DailyProgress } from './lib/types';
 import { DatePicker } from "@/components/shared/date-picker";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import Image from "next/image";
@@ -216,7 +216,6 @@ export default function ProgramacionPage() {
         const photosQuery = query(collection(db, "projectPhotos"), where("obraId", "==", selectedObraId));
         const unsubscribePhotos = onSnapshot(photosQuery, (snapshot) => {
             const photosList = snapshot.docs.map(d => ({id: d.id, ...d.data()} as ProjectPhoto));
-            // Sort client-side to avoid needing a composite index
             photosList.sort((a, b) => {
                 if (!b.photoDate) return -1;
                 if (!a.photoDate) return 1;
@@ -235,7 +234,6 @@ export default function ProgramacionPage() {
   
   const totalProgress = React.useMemo(() => {
     if (tasks.length === 0) return 0;
-    
     const totalCost = tasks.reduce((sum, task) => sum + task.cost, 0);
     if (totalCost === 0) return 0;
     
@@ -248,15 +246,7 @@ export default function ProgramacionPage() {
         return sum + (task.cost * (task.progress / 100));
     }, 0);
     
-    const overallProgress = (weightedProgress / totalCost) * 100;
-
-    // Handle floating point inaccuracies close to 100%
-    if (overallProgress > 99.4 && overallProgress < 100) {
-        return 100;
-    }
-    
-    return overallProgress;
-
+    return (weightedProgress / totalCost) * 100;
   }, [tasks]);
 
 
@@ -300,7 +290,7 @@ export default function ProgramacionPage() {
         </div>
       </div>
       <div className="mt-8">
-        <GanttChart obra={selectedObra} tasks={tasks} setTasks={setTasks} />
+        <GanttChart obra={selectedObra} tasks={tasks} setTasks={setTasks} totalProgress={totalProgress}/>
       </div>
       
        {selectedObra && (

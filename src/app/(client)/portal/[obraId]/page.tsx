@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { collection, getDocs, query, where, Timestamp, doc, getDoc, orderBy, onSnapshot } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
-import type { Task as BaseTask, DailyProgress } from '@/app/(app)/programacion/lib/types';
+import type { DailyProgress } from '@/app/(app)/programacion/lib/types';
 import { getTaskStatus, statusConfig } from '@/app/(app)/programacion/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { onAuthStateChanged, User } from 'firebase/auth';
@@ -29,10 +29,21 @@ import autoTable from "jspdf-autotable";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
-type Task = BaseTask & {
+type Task = {
+  id: string;
+  obraId: string;
+  name: string;
+  itemNumber?: string;
   start: Timestamp;
   end: Timestamp;
-}
+  progress: number;
+  status: any;
+  cost: number;
+  quantity: number;
+  unit: string;
+  isAdditional?: boolean;
+  dailyProgress?: DailyProgress[];
+};
 
 
 type Obra = {
@@ -129,31 +140,29 @@ export default function ClientObraDashboardPage() {
         return () => unsubscribe();
     }, []);
 
+    const totalProgress = React.useMemo(() => {
+        if (tasks.length === 0) return 0;
+        const totalCost = tasks.reduce((sum, task) => sum + task.cost, 0);
+        if (totalCost === 0) return 0;
+        
+        if (tasks.every(t => t.progress >= 100)) {
+            return 100;
+        }
+        
+        const weightedProgress = tasks.reduce((sum, task) => {
+            return sum + (task.cost * (task.progress / 100));
+        }, 0);
+        
+        return (weightedProgress / totalCost) * 100;
+    }, [tasks]);
+
     const projectSummary = React.useMemo(() => {
         if (!obra || tasks.length === 0) {
             return {
-                totalProgress: 0,
                 daysRemaining: 0,
                 delayedTasks: 0,
                 alerts: [],
             };
-        }
-
-        let totalProgress = 0;
-        const totalCost = tasks.reduce((sum, task) => sum + task.cost, 0);
-        
-        if (totalCost > 0) {
-             if (tasks.every(t => t.progress >= 100)) {
-                totalProgress = 100;
-            } else {
-                const weightedProgress = tasks.reduce((sum, task) => sum + (task.cost * (task.progress / 100)), 0);
-                const overallProgress = (weightedProgress / totalCost) * 100;
-                if (overallProgress > 99.4 && overallProgress < 100) {
-                    totalProgress = 100;
-                } else {
-                    totalProgress = overallProgress;
-                }
-            }
         }
         
         const daysRemaining = obra.endDate ? differenceInDays(obra.endDate.toDate(), new Date()) : 0;
@@ -170,7 +179,6 @@ export default function ClientObraDashboardPage() {
             .slice(0, 3);
             
         return {
-            totalProgress,
             daysRemaining: Math.max(0, daysRemaining),
             delayedTasks,
             alerts
@@ -282,7 +290,7 @@ export default function ClientObraDashboardPage() {
         y += 15;
         
         const summaryData = [
-            ["Progreso General", `${projectSummary.totalProgress.toFixed(1)}%`],
+            ["Progreso General", `${totalProgress.toFixed(1)}%`],
             ["Días Restantes", `${projectSummary.daysRemaining}`],
             ["Tareas Críticas", `${projectSummary.delayedTasks}`],
         ];
@@ -439,8 +447,8 @@ export default function ClientObraDashboardPage() {
                             <Target className="h-4 w-4 text-muted-foreground" />
                         </CardHeader>
                         <CardContent>
-                            <div className="text-2xl font-bold">{projectSummary.totalProgress.toFixed(1)}%</div>
-                             <Progress value={projectSummary.totalProgress} className="h-2 mt-2" />
+                            <div className="text-2xl font-bold">{totalProgress.toFixed(1)}%</div>
+                             <Progress value={totalProgress} className="h-2 mt-2" />
                         </CardContent>
                     </Card>
                      <Card className="bg-card/90 backdrop-blur-sm">
@@ -497,6 +505,7 @@ export default function ClientObraDashboardPage() {
                                      plannedStart={obra.startDate.toDate()}
                                      plannedEnd={obra.endDate.toDate()}
                                      tasks={tasks}
+                                     totalProgress={totalProgress}
                                    />
                                </CardContent>
                            </Card>
