@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Progress } from "@/components/ui/progress";
 import { getTaskStatus, DailyProgress } from './lib/types';
+import { DatePicker } from "@/components/shared/date-picker";
 
 
 export type Obra = {
@@ -49,6 +50,7 @@ function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: str
     const [isOpen, setIsOpen] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
     const [uploadProgress, setUploadProgress] = React.useState(0);
+    const [photoDate, setPhotoDate] = React.useState<Date | undefined>(new Date());
     const { toast } = useToast();
 
     const handlePhotoUpload = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -64,6 +66,11 @@ function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: str
 
         if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
             toast({ title: "Error", description: "Por favor, selecciona una foto.", variant: "destructive" });
+            return;
+        }
+        
+        if (!photoDate) {
+            toast({ title: "Error", description: "Por favor, selecciona la fecha de la foto.", variant: "destructive" });
             return;
         }
 
@@ -93,6 +100,7 @@ function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: str
                     fileName: file.name,
                     fileUrl: downloadURL,
                     description: description,
+                    photoDate: Timestamp.fromDate(photoDate),
                     createdAt: serverTimestamp(),
                     uploader: auth.currentUser?.email
                 });
@@ -100,6 +108,7 @@ function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: str
                 toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
                 setIsOpen(false);
                 setIsUploading(false);
+                setPhotoDate(new Date());
             }
         );
     };
@@ -131,6 +140,10 @@ function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: str
                                 <p className="text-sm text-muted-foreground text-center">Subiendo... {Math.round(uploadProgress)}%</p>
                             </div>
                         )}
+                        <div className="space-y-2">
+                            <Label htmlFor="photoDate">Fecha de la Foto</Label>
+                            <DatePicker name="photoDate" selected={photoDate} onSelect={setPhotoDate} />
+                        </div>
                         <div className="space-y-2">
                              <Label htmlFor="description">Descripción (Opcional)</Label>
                              <Textarea id="description" name="description" placeholder="Ej: Avance de la instalación de moldajes en Losa 2." disabled={isUploading}/>

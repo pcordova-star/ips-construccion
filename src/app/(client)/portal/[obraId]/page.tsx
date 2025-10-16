@@ -102,6 +102,7 @@ type ProjectPhoto = {
     fileName: string;
     fileUrl: string;
     description: string;
+    photoDate: Timestamp;
     createdAt: Timestamp;
 }
 
@@ -151,7 +152,8 @@ export default function ClientObraDashboardPage() {
             weightedProgress = tasks.reduce((sum, task) => sum + (task.cost * (task.progress / 100)), 0);
         }
         
-        const totalProgress = totalCost > 0 ? (weightedProgress / totalCost) * 100 : 0;
+        let totalProgress = totalCost > 0 ? (weightedProgress / totalCost) * 100 : 0;
+        if (totalProgress > 99.4) totalProgress = 100;
 
         const daysRemaining = obra.endDate ? differenceInDays(obra.endDate.toDate(), new Date()) : 0;
         
@@ -177,101 +179,87 @@ export default function ClientObraDashboardPage() {
     }, [obra, tasks]);
 
     const generateChartData = React.useCallback((currentObra: Obra, allTasks: Task[]) => {
-        if (!currentObra.startDate || !currentObra.endDate || allTasks.length === 0) {
-            setChartData([]);
-            return;
-        }
+      if (!currentObra.startDate || !currentObra.endDate || allTasks.length === 0) {
+        setChartData([]);
+        return;
+      }
 
-        let totalProjectCost = allTasks.reduce((sum, task) => sum + task.cost, 0);
-        if (totalProjectCost === 0) totalProjectCost = 1;
+      let totalProjectCost = allTasks.reduce((sum, task) => sum + task.cost, 0);
+      if (totalProjectCost === 0) totalProjectCost = 1;
 
-        const projectStartDate = startOfDay(currentObra.startDate.toDate());
-        const plannedEndDate = startOfDay(currentObra.endDate.toDate());
-        const today = startOfDay(new Date());
+      const projectStartDate = startOfDay(currentObra.startDate.toDate());
+      const plannedEndDate = startOfDay(currentObra.endDate.toDate());
+      const today = startOfDay(new Date());
 
-        const isProjectComplete = allTasks.every(t => t.progress >= 100);
+      const allTasksCompleted = allTasks.every(t => t.progress >= 100);
 
-        let finalChartEndDate;
-        if (isProjectComplete) {
-            const lastProgressDate = allTasks
-                .flatMap(t => t.dailyProgress || [])
-                .reduce((latest, entry) => {
-                    const entryDate = startOfDay(entry.date.toDate());
-                    return isAfter(entryDate, latest) ? entryDate : latest;
-                }, new Date(0));
-            
-            finalChartEndDate = isAfter(lastProgressDate, plannedEndDate) ? lastProgressDate : plannedEndDate;
-        } else {
-            finalChartEndDate = isAfter(today, plannedEndDate) ? today : plannedEndDate;
-        }
-
-        const projectInterval = eachDayOfInterval({
-            start: projectStartDate,
-            end: finalChartEndDate,
-        });
+      let finalChartEndDate;
+      if (allTasksCompleted) {
+        const lastProgressDate = allTasks
+          .flatMap(t => t.dailyProgress || [])
+          .reduce((latest, entry) => {
+            const entryDate = startOfDay(entry.date.toDate());
+            return isAfter(entryDate, latest) ? entryDate : latest;
+          }, new Date(0));
         
-        const data = projectInterval.map(date => {
-            const dateString = format(date, "yyyy-MM-dd");
-    
-            // --- Projected Progress Calculation ---
-            let cumulativeProjectedValue = 0;
-            allTasks.forEach(task => {
-                const taskStart = startOfDay(task.start.toDate());
-                const taskEnd = startOfDay(task.end.toDate());
-                let taskPlannedProgress = 0;
-                const duration = differenceInDays(taskEnd, taskStart) + 1;
-    
-                if (date >= taskStart && duration > 0) {
-                    if (date >= taskEnd) {
-                        taskPlannedProgress = 100;
-                    } else {
-                        const daysPassed = differenceInDays(date, taskStart) + 1;
-                        taskPlannedProgress = (daysPassed / duration * 100);
-                    }
-                }
-                if(taskPlannedProgress < 0) taskPlannedProgress = 0;
-                if(taskPlannedProgress > 100) taskPlannedProgress = 100;
-                cumulativeProjectedValue += task.cost * (taskPlannedProgress / 100);
-            });
-            const projectedProgress = (cumulativeProjectedValue / totalProjectCost) * 100;
-    
-            // --- Real Progress Calculation ---
-            let cumulativeRealValue = 0;
-            const allTasksCompletedOnDate = allTasks.every(task => {
-                const latestEntry = task.dailyProgress
-                    ?.filter(p => startOfDay(p.date.toDate()) <= date)
-                    .sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
-                return (latestEntry?.progress || 0) >= 100;
-            });
-            
-            if (allTasksCompletedOnDate) {
-                cumulativeRealValue = totalProjectCost;
-            } else {
-                 allTasks.forEach(task => {
-                    let taskRealProgress = 0;
-                    if (task.dailyProgress && task.dailyProgress.length > 0) {
-                      const relevantProgressEntry = task.dailyProgress
-                          .filter(p => startOfDay(p.date.toDate()) <= date)
-                          .sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
-                      if(relevantProgressEntry) {
-                          taskRealProgress = relevantProgressEntry.progress;
-                      }
-                    }
-                    cumulativeRealValue += task.cost * (taskRealProgress / 100);
-                });
-            }
+        finalChartEndDate = isAfter(lastProgressDate, plannedEndDate) ? lastProgressDate : plannedEndDate;
+      } else {
+        finalChartEndDate = isAfter(today, plannedEndDate) ? today : plannedEndDate;
+      }
 
-            let realProgress = (cumulativeRealValue / totalProjectCost) * 100;
-            if (realProgress > 99.4) realProgress = 100;
-    
-            return {
-                date: dateString,
-                projected: projectedProgress > 100 ? 100 : projectedProgress,
-                real: realProgress > 0 ? (realProgress > 100 ? 100 : realProgress) : 0,
-            };
+      const projectInterval = eachDayOfInterval({
+        start: projectStartDate,
+        end: finalChartEndDate,
+      });
+
+      const data = projectInterval.map(date => {
+        const dateString = format(date, "yyyy-MM-dd");
+
+        let cumulativeProjectedValue = 0;
+        allTasks.forEach(task => {
+          const taskStart = startOfDay(task.start.toDate());
+          const taskEnd = startOfDay(task.end.toDate());
+          let taskPlannedProgress = 0;
+          const duration = differenceInDays(taskEnd, taskStart) + 1;
+
+          if (date >= taskStart && duration > 0) {
+            if (date >= taskEnd) {
+              taskPlannedProgress = 100;
+            } else {
+              const daysPassed = differenceInDays(date, taskStart) + 1;
+              taskPlannedProgress = (daysPassed / duration * 100);
+            }
+          }
+          if (taskPlannedProgress < 0) taskPlannedProgress = 0;
+          if (taskPlannedProgress > 100) taskPlannedProgress = 100;
+          cumulativeProjectedValue += task.cost * (taskPlannedProgress / 100);
         });
-    
-        setChartData(data);
+        const projectedProgress = (cumulativeProjectedValue / totalProjectCost) * 100;
+
+        let cumulativeRealValue = 0;
+        allTasks.forEach(task => {
+          let taskRealProgress = 0;
+          if (task.dailyProgress && task.dailyProgress.length > 0) {
+            const relevantEntries = task.dailyProgress
+              .filter(p => startOfDay(p.date.toDate()) <= date);
+            if (relevantEntries.length > 0) {
+              const latestEntry = relevantEntries.sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
+              taskRealProgress = latestEntry.progress;
+            }
+          }
+          cumulativeRealValue += task.cost * (taskRealProgress / 100);
+        });
+        let realProgress = (cumulativeRealValue / totalProjectCost) * 100;
+        if (realProgress > 99.4) realProgress = 100;
+
+        return {
+          date: dateString,
+          projected: projectedProgress > 100 ? 100 : projectedProgress,
+          real: realProgress > 0 ? (realProgress > 100 ? 100 : realProgress) : 0,
+        };
+      });
+
+      setChartData(data);
     }, []);
 
     React.useEffect(() => {
@@ -351,10 +339,10 @@ export default function ClientObraDashboardPage() {
         fetchObraData();
 
         // Setup real-time listener for photos
-        const photosQuery = query(collection(db, "projectPhotos"), where("obraId", "==", obraId));
+        const photosQuery = query(collection(db, "projectPhotos"), where("obraId", "==", obraId), orderBy("photoDate", "desc"));
         const unsubscribePhotos = onSnapshot(photosQuery, (snapshot) => {
             const photosList = snapshot.docs.map(d => ({id: d.id, ...d.data()} as ProjectPhoto));
-            setPhotos(photosList.sort((a,b) => b.createdAt.toMillis() - a.createdAt.toMillis()));
+            setPhotos(photosList);
         });
 
         return () => unsubscribePhotos();
@@ -623,7 +611,7 @@ export default function ClientObraDashboardPage() {
                                             <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
                                             <FileDown className="absolute top-2 right-2 h-5 w-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
                                         </div>
-                                        <p className="text-xs text-muted-foreground truncate" title={photo.description}>{photo.description || format(photo.createdAt.toDate(), 'PPP', {locale: es})}</p>
+                                        <p className="text-xs text-muted-foreground" title={photo.description}>{format(photo.photoDate.toDate(), 'PPP', {locale: es})}</p>
                                     </a>
                                 ))}
                                 {photos.length === 0 && <p className="col-span-full text-center text-muted-foreground p-8">Aún no hay fotos de avance para esta obra.</p>}
