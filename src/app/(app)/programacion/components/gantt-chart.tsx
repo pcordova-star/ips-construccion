@@ -69,7 +69,7 @@ import { GanttTable } from "./gantt-table";
 import { useToast } from "@/hooks/use-toast";
 import type { Obra } from "../page";
 import { ProgressChart } from "@/components/shared/progress-chart";
-import { eachDayOfInterval, differenceInDays, format, startOfDay, isAfter } from "date-fns";
+import { differenceInDays, format } from "date-fns";
 import { es } from "date-fns/locale";
 import { PrintableReport } from "./printable-report";
 import jsPDF from "jspdf";
@@ -83,12 +83,6 @@ interface GanttChartProps {
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
   totalProgress: number;
 }
-
-type ChartDataPoint = {
-  date: string;
-  projected: number | null;
-  real: number | null;
-};
 
 type TaskFilter = "all" | "additional";
 
@@ -121,7 +115,6 @@ export function GanttChart({ obra, tasks, setTasks, totalProgress }: GanttChartP
   const [editingTaskId, setEditingTaskId] = React.useState<string | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [deletingTaskId, setDeletingTaskId] = React.useState<string | null>(null);
-  const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
   const [filter, setFilter] = React.useState<TaskFilter>("all");
   
   const { toast } = useToast();
@@ -146,100 +139,6 @@ export function GanttChart({ obra, tasks, setTasks, totalProgress }: GanttChartP
     const count = additionalTasks.length;
     return { totalCost, count };
   }, [tasksState]);
-
-
-  const generateChartData = React.useCallback((currentObra: Obra, allTasks: Task[]) => {
-    if (!currentObra.startDate || !currentObra.endDate || allTasks.length === 0) {
-        setChartData([]);
-        return;
-    }
-
-    const tasksToChart = filter === 'additional' ? allTasks.filter(t => t.isAdditional) : allTasks;
-    let totalProjectCost = tasksToChart.reduce((sum, task) => sum + task.cost, 0);
-    if (totalProjectCost === 0) totalProjectCost = 1;
-
-
-    const projectStartDate = startOfDay(currentObra.startDate.toDate());
-    const plannedEndDate = startOfDay(currentObra.endDate.toDate());
-    const today = startOfDay(new Date());
-    
-    const isProjectComplete = totalProgress >= 100;
-
-    let finalChartEndDate = plannedEndDate;
-    
-    if (isProjectComplete) {
-      const lastProgressDate = allTasks
-        .flatMap(t => t.dailyProgress || [])
-        .reduce((latest, entry) => {
-          const entryDate = startOfDay(entry.date.toDate());
-          return isAfter(entryDate, latest) ? entryDate : latest;
-        }, new Date(0));
-      finalChartEndDate = isAfter(lastProgressDate, plannedEndDate) ? lastProgressDate : plannedEndDate;
-    } else {
-      finalChartEndDate = isAfter(today, plannedEndDate) ? today : plannedEndDate;
-    }
-
-
-    const projectInterval = eachDayOfInterval({
-        start: projectStartDate,
-        end: finalChartEndDate,
-    });
-  
-    const data = projectInterval.map(date => {
-      const dateString = format(date, "yyyy-MM-dd");
-  
-      // --- Projected Progress Calculation ---
-      let cumulativeProjectedValue = 0;
-      tasksToChart.forEach(task => {
-        const taskStart = startOfDay(task.start.toDate());
-        const taskEnd = startOfDay(task.end.toDate());
-  
-        let taskPlannedProgress = 0;
-        const duration = differenceInDays(taskEnd, taskStart) + 1;
-        const daysPassed = differenceInDays(date, taskStart) + 1;
-  
-        if (date >= taskStart && duration > 0) {
-          if (date >= taskEnd) {
-            taskPlannedProgress = 100;
-          } else {
-             taskPlannedProgress = (daysPassed / duration * 100);
-          }
-        }
-        if(taskPlannedProgress < 0) taskPlannedProgress = 0;
-        if(taskPlannedProgress > 100) taskPlannedProgress = 100;
-        cumulativeProjectedValue += task.cost * (taskPlannedProgress / 100);
-      });
-      const projectedProgress = (cumulativeProjectedValue / totalProjectCost) * 100;
-  
-      // --- Real Progress Calculation ---
-      let cumulativeRealValue = 0;
-      
-      tasksToChart.forEach(task => {
-          let taskRealProgress = 0;
-          if (task.dailyProgress && task.dailyProgress.length > 0) {
-            const relevantProgressEntries = task.dailyProgress
-                .filter(p => startOfDay(p.date.toDate()) <= date);
-
-            if (relevantProgressEntries.length > 0) {
-              const latestEntry = relevantProgressEntries.sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
-              taskRealProgress = latestEntry.progress;
-            }
-          }
-          cumulativeRealValue += task.cost * (taskRealProgress / 100);
-        });
-      
-      let realProgress = (cumulativeRealValue / totalProjectCost) * 100;
-      if (realProgress > 99.5) realProgress = 100;
-      
-      return {
-        date: dateString,
-        projected: projectedProgress > 100 ? 100 : projectedProgress,
-        real: realProgress > 100 ? 100 : realProgress,
-      };
-    });
-  
-    setChartData(data);
-  }, [filter, totalProgress]);
 
 
   React.useEffect(() => {
@@ -309,12 +208,6 @@ export function GanttChart({ obra, tasks, setTasks, totalProgress }: GanttChartP
       setApprovedBudgets([]);
     }
   }, [obra, setTasks]);
-
-  React.useEffect(() => {
-    if(obra && tasksState) {
-        generateChartData(obra, tasksState);
-    }
-  }, [obra, tasksState, filter, generateChartData]);
 
 
   const openTaskDialog = (task: Task | null = null) => {
@@ -594,7 +487,6 @@ export function GanttChart({ obra, tasks, setTasks, totalProgress }: GanttChartP
 
   const hasTasks = tasksState.length > 0;
   const latestBudget = approvedBudgets.sort((a,b) => b.version - a.version)[0];
-  const isProjectComplete = totalProgress >= 100;
 
   return (
     <div className="space-y-4">
@@ -649,7 +541,7 @@ export function GanttChart({ obra, tasks, setTasks, totalProgress }: GanttChartP
           </div>
         )}
       
-      {hasTasks && (
+      {obra && hasTasks && (
         <Card>
           <CardHeader>
               <CardTitle>Curva S de Avance del Proyecto</CardTitle>
@@ -660,7 +552,11 @@ export function GanttChart({ obra, tasks, setTasks, totalProgress }: GanttChartP
                 </CardDescription>
           </CardHeader>
           <CardContent>
-              <ProgressChart data={chartData} showTodayLine={!isProjectComplete} />
+              <ProgressChart
+                plannedStart={obra.startDate!.toDate()}
+                plannedEnd={obra.endDate!.toDate()}
+                tasks={filteredTasks}
+              />
           </CardContent>
         </Card>
       )}

@@ -7,11 +7,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { collection, getDocs, query, where, Timestamp, doc, getDoc, orderBy, onSnapshot } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
-import type { Task, DailyProgress } from '@/app/(app)/programacion/lib/types';
+import type { Task as BaseTask, DailyProgress } from '@/app/(app)/programacion/lib/types';
 import { getTaskStatus, statusConfig } from '@/app/(app)/programacion/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { format, differenceInDays, eachDayOfInterval, startOfDay, isAfter } from 'date-fns';
+import { format, differenceInDays } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { ProgressChart } from '@/components/shared/progress-chart';
 import { Badge } from '@/components/ui/badge';
@@ -23,12 +23,16 @@ import { AlertTriangle, CalendarClock, Target, Hourglass, Bell, Printer, FileDow
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { PrintableReport } from '@/app/(app)/programacion/components/printable-report';
-import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import { useToast } from '@/hooks/use-toast';
 import autoTable from "jspdf-autotable";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
+
+type Task = BaseTask & {
+  start: Timestamp;
+  end: Timestamp;
+}
 
 
 type Obra = {
@@ -83,13 +87,6 @@ type CompletedChecklist = {
   clientName?: string;
 };
 
-
-type ChartDataPoint = {
-  date: string;
-  projected: number | null;
-  real: number | null;
-};
-
 type AlertItem = {
     message: string;
     date: Date;
@@ -114,7 +111,6 @@ export default function ClientObraDashboardPage() {
     const [equipos, setEquipos] = React.useState<Equipment[]>([]);
     const [checklists, setChecklists] = React.useState<CompletedChecklist[]>([]);
     const [photos, setPhotos] = React.useState<ProjectPhoto[]>([]);
-    const [chartData, setChartData] = React.useState<ChartDataPoint[]>([]);
     const [loading, setLoading] = React.useState(true);
     const [error, setError] = React.useState<string | null>(null);
     const [user, setUser] = React.useState<User | null>(null);
@@ -150,7 +146,7 @@ export default function ClientObraDashboardPage() {
             const totalCost = tasks.reduce((sum, task) => sum + task.cost, 0);
             const weightedProgress = tasks.reduce((sum, task) => sum + (task.cost * (task.progress / 100)), 0);
             const overallProgress = totalCost > 0 ? (weightedProgress / totalCost) * 100 : 0;
-            totalProgress = overallProgress > 99.5 ? 100 : overallProgress;
+            totalProgress = overallProgress > 99.4 ? 100 : overallProgress;
         }
         
         const daysRemaining = obra.endDate ? differenceInDays(obra.endDate.toDate(), new Date()) : 0;
@@ -174,90 +170,7 @@ export default function ClientObraDashboardPage() {
         };
 
     }, [obra, tasks]);
-
-    const generateChartData = React.useCallback((currentObra: Obra, allTasks: Task[]) => {
-      if (!currentObra.startDate || !currentObra.endDate || allTasks.length === 0) {
-        setChartData([]);
-        return;
-      }
-
-      let totalProjectCost = allTasks.reduce((sum, task) => sum + task.cost, 0);
-      if (totalProjectCost === 0) totalProjectCost = 1;
-
-      const projectStartDate = startOfDay(currentObra.startDate.toDate());
-      const plannedEndDate = startOfDay(currentObra.endDate.toDate());
-      const today = startOfDay(new Date());
-
-      const isProjectComplete = projectSummary.totalProgress >= 100;
-
-      let finalChartEndDate;
-      if (isProjectComplete) {
-        const lastProgressDate = allTasks
-          .flatMap(t => t.dailyProgress || [])
-          .reduce((latest, entry) => {
-            const entryDate = startOfDay(entry.date.toDate());
-            return isAfter(entryDate, latest) ? entryDate : latest;
-          }, new Date(0));
-        finalChartEndDate = isAfter(lastProgressDate, plannedEndDate) ? lastProgressDate : plannedEndDate;
-      } else {
-        finalChartEndDate = isAfter(today, plannedEndDate) ? today : plannedEndDate;
-      }
-
-      const projectInterval = eachDayOfInterval({
-        start: projectStartDate,
-        end: finalChartEndDate,
-      });
-
-      const data = projectInterval.map(date => {
-        const dateString = format(date, "yyyy-MM-dd");
-
-        let cumulativeProjectedValue = 0;
-        allTasks.forEach(task => {
-          const taskStart = startOfDay(task.start.toDate());
-          const taskEnd = startOfDay(task.end.toDate());
-          let taskPlannedProgress = 0;
-          const duration = differenceInDays(taskEnd, taskStart) + 1;
-
-          if (date >= taskStart && duration > 0) {
-            if (date >= taskEnd) {
-              taskPlannedProgress = 100;
-            } else {
-              const daysPassed = differenceInDays(date, taskStart) + 1;
-              taskPlannedProgress = (daysPassed / duration * 100);
-            }
-          }
-          if (taskPlannedProgress < 0) taskPlannedProgress = 0;
-          if (taskPlannedProgress > 100) taskPlannedProgress = 100;
-          cumulativeProjectedValue += task.cost * (taskPlannedProgress / 100);
-        });
-        const projectedProgress = (cumulativeProjectedValue / totalProjectCost) * 100;
-
-        let cumulativeRealValue = 0;
-        allTasks.forEach(task => {
-          let taskRealProgress = 0;
-          if (task.dailyProgress && task.dailyProgress.length > 0) {
-            const relevantEntries = task.dailyProgress
-              .filter(p => startOfDay(p.date.toDate()) <= date);
-            if (relevantEntries.length > 0) {
-              const latestEntry = relevantEntries.sort((a,b) => b.date.toMillis() - a.date.toMillis())[0];
-              taskRealProgress = latestEntry.progress;
-            }
-          }
-          cumulativeRealValue += task.cost * (taskRealProgress / 100);
-        });
-        let realProgress = (cumulativeRealValue / totalProjectCost) * 100;
-        if (realProgress > 99.5) realProgress = 100;
-
-        return {
-          date: dateString,
-          projected: projectedProgress > 100 ? 100 : projectedProgress,
-          real: realProgress > 0 ? (realProgress > 100 ? 100 : realProgress) : 0,
-        };
-      });
-
-      setChartData(data);
-    }, [projectSummary.totalProgress]);
-
+    
     React.useEffect(() => {
         if (!user || !obraId) return;
 
@@ -319,10 +232,6 @@ export default function ClientObraDashboardPage() {
                 const checklistsSnap = await getDocs(checklistsQuery);
                 const checklistsList = checklistsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }) as CompletedChecklist);
                 setChecklists(checklistsList);
-                
-                if (obraData.startDate && obraData.endDate && fetchedTasks.length > 0) {
-                    generateChartData(obraData, fetchedTasks);
-                }
 
             } catch (err) {
                 console.error("Error fetching obra data:", err);
@@ -343,7 +252,7 @@ export default function ClientObraDashboardPage() {
 
         return () => unsubscribePhotos();
 
-    }, [obraId, user, generateChartData]);
+    }, [obraId, user]);
     
     const handlePrint = () => {
         if (!obra) return;
@@ -494,8 +403,6 @@ export default function ClientObraDashboardPage() {
 
     if (!obra || !user) return null;
 
-    const isProjectComplete = projectSummary.totalProgress >= 100;
-
     return (
         <>
             <div className="relative h-64 md:h-80 w-full">
@@ -578,7 +485,11 @@ export default function ClientObraDashboardPage() {
                                <CardDescription>Comparación del avance físico programado versus el avance real ejecutado.</CardDescription>
                            </CardHeader>
                            <CardContent>
-                               <ProgressChart data={chartData} showTodayLine={!isProjectComplete}/>
+                               <ProgressChart
+                                 plannedStart={obra.startDate!.toDate()}
+                                 plannedEnd={obra.endDate!.toDate()}
+                                 tasks={tasks}
+                               />
                            </CardContent>
                        </Card>
                         <Card>
