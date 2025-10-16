@@ -21,7 +21,8 @@ interface ProgressChartProps {
     date: string
     projected: number | null
     real: number | null
-  }[]
+  }[];
+  showTodayLine?: boolean;
 }
 
 const formatDateTick = (dateStr: string) => {
@@ -33,7 +34,7 @@ const formatTooltipLabel = (label: string) => {
 };
 
 
-export function ProgressChart({ data }: ProgressChartProps) {
+export function ProgressChart({ data, showTodayLine = true }: ProgressChartProps) {
   const todayFormatted = format(new Date(), "yyyy-MM-dd");
   return (
     <ResponsiveContainer width="100%" height={300}>
@@ -72,7 +73,7 @@ export function ProgressChart({ data }: ProgressChartProps) {
             payload={[
                 { value: 'Avance Proyectado', type: 'line', color: '#8884d8' },
                 { value: 'Avance Real', type: 'line', color: '#ff7300' },
-                { value: 'Hoy', type: 'line', color: 'hsl(var(--destructive))', id: 'today-legend' }
+                ...(showTodayLine ? [{ value: 'Hoy', type: 'line', color: 'hsl(var(--destructive))', id: 'today-legend' }] : [])
             ]}
         />
         <Line
@@ -94,7 +95,7 @@ export function ProgressChart({ data }: ProgressChartProps) {
           name="real"
           connectNulls
         />
-         <ReferenceLine x={todayFormatted} stroke="hsl(var(--destructive))" strokeDasharray="3 3" />
+         {showTodayLine && <ReferenceLine x={todayFormatted} stroke="hsl(var(--destructive))" strokeDasharray="3 3" />}
       </LineChart>
     </ResponsiveContainer>
   )

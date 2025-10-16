@@ -153,18 +153,15 @@ export default function ClientObraDashboardPage() {
         let chartEndDate;
         
         if (totalProgress >= 100) {
-            // Project is complete, find the last progress date
             const lastProgressDate = allTasks
                 .flatMap(t => t.dailyProgress || [])
                 .reduce((latest, entry) => {
-                    const entryDate = entry.date.toDate();
+                    const entryDate = startOfDay(entry.date.toDate());
                     return entryDate > latest ? entryDate : latest;
                 }, new Date(0));
             
-            // The chart should end on the planned date or last progress date, whichever is later
             chartEndDate = isAfter(lastProgressDate, plannedEndDate) ? lastProgressDate : plannedEndDate;
         } else {
-            // Project is ongoing, extend to today if we are past the planned end date
             chartEndDate = isAfter(today, plannedEndDate) ? today : plannedEndDate;
         }
 
@@ -219,7 +216,7 @@ export default function ClientObraDashboardPage() {
             return {
                 date: dateString,
                 projected: projectedProgress > 100 ? 100 : projectedProgress,
-                real: realProgress > 100 ? 100 : realProgress, 
+                real: realProgress > 0 ? (realProgress > 100 ? 100 : realProgress) : 0, 
             };
         });
 
@@ -581,7 +578,7 @@ export default function ClientObraDashboardPage() {
                                <CardDescription>Comparación del avance físico programado versus el avance real ejecutado.</CardDescription>
                            </CardHeader>
                            <CardContent>
-                               <ProgressChart data={chartData} />
+                               <ProgressChart data={chartData} showTodayLine={projectSummary.totalProgress < 100}/>
                            </CardContent>
                        </Card>
                         <Card>
