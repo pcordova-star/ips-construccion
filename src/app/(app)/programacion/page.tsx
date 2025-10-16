@@ -213,9 +213,11 @@ export default function ProgramacionPage() {
     React.useEffect(() => {
         if (!selectedObraId) return;
 
-        const photosQuery = query(collection(db, "projectPhotos"), where("obraId", "==", selectedObraId), orderBy("photoDate", "desc"));
+        const photosQuery = query(collection(db, "projectPhotos"), where("obraId", "==", selectedObraId));
         const unsubscribePhotos = onSnapshot(photosQuery, (snapshot) => {
             const photosList = snapshot.docs.map(d => ({id: d.id, ...d.data()} as ProjectPhoto));
+            // Sort client-side to avoid needing a composite index
+            photosList.sort((a, b) => b.photoDate.toMillis() - a.photoDate.toMillis());
             setPhotos(photosList);
         });
 
