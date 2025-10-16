@@ -3,13 +3,14 @@
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { DollarSign, Package, GanttChartSquare, AlertTriangle, ClipboardList, BadgeCheck, ShieldCheck, Wrench, Users, GraduationCap, Building2, ListChecks, FileText, Banknote, Landmark, HeartHandshake } from 'lucide-react';
+import { DollarSign, Package, GanttChartSquare, AlertTriangle, ClipboardList, BadgeCheck, ShieldCheck, Wrench, Users, GraduationCap, Building2, ListChecks, FileText, Banknote, Landmark, HeartHandshake, Download } from 'lucide-react';
 import Link from "next/link";
 import { RecentActivity } from "./components/recent-activity";
-import { collection, getDocs, query, where, Timestamp, DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
+import { collection, getDocs, query, where, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy, collectionGroup, limit } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { differenceInDays } from 'date-fns';
+import { differenceInDays, format } from 'date-fns';
+import { es } from 'date-fns/locale';
 import { Progress } from '@/components/ui/progress';
 import { AppTour, TourStep } from '@/components/shared/app-tour';
 import { Icons } from '@/components/icons';
@@ -19,6 +20,15 @@ type ObraCompliance = {
   id: string;
   name: string;
   compliance: number;
+}
+
+type SupportDocument = {
+    id: string;
+    fileName: string;
+    fileUrl: string;
+    createdAt: Timestamp;
+    obraName: string;
+    paymentStatusCorrelative: number;
 }
 
 const tourSteps: TourStep[] = [
@@ -82,6 +92,8 @@ export default function Dashboard() {
   const [openRisks, setOpenRisks] = React.useState(0);
   const [totalBudget, setTotalBudget] = React.useState(0);
   const [stockStatus, setStockStatus] = React.useState({ percentage: 100, label: "Niveles normales" });
+  const [recentDocs, setRecentDocs] = React.useState<SupportDocument[]>([]);
+
 
   React.useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -157,6 +169,12 @@ export default function Dashboard() {
             label: healthyStockPercentage < 80 ? "Revisar niveles" : "Niveles normales"
         });
       }
+
+      // Recent Support Documents
+      const recentDocsQuery = query(collectionGroup(db, 'supportDocuments'), orderBy('createdAt', 'desc'), limit(5));
+      const recentDocsSnapshot = await getDocs(recentDocsQuery);
+      const recentDocsList = recentDocsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as SupportDocument));
+      setRecentDocs(recentDocsList);
     };
 
     fetchDashboardData();
@@ -341,71 +359,8 @@ export default function Dashboard() {
         </motion.div>
       </motion.div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Presupuesto del Proyecto
-            </CardTitle>
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">${totalBudget.toLocaleString('es-CL')}</div>
-            <p className="text-xs text-muted-foreground">
-              Suma de montos de todas las obras.
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-            <CardHeader>
-                <CardTitle className="text-sm font-medium">Cumplimiento por Obra</CardTitle>
-                <CardDescription className="text-xs">Avance real vs. planificado.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                {programCompliance.length > 0 ? programCompliance.map(obra => (
-                    <div key={obra.id}>
-                        <div className="flex justify-between items-center mb-1">
-                            <Link href={`/programacion?obraId=${obra.id}`} className="text-sm font-medium hover:underline truncate" title={obra.name}>
-                                {obra.name}
-                            </Link>
-                            <span className="text-sm font-bold">{obra.compliance}%</span>
-                        </div>
-                        <Progress value={obra.compliance} aria-label={`Cumplimiento de ${obra.name}`} />
-                    </div>
-                )) : (
-                    <p className="text-sm text-muted-foreground text-center py-4">No hay datos de programación.</p>
-                )}
-            </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Riesgos Abiertos</CardTitle>
-            <AlertTriangle className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">+{openRisks}</div>
-            <p className="text-xs text-muted-foreground">
-              No Conformidades abiertas.
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Stock de Materiales
-            </CardTitle>
-            <Package className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stockStatus.percentage}%</div>
-            <p className="text-xs text-muted-foreground">
-              {stockStatus.label}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card className="col-span-full">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
+        <Card className="lg:col-span-4">
           <CardHeader>
             <CardTitle>Actividad Reciente</CardTitle>
           </CardHeader>
@@ -413,6 +368,58 @@ export default function Dashboard() {
             <RecentActivity />
           </CardContent>
         </Card>
+        <Card className="lg:col-span-3">
+          <CardHeader>
+            <CardTitle>Últimos Documentos de Respaldo</CardTitle>
+            <CardDescription>Documentos recientemente subidos a los Estados de Pago.</CardDescription>
+          </CardHeader>
+          <CardContent>
+              <div className="space-y-4">
+                  {recentDocs.length > 0 ? (
+                      recentDocs.map(doc => (
+                          <div key={doc.id} className="flex items-center justify-between">
+                              <div className="flex-1 truncate">
+                                  <p className="text-sm font-medium truncate" title={doc.fileName}>{doc.fileName}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {doc.obraName} - EEPP N°{doc.paymentStatusCorrelative}
+                                  </p>
+                              </div>
+                               <Button asChild variant="outline" size="sm">
+                                  <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer">
+                                      <Download className="mr-2 h-3 w-3" />
+                                      Descargar
+                                  </a>
+                               </Button>
+                          </div>
+                      ))
+                  ) : (
+                      <p className="text-sm text-muted-foreground text-center py-8">No hay documentos de respaldo recientes.</p>
+                  )}
+              </div>
+          </CardContent>
+        </Card>
+      </div>
+      <Card>
+          <CardHeader>
+              <CardTitle>Cumplimiento de Plazo por Obra</CardTitle>
+              <CardDescription>Comparación entre el avance real y el avance planificado para cada proyecto activo.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-6 md:grid-cols-2">
+              {programCompliance.length > 0 ? programCompliance.map(obra => (
+                  <div key={obra.id}>
+                      <div className="flex justify-between items-center mb-1">
+                          <Link href={`/programacion?obraId=${obra.id}`} className="text-sm font-medium hover:underline truncate" title={obra.name}>
+                              {obra.name}
+                          </Link>
+                          <span className="text-sm font-bold">{obra.compliance}%</span>
+                      </div>
+                      <Progress value={obra.compliance} aria-label={`Cumplimiento de ${obra.name}`} />
+                  </div>
+              )) : (
+                  <p className="text-sm text-muted-foreground text-center py-4 md:col-span-2">No hay datos de programación para mostrar.</p>
+              )}
+          </CardContent>
+      </Card>
     </div>
   );
 }
