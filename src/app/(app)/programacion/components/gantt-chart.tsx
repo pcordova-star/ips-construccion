@@ -162,10 +162,11 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
     const plannedEndDate = startOfDay(currentObra.endDate.toDate());
     const today = startOfDay(new Date());
     
-    const areAllTasksCompleted = allTasks.every(t => t.progress >= 100);
+    const isProjectComplete = allTasks.every(t => t.progress >= 100);
 
     let finalChartEndDate;
-    if (areAllTasksCompleted) {
+
+    if (isProjectComplete) {
         const lastProgressDate = allTasks
             .flatMap(t => t.dailyProgress || [])
             .reduce((latest, entry) => {
@@ -174,7 +175,6 @@ export function GanttChart({ obra, tasks, setTasks }: GanttChartProps) {
             }, new Date(0));
         
         finalChartEndDate = isAfter(lastProgressDate, plannedEndDate) ? lastProgressDate : plannedEndDate;
-
     } else {
         finalChartEndDate = isAfter(today, plannedEndDate) ? today : plannedEndDate;
     }
