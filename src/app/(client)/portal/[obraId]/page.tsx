@@ -149,19 +149,25 @@ export default function ClientObraDashboardPage() {
         const today = startOfDay(new Date());
 
         const totalProgress = allTasks.reduce((acc, task) => acc + (task.cost * (task.progress/100)), 0) / totalProjectCost * 100;
-        const isComplete = totalProgress >= 100;
-
+        
         let chartEndDate;
-        if (isComplete) {
-            const lastProgressDate = allTasks.flatMap(t => t.dailyProgress || [])
+        
+        if (totalProgress >= 100) {
+            // Project is complete, find the last progress date
+            const lastProgressDate = allTasks
+                .flatMap(t => t.dailyProgress || [])
                 .reduce((latest, entry) => {
                     const entryDate = entry.date.toDate();
                     return entryDate > latest ? entryDate : latest;
                 }, new Date(0));
+            
+            // The chart should end on the planned date or last progress date, whichever is later
             chartEndDate = isAfter(lastProgressDate, plannedEndDate) ? lastProgressDate : plannedEndDate;
         } else {
+            // Project is ongoing, extend to today if we are past the planned end date
             chartEndDate = isAfter(today, plannedEndDate) ? today : plannedEndDate;
         }
+
 
         const projectInterval = eachDayOfInterval({
             start: projectStartDate,
