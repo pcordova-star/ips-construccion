@@ -6,11 +6,11 @@ import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs } from "firebase/firestore";
+import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs, where, onSnapshot } from "firebase/firestore";
 import { db, auth, storage } from "@/lib/firebase";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { Button } from "@/components/ui/button";
-import { FileText, Camera, Loader2 } from "lucide-react";
+import { FileText, Camera, Loader2, FileDown } from "lucide-react";
 import Link from "next/link";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -20,7 +20,10 @@ import { useToast } from "@/hooks/use-toast";
 import { Progress } from "@/components/ui/progress";
 import { getTaskStatus, DailyProgress } from './lib/types';
 import { DatePicker } from "@/components/shared/date-picker";
-
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import Image from "next/image";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
 
 export type Obra = {
   id: string;
@@ -45,6 +48,17 @@ export type Task = {
   isAdditional?: boolean;
   dailyProgress?: DailyProgress[];
 };
+
+type ProjectPhoto = {
+    id: string;
+    obraId: string;
+    fileName: string;
+    fileUrl: string;
+    description: string;
+    photoDate: Timestamp;
+    createdAt: Timestamp;
+}
+
 
 function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: string }) {
     const [isOpen, setIsOpen] = React.useState(false);
@@ -168,6 +182,7 @@ function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: str
 export default function ProgramacionPage() {
   const [obras, setObras] = React.useState<Obra[]>([]);
   const [tasks, setTasks] = React.useState<Task[]>([]);
+  const [photos, setPhotos] = React.useState<ProjectPhoto[]>([]);
   const [selectedObraId, setSelectedObraId] = React.useState<string | null>(null);
   const searchParams = useSearchParams();
 
@@ -195,13 +210,27 @@ export default function ProgramacionPage() {
     fetchObras();
   }, [searchParams, selectedObraId]);
 
+    React.useEffect(() => {
+        if (!selectedObraId) return;
+
+        const photosQuery = query(collection(db, "projectPhotos"), where("obraId", "==", selectedObraId), orderBy("photoDate", "desc"));
+        const unsubscribePhotos = onSnapshot(photosQuery, (snapshot) => {
+            const photosList = snapshot.docs.map(d => ({id: d.id, ...d.data()} as ProjectPhoto));
+            setPhotos(photosList);
+        });
+
+        return () => unsubscribePhotos();
+
+    }, [selectedObraId]);
+
   const selectedObra = React.useMemo(() => {
     return obras.find(o => o.id === selectedObraId) || null;
   }, [selectedObraId, obras]);
   
   const totalProgress = React.useMemo(() => {
     if (tasks.length === 0) return 0;
-
+    
+    // If all tasks are at 100%, project is 100% complete
     if (tasks.every(t => t.progress >= 100)) {
         return 100;
     }
@@ -214,8 +243,13 @@ export default function ProgramacionPage() {
     }, 0);
     
     const overallProgress = (weightedProgress / totalCost) * 100;
+
+    // Handle floating point inaccuracies close to 100%
+    if (overallProgress > 99.4 && overallProgress < 100) {
+        return 100;
+    }
     
-    return overallProgress > 99.5 ? 100 : overallProgress;
+    return overallProgress;
 
   }, [tasks]);
 
@@ -262,6 +296,29 @@ export default function ProgramacionPage() {
       <div className="mt-8">
         <GanttChart obra={selectedObra} tasks={tasks} setTasks={setTasks} totalProgress={totalProgress}/>
       </div>
+      
+       {selectedObra && (
+          <Card>
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Camera /> Galería de Avance</CardTitle>
+                <CardDescription>Registro fotográfico del progreso de la obra.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                {photos.map(photo => (
+                    <a key={photo.id} href={photo.fileUrl} target="_blank" rel="noopener noreferrer" className="group space-y-2">
+                        <div className="aspect-square relative rounded-lg overflow-hidden border">
+                            <Image src={photo.fileUrl} alt={photo.description || 'Foto de la obra'} fill objectFit="cover" className="group-hover:scale-105 transition-transform" />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
+                            <FileDown className="absolute top-2 right-2 h-5 w-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                        </div>
+                        <p className="text-xs text-muted-foreground" title={photo.description}>{format(photo.photoDate.toDate(), 'PPP', {locale: es})}</p>
+                    </a>
+                ))}
+                {photos.length === 0 && <p className="col-span-full text-center text-muted-foreground p-8">Aún no hay fotos de avance para esta obra.</p>}
+            </CardContent>
+        </Card>
+      )}
+
     </div>
   );
 }
