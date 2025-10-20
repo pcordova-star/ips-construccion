@@ -1,4 +1,6 @@
 
+"use client";
+
 import {
   eachDayOfInterval,
   differenceInDays,
@@ -132,22 +134,21 @@ export function computeChartWindow(params: {
   plannedStart: Date;
   plannedEnd: Date;
   actualSeries: ProjectActualPoint[];
-  totalProgress: number;
 }) {
-  const { plannedStart, plannedEnd, actualSeries, totalProgress } = params;
+  const { plannedStart, plannedEnd, actualSeries } = params;
   const today = atLocalMidnight(new Date());
 
-  if (totalProgress >= 99.9) {
-    const completionEntry = actualSeries.find(p => p.actual >= 99.9);
-    if (completionEntry) {
-        return {
-          xStart: plannedStart,
-          xEnd: atLocalMidnight(completionEntry.date),
-          showToday: false,
-        };
-    }
+  const completionEntry = actualSeries.find(p => p.actual >= 99.9);
+  
+  if (completionEntry) {
+    // Project is complete, end the chart on the completion date.
+    return {
+      xStart: plannedStart,
+      xEnd: atLocalMidnight(completionEntry.date),
+      showToday: false,
+    };
   }
-
+  
   // Project is ongoing. Extend chart to today or planned end, whichever is later.
   const end = maxDate(plannedEnd, today);
   return {
