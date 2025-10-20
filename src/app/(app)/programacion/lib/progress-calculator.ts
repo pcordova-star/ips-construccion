@@ -85,7 +85,7 @@ export function buildActualSeriesFromTasks(
   projectStart: Date,
   projectEnd: Date
 ): ProjectActualPoint[] {
-   if (!tasks || tasks.length === 0) return [];
+  if (!tasks || tasks.length === 0) return [];
   const totalProjectCost = tasks.reduce((sum, task) => sum + task.cost, 0);
   if (totalProjectCost === 0) return [];
 
@@ -95,11 +95,8 @@ export function buildActualSeriesFromTasks(
   });
   
   const out: ProjectActualPoint[] = [];
-  let projectCompleted = false;
 
   for (const date of interval) {
-    if (projectCompleted) break; // Stop generating points after completion
-
     let cumulativeRealValue = 0;
     tasks.forEach((task) => {
       let taskRealProgress = 0;
@@ -121,8 +118,9 @@ export function buildActualSeriesFromTasks(
       actual: realProgress > 100 ? 100 : realProgress,
     });
     
+    // Stop generating points after completion
     if (realProgress >= 99.9) {
-        projectCompleted = true;
+        break;
     }
   }
   return out;
