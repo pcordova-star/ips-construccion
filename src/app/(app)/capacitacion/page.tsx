@@ -104,7 +104,7 @@ export default function CapacitacionPage() {
             getDocs(query(collection(db, "trainings"), orderBy("createdAt", "desc"))),
             getDocs(query(collection(db, "personnel"), orderBy("name"))),
             getDocs(query(collection(db, "obras"), orderBy("name"))),
-            getDocs(query(collectionGroup(db, "acknowledgements"), orderBy("acknowledgedAt", "desc"))),
+            getDocs(query(collectionGroup(db, "acknowledgements"))),
         ]);
         
         const trainingsList = trainingsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Training[];
@@ -121,7 +121,7 @@ export default function CapacitacionPage() {
                 trainingId,
                 trainingTitle
             } as Acknowledgement;
-        });
+        }).sort((a, b) => b.acknowledgedAt.toMillis() - a.acknowledgedAt.toMillis());
 
         setTrainings(trainingsList);
         setPersonnel(personnelList);
