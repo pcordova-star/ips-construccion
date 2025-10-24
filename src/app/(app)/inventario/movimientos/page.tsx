@@ -53,7 +53,7 @@ import { db } from "@/lib/firebase";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import { Label } from "@/components/ui/label";
-import { DatePicker } from "@/components/ui/date-picker";
+import { DatePicker } from "@/components/shared/date-picker";
 import { Combobox } from "@/components/shared/combobox";
 import { Input } from "@/components/ui/input";
 
@@ -311,7 +311,7 @@ export default function MovimientosInventarioPage() {
                                     </div>
                                     <Input type="number" value={item.quantity} onChange={e => handleItemChange(item.id, 'quantity', Number(e.target.value))} className="w-20" min="1"/>
                                     <Input value={item.unit} disabled className="w-20 bg-muted"/>
-                                    <Button variant="ghost" size="icon" onClick={() => handleRemoveItem(item.id)} disabled={itemsToDispatch.length <= 1}><Trash2 className="h-4 w-4 text-destructive"/></Button>
+                                    <Button variant="ghost" size="icon" onClick={() => handleRemoveItemRow(item.id)} disabled={itemsToDispatch.length <= 1}><Trash2 className="h-4 w-4 text-destructive"/></Button>
                                 </div>
                             ))}
                         </div>
@@ -330,4 +330,3 @@ export default function MovimientosInventarioPage() {
     </div>
   );
 }
-
