@@ -65,6 +65,10 @@ const generateTrainingVideoFlow = ai.defineFlow(
     }
     
     console.log('Video generated successfully.');
-    return { videoUrl: video.media.url };
+    // The content type is video/mp4, but may not be populated in the response.
+    // The URL is a signed URL that requires the API Key to be appended.
+    const url = `${video.media.url}&key=${process.env.GEMINI_API_KEY}`;
+    
+    return { videoUrl: url };
   }
 );
