@@ -5,25 +5,43 @@ import {
   Avatar,
   AvatarFallback,
 } from "@/components/ui/avatar"
-import { collection, getDocs, query, where, Timestamp, orderBy, limit } from "firebase/firestore";
+import { collection, getDocs, query, where, Timestamp, orderBy, limit, doc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import * as React from "react";
 import { formatDistanceToNow, format } from "date-fns";
 import { es } from "date-fns/locale";
 import { Star } from "lucide-react";
+import { EvaluationDetailDialog } from "./evaluation-detail-dialog";
+import type { ClientEvaluation } from "./evaluation-detail-dialog";
 
-interface Activity {
+
+interface BaseActivity {
     user: { name: string, fallback: string };
     action: string;
     target: string;
     time: string;
-    type: 'system' | 'user' | 'alert' | 'evaluation';
 }
+
+interface SystemActivity extends BaseActivity {
+    type: 'system' | 'user' | 'alert';
+}
+
+interface EvaluationActivity extends BaseActivity {
+    type: 'evaluation';
+    evaluation: ClientEvaluation;
+    obraName: string;
+}
+
+type Activity = SystemActivity | EvaluationActivity;
+
 
 const fetchActivities = async (): Promise<Activity[]> => {
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
     const sevenDaysAgoTimestamp = Timestamp.fromDate(sevenDaysAgo);
+
+    const obrasSnapshot = await getDocs(query(collection(db, "obras"), orderBy("name")));
+    const obrasMap = new Map(obrasSnapshot.docs.map(doc => [doc.id, doc.data().name]));
 
     // Fetch new client requests
     const requestsQuery = query(
@@ -53,22 +71,24 @@ const fetchActivities = async (): Promise<Activity[]> => {
     );
     const evaluationsSnapshot = await getDocs(evaluationsQuery);
     const evaluationActivities: Activity[] = evaluationsSnapshot.docs.map(doc => {
-        const data = doc.data();
-        const obraQuery = query(collection(db, "obras"), where("__name__", "==", data.obraId));
+        const data = doc.data() as Omit<ClientEvaluation, 'id'>;
+        const obraName = obrasMap.get(data.obraId) || "Obra Desconocida";
         return {
             user: { name: data.clientName || 'Un cliente', fallback: "⭐" },
             action: "envió una nueva evaluación para la obra",
-            target: '', // Obra name could be fetched here if needed
+            target: obraName,
             time: formatDistanceToNow(data.createdAt.toDate(), { addSuffix: true, locale: es }),
-            type: 'evaluation'
+            type: 'evaluation',
+            evaluation: { id: doc.id, ...data },
+            obraName: obraName
         };
     });
 
 
     // Fetch new equipment
     const equipmentQuery = query(
-        collection(db, "inventoryItems"),
-        where("category", "in", ["Equipos", "Maquinaria"]),
+        collection(db, "equipos"),
+        where("category", "in", ["Equipos", "Maquinaria", "Vehículos"]),
         where("createdAt", ">=", sevenDaysAgoTimestamp),
         orderBy("createdAt", "desc"),
         limit(3)
@@ -91,7 +111,7 @@ const fetchActivities = async (): Promise<Activity[]> => {
     const nextWeekTimestamp = Timestamp.fromDate(nextWeek);
 
     const maintenanceQuery = query(
-        collection(db, "inventoryItems"),
+        collection(db, "equipos"),
         where("nextMaintenance", "<=", nextWeekTimestamp),
         orderBy("nextMaintenance", "asc"),
         limit(3)
@@ -118,10 +138,11 @@ const fetchActivities = async (): Promise<Activity[]> => {
     const tasksSnapshot = await getDocs(tasksQuery);
     const taskActivities: Activity[] = tasksSnapshot.docs.map(doc => {
         const data = doc.data();
+        const obraName = obrasMap.get(data.obraId) || "una obra";
         return {
             user: { name: "Jefe de Proyecto", fallback: "JP" },
             action: "completó la tarea",
-            target: data.name,
+            target: `${data.name} en ${obraName}`,
             time: formatDistanceToNow(data.end.toDate(), { addSuffix: true, locale: es }),
             type: 'user'
         };
@@ -139,6 +160,9 @@ const fetchActivities = async (): Promise<Activity[]> => {
 export function RecentActivity() {
   const [activities, setActivities] = React.useState<Activity[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [selectedEvaluation, setSelectedEvaluation] = React.useState<ClientEvaluation | null>(null);
+  const [isDetailOpen, setIsDetailOpen] = React.useState(false);
+
 
   React.useEffect(() => {
     async function loadActivities() {
@@ -154,6 +178,11 @@ export function RecentActivity() {
     }
     loadActivities();
   }, []);
+  
+  const handleEvaluationClick = (evaluation: ClientEvaluation) => {
+    setSelectedEvaluation(evaluation);
+    setIsDetailOpen(true);
+  }
 
   if(loading) {
     return <div className="space-y-6">...cargando actividad</div>
@@ -164,22 +193,38 @@ export function RecentActivity() {
   }
 
   return (
+    <>
     <div className="space-y-6">
-      {activities.map((activity, index) => (
-        <div key={index} className="flex items-start">
-            <Avatar className="h-9 w-9">
-                <AvatarFallback className={activity.type === 'alert' ? 'bg-destructive/20 text-destructive' : activity.type === 'evaluation' ? 'bg-yellow-400/20 text-yellow-500' : ''}>
-                    {activity.type === 'evaluation' ? <Star className="h-5 w-5"/> : activity.user.fallback}
-                </AvatarFallback>
-            </Avatar>
-            <div className="ml-4 space-y-1">
-                <p className="text-sm font-medium leading-none">
-                <span className="font-semibold">{activity.user.name}</span> {activity.action} <span className="font-semibold text-primary">{activity.target}</span>.
-                </p>
-                <p className="text-sm text-muted-foreground">{activity.time}</p>
-            </div>
-        </div>
-      ))}
+      {activities.map((activity, index) => {
+        const isEvaluation = activity.type === 'evaluation';
+        const Wrapper = isEvaluation ? 'button' : 'div';
+        
+        return (
+             <Wrapper
+                key={index}
+                className={`flex items-start text-left w-full ${isEvaluation ? 'hover:bg-muted/50 rounded-md p-2 -m-2' : ''}`}
+                onClick={isEvaluation ? () => handleEvaluationClick((activity as EvaluationActivity).evaluation) : undefined}
+            >
+                <Avatar className="h-9 w-9">
+                    <AvatarFallback className={activity.type === 'alert' ? 'bg-destructive/20 text-destructive' : activity.type === 'evaluation' ? 'bg-yellow-400/20 text-yellow-500' : ''}>
+                        {activity.type === 'evaluation' ? <Star className="h-5 w-5"/> : activity.user.fallback}
+                    </AvatarFallback>
+                </Avatar>
+                <div className="ml-4 space-y-1">
+                    <p className="text-sm font-medium leading-none">
+                    <span className="font-semibold">{activity.user.name}</span> {activity.action} <span className="font-semibold text-primary">{activity.target}</span>.
+                    </p>
+                    <p className="text-sm text-muted-foreground">{activity.time}</p>
+                </div>
+            </Wrapper>
+        )
+      })}
     </div>
+    <EvaluationDetailDialog 
+        evaluation={selectedEvaluation}
+        isOpen={isDetailOpen}
+        onOpenChange={setIsDetailOpen}
+    />
+    </>
   )
 }
