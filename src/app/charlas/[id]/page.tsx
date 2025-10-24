@@ -3,8 +3,9 @@
 
 import * as React from "react";
 import { useParams, useRouter } from "next/navigation";
-import { doc, getDoc, collection, addDoc, serverTimestamp, query, orderBy, getDocs } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { doc, getDoc, collection, addDoc, serverTimestamp, query, orderBy, getDocs, updateDoc } from "firebase/firestore";
+import { db, storage } from "@/lib/firebase";
+import { ref, uploadString, getDownloadURL } from "firebase/storage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -43,6 +44,7 @@ type Acknowledgement = {
     personName: string;
     signature: string;
     acknowledgedAt: Timestamp;
+    pdfUrl?: string;
 };
 
 export default function TrainingDetailPage() {
@@ -102,12 +104,12 @@ export default function TrainingDetailPage() {
     fetchTrainingData();
   }, [trainingId]);
   
-  const generateAndDownloadPDF = (trainingData: Training, person: Person, signatureDataUrl: string) => {
+  const generateAndUploadPDF = async (trainingData: Training, person: Person, signatureDataUrl: string, acknowledgementId: string): Promise<string> => {
       const doc = new jsPDF();
       const logoImg = new Image();
       logoImg.src = '/logoips.png';
-    
-      logoImg.onload = () => {
+      
+      const addContent = () => {
           doc.addImage(logoImg, 'PNG', 14, 15, 25, 25);
           doc.setFontSize(22);
           doc.setFont("helvetica", "bold");
@@ -135,9 +137,28 @@ export default function TrainingDetailPage() {
           doc.setFontSize(12);
           doc.text("Firma del Trabajador:", 14, finalY);
           doc.addImage(signatureDataUrl, 'PNG', 14, finalY + 5, 80, 40);
+          
+          const pdfOutput = doc.output('datauristring');
+          return pdfOutput;
+      };
 
-          doc.save(`Certificado_${trainingData.title.replace(/\s/g, '_')}_${person.name.replace(/\s/g, '_')}.pdf`);
-      }
+      return new Promise((resolve, reject) => {
+          if (logoImg.complete) {
+              const pdfDataUri = addContent();
+              const storageRef = ref(storage, `training_acknowledgements/${trainingId}/${acknowledgementId}.pdf`);
+              uploadString(storageRef, pdfDataUri, 'data_url').then(snapshot => {
+                  getDownloadURL(snapshot.ref).then(resolve).catch(reject);
+              }).catch(reject);
+          } else {
+              logoImg.onload = () => {
+                  const pdfDataUri = addContent();
+                  const storageRef = ref(storage, `training_acknowledgements/${trainingId}/${acknowledgementId}.pdf`);
+                  uploadString(storageRef, pdfDataUri, 'data_url').then(snapshot => {
+                      getDownloadURL(snapshot.ref).then(resolve).catch(reject);
+                  }).catch(reject);
+              };
+          }
+      });
   };
 
   const handleSubmitAcknowledgement = async (e: React.FormEvent) => {
@@ -150,7 +171,10 @@ export default function TrainingDetailPage() {
     setIsSubmitting(true);
     try {
         const person = personnel.find(p => p.id === selectedPersonId);
-        if (!person) throw new Error("Selected person not found.");
+        if (!person || !training) throw new Error("Datos de persona o capacitación no encontrados.");
+
+        const ackColRef = collection(db, "trainings", trainingId, "acknowledgements");
+        const newDocRef = doc(ackColRef);
 
         const ackData = {
             personId: selectedPersonId,
@@ -159,13 +183,13 @@ export default function TrainingDetailPage() {
             acknowledgedAt: serverTimestamp(),
         };
 
-        const newDocRef = await addDoc(collection(db, "trainings", trainingId, "acknowledgements"), ackData);
-        
-        toast({ title: "Registro Exitoso", description: "Tu toma de conocimiento ha sido registrada. El certificado se descargará en breve." });
+        await setDoc(newDocRef, ackData);
 
-        if (training) {
-          generateAndDownloadPDF(training, person, signature);
-        }
+        const pdfUrl = await generateAndUploadPDF(training, person, signature, newDocRef.id);
+
+        await updateDoc(newDocRef, { pdfUrl });
+
+        toast({ title: "Registro Exitoso", description: "Tu toma de conocimiento ha sido registrada." });
         
         // Refresh acknowledgements list
         const ackQuery = query(collection(db, "trainings", trainingId, "acknowledgements"), orderBy("acknowledgedAt", "desc"));

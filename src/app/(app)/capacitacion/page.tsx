@@ -16,14 +16,17 @@ import {
   serverTimestamp,
   deleteDoc,
   writeBatch,
+  getDoc,
+  collectionGroup,
+  where,
 } from "firebase/firestore";
 import { db, storage } from "@/lib/firebase";
-import { ref, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
+import { ref, uploadBytesResumable, getDownloadURL, deleteObject, uploadString } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, Loader2, Upload, ArrowRight, Video, MoreVertical, Edit, Trash2 } from "lucide-react";
+import { PlusCircle, Loader2, Upload, ArrowRight, Video, MoreVertical, Edit, Trash2, Download, Filter } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -33,6 +36,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 
 type Training = {
@@ -40,13 +49,39 @@ type Training = {
   title: string;
   description: string;
   videoUrl: string;
-  videoPath?: string; // Path in Storage for deletion
+  videoPath?: string;
   createdAt: Timestamp;
+};
+
+type Person = {
+  id: string;
+  name: string;
+  obraId?: string;
+};
+
+type Obra = {
+    id: string;
+    name: string;
+};
+
+type Acknowledgement = {
+    id: string;
+    personId: string;
+    personName: string;
+    trainingId: string;
+    trainingTitle: string;
+    acknowledgedAt: Timestamp;
+    pdfUrl?: string;
 };
 
 
 export default function CapacitacionPage() {
   const [trainings, setTrainings] = React.useState<Training[]>([]);
+  const [personnel, setPersonnel] = React.useState<Person[]>([]);
+  const [obras, setObras] = React.useState<Obra[]>([]);
+  const [acknowledgements, setAcknowledgements] = React.useState<Acknowledgement[]>([]);
+  const [filteredAcknowledgements, setFilteredAcknowledgements] = React.useState<Acknowledgement[]>([]);
+  
   const [loading, setLoading] = React.useState(true);
   const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = React.useState(false);
@@ -55,34 +90,69 @@ export default function CapacitacionPage() {
   const [deletingTraining, setDeletingTraining] = React.useState<Training | null>(null);
   const [isUploading, setIsUploading] = React.useState(false);
   const [uploadProgress, setUploadProgress] = React.useState(0);
+  const [selectedObraId, setSelectedObraId] = React.useState<string>("all");
+  const [selectedPersonId, setSelectedPersonId] = React.useState<string>("all");
+  
   const { toast } = useToast();
   const router = useRouter();
 
 
-  const fetchTrainings = React.useCallback(async () => {
+  const fetchAllData = React.useCallback(async () => {
     setLoading(true);
     try {
-        const trainingsCol = collection(db, "trainings");
-        const q = query(trainingsCol, orderBy("createdAt", "desc"));
-        const snapshot = await getDocs(q);
-        const list = snapshot.docs.map(
-            (doc: QueryDocumentSnapshot<DocumentData>) => ({
+        const [trainingsSnapshot, personnelSnapshot, obrasSnapshot, ackSnapshot] = await Promise.all([
+            getDocs(query(collection(db, "trainings"), orderBy("createdAt", "desc"))),
+            getDocs(query(collection(db, "personnel"), orderBy("name"))),
+            getDocs(query(collection(db, "obras"), orderBy("name"))),
+            getDocs(query(collectionGroup(db, "acknowledgements"), orderBy("acknowledgedAt", "desc"))),
+        ]);
+        
+        const trainingsList = trainingsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Training[];
+        const personnelList = personnelSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Person[];
+        const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Obra[];
+        
+        const ackList = ackSnapshot.docs.map(doc => {
+            const data = doc.data();
+            const trainingId = doc.ref.parent.parent?.id;
+            const trainingTitle = trainingsList.find(t => t.id === trainingId)?.title || "Capacitación Eliminada";
+            return {
                 id: doc.id,
-                ...doc.data(),
-            })
-        ) as Training[];
-        setTrainings(list);
+                ...data,
+                trainingId,
+                trainingTitle
+            } as Acknowledgement;
+        });
+
+        setTrainings(trainingsList);
+        setPersonnel(personnelList);
+        setObras(obrasList);
+        setAcknowledgements(ackList);
+        setFilteredAcknowledgements(ackList);
+
     } catch (error) {
-        console.error("Error fetching trainings:", error);
-        toast({ title: "Error", description: "No se pudieron cargar las capacitaciones.", variant: "destructive" });
+        console.error("Error fetching data:", error);
+        toast({ title: "Error", description: "No se pudieron cargar los datos.", variant: "destructive" });
     } finally {
         setLoading(false);
     }
   }, [toast]);
 
   React.useEffect(() => {
-    fetchTrainings();
-  }, [fetchTrainings]);
+    fetchAllData();
+  }, [fetchAllData]);
+
+  React.useEffect(() => {
+    let results = acknowledgements;
+    if (selectedObraId !== "all") {
+        const personnelInObra = personnel.filter(p => p.obraId === selectedObraId).map(p => p.id);
+        results = results.filter(ack => personnelInObra.includes(ack.personId));
+    }
+    if (selectedPersonId !== "all") {
+        results = results.filter(ack => ack.personId === selectedPersonId);
+    }
+    setFilteredAcknowledgements(results);
+  }, [selectedObraId, selectedPersonId, acknowledgements, personnel]);
+
 
   const handleAddTraining = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -122,14 +192,14 @@ export default function CapacitacionPage() {
                 title,
                 description,
                 videoUrl: downloadURL,
-                videoPath: videoPath,
+                videoPath,
                 createdAt: serverTimestamp(),
             });
 
             toast({ title: "Éxito", description: "Nueva capacitación subida y registrada." });
             setIsUploading(false);
             setIsAddDialogOpen(false);
-            await fetchTrainings();
+            await fetchAllData();
         }
     );
   };
@@ -148,7 +218,7 @@ export default function CapacitacionPage() {
         toast({ title: "Éxito", description: "La capacitación ha sido actualizada." });
         setIsEditDialogOpen(false);
         setEditingTraining(null);
-        await fetchTrainings();
+        await fetchAllData();
     } catch (error) {
         console.error("Error updating training:", error);
         toast({ title: "Error", description: "No se pudo actualizar la capacitación.", variant: "destructive" });
@@ -158,10 +228,8 @@ export default function CapacitacionPage() {
   const handleDeleteTraining = async () => {
     if (!deletingTraining) return;
     try {
-        // Delete Firestore document and its subcollections
         const trainingRef = doc(db, "trainings", deletingTraining.id);
         
-        // Delete acknowledgements subcollection (optional but good practice)
         const ackRef = collection(trainingRef, "acknowledgements");
         const ackSnap = await getDocs(ackRef);
         const batch = writeBatch(db);
@@ -170,14 +238,13 @@ export default function CapacitacionPage() {
 
         await deleteDoc(trainingRef);
 
-        // Delete video file from Storage if path exists
         if (deletingTraining.videoPath) {
             const videoStorageRef = ref(storage, deletingTraining.videoPath);
             await deleteObject(videoStorageRef);
         }
 
         toast({ title: "Eliminado", description: "La capacitación y sus datos han sido eliminados." });
-        await fetchTrainings();
+        await fetchAllData();
 
     } catch (error) {
         console.error("Error deleting training:", error);
@@ -186,6 +253,27 @@ export default function CapacitacionPage() {
         setIsDeleteDialogOpen(false);
         setDeletingTraining(null);
     }
+  };
+  
+  const handleExportReport = () => {
+    const doc = new jsPDF();
+    doc.setFontSize(16);
+    doc.text("Informe de Personal Capacitado", 14, 22);
+    
+    const tableBody = filteredAcknowledgements.map(ack => [
+      ack.personName,
+      ack.trainingTitle,
+      format(ack.acknowledgedAt.toDate(), "dd-MM-yyyy HH:mm"),
+    ]);
+
+    autoTable(doc, {
+      startY: 30,
+      head: [['Trabajador', 'Capacitación', 'Fecha de Registro']],
+      body: tableBody,
+      theme: 'striped',
+    });
+
+    doc.save(`Informe_Capacitaciones_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
   };
 
   const openEditDialog = (training: Training) => {
@@ -302,6 +390,67 @@ export default function CapacitacionPage() {
             ))
         )}
       </div>
+
+       <Card>
+        <CardHeader>
+          <CardTitle>Registro General de Firmas</CardTitle>
+          <CardDescription>
+            Listado de todas las capacitaciones registradas por el personal.
+          </CardDescription>
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pt-4">
+              <div className="flex gap-2">
+                <Select value={selectedObraId} onValueChange={setSelectedObraId}>
+                    <SelectTrigger className="w-[200px]"><SelectValue placeholder="Filtrar por obra..."/></SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">Todas las Obras</SelectItem>
+                        {obras.map(o => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}
+                    </SelectContent>
+                </Select>
+                 <Select value={selectedPersonId} onValueChange={setSelectedPersonId}>
+                    <SelectTrigger className="w-[200px]"><SelectValue placeholder="Filtrar por trabajador..."/></SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">Todos los Trabajadores</SelectItem>
+                        {personnel.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                    </SelectContent>
+                </Select>
+              </div>
+              <Button onClick={handleExportReport} variant="outline"><Download className="mr-2 h-4 w-4"/>Exportar Informe</Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Trabajador</TableHead>
+                <TableHead>Capacitación</TableHead>
+                <TableHead>Fecha de Registro</TableHead>
+                <TableHead className="text-right">Certificado</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? <TableRow><TableCell colSpan={4} className="h-24 text-center">Cargando...</TableCell></TableRow>
+              : filteredAcknowledgements.map(ack => (
+                <TableRow key={ack.id}>
+                  <TableCell className="font-medium">{ack.personName}</TableCell>
+                  <TableCell>{ack.trainingTitle}</TableCell>
+                  <TableCell>{format(ack.acknowledgedAt.toDate(), "dd-MM-yyyy HH:mm")}</TableCell>
+                  <TableCell className="text-right">
+                    {ack.pdfUrl ? (
+                      <Button asChild variant="outline" size="sm">
+                        <a href={ack.pdfUrl} target="_blank" rel="noopener noreferrer">
+                          <Download className="mr-2 h-4 w-4"/>Descargar
+                        </a>
+                      </Button>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">No disponible</span>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+       </Card>
 
        <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
             <DialogContent>
