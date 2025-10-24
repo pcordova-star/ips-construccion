@@ -257,9 +257,17 @@ export default function CapacitacionPage() {
   
   const handleExportReport = () => {
     const doc = new jsPDF();
-    doc.setFontSize(16);
+    const obraFilter = obras.find(o => o.id === selectedObraId)?.name;
+    const personFilter = personnel.find(p => p.id === selectedPersonId)?.name;
+    
+    doc.setFontSize(18);
     doc.text("Informe de Personal Capacitado", 14, 22);
     
+    doc.setFontSize(10);
+    doc.text(`Fecha de Emisión: ${format(new Date(), 'PPP', { locale: es })}`, 14, 28);
+    if(obraFilter) doc.text(`Filtrado por Obra: ${obraFilter}`, 14, 33);
+    if(personFilter) doc.text(`Filtrado por Trabajador: ${personFilter}`, 14, 38);
+
     const tableBody = filteredAcknowledgements.map(ack => [
       ack.personName,
       ack.trainingTitle,
@@ -267,10 +275,11 @@ export default function CapacitacionPage() {
     ]);
 
     autoTable(doc, {
-      startY: 30,
+      startY: 45,
       head: [['Trabajador', 'Capacitación', 'Fecha de Registro']],
       body: tableBody,
       theme: 'striped',
+      headStyles: { fillColor: '#333', textColor: '#FFF' },
     });
 
     doc.save(`Informe_Capacitaciones_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
@@ -433,7 +442,7 @@ export default function CapacitacionPage() {
                 <TableRow key={ack.id}>
                   <TableCell className="font-medium">{ack.personName}</TableCell>
                   <TableCell>{ack.trainingTitle}</TableCell>
-                  <TableCell>{format(ack.acknowledgedAt.toDate(), "dd-MM-yyyy HH:mm")}</TableCell>
+                  <TableCell>{ack.acknowledgedAt ? format(ack.acknowledgedAt.toDate(), "dd-MM-yyyy HH:mm") : 'N/A'}</TableCell>
                   <TableCell className="text-right">
                     {ack.pdfUrl ? (
                       <Button asChild variant="outline" size="sm">
