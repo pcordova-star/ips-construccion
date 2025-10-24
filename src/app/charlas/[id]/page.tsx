@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { ChevronLeft, AlertTriangle, Loader2, Send } from "lucide-react";
+import { AlertTriangle, Loader2, Send } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Timestamp, DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
@@ -166,10 +166,6 @@ export default function TrainingDetailPage() {
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
-       <Button variant="ghost" onClick={() => router.back()} className="mb-2 -ml-4">
-            <ChevronLeft className="mr-2 h-4 w-4"/>
-            Volver a Capacitaciones
-        </Button>
         <Card>
             <CardHeader>
                 <CardTitle className="text-3xl font-bold tracking-tight font-headline">{training.title}</CardTitle>
