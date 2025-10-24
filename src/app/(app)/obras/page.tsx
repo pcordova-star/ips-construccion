@@ -84,6 +84,8 @@ export type Obra = {
   description: string;
   clientName: string; // Mandante
   clientEmail: string;
+  address?: string;
+  city?: string;
   amount: number; // Monto Bruto
   startDate?: Timestamp;
   endDate?: Timestamp;
@@ -174,6 +176,8 @@ export default function ObrasPage() {
     const description = (form.elements.namedItem("description") as HTMLTextAreaElement).value;
     const clientName = (form.elements.namedItem("clientName") as HTMLInputElement).value;
     const clientEmail = (form.elements.namedItem("clientEmail") as HTMLInputElement).value;
+    const address = (form.elements.namedItem("address") as HTMLInputElement).value;
+    const city = (form.elements.namedItem("city") as HTMLInputElement).value;
     const amount = parseCurrency((form.elements.namedItem("amount") as HTMLInputElement).value);
     const status = (form.elements.namedItem("status") as HTMLSelectElement).value as ObraStatus;
     const reason = (form.elements.namedItem("reason") as HTMLTextAreaElement)?.value || "";
@@ -201,6 +205,8 @@ export default function ObrasPage() {
       description,
       clientName,
       clientEmail,
+      address,
+      city,
       amount,
       status,
       solicitaAnticipo: solicitaAnticipoValue,
@@ -441,6 +447,18 @@ export default function ObrasPage() {
                     </div>
                  </div>
 
+                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="address">Dirección</Label>
+                        <Input id="address" name="address" placeholder="Ej: Av. Apoquindo 5000" defaultValue={selectedObra?.address}/>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="city">Ciudad</Label>
+                        <Input id="city" name="city" placeholder="Ej: Las Condes" defaultValue={selectedObra?.city}/>
+                    </div>
+                 </div>
+
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="startDate">Fecha de Inicio</Label>
@@ -452,8 +470,8 @@ export default function ObrasPage() {
                   </div>
                 </div>
                 
-                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="space-y-2 md:col-span-1">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="space-y-2 md:col-span-3">
                         <Label htmlFor="amount">Monto Bruto (CLP)</Label>
                         <Input 
                           id="amount" 
@@ -464,15 +482,22 @@ export default function ObrasPage() {
                           placeholder="250.000.000"
                         />
                     </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="latitude">Latitud</Label>
-                        <Input id="latitude" name="latitude" type="number" step="any" placeholder="-33.45694" defaultValue={selectedObra?.latitude} />
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="longitude">Longitud</Label>
-                        <Input id="longitude" name="longitude" type="number" step="any" placeholder="-70.64827" defaultValue={selectedObra?.longitude} />
-                    </div>
                  </div>
+
+                <div className="border-t pt-4 mt-4 space-y-4">
+                    <Label className="font-semibold">Datos para el Mapa de Logística</Label>
+                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                         <div className="space-y-2">
+                            <Label htmlFor="latitude">Latitud (Opcional)</Label>
+                            <Input id="latitude" name="latitude" type="number" step="any" placeholder="-33.45694" defaultValue={selectedObra?.latitude} />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="longitude">Longitud (Opcional)</Label>
+                            <Input id="longitude" name="longitude" type="number" step="any" placeholder="-70.64827" defaultValue={selectedObra?.longitude} />
+                        </div>
+                     </div>
+                </div>
+
 
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center border-t pt-4">
                     <div className="flex items-center space-x-2">
