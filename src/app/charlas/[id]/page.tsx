@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertTriangle, Loader2, Send, Info } from "lucide-react";
+import { AlertTriangle, Loader2, Send, Info, Video, User, PenSquare } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Timestamp, DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
@@ -18,6 +18,7 @@ import { SignaturePad } from "@/components/shared/signature-pad";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableHead } from "@/components/ui/table";
+import { motion } from "framer-motion";
 
 
 type Training = {
@@ -165,7 +166,51 @@ export default function TrainingDetailPage() {
 
 
   return (
-    <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
+    <div className="flex-1 space-y-6 p-4 md:p-8 pt-6">
+         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
+            <Card className="bg-blue-50 border-blue-200 text-blue-900">
+                <CardHeader>
+                    <CardTitle className="text-2xl font-bold flex items-center gap-3">
+                        <Info className="h-8 w-8 text-blue-600" />
+                        ¡Hola! Bienvenido/a a tu Charla de Seguridad
+                    </CardTitle>
+                    <CardDescription className="text-blue-800">
+                        Por favor, sigue estos 4 simples pasos para registrar tu capacitación:
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-center">
+                    <div className="flex flex-col items-center gap-2">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-200">
+                           <Video className="h-6 w-6 text-blue-700"/>
+                        </div>
+                        <p className="font-semibold">1. Ve el video</p>
+                        <p className="text-xs">Asegúrate de ver la charla de seguridad completa.</p>
+                    </div>
+                    <div className="flex flex-col items-center gap-2">
+                         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-200">
+                           <User className="h-6 w-6 text-blue-700"/>
+                        </div>
+                        <p className="font-semibold">2. Selecciona tu nombre</p>
+                        <p className="text-xs">Busca y elige tu nombre en la lista desplegable.</p>
+                    </div>
+                     <div className="flex flex-col items-center gap-2">
+                         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-200">
+                           <PenSquare className="h-6 w-6 text-blue-700"/>
+                        </div>
+                        <p className="font-semibold">3. Firma digitalmente</p>
+                        <p className="text-xs">Usa el mouse o tu dedo para firmar en el recuadro.</p>
+                    </div>
+                     <div className="flex flex-col items-center gap-2">
+                         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-200">
+                           <Send className="h-6 w-6 text-blue-700"/>
+                        </div>
+                        <p className="font-semibold">4. Registra tu firma</p>
+                        <p className="text-xs">Presiona el botón para confirmar y enviar tu registro.</p>
+                    </div>
+                </CardContent>
+            </Card>
+        </motion.div>
+
         <Card>
             <CardHeader>
                 <CardTitle className="text-3xl font-bold tracking-tight font-headline">{training.title}</CardTitle>
@@ -182,18 +227,6 @@ export default function TrainingDetailPage() {
                 <CardDescription>Confirmo haber visto y comprendido el contenido de esta capacitación.</CardDescription>
             </CardHeader>
             <CardContent>
-                 <Alert className="mb-6 bg-blue-50 border-blue-200 text-blue-800">
-                    <Info className="h-4 w-4 !text-blue-800" />
-                    <AlertTitle className="font-semibold">Instrucciones</AlertTitle>
-                    <AlertDescription>
-                        <ol className="list-decimal list-inside space-y-1 mt-2">
-                            <li>Visualiza la charla de seguridad completa en el video.</li>
-                            <li>Busca y selecciona tu nombre en la lista desplegable.</li>
-                            <li>Realiza tu firma en el recuadro digital que aparecerá.</li>
-                            <li>Presiona el botón "Registrar Firma" para confirmar.</li>
-                        </ol>
-                    </AlertDescription>
-                </Alert>
                 <form onSubmit={handleSubmitAcknowledgement}>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-end">
                         <div className="space-y-4">
