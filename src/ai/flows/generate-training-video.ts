@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview Generates a training video using an AI model.
@@ -31,9 +32,9 @@ const generateTrainingVideoFlow = ai.defineFlow(
 
     let { operation } = await ai.generate({
         model: googleAI.model('veo-2.0-generate-001'),
-        prompt: `Create a short training video for construction workers. Topic: ${prompt}. The video should be clear, concise, and focused on safety and best practices. No text overlays needed. Realistic style.`,
+        prompt: `Crea un clip de video para una charla de seguridad de 5 minutos en construcción. Tema: ${prompt}. El video debe ser claro, conciso y enfocado en un paso crítico de seguridad y buenas prácticas. Sin texto superpuesto. Estilo realista.`,
         config: {
-          durationSeconds: 8, // Set a reasonable duration
+          durationSeconds: 8,
           aspectRatio: '16:9',
         },
     });
