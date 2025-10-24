@@ -10,13 +10,14 @@ import { db } from "@/lib/firebase";
 import * as React from "react";
 import { formatDistanceToNow, format } from "date-fns";
 import { es } from "date-fns/locale";
+import { Star } from "lucide-react";
 
 interface Activity {
     user: { name: string, fallback: string };
     action: string;
     target: string;
     time: string;
-    type: 'system' | 'user' | 'alert';
+    type: 'system' | 'user' | 'alert' | 'evaluation';
 }
 
 const fetchActivities = async (): Promise<Activity[]> => {
@@ -40,6 +41,26 @@ const fetchActivities = async (): Promise<Activity[]> => {
             target: data.requestType,
             time: formatDistanceToNow(data.createdAt.toDate(), { addSuffix: true, locale: es }),
             type: 'alert'
+        };
+    });
+    
+    // Fetch new client evaluations
+    const evaluationsQuery = query(
+        collection(db, "clientEvaluations"),
+        where("createdAt", ">=", sevenDaysAgoTimestamp),
+        orderBy("createdAt", "desc"),
+        limit(3)
+    );
+    const evaluationsSnapshot = await getDocs(evaluationsQuery);
+    const evaluationActivities: Activity[] = evaluationsSnapshot.docs.map(doc => {
+        const data = doc.data();
+        const obraQuery = query(collection(db, "obras"), where("__name__", "==", data.obraId));
+        return {
+            user: { name: data.clientName || 'Un cliente', fallback: "⭐" },
+            action: "envió una nueva evaluación para la obra",
+            target: '', // Obra name could be fetched here if needed
+            time: formatDistanceToNow(data.createdAt.toDate(), { addSuffix: true, locale: es }),
+            type: 'evaluation'
         };
     });
 
@@ -107,7 +128,7 @@ const fetchActivities = async (): Promise<Activity[]> => {
     });
 
 
-    const allActivities = [...requestActivities, ...equipmentActivities, ...maintenanceActivities, ...taskActivities];
+    const allActivities = [...evaluationActivities, ...requestActivities, ...equipmentActivities, ...maintenanceActivities, ...taskActivities];
     
     // In a real app you would sort by a unified timestamp
     // For now, this is a mix. We can simulate a sort if needed.
@@ -147,7 +168,9 @@ export function RecentActivity() {
       {activities.map((activity, index) => (
         <div key={index} className="flex items-start">
             <Avatar className="h-9 w-9">
-                <AvatarFallback className={activity.type === 'alert' ? 'bg-destructive/20 text-destructive' : ''}>{activity.user.fallback}</AvatarFallback>
+                <AvatarFallback className={activity.type === 'alert' ? 'bg-destructive/20 text-destructive' : activity.type === 'evaluation' ? 'bg-yellow-400/20 text-yellow-500' : ''}>
+                    {activity.type === 'evaluation' ? <Star className="h-5 w-5"/> : activity.user.fallback}
+                </AvatarFallback>
             </Avatar>
             <div className="ml-4 space-y-1">
                 <p className="text-sm font-medium leading-none">
