@@ -1,0 +1,333 @@
+
+"use client";
+
+import * as React from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardFooter,
+} from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import {
+  PlusCircle,
+  MoreVertical,
+  ChevronLeft,
+  Loader2,
+  Trash2,
+  Send,
+  Truck,
+  FileDown
+} from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  collection,
+  getDocs,
+  query,
+  addDoc,
+  DocumentData,
+  QueryDocumentSnapshot,
+  orderBy,
+  Timestamp,
+  where,
+  serverTimestamp
+} from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { useRouter } from "next/navigation";
+import { useToast } from "@/hooks/use-toast";
+import { Label } from "@/components/ui/label";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Combobox } from "@/components/shared/combobox";
+import { Input } from "@/components/ui/input";
+
+type Obra = {
+  id: string;
+  name: string;
+};
+
+type Person = {
+  id: string;
+  name: string;
+  position: string;
+};
+
+type Vehicle = {
+    id: string;
+    detail: string;
+    patent: string;
+};
+
+type InventoryItem = {
+    value: string; // ID
+    label: string; // detail
+    unit: string;
+};
+
+type DispatchItem = {
+    id: string;
+    itemId: string;
+    itemName: string;
+    unit: string;
+    quantity: number;
+}
+
+type DispatchNote = {
+    id: string;
+    correlative: number;
+    obraId: string;
+    obraName: string;
+    driverId: string;
+    driverName: string;
+    vehicleId: string;
+    vehicleName: string;
+    dispatchDate: Timestamp;
+    status: 'Pendiente' | 'En Ruta' | 'Recibido';
+    items: DispatchItem[];
+};
+
+
+export default function MovimientosInventarioPage() {
+  const [obras, setObras] = React.useState<Obra[]>([]);
+  const [personnel, setPersonnel] = React.useState<Person[]>([]);
+  const [vehicles, setVehicles] = React.useState<Vehicle[]>([]);
+  const [inventoryItems, setInventoryItems] = React.useState<InventoryItem[]>([]);
+  
+  const [dispatchNotes, setDispatchNotes] = React.useState<DispatchNote[]>([]);
+
+  const [selectedObraId, setSelectedObraId] = React.useState<string | undefined>();
+  const [selectedDriverId, setSelectedDriverId] = React.useState<string | undefined>();
+  const [selectedVehicleId, setSelectedVehicleId] = React.useState<string | undefined>();
+  const [dispatchDate, setDispatchDate] = React.useState<Date | undefined>(new Date());
+  const [itemsToDispatch, setItemsToDispatch] = React.useState<DispatchItem[]>([{ id: `item-1`, itemId: '', itemName: '', unit: '', quantity: 1}]);
+  
+  const [loading, setLoading] = React.useState(true);
+  const [isSaving, setIsSaving] = React.useState(false);
+
+  const router = useRouter();
+  const { toast } = useToast();
+
+  React.useEffect(() => {
+    const fetchInitialData = async () => {
+        setLoading(true);
+        try {
+            const [obrasSnap, personnelSnap, vehiclesSnap, inventorySnap, dispatchSnap] = await Promise.all([
+                getDocs(query(collection(db, "obras"), orderBy("name"))),
+                getDocs(query(collection(db, "personnel"), where("status", "==", "Activo"), orderBy("name"))),
+                getDocs(query(collection(db, "equipos"), where("category", "in", ["Vehículos", "Camioneta", "Camión Tolva"]), orderBy("detail"))),
+                getDocs(query(collection(db, "inventoryItems"), orderBy("detail"))),
+                getDocs(query(collection(db, "dispatchNotes"), orderBy("dispatchDate", "desc")))
+            ]);
+
+            setObras(obrasSnap.docs.map(d => ({ id: d.id, ...d.data() } as Obra)));
+            setPersonnel(personnelSnap.docs.map(d => ({ id: d.id, ...d.data() } as Person)));
+            setVehicles(vehiclesSnap.docs.map(d => ({ id: d.id, ...d.data() } as Vehicle)));
+            setInventoryItems(inventorySnap.docs.map(d => ({ value: d.id, label: d.data().detail, unit: d.data().unit } as InventoryItem)));
+            setDispatchNotes(dispatchSnap.docs.map(d => ({ id: d.id, ...d.data() } as DispatchNote)));
+
+        } catch (error) {
+            console.error("Error fetching data:", error);
+            toast({ title: "Error", description: "No se pudieron cargar los datos necesarios.", variant: "destructive"});
+        } finally {
+            setLoading(false);
+        }
+    }
+    fetchInitialData();
+  }, [toast]);
+  
+  const handleAddItemRow = () => {
+    setItemsToDispatch(prev => [...prev, { id: `item-${Date.now()}`, itemId: '', itemName: '', unit: '', quantity: 1 }]);
+  };
+  
+  const handleRemoveItemRow = (id: string) => {
+    setItemsToDispatch(prev => prev.filter(item => item.id !== id));
+  };
+  
+  const handleItemChange = (id: string, field: keyof DispatchItem, value: any) => {
+    setItemsToDispatch(prev => prev.map(item => {
+        if (item.id === id) {
+            if (field === "itemId") {
+                const selected = inventoryItems.find(i => i.value === value);
+                return { ...item, itemId: value, itemName: selected?.label || '', unit: selected?.unit || ''};
+            }
+            return { ...item, [field]: value };
+        }
+        return item;
+    }));
+  };
+  
+  const handleSaveDispatch = async () => {
+    if (!selectedObraId || !selectedDriverId || !selectedVehicleId || !dispatchDate || itemsToDispatch.some(i => !i.itemId || i.quantity <= 0)) {
+        toast({ title: "Datos Incompletos", description: "Completa todos los campos de la guía de despacho y asegúrate que los items y cantidades sean válidos.", variant: "destructive"});
+        return;
+    }
+    
+    setIsSaving(true);
+    try {
+        const obraName = obras.find(o => o.id === selectedObraId)?.name;
+        const driverName = personnel.find(p => p.id === selectedDriverId)?.name;
+        const vehicleName = vehicles.find(v => v.id === selectedVehicleId)?.detail;
+
+        const noteData = {
+            correlative: dispatchNotes.length + 1,
+            obraId: selectedObraId,
+            obraName,
+            driverId: selectedDriverId,
+            driverName,
+            vehicleId: selectedVehicleId,
+            vehicleName,
+            dispatchDate: Timestamp.fromDate(dispatchDate),
+            status: 'Pendiente',
+            items: itemsToDispatch.map(({ id, ...rest }) => rest),
+            createdAt: serverTimestamp(),
+        };
+
+        await addDoc(collection(db, "dispatchNotes"), noteData);
+        
+        // TODO: Logic to update inventory stock (subtract from warehouse, add to obra inventory)
+        
+        toast({ title: "Guía Creada", description: "La guía de despacho se ha registrado correctamente." });
+        // Reset form
+        setSelectedObraId(undefined);
+        setSelectedDriverId(undefined);
+        setSelectedVehicleId(undefined);
+        setItemsToDispatch([{ id: `item-1`, itemId: '', itemName: '', unit: '', quantity: 1}]);
+
+    } catch (error) {
+        console.error("Error saving dispatch note: ", error);
+        toast({ title: "Error", description: "No se pudo guardar la guía de despacho.", variant: "destructive" });
+    } finally {
+        setIsSaving(false);
+    }
+  }
+
+
+  return (
+    <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
+      <div className="flex items-center justify-between space-y-2">
+        <div>
+           <Button variant="ghost" onClick={() => router.back()} className="mb-2 -ml-4">
+                <ChevronLeft className="mr-2 h-4 w-4"/>
+                Volver a Inventario
+            </Button>
+          <h2 className="text-3xl font-bold tracking-tight font-headline">
+            Asignación de Recursos y Guías de Despacho
+          </h2>
+          <p className="text-muted-foreground">
+            Registra la salida de materiales y herramientas de la bodega a las obras.
+          </p>
+        </div>
+      </div>
+      
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-2">
+            <Card>
+                <CardHeader>
+                    <CardTitle>Historial de Guías de Despacho</CardTitle>
+                    <CardDescription>Movimientos de recursos registrados en el sistema.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>N°</TableHead>
+                                <TableHead>Fecha</TableHead>
+                                <TableHead>Obra Destino</TableHead>
+                                <TableHead>Conductor</TableHead>
+                                <TableHead>Estado</TableHead>
+                                <TableHead className="text-right">Acciones</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {loading ? (
+                                <TableRow><TableCell colSpan={6} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto"/></TableCell></TableRow>
+                            ) : dispatchNotes.length === 0 ? (
+                                <TableRow><TableCell colSpan={6} className="h-24 text-center">No hay guías de despacho registradas.</TableCell></TableRow>
+                            ) : (
+                                dispatchNotes.map(note => (
+                                    <TableRow key={note.id}>
+                                        <TableCell className="font-medium">{note.correlative}</TableCell>
+                                        <TableCell>{format(note.dispatchDate.toDate(), "dd-MM-yyyy")}</TableCell>
+                                        <TableCell>{note.obraName}</TableCell>
+                                        <TableCell>{note.driverName}</TableCell>
+                                        <TableCell><Badge>{note.status}</Badge></TableCell>
+                                        <TableCell className="text-right">
+                                            <Button variant="outline" size="sm"><FileDown className="h-3 w-3 mr-1"/> Ver Guía</Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            )}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+        </div>
+        <div>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Nueva Guía de Despacho</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                        <Label>Obra de Destino</Label>
+                        <Select value={selectedObraId} onValueChange={setSelectedObraId}><SelectTrigger><SelectValue placeholder="Seleccionar obra..."/></SelectTrigger><SelectContent>{obras.map(o => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}</SelectContent></Select>
+                    </div>
+                     <div className="space-y-2">
+                        <Label>Conductor</Label>
+                        <Select value={selectedDriverId} onValueChange={setSelectedDriverId}><SelectTrigger><SelectValue placeholder="Seleccionar conductor..."/></SelectTrigger><SelectContent>{personnel.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select>
+                    </div>
+                     <div className="space-y-2">
+                        <Label>Vehículo</Label>
+                        <Select value={selectedVehicleId} onValueChange={setSelectedVehicleId}><SelectTrigger><SelectValue placeholder="Seleccionar vehículo..."/></SelectTrigger><SelectContent>{vehicles.map(v => <SelectItem key={v.id} value={v.id}>{v.detail} ({v.patent})</SelectItem>)}</SelectContent></Select>
+                    </div>
+                     <div className="space-y-2">
+                        <Label>Fecha de Despacho</Label>
+                        <DatePicker name="dispatchDate" selected={dispatchDate} onSelect={setDispatchDate} className="w-full" />
+                    </div>
+                    
+                    <div className="space-y-2 border-t pt-4">
+                        <Label className="font-semibold">Items a Despachar</Label>
+                        <div className="space-y-2">
+                            {itemsToDispatch.map((item, index) => (
+                                <div key={item.id} className="flex gap-2 items-center">
+                                    <div className="flex-1">
+                                        <Combobox options={inventoryItems} value={item.itemName} onChange={(value) => handleItemChange(item.id, 'itemId', value)} placeholder="Buscar item..."/>
+                                    </div>
+                                    <Input type="number" value={item.quantity} onChange={e => handleItemChange(item.id, 'quantity', Number(e.target.value))} className="w-20" min="1"/>
+                                    <Input value={item.unit} disabled className="w-20 bg-muted"/>
+                                    <Button variant="ghost" size="icon" onClick={() => handleRemoveItem(item.id)} disabled={itemsToDispatch.length <= 1}><Trash2 className="h-4 w-4 text-destructive"/></Button>
+                                </div>
+                            ))}
+                        </div>
+                        <Button variant="outline" size="sm" onClick={handleAddItemRow}><PlusCircle className="h-4 w-4 mr-2"/>Añadir Item</Button>
+                    </div>
+                </CardContent>
+                <CardFooter>
+                    <Button className="w-full" onClick={handleSaveDispatch} disabled={isSaving}>
+                        {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Send className="mr-2 h-4 w-4"/>}
+                        Registrar Guía de Despacho
+                    </Button>
+                </CardFooter>
+            </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
+

@@ -22,7 +22,8 @@ import { Badge } from "@/components/ui/badge";
 import {
     PlusCircle,
     Package,
-    TriangleAlert
+    TriangleAlert,
+    ArrowRightLeft,
 } from "lucide-react";
 import {
   Dialog,
@@ -175,12 +176,22 @@ export default function InventarioPage() {
             </p>
           </CardContent>
         </Card>
+         <Card asChild className="hover:shadow-md transition-colors cursor-pointer bg-muted hover:bg-muted/80">
+            <Link href="/inventario/movimientos">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Asignación de Recursos</CardTitle>
+                    <ArrowRightLeft className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                    <p className="text-xs text-muted-foreground">
+                    Crea guías de despacho para enviar materiales y herramientas desde la bodega a las obras.
+                    </p>
+                </CardContent>
+            </Link>
+        </Card>
       </div>
 
       <div className="flex items-center justify-end space-x-2">
-         <Button variant="outline" asChild>
-            <Link href="/inventario/movimientos">Asignar Recursos a Obra</Link>
-         </Button>
          <Dialog open={isItemDialogOpen} onOpenChange={(isOpen) => {
             if(!isOpen) {
                 setSelectedCategory("");
@@ -295,4 +306,3 @@ export default function InventarioPage() {
     </div>
   );
 }
-
