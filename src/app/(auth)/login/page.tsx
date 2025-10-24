@@ -9,9 +9,10 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   AuthError,
+  updateProfile,
 } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
-import { collection, addDoc, getDocs, query, where, limit } from "firebase/firestore";
+import { collection, addDoc, getDocs, query, where, limit, setDoc, doc } from "firebase/firestore";
 import { Icons } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,6 +53,8 @@ function getFirebaseErrorMessage(error: AuthError): string {
 export default function LoginPage() {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [companyName, setCompanyName] = React.useState("");
+  const [displayName, setDisplayName] = React.useState("");
   const [loading, setLoading] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState("login");
   const router = useRouter();
@@ -61,6 +64,8 @@ export default function LoginPage() {
     setActiveTab(value);
     setEmail("");
     setPassword("");
+    setCompanyName("");
+    setDisplayName("");
   }
 
   const handleLogin = async (event: React.FormEvent, target: 'dashboard' | 'portal') => {
@@ -109,26 +114,32 @@ export default function LoginPage() {
   const handleRegister = async (event: React.FormEvent) => {
     event.preventDefault();
     setLoading(true);
+    
+    if (!companyName || !displayName) {
+        toast({ title: "Error", description: "Por favor, ingresa tu nombre y el de tu empresa.", variant: "destructive"});
+        setLoading(false);
+        return;
+    }
+
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       
+      await updateProfile(userCredential.user, { displayName: displayName });
+
+      const companyId = `${companyName.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
+      await setDoc(doc(db, "users", userCredential.user.uid), {
+          uid: userCredential.user.uid,
+          email: userCredential.user.email,
+          displayName: displayName,
+          companyId: companyId,
+          companyName: companyName,
+      });
+
       await addDoc(collection(db, "mail"), {
           to: [userCredential.user.email],
           message: {
             subject: "¡Bienvenido a la Plataforma de Gestión IPS!",
-            html: `
-              <h1>¡Bienvenido a bordo!</h1>
-              <p>Tu cuenta ha sido creada exitosamente. Ahora tienes acceso a nuestras herramientas de gestión de proyectos.</p>
-              <p>Con la plataforma podrás:</p>
-              <ul>
-                <li>Gestionar y supervisar tus <strong>Obras</strong>.</li>
-                <li>Controlar la <strong>Programación</strong> y el avance de tareas.</li>
-                <li>Administrar la <strong>Calidad</strong> con checklists y gestión de no conformidades.</li>
-                <li>Llevar el control de <strong>Inventario</strong> y <strong>Equipos</strong>.</li>
-                <li>Y mucho más...</li>
-              </ul>
-              <p>Inicia sesión y explora todo lo que puedes hacer.</p>
-            `,
+            html: `<h1>¡Bienvenido a bordo, ${displayName}!</h1><p>Tu cuenta para la empresa <strong>${companyName}</strong> ha sido creada exitosamente. Ahora tienes acceso a nuestras herramientas de gestión de proyectos.</p><p>Inicia sesión y explora todo lo que puedes hacer.</p>`,
           },
       });
 
@@ -169,45 +180,60 @@ export default function LoginPage() {
           </Tooltip>
         </TabsList>
         
-        {/* Pestaña de Login para Personal Interno */}
+        {/* Pestaña de Login/Register para Personal Interno */}
         <TabsContent value="login">
           <Card>
-            <CardHeader>
-              <CardTitle className="text-2xl">Acceso Usuarios</CardTitle>
+             <CardHeader>
+              <CardTitle className="text-2xl">Acceso Empresas</CardTitle>
               <CardDescription>
-                Ingresa tus credenciales para acceder al sistema de gestión.
+                Ingresa con tus credenciales o registra tu empresa.
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <form onSubmit={(e) => handleLogin(e, 'dashboard')} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="email-login">Correo Electrónico</Label>
-                  <Input
-                    id="email-login"
-                    type="email"
-                    placeholder="usuario@ipsconstruccion.cl"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="password-login">Contraseña</Label>
-                  <Input
-                    id="password-login"
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </div>
-                <Button type="submit" className="w-full" disabled={loading}>
-                  {loading ? <Loader2 className="animate-spin" /> : "Iniciar Sesión"}
-                </Button>
-                 <p className="px-8 text-center text-sm text-muted-foreground">
-                    ¿No tienes una cuenta? Habla con el administrador del sistema.
-                 </p>
-              </form>
+                <Tabs defaultValue="signin">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="signin">Iniciar Sesión</TabsTrigger>
+                        <TabsTrigger value="signup">Registrarse</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="signin">
+                        <form onSubmit={(e) => handleLogin(e, 'dashboard')} className="space-y-4 pt-4">
+                            <div className="space-y-2 text-left">
+                            <Label htmlFor="email-login">Correo Electrónico</Label>
+                            <Input id="email-login" type="email" placeholder="tu@email.com" required value={email} onChange={(e) => setEmail(e.target.value)} />
+                            </div>
+                            <div className="space-y-2 text-left">
+                            <Label htmlFor="password-login">Contraseña</Label>
+                            <Input id="password-login" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+                            </div>
+                            <Button type="submit" className="w-full" disabled={loading}>
+                            {loading ? <Loader2 className="animate-spin" /> : "Iniciar Sesión"}
+                            </Button>
+                        </form>
+                    </TabsContent>
+                    <TabsContent value="signup">
+                         <form onSubmit={handleRegister} className="space-y-4 pt-4">
+                             <div className="space-y-2 text-left">
+                                <Label htmlFor="name-signup">Tu Nombre Completo</Label>
+                                <Input id="name-signup" placeholder="Ej: Juan Pérez" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+                            </div>
+                             <div className="space-y-2 text-left">
+                                <Label htmlFor="company-signup">Nombre de tu Empresa</Label>
+                                <Input id="company-signup" placeholder="Ej: Constructora Andina" required value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
+                            </div>
+                            <div className="space-y-2 text-left">
+                                <Label htmlFor="email-signup">Tu Correo Electrónico</Label>
+                                <Input id="email-signup" type="email" placeholder="tu@email.com" required value={email} onChange={(e) => setEmail(e.target.value)} />
+                            </div>
+                            <div className="space-y-2 text-left">
+                                <Label htmlFor="password-signup">Crea una Contraseña</Label>
+                                <Input id="password-signup" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+                            </div>
+                            <Button type="submit" className="w-full" disabled={loading}>
+                                {loading ? <Loader2 className="animate-spin" /> : "Crear Cuenta de Empresa"}
+                            </Button>
+                        </form>
+                    </TabsContent>
+                </Tabs>
             </CardContent>
           </Card>
         </TabsContent>
@@ -223,26 +249,13 @@ export default function LoginPage() {
             </CardHeader>
             <CardContent>
                <form onSubmit={(e) => handleLogin(e, 'portal')} className="space-y-4">
-                <div className="space-y-2">
+                <div className="space-y-2 text-left">
                   <Label htmlFor="email-client">Correo Electrónico</Label>
-                  <Input
-                    id="email-client"
-                    type="email"
-                    placeholder="cliente@email.com"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
+                  <Input id="email-client" type="email" placeholder="cliente@email.com" required value={email} onChange={(e) => setEmail(e.target.value)} />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2 text-left">
                   <Label htmlFor="password-client">Contraseña</Label>
-                  <Input
-                    id="password-client"
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
+                  <Input id="password-client" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
                 </div>
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading ? <Loader2 className="animate-spin" /> : "Acceder al Portal"}
