@@ -47,7 +47,9 @@ import {
   orderBy,
   Timestamp,
   where,
-  serverTimestamp
+  serverTimestamp,
+  runTransaction,
+  doc
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useRouter } from "next/navigation";
@@ -56,6 +58,7 @@ import { Label } from "@/components/ui/label";
 import { DatePicker } from "@/components/shared/date-picker";
 import { Combobox } from "@/components/shared/combobox";
 import { Input } from "@/components/ui/input";
+import { format } from "date-fns";
 
 type Obra = {
   id: string;
@@ -122,10 +125,9 @@ export default function MovimientosInventarioPage() {
 
   const router = useRouter();
   const { toast } = useToast();
-
-  React.useEffect(() => {
-    const fetchInitialData = async () => {
-        setLoading(true);
+  
+  const fetchAllData = React.useCallback(async () => {
+       setLoading(true);
         try {
             const [obrasSnap, personnelSnap, vehiclesSnap, inventorySnap, dispatchSnap] = await Promise.all([
                 getDocs(query(collection(db, "obras"), orderBy("name"))),
@@ -147,9 +149,11 @@ export default function MovimientosInventarioPage() {
         } finally {
             setLoading(false);
         }
-    }
-    fetchInitialData();
   }, [toast]);
+
+  React.useEffect(() => {
+    fetchAllData();
+  }, [fetchAllData]);
   
   const handleAddItemRow = () => {
     setItemsToDispatch(prev => [...prev, { id: `item-${Date.now()}`, itemId: '', itemName: '', unit: '', quantity: 1 }]);
@@ -184,34 +188,58 @@ export default function MovimientosInventarioPage() {
         const driverName = personnel.find(p => p.id === selectedDriverId)?.name;
         const vehicleName = vehicles.find(v => v.id === selectedVehicleId)?.detail;
 
-        const noteData = {
-            correlative: dispatchNotes.length + 1,
-            obraId: selectedObraId,
-            obraName,
-            driverId: selectedDriverId,
-            driverName,
-            vehicleId: selectedVehicleId,
-            vehicleName,
-            dispatchDate: Timestamp.fromDate(dispatchDate),
-            status: 'Pendiente',
-            items: itemsToDispatch.map(({ id, ...rest }) => rest),
-            createdAt: serverTimestamp(),
-        };
+        await runTransaction(db, async (transaction) => {
+            // 1. Create the new dispatch note
+            const newDispatchRef = doc(collection(db, "dispatchNotes"));
+            const newCorrelative = dispatchNotes.length + 1;
 
-        await addDoc(collection(db, "dispatchNotes"), noteData);
+            const noteData = {
+                correlative: newCorrelative,
+                obraId: selectedObraId,
+                obraName,
+                driverId: selectedDriverId,
+                driverName,
+                vehicleId: selectedVehicleId,
+                vehicleName,
+                dispatchDate: Timestamp.fromDate(dispatchDate),
+                status: 'Pendiente',
+                items: itemsToDispatch.map(({ id, ...rest }) => rest),
+                createdAt: serverTimestamp(),
+            };
+            transaction.set(newDispatchRef, noteData);
+            
+            // 2. Update stock for each item
+            for (const item of itemsToDispatch) {
+                const itemRef = doc(db, "inventoryItems", item.itemId);
+                const itemDoc = await transaction.get(itemRef);
+
+                if (!itemDoc.exists()) {
+                    throw new Error(`El ítem "${item.itemName}" no fue encontrado en el inventario.`);
+                }
+
+                const currentStock = itemDoc.data().stock || 0;
+                const newStock = currentStock - item.quantity;
+
+                if (newStock < 0) {
+                     throw new Error(`Stock insuficiente para "${item.itemName}". Stock actual: ${currentStock}, se necesitan: ${item.quantity}.`);
+                }
+                
+                transaction.update(itemRef, { stock: newStock });
+            }
+        });
         
-        // TODO: Logic to update inventory stock (subtract from warehouse, add to obra inventory)
+        toast({ title: "Guía Creada", description: "La guía de despacho se ha registrado y el stock ha sido actualizado." });
         
-        toast({ title: "Guía Creada", description: "La guía de despacho se ha registrado correctamente." });
-        // Reset form
+        // Reset form and refetch data
         setSelectedObraId(undefined);
         setSelectedDriverId(undefined);
         setSelectedVehicleId(undefined);
         setItemsToDispatch([{ id: `item-1`, itemId: '', itemName: '', unit: '', quantity: 1}]);
+        await fetchAllData();
 
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error saving dispatch note: ", error);
-        toast({ title: "Error", description: "No se pudo guardar la guía de despacho.", variant: "destructive" });
+        toast({ title: "Error", description: error.message || "No se pudo guardar la guía de despacho.", variant: "destructive" });
     } finally {
         setIsSaving(false);
     }
