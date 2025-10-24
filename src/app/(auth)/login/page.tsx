@@ -10,7 +10,6 @@ import {
   sendPasswordResetEmail,
   AuthError,
   updateProfile,
-  generatePasswordResetLink,
 } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { collection, addDoc, getDocs, query, where, limit, setDoc, doc } from "firebase/firestore";
@@ -180,27 +179,8 @@ export default function LoginPage() {
             url: `${window.location.origin}/login`,
             handleCodeInApp: true,
         };
-        const resetLink = await generatePasswordResetLink(auth, resetEmail, actionCodeSettings);
-
-        await addDoc(collection(db, "mail"), {
-            to: [resetEmail],
-            message: {
-                subject: "Restablece tu contraseña de IPS Constructora",
-                html: `
-                    <div style="font-family: Arial, sans-serif; line-height: 1.6;">
-                        <h2>Restablecimiento de Contraseña</h2>
-                        <p>Hola,</p>
-                        <p>Hemos recibido una solicitud para restablecer la contraseña de tu cuenta en la plataforma de IPS Constructora.</p>
-                        <p>Para continuar, por favor haz clic en el siguiente enlace:</p>
-                        <p style="text-align: center;">
-                            <a href="${resetLink}" style="background-color: #2563eb; color: white; padding: 12px 20px; text-decoration: none; border-radius: 5px; font-weight: bold;">Restablecer Contraseña</a>
-                        </p>
-                        <p>Si no solicitaste este cambio, puedes ignorar este correo electrónico de forma segura.</p>
-                        <p>Saludos,<br>El equipo de IPS Constructora</p>
-                    </div>
-                `,
-            }
-        });
+        auth.languageCode = 'es';
+        await sendPasswordResetEmail(auth, resetEmail, actionCodeSettings);
 
         toast({
             title: "Correo Enviado",
@@ -366,3 +346,5 @@ export default function LoginPage() {
     </div>
   );
 }
+
+    
