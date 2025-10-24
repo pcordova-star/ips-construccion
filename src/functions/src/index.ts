@@ -64,3 +64,4 @@ export const exampleFunction = onCall(async (request) => {
   // ... function logic here
   return { success: true, message: "Example function executed." };
 });
+

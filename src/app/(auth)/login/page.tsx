@@ -177,7 +177,7 @@ export default function LoginPage() {
     try {
         const actionCodeSettings = {
             url: `${window.location.origin}/login`,
-            handleCodeInApp: true,
+            handleCodeInApp: false,
         };
         auth.languageCode = 'es';
         await sendPasswordResetEmail(auth, resetEmail, actionCodeSettings);
@@ -188,8 +188,9 @@ export default function LoginPage() {
         });
         setIsResetDialogOpen(false);
         setResetEmail("");
-    } catch (error: any) {
+    } catch (error) {
         const firebaseError = error as AuthError;
+        console.log("RESET ERROR:", firebaseError.code, firebaseError.message);
         toast({
             title: "Error",
             description: getFirebaseErrorMessage(firebaseError),
@@ -347,4 +348,3 @@ export default function LoginPage() {
   );
 }
 
-    
