@@ -121,7 +121,7 @@ export function buildActualSeriesFromTasks(
     });
     
     // Stop generating points after completion
-    if (realProgress >= 99.9) {
+    if (realProgress >= 99.99) {
         break;
     }
   }
@@ -134,19 +134,20 @@ export function computeChartWindow(params: {
   plannedStart: Date;
   plannedEnd: Date;
   actualSeries: ProjectActualPoint[];
+  totalProgress: number; // Pass the final calculated progress
 }) {
-  const { plannedStart, plannedEnd, actualSeries } = params;
+  const { plannedStart, plannedEnd, actualSeries, totalProgress } = params;
   const today = atLocalMidnight(new Date());
 
-  const completionEntry = actualSeries.find(p => p.actual >= 99.9);
-  
-  if (completionEntry) {
-    // Project is complete, end the chart on the completion date.
-    return {
-      xStart: plannedStart,
-      xEnd: atLocalMidnight(completionEntry.date),
-      showToday: false,
-    };
+  if (totalProgress >= 99.9) {
+    const completionEntry = actualSeries.find(p => p.actual >= 99.9);
+    if (completionEntry) {
+      return {
+        xStart: plannedStart,
+        xEnd: atLocalMidnight(completionEntry.date),
+        showToday: false,
+      };
+    }
   }
   
   // Project is ongoing. Extend chart to today or planned end, whichever is later.

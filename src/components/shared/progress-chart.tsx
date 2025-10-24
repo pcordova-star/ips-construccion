@@ -44,7 +44,8 @@ export function ProgressChart({ plannedStart, plannedEnd, tasks, totalProgress }
     plannedStart: pStart,
     plannedEnd: pEnd,
     actualSeries: actual,
-  }), [pStart, pEnd, actual]);
+    totalProgress: totalProgress
+  }), [pStart, pEnd, actual, totalProgress]);
 
   const plannedClamped = React.useMemo(() => clampSeriesToWindow(planned, windowCfg.xEnd), [planned, windowCfg.xEnd]);
   const actualClamped = React.useMemo(() => clampSeriesToWindow(actual, windowCfg.xEnd), [actual, windowCfg.xEnd]);
