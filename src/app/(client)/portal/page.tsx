@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { Building2, PlusCircle, Send, Loader2, ArrowRight, Bell, FileText, Download, CheckCircle } from 'lucide-react';
+import { Building2, PlusCircle, Send, Loader2, ArrowRight, Bell, FileText, Download, CheckCircle, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -534,6 +534,23 @@ export default function ClientPortalPage() {
                                 )) : (
                                     <p className="text-muted-foreground md:col-span-2 text-center p-8">Aún no tienes proyectos registrados.</p>
                                 )}
+                                 <Card className="flex flex-col items-center justify-center text-center border-dashed hover:border-primary transition-colors">
+                                    <CardHeader>
+                                        <CardTitle className="flex items-center gap-2 text-primary">
+                                            <Star className="h-6 w-6"/>
+                                            Evalúa Nuestro Servicio
+                                        </CardTitle>
+                                        <CardDescription>Tu opinión nos ayuda a mejorar. Completa nuestra encuesta de satisfacción.</CardDescription>
+                                    </CardHeader>
+                                    <CardFooter>
+                                        <Button asChild>
+                                            <Link href="/portal/evaluacion">
+                                                Iniciar Evaluación
+                                                <ArrowRight className="ml-2 h-4 w-4"/>
+                                            </Link>
+                                        </Button>
+                                    </CardFooter>
+                                </Card>
                             </CardContent>
                         </Card>
                         
@@ -710,4 +727,3 @@ export default function ClientPortalPage() {
         </>
     );
 }
-
