@@ -91,6 +91,8 @@ export type Obra = {
   solicitaAnticipo?: boolean;
   anticipoPorcentaje?: number;
   dateHistory?: DateHistoryItem[];
+  latitude?: number;
+  longitude?: number;
 };
 
 
@@ -175,6 +177,8 @@ export default function ObrasPage() {
     const amount = parseCurrency((form.elements.namedItem("amount") as HTMLInputElement).value);
     const status = (form.elements.namedItem("status") as HTMLSelectElement).value as ObraStatus;
     const reason = (form.elements.namedItem("reason") as HTMLTextAreaElement)?.value || "";
+    const latitude = parseFloat((form.elements.namedItem("latitude") as HTMLInputElement).value) || undefined;
+    const longitude = parseFloat((form.elements.namedItem("longitude") as HTMLInputElement).value) || undefined;
     
     // Read from state for Switch component
     const solicitaAnticipoValue = solicitaAnticipo;
@@ -201,6 +205,8 @@ export default function ObrasPage() {
       status,
       solicitaAnticipo: solicitaAnticipoValue,
       anticipoPorcentaje: solicitaAnticipoValue ? anticipoPorcentaje : 0,
+      latitude,
+      longitude,
     };
     
     // Conditionally add dates to avoid saving undefined
@@ -445,17 +451,29 @@ export default function ObrasPage() {
                     <DatePicker name="endDate" className="w-full" onSelect={setEndDate} selected={endDate} defaultDate={selectedObra?.endDate?.toDate()} />
                   </div>
                 </div>
-                 <div className="space-y-2">
-                    <Label htmlFor="amount">Monto Bruto (CLP)</Label>
-                    <Input 
-                      id="amount" 
-                      name="amount"
-                      value={montoBruto}
-                      onChange={(e) => setMontoBruto(formatCurrency(e.target.value))}
-                      required 
-                      placeholder="250.000.000"
-                    />
-                </div>
+                
+                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="space-y-2 md:col-span-1">
+                        <Label htmlFor="amount">Monto Bruto (CLP)</Label>
+                        <Input 
+                          id="amount" 
+                          name="amount"
+                          value={montoBruto}
+                          onChange={(e) => setMontoBruto(formatCurrency(e.target.value))}
+                          required 
+                          placeholder="250.000.000"
+                        />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="latitude">Latitud</Label>
+                        <Input id="latitude" name="latitude" type="number" step="any" placeholder="-33.45694" defaultValue={selectedObra?.latitude} />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="longitude">Longitud</Label>
+                        <Input id="longitude" name="longitude" type="number" step="any" placeholder="-70.64827" defaultValue={selectedObra?.longitude} />
+                    </div>
+                 </div>
+
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center border-t pt-4">
                     <div className="flex items-center space-x-2">
                         <Switch id="solicitaAnticipo" name="solicitaAnticipo" checked={solicitaAnticipo} onCheckedChange={setSolicitaAnticipo}/>
@@ -703,5 +721,3 @@ export default function ObrasPage() {
     </div>
   );
 }
-
-    

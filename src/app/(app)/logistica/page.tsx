@@ -39,6 +39,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
+import { MapContainer } from "./components/map-container";
+import { MapPin } from "./components/map-pin";
 
 
 type Obra = {
@@ -46,6 +48,8 @@ type Obra = {
   name: string;
   jefeDeObraId?: string;
   jefeDeObraName?: string;
+  latitude?: number;
+  longitude?: number;
 };
 
 type MaintenanceRecord = {
@@ -67,7 +71,7 @@ type Equipment = {
   maintenanceHistory?: MaintenanceRecord[];
 };
 
-const categoryIcons: { [key: string]: React.ElementType } = {
+export const categoryIcons: { [key: string]: React.ElementType } = {
     "Vehículos": Car,
     "Camioneta": Car,
     "Camión Tolva": Truck,
@@ -99,10 +103,23 @@ export default function LogisticaPage() {
         const obrasList = obrasSnapshot.docs.map(doc => {
             const data = doc.data();
             const jefe = personnelList.find(p => p.id === data.jefeDeObraId);
-            return { id: doc.id, name: data.name, jefeDeObraId: data.jefeDeObraId, jefeDeObraName: jefe?.name || 'No asignado' } as Obra;
+            return { 
+                id: doc.id, 
+                name: data.name, 
+                jefeDeObraId: data.jefeDeObraId, 
+                jefeDeObraName: jefe?.name || 'No asignado',
+                latitude: data.latitude,
+                longitude: data.longitude
+            } as Obra;
         });
 
-        const allLocations = [{ id: 'bodega', name: 'Bodega Central', jefeDeObraName: 'Jefe de Bodega' }, ...obrasList];
+        const allLocations = [{ 
+            id: 'bodega', 
+            name: 'Bodega Central', 
+            jefeDeObraName: 'Jefe de Bodega',
+            latitude: -33.4883, // Coordenadas para Cerrillos (referencial)
+            longitude: -70.7231,
+        }, ...obrasList];
         setLocations(allLocations);
 
         const equiposSnapshot = await getDocs(query(collection(db, "equipos")));
@@ -154,56 +171,65 @@ export default function LogisticaPage() {
         </div>
       </div>
       
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-        {loading ? (
-            Array.from({length: 3}).map((_, i) => <Skeleton key={i} className="h-64"/>)
-        ) : (
-            locations.map(loc => {
-                const equipos = equipmentByLocation.get(loc.id) || [];
-                return (
-                    <Card key={loc.id}>
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-2">
-                                {loc.id === 'bodega' ? <Warehouse className="h-6 w-6 text-primary"/> : <Construction className="h-6 w-6 text-primary"/>}
-                                {loc.name}
-                            </CardTitle>
-                            <CardDescription className="flex items-center gap-2 pt-1">
-                                <User className="h-4 w-4"/>
-                                {loc.jefeDeObraName || 'No Asignado'}
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            {equipos.length > 0 ? (
-                                <TooltipProvider>
-                                    <div className="flex flex-wrap gap-3">
-                                        {equipos.map(eq => {
-                                            const Icon = categoryIcons[eq.category] || Wrench;
-                                            return (
-                                                <Tooltip key={eq.id}>
-                                                    <TooltipTrigger asChild>
-                                                        <Button variant="outline" size="icon" className="h-12 w-12" onClick={() => openEquipoDetailDialog(eq)}>
-                                                            <Icon className="h-6 w-6"/>
-                                                        </Button>
-                                                    </TooltipTrigger>
-                                                    <TooltipContent>
-                                                        <p className="font-bold">{eq.detail}</p>
-                                                        <p className="text-sm text-muted-foreground">{eq.brand} {eq.model} ({eq.year})</p>
-                                                        <p className="text-sm">{eq.patent}</p>
-                                                    </TooltipContent>
-                                                </Tooltip>
-                                            )
-                                        })}
-                                    </div>
-                                </TooltipProvider>
-                            ) : (
-                                <p className="text-sm text-muted-foreground text-center py-8">No hay equipos asignados a esta ubicación.</p>
-                            )}
-                        </CardContent>
-                    </Card>
-                )
-            })
-        )}
-      </div>
+      <Card className="mt-6">
+        <CardHeader>
+            <CardTitle>Mapa de Operaciones</CardTitle>
+            <CardDescription>Ubicación de proyectos y activos asignados. Pasa el cursor sobre un punto para ver detalles.</CardDescription>
+        </CardHeader>
+        <CardContent>
+            {loading ? (
+                <Skeleton className="h-[600px] w-full" />
+            ) : (
+                <MapContainer>
+                    {locations.filter(loc => loc.latitude && loc.longitude).map(loc => {
+                        const equipos = equipmentByLocation.get(loc.id) || [];
+                        return (
+                            <MapPin key={loc.id} latitude={loc.latitude!} longitude={loc.longitude!}>
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle className="flex items-center gap-2">
+                                            {loc.id === 'bodega' ? <Warehouse className="h-6 w-6 text-primary"/> : <Construction className="h-6 w-6 text-primary"/>}
+                                            {loc.name}
+                                        </CardTitle>
+                                        <CardDescription className="flex items-center gap-2 pt-1">
+                                            <User className="h-4 w-4"/>
+                                            {loc.jefeDeObraName || 'No Asignado'}
+                                        </CardDescription>
+                                    </CardHeader>
+                                    <CardContent>
+                                        {equipos.length > 0 ? (
+                                            <div className="flex flex-wrap gap-2">
+                                                {equipos.map(eq => {
+                                                    const Icon = categoryIcons[eq.category] || Wrench;
+                                                    return (
+                                                        <Tooltip key={eq.id}>
+                                                            <TooltipTrigger asChild>
+                                                                <Button variant="outline" size="icon" className="h-10 w-10" onClick={() => openEquipoDetailDialog(eq)}>
+                                                                    <Icon className="h-5 w-5"/>
+                                                                </Button>
+                                                            </TooltipTrigger>
+                                                            <TooltipContent>
+                                                                <p className="font-bold">{eq.detail}</p>
+                                                                <p className="text-sm text-muted-foreground">{eq.brand} {eq.model} ({eq.year})</p>
+                                                                <p className="text-sm">{eq.patent}</p>
+                                                            </TooltipContent>
+                                                        </Tooltip>
+                                                    )
+                                                })}
+                                            </div>
+                                        ) : (
+                                            <p className="text-sm text-muted-foreground text-center py-4">No hay equipos asignados.</p>
+                                        )}
+                                    </CardContent>
+                                </Card>
+                            </MapPin>
+                        )
+                    })}
+                </MapContainer>
+            )}
+        </CardContent>
+      </Card>
+
 
        <Dialog open={isDetailOpen} onOpenChange={setIsDetailOpen}>
             <DialogContent className="sm:max-w-3xl">
