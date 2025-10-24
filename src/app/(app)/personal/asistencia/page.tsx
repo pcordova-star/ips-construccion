@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -72,6 +73,7 @@ const statusMap: Record<AttendanceStatus, { icon: React.ElementType, label: stri
 
 
 export default function AsistenciaPage() {
+  const router = useRouter();
   const [obras, setObras] = React.useState<Obra[]>([]);
   const [personnel, setPersonnel] = React.useState<Person[]>([]);
   const [selectedObraId, setSelectedObraId] = React.useState<string | undefined>();
@@ -263,6 +265,10 @@ export default function AsistenciaPage() {
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
       <div className="flex items-center justify-between space-y-2">
         <div>
+           <Button variant="ghost" onClick={() => router.back()} className="mb-2 -ml-4">
+                <ChevronLeft className="mr-2 h-4 w-4"/>
+                Volver
+            </Button>
           <h2 className="text-3xl font-bold tracking-tight font-headline">
             Control de Asistencia Mensual
           </h2>

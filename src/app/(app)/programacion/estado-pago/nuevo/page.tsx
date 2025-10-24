@@ -53,7 +53,7 @@ import { Icons } from "@/components/icons";
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { useSearchParams, useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Loader2, ChevronLeft } from "lucide-react";
 
 const IVA_RATE = 0.19;
 
@@ -394,6 +394,10 @@ export default function NuevoEstadoDePagoPage() {
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
       <div className="flex flex-col space-y-2">
+        <Button variant="ghost" onClick={() => router.back()} className="mb-2 w-fit -ml-4">
+            <ChevronLeft className="mr-2 h-4 w-4"/>
+            Volver
+        </Button>
         <h2 className="text-3xl font-bold tracking-tight font-headline">
           {isEditMode ? "Editar" : "Generar"} Estado de Pago
         </h2>
@@ -554,6 +558,7 @@ export default function NuevoEstadoDePagoPage() {
     </div>
   );
 }
+
 
 
 

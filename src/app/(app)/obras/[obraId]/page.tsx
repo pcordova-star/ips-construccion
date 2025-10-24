@@ -3,13 +3,13 @@
 "use client";
 
 import * as React from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { collection, doc, getDoc, query, where, orderBy, getDocs, DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertTriangle, FileArchive, FileDown } from "lucide-react";
+import { AlertTriangle, FileArchive, FileDown, ChevronLeft } from "lucide-react";
 import { CommunicationChannel } from "./components/communication-channel";
 import { useAuth } from "@/hooks/use-auth";
 import type { Obra as ObraType } from "../page";
@@ -38,6 +38,7 @@ type CompletedChecklist = {
 
 export default function ObraDashboardPage() {
   const params = useParams();
+  const router = useRouter();
   const obraId = params.obraId as string;
   const [obra, setObra] = React.useState<ObraType | null>(null);
   const [checklists, setChecklists] = React.useState<CompletedChecklist[]>([]);
@@ -169,14 +170,18 @@ export default function ObraDashboardPage() {
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
-        <div className="flex items-center justify-between space-y-2">
+        <div className="flex items-start justify-between space-y-2">
             <div>
-            <h2 className="text-3xl font-bold tracking-tight font-headline">
-                {obra.name}
-            </h2>
-            <p className="text-muted-foreground">
-                Panel de control para la obra: {obra.description}
-            </p>
+              <Button variant="ghost" onClick={() => router.back()} className="mb-2">
+                  <ChevronLeft className="mr-2 h-4 w-4"/>
+                  Volver a Obras
+              </Button>
+              <h2 className="text-3xl font-bold tracking-tight font-headline">
+                  {obra.name}
+              </h2>
+              <p className="text-muted-foreground">
+                  Panel de control para la obra: {obra.description}
+              </p>
             </div>
         </div>
         <div className="grid gap-6 mt-8 grid-cols-1 lg:grid-cols-2 items-start">
