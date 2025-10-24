@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -5,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Loader2, Video } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { generateTrainingVideo } from "@/ai/flows/generate-training-video";
 
 export default function CapacitacionPage() {
@@ -49,46 +50,46 @@ export default function CapacitacionPage() {
         </p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Crea un nuevo video</CardTitle>
-          <CardDescription>
-            Sé lo más descriptivo posible. Por ejemplo: "Un video corto que muestre los 5 pasos para una inspección segura de andamios."
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-6">
-            <div className="space-y-2">
-              <Label htmlFor="video-prompt">Descripción del video</Label>
-              <Textarea
-                id="video-prompt"
-                placeholder="Ej: Un video de seguridad sobre el uso correcto del arnés y la línea de vida en trabajos de altura..."
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                className="min-h-24"
-                disabled={isLoading}
-              />
+      <div className="grid md:grid-cols-2 gap-8 items-start">
+        <Card>
+            <CardHeader>
+            <CardTitle>Crea una nueva Charla de Seguridad</CardTitle>
+            <CardDescription>
+                Sé lo más descriptivo posible. Por ejemplo: "Un video corto que muestre los 5 pasos para una inspección segura de andamios."
+            </CardDescription>
+            </CardHeader>
+            <CardContent>
+            <div className="grid gap-6">
+                <div className="space-y-2">
+                <Label htmlFor="video-prompt">Descripción del video</Label>
+                <Textarea
+                    id="video-prompt"
+                    placeholder="Ej: Un video de seguridad sobre el uso correcto del arnés y la línea de vida en trabajos de altura..."
+                    value={prompt}
+                    onChange={(e) => setPrompt(e.target.value)}
+                    className="min-h-24"
+                    disabled={isLoading}
+                />
+                </div>
+                <Button onClick={handleGenerateVideo} disabled={isLoading || !prompt.trim()}>
+                {isLoading ? (
+                    <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Generando video (esto puede tardar)...
+                    </>
+                ) : (
+                    "Generar Video"
+                )}
+                </Button>
             </div>
-            <Button onClick={handleGenerateVideo} disabled={isLoading || !prompt.trim()}>
-              {isLoading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Generando video (esto puede tardar)...
-                </>
-              ) : (
-                "Generar Video"
-              )}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-      
-      {(isLoading || videoUrl || error) && (
-        <Card className="mt-6">
+            </CardContent>
+        </Card>
+        
+        <Card className="min-h-[400px]">
             <CardHeader>
                 <CardTitle>Resultado</CardTitle>
             </CardHeader>
-            <CardContent className="flex items-center justify-center min-h-64">
+            <CardContent className="flex items-center justify-center h-full">
                 {isLoading && (
                     <div className="text-center text-muted-foreground">
                         <Loader2 className="h-12 w-12 animate-spin mx-auto mb-4"/>
@@ -96,15 +97,22 @@ export default function CapacitacionPage() {
                         <p className="text-sm">Este proceso puede tomar hasta 2 minutos.</p>
                     </div>
                 )}
-                {error && <p className="text-destructive">{error}</p>}
-                {videoUrl && (
+                {error && <p className="text-destructive text-center">{error}</p>}
+                
+                {!isLoading && !error && videoUrl && (
                     <div className="w-full max-w-2xl">
                         <video src={videoUrl} controls autoPlay className="w-full rounded-lg border bg-black" />
                     </div>
                 )}
+
+                {!isLoading && !error && !videoUrl && (
+                     <div className="text-center text-muted-foreground">
+                        <p>El video generado aparecerá aquí.</p>
+                    </div>
+                )}
             </CardContent>
         </Card>
-      )}
+      </div>
 
     </div>
   );
