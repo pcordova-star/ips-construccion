@@ -15,6 +15,8 @@ import { Progress } from '@/components/ui/progress';
 import { AppTour, TourStep } from '@/components/shared/app-tour';
 import { Icons } from '@/components/icons';
 import { motion } from "framer-motion";
+import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
+import { Button } from '@/components/ui/button';
 
 type ObraCompliance = {
   id: string;
@@ -47,7 +49,7 @@ const tourSteps: TourStep[] = [
   {
     title: "Creación de Presupuestos",
     description: (
-       <p>El módulo de <strong className="text-primary">Presupuestos</strong> te permite generar cotizaciones detalladas para tus clientes. Estos presupuestos alimentarán tu base de datos de precios.</p>
+       <p>El módulo de <strong className="text_primary">Presupuestos</strong> te permite generar cotizaciones detalladas para tus clientes. Estos presupuestos alimentarán tu base de datos de precios.</p>
     ),
   },
   {
@@ -195,6 +197,19 @@ export default function Dashboard() {
                 </p>
             </div>
         </div>
+        <TooltipProvider>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <Button variant="outline" disabled>
+                        <Download className="mr-2 h-4 w-4" />
+                        Descargar Código (Próximamente)
+                    </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                    <p>Esta función se encuentra en el menú principal de la plataforma de Studio.</p>
+                </TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
       </div>
       
       <motion.div 
@@ -423,3 +438,5 @@ export default function Dashboard() {
     </div>
   );
 }
+
+    
