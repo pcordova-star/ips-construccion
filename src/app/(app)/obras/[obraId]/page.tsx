@@ -9,7 +9,7 @@ import { db } from "@/lib/firebase";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertTriangle, FileArchive, FileDown, ChevronLeft } from "lucide-react";
+import { AlertTriangle, FileArchive, FileDown, ChevronLeft, Package } from "lucide-react";
 import { CommunicationChannel } from "./components/communication-channel";
 import { useAuth } from "@/hooks/use-auth";
 import type { Obra as ObraType } from "../page";
@@ -19,6 +19,8 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
 
 type CompletedChecklist = {
   id: string;
@@ -35,6 +37,15 @@ type CompletedChecklist = {
   clientName?: string;
 };
 
+type ObraInventoryItem = {
+    id: string;
+    category: string;
+    detail: string;
+    stock: number;
+    unit: string;
+    unitCost: number;
+};
+
 
 export default function ObraDashboardPage() {
   const params = useParams();
@@ -42,6 +53,7 @@ export default function ObraDashboardPage() {
   const obraId = params.obraId as string;
   const [obra, setObra] = React.useState<ObraType | null>(null);
   const [checklists, setChecklists] = React.useState<CompletedChecklist[]>([]);
+  const [inventory, setInventory] = React.useState<ObraInventoryItem[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const { user } = useAuth();
@@ -67,6 +79,11 @@ export default function ObraDashboardPage() {
           const checklistsSnap = await getDocs(checklistsQuery);
           const checklistsList = checklistsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }) as CompletedChecklist);
           setChecklists(checklistsList);
+          
+          const inventoryQuery = query(collection(db, "obras", obraId, "inventory"), orderBy("category"));
+          const inventorySnap = await getDocs(inventoryQuery);
+          const inventoryList = inventorySnap.docs.map(doc => ({ id: doc.id, ...doc.data()}) as ObraInventoryItem);
+          setInventory(inventoryList);
 
         } else {
           setError("No se encontró la obra especificada.");
@@ -184,63 +201,113 @@ export default function ObraDashboardPage() {
               </p>
             </div>
         </div>
-        <div className="grid gap-6 mt-8 grid-cols-1 lg:grid-cols-2 items-start">
-             <Card>
-                <CardHeader>
-                    <CardTitle>Canal de Comunicación con Cliente: {obra.clientName}</CardTitle>
-                    <CardDescription>Gestiona solicitudes, documentos y mensajes con el cliente.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <CommunicationChannel 
-                        obraId={obra.id} 
-                        userType="internal" 
-                        userName={user?.displayName || user?.email || "Usuario IPS"} 
-                    />
-                </CardContent>
-            </Card>
-            <Card>
-                <CardHeader>
-                    <CardTitle>Protocolos de Calidad y Riesgos</CardTitle>
-                    <CardDescription>Documentación de control generada para esta obra.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                     <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Protocolo</TableHead>
-                                <TableHead>Fecha</TableHead>
-                                <TableHead className="text-right">Acción</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                             {checklists.length === 0 ? (
+        <Tabs defaultValue="comunicacion" className="mt-8">
+            <TabsList className="grid w-full grid-cols-3">
+                <TabsTrigger value="comunicacion">Comunicación</TabsTrigger>
+                <TabsTrigger value="documentos">Documentos</TabsTrigger>
+                <TabsTrigger value="inventario">Inventario en Obra</TabsTrigger>
+            </TabsList>
+            <TabsContent value="comunicacion">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Canal de Comunicación con Cliente: {obra.clientName}</CardTitle>
+                        <CardDescription>Gestiona solicitudes, documentos y mensajes con el cliente.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <CommunicationChannel 
+                            obraId={obra.id} 
+                            userType="internal" 
+                            userName={user?.displayName || user?.email || "Usuario IPS"} 
+                        />
+                    </CardContent>
+                </Card>
+            </TabsContent>
+            <TabsContent value="documentos">
+                 <Card>
+                    <CardHeader>
+                        <CardTitle>Protocolos de Calidad y Riesgos</CardTitle>
+                        <CardDescription>Documentación de control generada para esta obra.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Table>
+                            <TableHeader>
                                 <TableRow>
-                                    <TableCell colSpan={3} className="h-24 text-center">
-                                        No hay protocolos para esta obra.
-                                    </TableCell>
+                                    <TableHead>Protocolo</TableHead>
+                                    <TableHead>Fecha</TableHead>
+                                    <TableHead className="text-right">Acción</TableHead>
                                 </TableRow>
-                            ) : (
-                                checklists.map(checklist => (
-                                <TableRow key={checklist.id}>
-                                    <TableCell className="font-medium flex items-center gap-2">
-                                        <FileArchive className="h-4 w-4 text-muted-foreground"/>
-                                        {checklist.checklistType}
-                                    </TableCell>
-                                    <TableCell>{format(checklist.fecha.toDate(), 'dd-MM-yyyy')}</TableCell>
-                                    <TableCell className="text-right">
-                                        <Button variant="outline" size="sm" onClick={() => handleExportChecklistPDF(checklist)}>
-                                            <FileDown className="mr-2 h-3 w-3"/>
-                                            Descargar
-                                        </Button>
-                                    </TableCell>
+                            </TableHeader>
+                            <TableBody>
+                                {checklists.length === 0 ? (
+                                    <TableRow>
+                                        <TableCell colSpan={3} className="h-24 text-center">
+                                            No hay protocolos para esta obra.
+                                        </TableCell>
+                                    </TableRow>
+                                ) : (
+                                    checklists.map(checklist => (
+                                    <TableRow key={checklist.id}>
+                                        <TableCell className="font-medium flex items-center gap-2">
+                                            <FileArchive className="h-4 w-4 text-muted-foreground"/>
+                                            {checklist.checklistType}
+                                        </TableCell>
+                                        <TableCell>{format(checklist.fecha.toDate(), 'dd-MM-yyyy')}</TableCell>
+                                        <TableCell className="text-right">
+                                            <Button variant="outline" size="sm" onClick={() => handleExportChecklistPDF(checklist)}>
+                                                <FileDown className="mr-2 h-3 w-3"/>
+                                                Descargar
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            )}
+                            </TableBody>
+                        </Table>
+                    </CardContent>
+                </Card>
+            </TabsContent>
+            <TabsContent value="inventario">
+                 <Card>
+                    <CardHeader>
+                        <CardTitle>Inventario en Obra</CardTitle>
+                        <CardDescription>Recursos actualmente asignados y disponibles en esta obra.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Categoría</TableHead>
+                                    <TableHead>Item</TableHead>
+                                    <TableHead>Unidad</TableHead>
+                                    <TableHead className="text-right">Stock en Obra</TableHead>
                                 </TableRow>
-                            ))
-                           )}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
-        </div>
+                            </TableHeader>
+                            <TableBody>
+                                {inventory.length === 0 ? (
+                                    <TableRow>
+                                        <TableCell colSpan={4} className="h-24 text-center">
+                                            Aún no se han recibido items en esta obra.
+                                        </TableCell>
+                                    </TableRow>
+                                ) : (
+                                    inventory.map(item => (
+                                    <TableRow key={item.id}>
+                                        <TableCell><Badge variant="secondary">{item.category}</Badge></TableCell>
+                                        <TableCell className="font-medium">{item.detail}</TableCell>
+                                        <TableCell>{item.unit}</TableCell>
+                                        <TableCell className="text-right font-bold">{item.stock}</TableCell>
+                                    </TableRow>
+                                ))
+                                )}
+                            </TableBody>
+                        </Table>
+                    </CardContent>
+                </Card>
+            </TabsContent>
+        </Tabs>
     </div>
   );
 }
+
+
+    

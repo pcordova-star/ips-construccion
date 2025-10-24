@@ -28,8 +28,16 @@ import {
   Trash2,
   Send,
   Truck,
-  FileDown
+  FileDown,
+  Check,
 } from "lucide-react";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Select,
   SelectContent,
@@ -49,7 +57,9 @@ import {
   where,
   serverTimestamp,
   runTransaction,
-  doc
+  doc,
+  writeBatch,
+  updateDoc
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useRouter } from "next/navigation";
@@ -91,6 +101,8 @@ type DispatchItem = {
     quantity: number;
 }
 
+type DispatchStatus = 'Pendiente' | 'En Ruta' | 'Recibido';
+
 type DispatchNote = {
     id: string;
     correlative: number;
@@ -101,8 +113,14 @@ type DispatchNote = {
     vehicleId: string;
     vehicleName: string;
     dispatchDate: Timestamp;
-    status: 'Pendiente' | 'En Ruta' | 'Recibido';
-    items: DispatchItem[];
+    status: DispatchStatus;
+    items: Omit<DispatchItem, 'id'>[];
+};
+
+const statusVariant: { [key in DispatchStatus]: { variant: "secondary" | "outline" | "default"; icon: React.ElementType } } = {
+  "Pendiente": { variant: "secondary", icon: Loader2 },
+  "En Ruta": { variant: "outline", icon: Truck },
+  "Recibido": { variant: "default", icon: Check },
 };
 
 
@@ -187,12 +205,16 @@ export default function MovimientosInventarioPage() {
         const obraName = obras.find(o => o.id === selectedObraId)?.name;
         const driverName = personnel.find(p => p.id === selectedDriverId)?.name;
         const vehicleName = vehicles.find(v => v.id === selectedVehicleId)?.detail;
+        
+        const q = query(collection(db, "dispatchNotes"), where("obraId", "==", selectedObraId));
+        const snapshot = await getDocs(q);
+        const newCorrelative = snapshot.size + 1;
 
+
+        const dispatchRef = doc(collection(db, "dispatchNotes"));
+        
         await runTransaction(db, async (transaction) => {
             // 1. Create the new dispatch note
-            const newDispatchRef = doc(collection(db, "dispatchNotes"));
-            const newCorrelative = dispatchNotes.length + 1;
-
             const noteData = {
                 correlative: newCorrelative,
                 obraId: selectedObraId,
@@ -202,13 +224,13 @@ export default function MovimientosInventarioPage() {
                 vehicleId: selectedVehicleId,
                 vehicleName,
                 dispatchDate: Timestamp.fromDate(dispatchDate),
-                status: 'Pendiente',
+                status: 'Pendiente' as DispatchStatus,
                 items: itemsToDispatch.map(({ id, ...rest }) => rest),
                 createdAt: serverTimestamp(),
             };
-            transaction.set(newDispatchRef, noteData);
+            transaction.set(dispatchRef, noteData);
             
-            // 2. Update stock for each item
+            // 2. Update stock for each item in main inventory
             for (const item of itemsToDispatch) {
                 const itemRef = doc(db, "inventoryItems", item.itemId);
                 const itemDoc = await transaction.get(itemRef);
@@ -242,6 +264,52 @@ export default function MovimientosInventarioPage() {
         toast({ title: "Error", description: error.message || "No se pudo guardar la guía de despacho.", variant: "destructive" });
     } finally {
         setIsSaving(false);
+    }
+  }
+
+  const handleUpdateStatus = async (noteId: string, newStatus: DispatchStatus) => {
+    const noteRef = doc(db, "dispatchNotes", noteId);
+    
+    try {
+        if (newStatus === 'Recibido') {
+            await runTransaction(db, async (transaction) => {
+                const noteDoc = await transaction.get(noteRef);
+                if (!noteDoc.exists()) {
+                    throw new Error("La guía de despacho no existe.");
+                }
+                const noteData = noteDoc.data() as DispatchNote;
+                
+                // Update obra inventory
+                for (const item of noteData.items) {
+                    const obraInventoryRef = doc(db, "obras", noteData.obraId, "inventory", item.itemId);
+                    const obraItemDoc = await transaction.get(obraInventoryRef);
+                    if (obraItemDoc.exists()) {
+                        const currentStock = obraItemDoc.data().stock || 0;
+                        transaction.update(obraInventoryRef, { stock: currentStock + item.quantity });
+                    } else {
+                         const masterItemDoc = await getDoc(doc(db, "inventoryItems", item.itemId));
+                         const masterItemData = masterItemDoc.data();
+                         transaction.set(obraInventoryRef, {
+                            ...masterItemData,
+                            stock: item.quantity,
+                         });
+                    }
+                }
+
+                // Update dispatch note status
+                transaction.update(noteRef, { status: newStatus });
+            });
+             toast({ title: "Guía Recibida", description: "El inventario de la obra ha sido actualizado." });
+        } else {
+            await updateDoc(noteRef, { status: newStatus });
+            toast({ title: "Estado Actualizado", description: `La guía ahora está "${newStatus}".` });
+        }
+        
+        await fetchAllData();
+
+    } catch (error: any) {
+         console.error("Error updating status: ", error);
+         toast({ title: "Error", description: error.message || "No se pudo actualizar el estado.", variant: "destructive" });
     }
   }
 
@@ -288,18 +356,30 @@ export default function MovimientosInventarioPage() {
                             ) : dispatchNotes.length === 0 ? (
                                 <TableRow><TableCell colSpan={6} className="h-24 text-center">No hay guías de despacho registradas.</TableCell></TableRow>
                             ) : (
-                                dispatchNotes.map(note => (
+                                dispatchNotes.map(note => {
+                                    const statusInfo = statusVariant[note.status];
+                                    return(
                                     <TableRow key={note.id}>
                                         <TableCell className="font-medium">{note.correlative}</TableCell>
                                         <TableCell>{format(note.dispatchDate.toDate(), "dd-MM-yyyy")}</TableCell>
                                         <TableCell>{note.obraName}</TableCell>
                                         <TableCell>{note.driverName}</TableCell>
-                                        <TableCell><Badge>{note.status}</Badge></TableCell>
+                                        <TableCell><Badge variant={statusInfo.variant}><statusInfo.icon className="mr-1 h-3 w-3"/>{note.status}</Badge></TableCell>
                                         <TableCell className="text-right">
-                                            <Button variant="outline" size="sm"><FileDown className="h-3 w-3 mr-1"/> Ver Guía</Button>
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <Button variant="ghost" className="h-8 w-8 p-0"><MoreVertical className="h-4 w-4"/></Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent>
+                                                    <DropdownMenuLabel>Acciones</DropdownMenuLabel>
+                                                    <DropdownMenuItem><FileDown className="mr-2 h-4 w-4"/>Ver Guía</DropdownMenuItem>
+                                                    <DropdownMenuItem onSelect={() => handleUpdateStatus(note.id, 'En Ruta')} disabled={note.status !== 'Pendiente'}><Truck className="mr-2 h-4 w-4"/>Marcar En Ruta</DropdownMenuItem>
+                                                    <DropdownMenuItem onSelect={() => handleUpdateStatus(note.id, 'Recibido')} disabled={note.status !== 'En Ruta'}><Check className="mr-2 h-4 w-4"/>Marcar Recibido</DropdownMenuItem>
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
                                         </TableCell>
                                     </TableRow>
-                                ))
+                                )})
                             )}
                         </TableBody>
                     </Table>
@@ -358,3 +438,5 @@ export default function MovimientosInventarioPage() {
     </div>
   );
 }
+
+    
