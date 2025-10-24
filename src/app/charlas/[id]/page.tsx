@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertTriangle, Loader2, Send } from "lucide-react";
+import { AlertTriangle, Loader2, Send, Info } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Timestamp, DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
@@ -181,33 +181,47 @@ export default function TrainingDetailPage() {
                 <CardTitle>Toma de Conocimiento</CardTitle>
                 <CardDescription>Confirmo haber visto y comprendido el contenido de esta capacitación.</CardDescription>
             </CardHeader>
-            <form onSubmit={handleSubmitAcknowledgement}>
-                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-8 items-end">
-                    <div className="space-y-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="personnel">Mi Nombre es</Label>
-                             <Select onValueChange={setSelectedPersonId} value={selectedPersonId}>
-                                <SelectTrigger id="personnel">
-                                    <SelectValue placeholder="Selecciona tu nombre de la lista..." />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {personnel.map(p => (
-                                        <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+            <CardContent>
+                 <Alert className="mb-6 bg-blue-50 border-blue-200 text-blue-800">
+                    <Info className="h-4 w-4 !text-blue-800" />
+                    <AlertTitle className="font-semibold">Instrucciones</AlertTitle>
+                    <AlertDescription>
+                        <ol className="list-decimal list-inside space-y-1 mt-2">
+                            <li>Visualiza la charla de seguridad completa en el video.</li>
+                            <li>Busca y selecciona tu nombre en la lista desplegable.</li>
+                            <li>Realiza tu firma en el recuadro digital que aparecerá.</li>
+                            <li>Presiona el botón "Registrar Firma" para confirmar.</li>
+                        </ol>
+                    </AlertDescription>
+                </Alert>
+                <form onSubmit={handleSubmitAcknowledgement}>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-end">
+                        <div className="space-y-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="personnel">Mi Nombre es</Label>
+                                <Select onValueChange={setSelectedPersonId} value={selectedPersonId}>
+                                    <SelectTrigger id="personnel">
+                                        <SelectValue placeholder="Selecciona tu nombre de la lista..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {personnel.map(p => (
+                                            <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="signature">Mi Firma</Label>
+                                <SignaturePad onSignatureEnd={setSignature} />
+                            </div>
                         </div>
-                         <div className="space-y-2">
-                             <Label htmlFor="signature">Mi Firma</Label>
-                            <SignaturePad onSignatureEnd={setSignature} />
-                        </div>
+                        <Button type="submit" disabled={isSubmitting} className="w-full md:w-auto self-end">
+                            {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
+                            Registrar Firma
+                        </Button>
                     </div>
-                     <Button type="submit" disabled={isSubmitting} className="w-full md:w-auto self-end">
-                        {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-                        Registrar Firma
-                    </Button>
-                </CardContent>
-            </form>
+                </form>
+            </CardContent>
         </Card>
 
         <Card>
