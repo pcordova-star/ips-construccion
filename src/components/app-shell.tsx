@@ -30,6 +30,7 @@ import {
   HeartHandshake,
   FileArchive,
   BrainCircuit,
+  Truck,
 } from "lucide-react";
 import {
   SidebarProvider,
@@ -95,6 +96,7 @@ const menuItems = [
   { href: "/ley-karin", label: "Convivencia Laboral", icon: HeartHandshake },
   { href: "/inventario", label: "Inventario", icon: Package },
   { href: "/equipos", label: "Equipos", icon: Wrench },
+  { href: "/logistica", label: "Logística", icon: Truck },
   { href: "/personal", label: "Control de Personal", icon: Users },
   { href: "/legal", label: "Doc. Legal", icon: Landmark },
   { href: "/capacitacion", label: "Capacitación", icon: GraduationCap },
