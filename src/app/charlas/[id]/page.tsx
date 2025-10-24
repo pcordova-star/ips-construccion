@@ -19,6 +19,9 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableHead } from "@/components/ui/table";
 import { motion } from "framer-motion";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import { Icons } from "@/components/icons";
 
 
 type Training = {
@@ -99,6 +102,44 @@ export default function TrainingDetailPage() {
     fetchTrainingData();
   }, [trainingId]);
   
+  const generateAndDownloadPDF = (trainingData: Training, person: Person, signatureDataUrl: string) => {
+      const doc = new jsPDF();
+      const logoImg = new Image();
+      logoImg.src = '/logoips.png';
+    
+      logoImg.onload = () => {
+          doc.addImage(logoImg, 'PNG', 14, 15, 25, 25);
+          doc.setFontSize(22);
+          doc.setFont("helvetica", "bold");
+          doc.text("Certificado de Toma de Conocimiento", doc.internal.pageSize.getWidth() / 2, 30, { align: 'center' });
+          
+          doc.setFontSize(12);
+          doc.setFont("helvetica", "normal");
+          const declarationText = `Por medio del presente, yo, ${person.name}, certifico que he recibido y comprendido la capacitación sobre "${trainingData.title}", impartida en la fecha que se indica a continuación.`;
+          const splitText = doc.splitTextToSize(declarationText, 180);
+          doc.text(splitText, 14, 60);
+
+          autoTable(doc, {
+              startY: 80,
+              head: [['Capacitación', 'Trabajador', 'Fecha']],
+              body: [[
+                  trainingData.title,
+                  person.name,
+                  format(new Date(), "dd-MM-yyyy HH:mm")
+              ]],
+              theme: 'grid'
+          });
+
+          let finalY = (doc as any).lastAutoTable.finalY + 15;
+          
+          doc.setFontSize(12);
+          doc.text("Firma del Trabajador:", 14, finalY);
+          doc.addImage(signatureDataUrl, 'PNG', 14, finalY + 5, 80, 40);
+
+          doc.save(`Certificado_${trainingData.title.replace(/\s/g, '_')}_${person.name.replace(/\s/g, '_')}.pdf`);
+      }
+  };
+
   const handleSubmitAcknowledgement = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPersonId || !signature) {
@@ -118,9 +159,13 @@ export default function TrainingDetailPage() {
             acknowledgedAt: serverTimestamp(),
         };
 
-        await addDoc(collection(db, "trainings", trainingId, "acknowledgements"), ackData);
+        const newDocRef = await addDoc(collection(db, "trainings", trainingId, "acknowledgements"), ackData);
         
-        toast({ title: "Registro Exitoso", description: "Tu toma de conocimiento ha sido registrada." });
+        toast({ title: "Registro Exitoso", description: "Tu toma de conocimiento ha sido registrada. El certificado se descargará en breve." });
+
+        if (training) {
+          generateAndDownloadPDF(training, person, signature);
+        }
         
         // Refresh acknowledgements list
         const ackQuery = query(collection(db, "trainings", trainingId, "acknowledgements"), orderBy("acknowledgedAt", "desc"));
@@ -275,7 +320,7 @@ export default function TrainingDetailPage() {
                         {acknowledgements.map(ack => (
                             <TableRow key={ack.id}>
                                 <TableCell className="font-medium">{ack.personName}</TableCell>
-                                <TableCell>{format(ack.acknowledgedAt.toDate(), "dd-MM-yyyy HH:mm:ss", {locale: es})}</TableCell>
+                                <TableCell>{ack.acknowledgedAt ? format(ack.acknowledgedAt.toDate(), "dd-MM-yyyy HH:mm:ss", {locale: es}) : 'Registrando...'}</TableCell>
                                 <TableCell>
                                     <img src={ack.signature} alt={`Firma de ${ack.personName}`} className="h-10 w-24 object-contain" />
                                 </TableCell>
