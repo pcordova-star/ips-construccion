@@ -29,6 +29,9 @@ import {
   CalendarCheck,
   FileSignature,
   Edit,
+  Loader2,
+  FileText,
+  Download,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -56,11 +59,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { collection, getDocs, query, addDoc, updateDoc, doc, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
+import { collection, getDocs, query, addDoc, updateDoc, doc, DocumentData, QueryDocumentSnapshot, orderBy, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import Link from "next/link";
+import { format } from "date-fns";
 
 type PersonStatus = "Activo" | "Inactivo";
 
@@ -81,6 +85,13 @@ type Person = {
   obraName?: string;
 };
 
+type LegalDocument = {
+    id: string;
+    fileName: string;
+    fileUrl: string;
+    createdAt: any;
+};
+
 const statusVariant: { [key in PersonStatus]: { variant: "default" | "secondary", label: string } } = {
   "Activo": { variant: "default", label: "Activo" },
   "Inactivo": { variant: "secondary", label: "Inactivo" },
@@ -91,6 +102,9 @@ export default function PersonalPage() {
   const [obras, setObras] = React.useState<Obra[]>([]);
   const [isFormDialogOpen, setIsFormDialogOpen] = React.useState(false);
   const [isAssignDialogOpen, setIsAssignDialogOpen] = React.useState(false);
+  const [isDocsDialogOpen, setIsDocsDialogOpen] = React.useState(false);
+  const [docsForPerson, setDocsForPerson] = React.useState<LegalDocument[]>([]);
+  const [isDocsLoading, setIsDocsLoading] = React.useState(false);
   const [selectedPerson, setSelectedPerson] = React.useState<Person | null>(null);
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const { toast } = useToast();
@@ -163,7 +177,6 @@ export default function PersonalPage() {
           company: company || '',
           position: position || '',
           contact: contact || '',
-          status: "Activo" as PersonStatus,
         };
         
         if (selectedPerson) {
@@ -171,7 +184,7 @@ export default function PersonalPage() {
              await updateDoc(personRef, personData);
              toast({ title: "Éxito", description: `Los datos de ${name} han sido actualizados.`});
         } else {
-            await addDoc(collection(db, "personnel"), personData);
+            await addDoc(collection(db, "personnel"), { ...personData, status: "Activo" });
             toast({ title: "Éxito", description: `Se ha registrado a ${name} en el sistema.`});
         }
 
@@ -228,6 +241,28 @@ export default function PersonalPage() {
         setSelectedFile(null);
     }
   };
+
+  const openDocsDialog = async (person: Person) => {
+    setSelectedPerson(person);
+    setIsDocsDialogOpen(true);
+    setIsDocsLoading(true);
+    try {
+        if (!person.rut) {
+            setDocsForPerson([]);
+            return;
+        }
+        // Assuming file name contains RUT, e.g., "Contrato_Juan_Perez_12345678-9.pdf"
+        const docsQuery = query(collection(db, "legalDocuments"), where("fileName", "==", `Contrato_${person.name.replace(/ /g, '_')}.pdf`));
+        const snapshot = await getDocs(docsQuery);
+        const docsList = snapshot.docs.map(d => ({...d.data(), id: d.id}) as LegalDocument);
+        setDocsForPerson(docsList);
+    } catch(error) {
+        console.error("Error fetching documents for person:", error);
+        toast({ title: "Error", description: "No se pudo buscar la documentación.", variant: "destructive"});
+    } finally {
+        setIsDocsLoading(false);
+    }
+  };
   
   const openAssignDialog = (person: Person) => {
     setSelectedPerson(person);
@@ -240,6 +275,7 @@ export default function PersonalPage() {
   }
 
   return (
+    <>
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
       <div className="flex flex-col space-y-2">
         <h2 className="text-3xl font-bold tracking-tight font-headline">
@@ -433,7 +469,10 @@ export default function PersonalPage() {
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => togglePersonStatus(person)}>Cambiar Estado</DropdownMenuItem>
                                 <DropdownMenuSeparator/>
-                                <DropdownMenuItem>Ver Documentación</DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => openDocsDialog(person)}>
+                                  <FileText className="mr-2 h-4 w-4"/>
+                                  Ver Documentación
+                                </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
                         </TableCell>
@@ -444,8 +483,8 @@ export default function PersonalPage() {
           </Table>
         </CardContent>
       </Card>
+    </div>
       
-      {/* Assign Obra Dialog */}
       <Dialog open={isAssignDialogOpen} onOpenChange={setIsAssignDialogOpen}>
           <DialogContent>
               <DialogHeader>
@@ -476,7 +515,51 @@ export default function PersonalPage() {
               </form>
           </DialogContent>
       </Dialog>
-
-    </div>
+      
+      <Dialog open={isDocsDialogOpen} onOpenChange={setIsDocsDialogOpen}>
+          <DialogContent>
+              <DialogHeader>
+                  <DialogTitle>Documentación de {selectedPerson?.name}</DialogTitle>
+                  <DialogDescription>
+                      Listado de documentos legales asociados a este trabajador.
+                  </DialogDescription>
+              </DialogHeader>
+              <div className="py-4">
+                  {isDocsLoading ? (
+                      <div className="flex items-center justify-center h-24">
+                          <Loader2 className="h-6 w-6 animate-spin"/>
+                      </div>
+                  ) : docsForPerson.length > 0 ? (
+                      <ul className="space-y-2">
+                          {docsForPerson.map(doc => (
+                              <li key={doc.id} className="flex items-center justify-between rounded-md border p-3">
+                                  <div className="flex items-center gap-3">
+                                      <FileText className="h-5 w-5 text-muted-foreground"/>
+                                      <div>
+                                          <p className="font-medium">{doc.fileName}</p>
+                                          <p className="text-xs text-muted-foreground">Subido: {doc.createdAt ? format(doc.createdAt.toDate(), 'dd-MM-yyyy') : 'N/A'}</p>
+                                      </div>
+                                  </div>
+                                  <Button asChild variant="outline" size="sm">
+                                      <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer">
+                                          <Download className="mr-2 h-3 w-3"/>
+                                          Descargar
+                                      </a>
+                                  </Button>
+                              </li>
+                          ))}
+                      </ul>
+                  ) : (
+                      <p className="text-center text-muted-foreground py-8">
+                          No se encontró documentación para este trabajador.
+                      </p>
+                  )}
+              </div>
+              <DialogFooter>
+                  <Button variant="outline" onClick={() => setIsDocsDialogOpen(false)}>Cerrar</Button>
+              </DialogFooter>
+          </DialogContent>
+      </Dialog>
+    </>
   );
 }
