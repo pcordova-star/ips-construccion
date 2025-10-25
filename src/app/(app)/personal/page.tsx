@@ -28,6 +28,7 @@ import {
   UserCog,
   CalendarCheck,
   FileSignature,
+  Edit,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -88,7 +89,7 @@ const statusVariant: { [key in PersonStatus]: { variant: "default" | "secondary"
 export default function PersonalPage() {
   const [personnel, setPersonnel] = React.useState<Person[]>([]);
   const [obras, setObras] = React.useState<Obra[]>([]);
-  const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
+  const [isFormDialogOpen, setIsFormDialogOpen] = React.useState(false);
   const [isAssignDialogOpen, setIsAssignDialogOpen] = React.useState(false);
   const [selectedPerson, setSelectedPerson] = React.useState<Person | null>(null);
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
@@ -135,7 +136,7 @@ export default function PersonalPage() {
       return new Set(companies).size;
   }, [personnel]);
 
-  const handleAddPerson = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
@@ -156,7 +157,7 @@ export default function PersonalPage() {
     }
 
     try {
-        const newPersonData = {
+        const personData = {
           name,
           rut: rut || '',
           company: company || '',
@@ -164,15 +165,24 @@ export default function PersonalPage() {
           contact: contact || '',
           status: "Activo" as PersonStatus,
         };
-        await addDoc(collection(db, "personnel"), newPersonData);
-        toast({ title: "Éxito", description: `Se ha registrado a ${name} en el sistema.`});
+        
+        if (selectedPerson) {
+             const personRef = doc(db, "personnel", selectedPerson.id);
+             await updateDoc(personRef, personData);
+             toast({ title: "Éxito", description: `Los datos de ${name} han sido actualizados.`});
+        } else {
+            await addDoc(collection(db, "personnel"), personData);
+            toast({ title: "Éxito", description: `Se ha registrado a ${name} en el sistema.`});
+        }
+
         await fetchAllData();
-        setIsAddDialogOpen(false);
+        setIsFormDialogOpen(false);
         form.reset();
         setSelectedFile(null);
+        setSelectedPerson(null);
     } catch (e) {
-        console.error("Error adding person: ", e);
-        toast({ title: "Error", description: "No se pudo registrar a la persona.", variant: "destructive"});
+        console.error("Error saving person: ", e);
+        toast({ title: "Error", description: "No se pudo guardar la información.", variant: "destructive"});
     }
   };
 
@@ -198,7 +208,6 @@ export default function PersonalPage() {
     }
   };
 
-
   const togglePersonStatus = async (person: Person) => {
     try {
         const personRef = doc(db, "personnel", person.id);
@@ -223,6 +232,11 @@ export default function PersonalPage() {
   const openAssignDialog = (person: Person) => {
     setSelectedPerson(person);
     setIsAssignDialogOpen(true);
+  };
+
+  const openFormDialog = (person: Person | null) => {
+    setSelectedPerson(person);
+    setIsFormDialogOpen(true);
   }
 
   return (
@@ -300,45 +314,48 @@ export default function PersonalPage() {
                     <Filter className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input placeholder="Filtrar por nombre, RUT o empresa..." className="pl-8 w-full md:w-64"/>
                 </div>
-                <Dialog open={isAddDialogOpen} onOpenChange={(isOpen) => {
-                  if (!isOpen) setSelectedFile(null);
-                  setIsAddDialogOpen(isOpen);
+                <Dialog open={isFormDialogOpen} onOpenChange={(isOpen) => {
+                  if (!isOpen) {
+                    setSelectedFile(null);
+                    setSelectedPerson(null);
+                  }
+                  setIsFormDialogOpen(isOpen);
                 }}>
                     <DialogTrigger asChild>
-                        <Button>
+                        <Button onClick={() => openFormDialog(null)}>
                             <PlusCircle className="mr-2 h-4 w-4" />
                             Agregar Personal
                         </Button>
                     </DialogTrigger>
                     <DialogContent className="sm:max-w-2xl">
                         <DialogHeader>
-                            <DialogTitle>Agregar Nuevo Personal</DialogTitle>
+                            <DialogTitle>{selectedPerson ? "Editar" : "Agregar Nuevo"} Personal</DialogTitle>
                             <DialogDescription>
-                                Completa los detalles para registrar a una nueva persona.
+                                {selectedPerson ? "Modifica los detalles del trabajador." : "Completa los detalles para registrar a una nueva persona."}
                             </DialogDescription>
                         </DialogHeader>
                         <ScrollArea className="max-h-[70vh] p-1">
-                        <form onSubmit={handleAddPerson} className="p-4">
+                        <form onSubmit={handleFormSubmit}>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
                                 <div className="space-y-2">
                                     <Label htmlFor="name">Nombre Completo</Label>
-                                    <Input id="name" name="name" required />
+                                    <Input id="name" name="name" required defaultValue={selectedPerson?.name}/>
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="rut">RUT</Label>
-                                    <Input id="rut" name="rut" />
+                                    <Input id="rut" name="rut" defaultValue={selectedPerson?.rut} />
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="company">Empresa</Label>
-                                    <Input id="company" name="company" placeholder="Ej: Constructora IPS"/>
+                                    <Input id="company" name="company" placeholder="Ej: Constructora IPS" defaultValue={selectedPerson?.company}/>
                                 </div>
                                  <div className="space-y-2">
                                     <Label htmlFor="position">Cargo</Label>
-                                    <Input id="position" name="position" placeholder="Ej: Carpintero, Eléctrico..."/>
+                                    <Input id="position" name="position" placeholder="Ej: Carpintero, Eléctrico..." defaultValue={selectedPerson?.position}/>
                                 </div>
                                  <div className="space-y-2">
                                     <Label htmlFor="contact">Teléfono de Contacto</Label>
-                                    <Input id="contact" name="contact" type="tel" />
+                                    <Input id="contact" name="contact" type="tel" defaultValue={selectedPerson?.contact}/>
                                 </div>
                                 <div className="space-y-2">
                                   <Label htmlFor="documentation">Documentación (Contrato, ODI, etc.)</Label>
@@ -355,7 +372,7 @@ export default function PersonalPage() {
                                 </div>
                             </div>
                             <DialogFooter className="mt-4">
-                                <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>Cancelar</Button>
+                                <Button type="button" variant="outline" onClick={() => setIsFormDialogOpen(false)}>Cancelar</Button>
                                 <Button type="submit">Guardar</Button>
                             </DialogFooter>
                         </form>
@@ -405,8 +422,10 @@ export default function PersonalPage() {
                             </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                                <DropdownMenuItem>Ver Ficha</DropdownMenuItem>
-                                <DropdownMenuItem>Editar</DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => openFormDialog(person)}>
+                                  <Edit className="mr-2 h-4 w-4" />
+                                  Editar
+                                </DropdownMenuItem>
                                 <DropdownMenuSeparator/>
                                 <DropdownMenuItem onClick={() => openAssignDialog(person)}>
                                     <UserCog className="mr-2 h-4 w-4"/>
