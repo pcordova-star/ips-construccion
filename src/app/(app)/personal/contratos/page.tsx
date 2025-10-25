@@ -158,10 +158,9 @@ export default function ContratoTrabajoPage() {
     addClause("SEGUNDO", `Los servicios se prestarán en ${lugarTrabajo}. Sin perjuicio de lo anterior, el trabajador podrá ser destinado a otra faena u obra que se adjudique la empresa, siempre que esta se encuentre dentro de la misma ciudad.`);
     addClause("TERCERO", `La jornada de trabajo será de ${jornada}.`);
 
-    const sueldoBruto = sueldoBase + colacion + movilizacion;
-    const sueldoBaseWords = toWords(sueldoBase, { lang: 'es' });
-    const colacionWords = toWords(colacion, { lang: 'es' });
-    const movilizacionWords = toWords(movilizacion, { lang: 'es' });
+    const sueldoBaseWords = toWords(sueldoBase);
+    const colacionWords = toWords(colacion);
+    const movilizacionWords = toWords(movilizacion);
 
     const fourthClauseText = `El empleador se compromete a remunerar los servicios del trabajador con un sueldo base mensual de $${sueldoBase.toLocaleString('es-CL')} (${sueldoBaseWords} pesos), más una gratificación de ${gratificacion}. Adicionalmente, se pagará un bono de colación de $${colacion.toLocaleString('es-CL')} (${colacionWords} pesos) y un bono de movilización de $${movilizacion.toLocaleString('es-CL')} (${movilizacionWords} pesos). La remuneración será pagada por mensualmente, el último día hábil de cada mes.`;
     addClause("CUARTO", fourthClauseText);
