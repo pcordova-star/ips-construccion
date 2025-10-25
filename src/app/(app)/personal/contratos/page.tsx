@@ -1,0 +1,309 @@
+
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { FileDown, ChevronLeft } from "lucide-react";
+import { DatePicker } from "@/components/shared/date-picker";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { collection, getDocs, query, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { useToast } from "@/hooks/use-toast";
+import { Textarea } from "@/components/ui/textarea";
+import { format, toDate } from "date-fns";
+import { es } from "date-fns/locale";
+import { SignaturePad } from "@/components/shared/signature-pad";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { toWords } from 'number-to-words-es';
+
+
+type Person = {
+  id: string;
+  name: string;
+  rut: string;
+  nacionalidad?: string;
+  fechaNacimiento?: string;
+  estadoCivil?: string;
+  domicilio?: string;
+  comuna?: string;
+  email?: string;
+};
+
+export default function ContratoTrabajoPage() {
+  const router = useRouter();
+  const [personnel, setPersonnel] = React.useState<Person[]>([]);
+  const [selectedPerson, setSelectedPerson] = React.useState<Person | null>(null);
+
+  // Form state
+  const [ciudadContrato, setCiudadContrato] = React.useState("Santiago");
+  const [fechaContrato, setFechaContrato] = React.useState<Date | undefined>(new Date());
+  
+  // Employer data (could be fetched from a company profile)
+  const [employer, setEmployer] = React.useState({
+      name: "INVERSIONES PIZARRO SOTO LIMITADA",
+      rut: "77.958.172-1",
+      repLegal: "PAULO ANDRÉS PIZARRO SOTO",
+      rutRepLegal: "13.978.895-3",
+      address: "AVENIDA EL PARQUE N° 1240, CERRILLOS, SANTIAGO"
+  });
+
+  // Employee data
+  const [employee, setEmployee] = React.useState<Partial<Person>>({});
+
+  // Contract details
+  const [cargo, setCargo] = React.useState("");
+  const [lugarTrabajo, setLugarTrabajo] = React.useState("");
+  const [jornada, setJornada] = React.useState("LUNES A VIERNES DE 08:00 A 18:00 HRS. CON 60 MINUTOS DE COLACIÓN");
+  const [sueldoBase, setSueldoBase] = React.useState(0);
+  const [gratificacion, setGratificacion] = React.useState("25% del sueldo base con tope legal de 4.75 IMM.");
+  const [colacion, setColacion] = React.useState(0);
+  const [movilizacion, setMovilizacion] = React.useState(0);
+  const [fechaInicio, setFechaInicio] = React.useState<Date | undefined>(new Date());
+  const [afp, setAfp] = React.useState("");
+  const [salud, setSalud] = React.useState("");
+
+  const [employeeSignature, setEmployeeSignature] = React.useState('');
+  const [employerSignature, setEmployerSignature] = React.useState('');
+
+  const { toast } = useToast();
+
+  React.useEffect(() => {
+    const fetchPersonnel = async () => {
+        try {
+            const personnelCol = collection(db, "personnel");
+            const personnelSnapshot = await getDocs(query(personnelCol, orderBy("name")));
+            const personnelList = personnelSnapshot.docs.map(
+                (doc: QueryDocumentSnapshot<DocumentData>) => ({ id: doc.id, ...doc.data() })
+            ) as Person[];
+            setPersonnel(personnelList);
+        } catch (error) {
+            console.error("Error fetching personnel:", error);
+            toast({ title: "Error", description: "No se pudieron cargar los datos del personal.", variant: "destructive" });
+        }
+    };
+    fetchPersonnel();
+  }, [toast]);
+  
+  React.useEffect(() => {
+    if (selectedPerson) {
+        setEmployee({
+            name: selectedPerson.name,
+            rut: selectedPerson.rut,
+            nacionalidad: selectedPerson.nacionalidad || '',
+            fechaNacimiento: selectedPerson.fechaNacimiento || '',
+            estadoCivil: selectedPerson.estadoCivil || '',
+            domicilio: selectedPerson.domicilio || '',
+            comuna: selectedPerson.comuna || '',
+            email: selectedPerson.email || ''
+        });
+    } else {
+        setEmployee({});
+    }
+  }, [selectedPerson]);
+  
+  const handleGeneratePDF = () => {
+    if (!selectedPerson || !fechaContrato || !fechaInicio) {
+        toast({ title: "Datos incompletos", description: "Completa todos los campos requeridos.", variant: "destructive" });
+        return;
+    }
+
+    const doc = new jsPDF('p', 'mm', 'a4');
+
+    doc.setFontSize(10);
+    doc.setFont("times", "normal");
+    
+    let y = 20;
+
+    // Title
+    doc.setFont("times", "bold");
+    doc.text("CONTRATO DE TRABAJO", doc.internal.pageSize.getWidth() / 2, y, { align: "center" });
+    y += 10;
+    
+    doc.setFont("times", "normal");
+    
+    const addClause = (title: string, text: string) => {
+        doc.setFont("times", "bold");
+        doc.text(`${title.toUpperCase()}:`, 15, y);
+        const splitText = doc.splitTextToSize(text, 175);
+        doc.setFont("times", "normal");
+        doc.text(splitText, 15, y + 5);
+        y += (splitText.length * 5) + 8;
+        if(y > 270) {
+            doc.addPage();
+            y = 20;
+        }
+    };
+
+    const firstClauseText = `En ${ciudadContrato}, a ${format(fechaContrato, "d 'de' MMMM 'del' yyyy", { locale: es })}, entre ${employer.name}, RUT ${employer.rut}, representada legalmente por ${employer.repLegal}, RUT ${employer.rutRepLegal}, ambos domiciliados en ${employer.address}, en adelante "el empleador"; y Don(a) ${employee.name}, de nacionalidad ${employee.nacionalidad}, nacido(a) el ${employee.fechaNacimiento}, estado civil ${employee.estadoCivil}, cédula de identidad N° ${employee.rut}, domiciliado en ${employee.domicilio}, comuna de ${employee.comuna}, correo electrónico ${employee.email}, en adelante "el trabajador", se ha convenido el siguiente contrato de trabajo.`;
+    doc.text(firstClauseText, 15, y, { maxWidth: 180, align: 'justify' });
+    y += (doc.splitTextToSize(firstClauseText, 180).length * 5) + 8;
+
+
+    addClause("PRIMERO", `El trabajador se compromete a ejecutar la labor o servicio de ${cargo}, y las funciones que sean anexas o propias de dicha labor.`);
+    addClause("SEGUNDO", `Los servicios se prestarán en ${lugarTrabajo}. Sin perjuicio de lo anterior, el trabajador podrá ser destinado a otra faena u obra que se adjudique la empresa, siempre que esta se encuentre dentro de la misma ciudad.`);
+    addClause("TERCERO", `La jornada de trabajo será de ${jornada}.`);
+
+    const sueldoBruto = sueldoBase + colacion + movilizacion;
+    const sueldoBaseWords = toWords(sueldoBase);
+    const colacionWords = toWords(colacion);
+    const movilizacionWords = toWords(movilizacion);
+
+    const fourthClauseText = `El empleador se compromete a remunerar los servicios del trabajador con un sueldo base mensual de $${sueldoBase.toLocaleString('es-CL')} (${sueldoBaseWords} pesos), más una gratificación de ${gratificacion}. Adicionalmente, se pagará un bono de colación de $${colacion.toLocaleString('es-CL')} (${colacionWords} pesos) y un bono de movilización de $${movilizacion.toLocaleString('es-CL')} (${movilizacionWords} pesos). La remuneración será pagada por mensualmente, el último día hábil de cada mes.`;
+    addClause("CUARTO", fourthClauseText);
+
+    addClause("QUINTO", `Se deja constancia que el trabajador individualizado precedentemente, ingreso a prestar servicios a contar del día ${format(fechaInicio, "d 'de' MMMM 'del' yyyy", { locale: es })}.`);
+    addClause("SEXTO", "Desde ya las partes vienen a elevar a la categoría de incumplimiento grave de las obligaciones que impone el contrato, y que, por ende, darán derecho al empleador a poner término al contrato de trabajo en forma inmediata y sin derecho a indemnización alguna, por las siguientes circunstancias:\na.- Ingerir o consumir cualquier tipo de bebidas alcohólicas...\nb.- El retraso reiterado en el ingreso...\nc.- El retiro anticipado de la jornada...\nd.-Cualquier tipo de agresión física o verbal...");
+    addClause("SÉPTIMO", "Cláusula de vigencia: la obligación de prestar servicios emanadas del siguiente contrato solo podrá cumplirse una vez que el trabajador haya obtenido la visación de residencia correspondiente en Chile o el permiso especial de trabajo para extranjeros con visa en trámite.");
+    addClause("OCTAVO", `Cláusula de régimen previsional: se deja constancia que el trabajador cotizará en el régimen previsional chileno. El trabajador informa a ${salud} y ${afp} como sus organismos previsionales.`);
+    addClause("NOVENO", "El presente contrato de trabajo se suscribe en tres ejemplares, quedando uno en poder del empleador y uno en poder del trabajador...");
+
+    y += 15;
+    if(y > 200) { doc.addPage(); y = 20; }
+    
+    // Signatures
+    if (employeeSignature) {
+        doc.addImage(employeeSignature, 'PNG', 20, y, 70, 35);
+    }
+    doc.line(15, y + 40, 90, y + 40);
+    doc.text(employee.name || '', 52.5, y + 45, { align: 'center'});
+    doc.text(`RUT: ${employee.rut || ''}`, 52.5, y + 50, { align: 'center'});
+    doc.text("EL TRABAJADOR", 52.5, y + 55, { align: 'center'});
+
+    if (employerSignature) {
+        doc.addImage(employerSignature, 'PNG', 120, y, 70, 35);
+    }
+    doc.line(115, y + 40, 190, y + 40);
+    doc.text(employer.name, 152.5, y + 45, { align: 'center'});
+    doc.text(`RUT: ${employer.rut}`, 152.5, y + 50, { align: 'center'});
+    doc.text("EL EMPLEADOR", 152.5, y + 55, { align: 'center'});
+
+    doc.save(`Contrato_${employee.name?.replace(/ /g, '_')}.pdf`);
+  };
+  
+  return (
+    <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
+      <div className="flex items-center justify-between space-y-2">
+        <div>
+            <Button variant="ghost" onClick={() => router.back()} className="mb-2 -ml-4">
+                <ChevronLeft className="mr-2 h-4 w-4"/>
+                Volver
+            </Button>
+            <h2 className="text-3xl font-bold tracking-tight font-headline">
+                Generador de Contrato de Trabajo
+            </h2>
+            <p className="text-muted-foreground">
+                Completa los datos para generar el contrato en formato PDF.
+            </p>
+        </div>
+        <Button onClick={handleGeneratePDF}>
+            <FileDown className="mr-2 h-4 w-4"/>
+            Generar Contrato en PDF
+        </Button>
+      </div>
+      
+      <ScrollArea className="h-[calc(100vh-15rem)]">
+      <div className="space-y-4 pr-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>Datos del Trabajador</CardTitle>
+          <CardDescription>Selecciona un trabajador existente para autocompletar.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+            <div className="space-y-2">
+                <Label htmlFor="person-select">Seleccionar Trabajador</Label>
+                <Select onValueChange={id => setSelectedPerson(personnel.find(p => p.id === id) || null)}>
+                    <SelectTrigger><SelectValue placeholder="Busca un trabajador..." /></SelectTrigger>
+                    <SelectContent>
+                        {personnel.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                    </SelectContent>
+                </Select>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="space-y-2"><Label>Nombre</Label><Input value={employee.name || ''} onChange={e => setEmployee(p => ({...p, name: e.target.value}))}/></div>
+                <div className="space-y-2"><Label>RUT</Label><Input value={employee.rut || ''} onChange={e => setEmployee(p => ({...p, rut: e.target.value}))}/></div>
+                <div className="space-y-2"><Label>Nacionalidad</Label><Input value={employee.nacionalidad || ''} onChange={e => setEmployee(p => ({...p, nacionalidad: e.target.value}))}/></div>
+                <div className="space-y-2"><Label>Fecha de Nacimiento</Label><Input value={employee.fechaNacimiento || ''} onChange={e => setEmployee(p => ({...p, fechaNacimiento: e.target.value}))}/></div>
+                <div className="space-y-2"><Label>Estado Civil</Label><Input value={employee.estadoCivil || ''} onChange={e => setEmployee(p => ({...p, estadoCivil: e.target.value}))}/></div>
+                <div className="space-y-2"><Label>Email</Label><Input value={employee.email || ''} type="email" onChange={e => setEmployee(p => ({...p, email: e.target.value}))}/></div>
+                <div className="space-y-2 col-span-1 lg:col-span-2"><Label>Domicilio</Label><Input value={employee.domicilio || ''} onChange={e => setEmployee(p => ({...p, domicilio: e.target.value}))}/></div>
+                <div className="space-y-2"><Label>Comuna</Label><Input value={employee.comuna || ''} onChange={e => setEmployee(p => ({...p, comuna: e.target.value}))}/></div>
+            </div>
+        </CardContent>
+      </Card>
+      
+       <Card>
+        <CardHeader>
+          <CardTitle>Condiciones del Contrato</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2"><Label>Ciudad de firma del contrato</Label><Input value={ciudadContrato} onChange={e => setCiudadContrato(e.target.value)}/></div>
+                <div className="space-y-2"><Label>Fecha de firma</Label><DatePicker name="fechaContrato" defaultDate={fechaContrato} onSelect={setFechaContrato}/></div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2"><Label>Cargo / Función</Label><Input value={cargo} onChange={e => setCargo(e.target.value)}/></div>
+                <div className="space-y-2"><Label>Lugar de Prestación de Servicios</Label><Input value={lugarTrabajo} onChange={e => setLugarTrabajo(e.target.value)}/></div>
+            </div>
+             <div className="space-y-2"><Label>Jornada de Trabajo</Label><Textarea value={jornada} onChange={e => setJornada(e.target.value)}/></div>
+             <div className="space-y-2"><Label>Fecha Inicio de Servicios</Label><DatePicker name="fechaInicio" defaultDate={fechaInicio} onSelect={setFechaInicio}/></div>
+        </CardContent>
+      </Card>
+      
+      <Card>
+        <CardHeader>
+          <CardTitle>Remuneración y Previsión</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="space-y-2"><Label>Sueldo Base Mensual</Label><Input type="number" value={sueldoBase} onChange={e => setSueldoBase(Number(e.target.value))}/></div>
+                <div className="space-y-2"><Label>Bono de Colación</Label><Input type="number" value={colacion} onChange={e => setColacion(Number(e.target.value))}/></div>
+                <div className="space-y-2"><Label>Bono de Movilización</Label><Input type="number" value={movilizacion} onChange={e => setMovilizacion(Number(e.target.value))}/></div>
+            </div>
+            <div className="space-y-2"><Label>Cláusula de Gratificación</Label><Input value={gratificacion} onChange={e => setGratificacion(e.target.value)}/></div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2"><Label>Institución de Salud</Label><Input value={salud} onChange={e => setSalud(e.target.value)} placeholder="Ej: Fonasa"/></div>
+                <div className="space-y-2"><Label>Institución Previsional (AFP)</Label><Input value={afp} onChange={e => setAfp(e.target.value)} placeholder="Ej: AFP Modelo"/></div>
+            </div>
+        </CardContent>
+      </Card>
+      
+      <Card>
+        <CardHeader>
+          <CardTitle>Firmas</CardTitle>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div className="space-y-2">
+                <Label>Firma del Trabajador</Label>
+                <SignaturePad onSignatureEnd={setEmployeeSignature} />
+                <p className="text-xs text-muted-foreground text-center">{employee.name || 'Trabajador'}</p>
+            </div>
+            <div className="space-y-2">
+                <Label>Firma del Empleador</Label>
+                <SignaturePad onSignatureEnd={setEmployerSignature} />
+                <p className="text-xs text-muted-foreground text-center">{employer.repLegal}</p>
+            </div>
+        </CardContent>
+      </Card>
+      </div>
+      </ScrollArea>
+    </div>
+  );
+}

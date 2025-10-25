@@ -27,6 +27,7 @@ import {
   Upload,
   UserCog,
   CalendarCheck,
+  FileSignature,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -260,7 +261,7 @@ export default function PersonalPage() {
             </p>
           </CardContent>
         </Card>
-        <Card asChild className="hover:shadow-md transition-shadow cursor-pointer">
+         <Card asChild className="hover:shadow-md transition-colors cursor-pointer">
             <Link href="/personal/asistencia">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">Control de Asistencia</CardTitle>
@@ -269,6 +270,19 @@ export default function PersonalPage() {
                 <CardContent>
                     <p className="text-xs text-muted-foreground">
                     Registra la asistencia diaria del personal por obra y genera informes.
+                    </p>
+                </CardContent>
+            </Link>
+        </Card>
+         <Card asChild className="hover:shadow-md transition-colors cursor-pointer">
+            <Link href="/personal/contratos">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Generar Contrato</CardTitle>
+                    <FileSignature className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                    <p className="text-xs text-muted-foreground">
+                        Crea y exporta contratos de trabajo en formato PDF.
                     </p>
                 </CardContent>
             </Link>
