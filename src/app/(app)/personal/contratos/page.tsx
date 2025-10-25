@@ -120,18 +120,17 @@ function Miles(num: number): string {
     const divisor = 1000;
     const cientos = Math.floor(num / divisor);
     const resto = num - (cientos * divisor);
-
+    
     let strMiles = '';
     if (cientos > 0) {
         strMiles = (cientos === 1 ? 'un' : Centenas(cientos)) + ' mil';
     }
     
-    let strResto = Centenas(resto);
+    const strResto = Centenas(resto);
 
     if (strMiles === '') return strResto;
-    if (resto === 0) return strMiles;
-
-    return strMiles + ' ' + strResto;
+    
+    return strResto ? strMiles + ' ' + strResto : strMiles;
 }
 
 function Millones(num: number): string {
@@ -147,15 +146,11 @@ function Millones(num: number): string {
     return strMillones + ' ' + strMiles;
 }
 
-function toWords(num: number): string {
+function numeroALetras(num: number): string {
     if (num === 0) return 'cero';
     const data = {
         numero: num,
         enteros: Math.floor(num),
-        centavos: (((Math.round(num * 100)) - (Math.floor(num) * 100))),
-        letrasCentavos: '',
-        letrasMonedaPlural: 'pesos',
-        letrasMonedaSingular: 'peso'
     };
 
     const result = Millones(data.enteros);
@@ -287,9 +282,9 @@ export default function ContratoTrabajoPage() {
     addClause("SEGUNDO", `Los servicios se prestarán en ${lugarTrabajo}. Sin perjuicio de lo anterior, el trabajador podrá ser destinado a otra faena u obra que se adjudique la empresa, siempre que esta se encuentre dentro de la misma ciudad.`);
     addClause("TERCERO", `La jornada de trabajo será de ${jornada}.`);
     
-    const sueldoBaseWords = toWords(sueldoBase);
-    const colacionWords = toWords(colacion);
-    const movilizacionWords = toWords(movilizacion);
+    const sueldoBaseWords = numeroALetras(sueldoBase);
+    const colacionWords = numeroALetras(colacion);
+    const movilizacionWords = numeroALetras(movilizacion);
     
     const fourthClauseText = `El empleador se compromete a remunerar los servicios del trabajador con un sueldo base mensual de $${sueldoBase.toLocaleString('es-CL')} (${sueldoBaseWords} pesos), más una gratificación de ${gratificacion}. Adicionalmente, se pagará un bono de colación de $${colacion.toLocaleString('es-CL')} (${colacionWords} pesos) y un bono de movilización de $${movilizacion.toLocaleString('es-CL')} (${movilizacionWords} pesos). La remuneración será pagada por mensualmente, el último día hábil de cada mes.`;
     addClause("CUARTO", fourthClauseText);
@@ -325,7 +320,7 @@ export default function ContratoTrabajoPage() {
     doc.text("EL EMPLEADOR", 152.5, y + 55, { align: 'center'});
 
     const pdfOutput = doc.output('datauristring');
-    const pdfName = `Contrato_${employee.name?.replace(/ /g, '_')}.pdf`;
+    const pdfName = `Contrato_${employee.name?.replace(/ /g, '_')}_${employee.rut}.pdf`;
     
     // Save to storage
     const storageRef = ref(storage, `legalDocuments/${pdfName}`);
@@ -335,6 +330,8 @@ export default function ContratoTrabajoPage() {
         await addDoc(collection(db, "legalDocuments"), {
             fileName: pdfName,
             fileUrl: downloadURL,
+            personId: selectedPerson.id, // Associate with person
+            documentType: "Contrato de Trabajo",
             createdAt: serverTimestamp(),
         });
         toast({ title: "Contrato Guardado", description: "El contrato se ha guardado en el repositorio de documentos legales."});

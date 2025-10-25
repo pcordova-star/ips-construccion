@@ -32,8 +32,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { collection, getDocs, query, DocumentData, QueryDocumentSnapshot, orderBy, addDoc, Timestamp } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { collection, getDocs, query, DocumentData, QueryDocumentSnapshot, orderBy, addDoc, Timestamp, serverTimestamp } from "firebase/firestore";
+import { db, storage } from "@/lib/firebase";
+import { ref, uploadString, getDownloadURL } from 'firebase/storage';
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useToast } from "@/hooks/use-toast";
@@ -123,11 +124,11 @@ export default function InspeccionEppPage() {
   }, [toast]);
 
 
-  const handleExportPDF = () => {
+  const generatePDF = (options: { asDataUri?: boolean } = {}) => {
     const obra = obras.find(o => o.id === selectedObraId);
     if (!obra || !fecha || !trabajadorData || !supervisorData) {
         toast({ title: "Datos incompletos", description: "Completa la información de la obra, fecha, trabajador y supervisor antes de exportar.", variant: "destructive"});
-        return;
+        return null;
     }
 
     const doc = new jsPDF();
@@ -181,8 +182,13 @@ export default function InspeccionEppPage() {
         doc.addImage(supervisorSignature, 'PNG', 110, finalY + 15, 60, 30);
     }
     
+    if (options.asDataUri) {
+        return doc.output('datauristring');
+    }
+    
     doc.save("Inspeccion_EPP.pdf");
-  };
+    return null;
+  }
 
   const handleChecklistChange = (index: number, field: keyof EppChecklistState[0], value: any) => {
     const newData = [...checklistData];
@@ -192,11 +198,7 @@ export default function InspeccionEppPage() {
   
   const handleSaveProtocolo = async () => {
     if (!selectedObraId || !fecha || !trabajadorId || !supervisorId) {
-        toast({
-            title: "Campos incompletos",
-            description: "Por favor, complete todos los campos de identificación del protocolo.",
-            variant: "destructive"
-        });
+        toast({ title: "Campos incompletos", description: "Por favor, complete todos los campos de identificación del protocolo.", variant: "destructive" });
         return;
     }
 
@@ -206,6 +208,7 @@ export default function InspeccionEppPage() {
             checklistType: "Inspección de EPP",
             obraId: selectedObraId,
             fecha: Timestamp.fromDate(fecha),
+            personId: trabajadorId, // Associate with person
             trabajadorId,
             supervisorId,
             checklistData,
@@ -215,20 +218,23 @@ export default function InspeccionEppPage() {
             createdAt: Timestamp.now()
         };
 
-        await addDoc(collection(db, "completedChecklists"), protocolData);
+        const docRef = await addDoc(collection(db, "completedChecklists"), protocolData);
 
-        toast({
-            title: "Protocolo Guardado",
-            description: "La inspección de EPP ha sido guardada exitosamente.",
-        });
+        const pdfDataUri = generatePDF({ asDataUri: true });
+        if (pdfDataUri) {
+            const pdfName = `Inspeccion_EPP_${trabajadorData?.name.replace(/ /g, '_')}_${format(fecha, 'yyyy-MM-dd')}.pdf`;
+            const storageRef = ref(storage, `eppDocuments/${pdfName}`);
+            await uploadString(storageRef, pdfDataUri, 'data_url');
+            const downloadURL = await getDownloadURL(storageRef);
+            await updateDoc(docRef, { pdfUrl: downloadURL });
+            toast({ title: "Protocolo y PDF Guardados", description: "El registro y su PDF se han guardado exitosamente." });
+        } else {
+            toast({ title: "Protocolo Guardado", description: "El registro se ha guardado, pero no se pudo generar el PDF." });
+        }
 
     } catch (error) {
         console.error("Error saving protocol:", error);
-        toast({
-            title: "Error al Guardar",
-            description: "No se pudo guardar el protocolo en la base de datos.",
-            variant: "destructive"
-        });
+        toast({ title: "Error al Guardar", description: "No se pudo guardar el protocolo en la base de datos.", variant: "destructive" });
     } finally {
         setIsSaving(false);
     }
@@ -250,7 +256,7 @@ export default function InspeccionEppPage() {
             </p>
         </div>
         <div className="flex items-center gap-2">
-             <Button variant="outline" onClick={handleExportPDF}>
+             <Button variant="outline" onClick={() => generatePDF()}>
                 <FileDown className="mr-2 h-4 w-4"/>
                 Exportar como PDF
             </Button>
