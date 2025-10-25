@@ -8,6 +8,7 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -122,12 +123,13 @@ function Miles(num: number): string {
 
     let strMiles = '';
     if (cientos > 0) {
-        strMiles = Seccion(num, divisor, 'un mil', 'mil');
+        strMiles = (cientos === 1 ? 'un' : Centenas(cientos)) + ' mil';
     }
     
     let strResto = Centenas(resto);
 
     if (strMiles === '') return strResto;
+    if (resto === 0) return strMiles;
 
     return strMiles + ' ' + strResto;
 }
