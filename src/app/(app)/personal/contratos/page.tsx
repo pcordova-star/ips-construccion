@@ -29,7 +29,6 @@ import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
 import { format, toDate } from "date-fns";
 import { es } from "date-fns/locale";
-import { SignaturePad } from "@/components/shared/signature-pad";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -80,9 +79,6 @@ export default function ContratoTrabajoPage() {
   const [fechaInicio, setFechaInicio] = React.useState<Date | undefined>(new Date());
   const [afp, setAfp] = React.useState("");
   const [salud, setSalud] = React.useState("");
-
-  const [employeeSignature, setEmployeeSignature] = React.useState('');
-  const [employerSignature, setEmployerSignature] = React.useState('');
 
   const { toast } = useToast();
 
@@ -179,19 +175,23 @@ export default function ContratoTrabajoPage() {
     y += 15;
     if(y > 200) { doc.addPage(); y = 20; }
     
-    // Signatures
-    if (employeeSignature) {
-        doc.addImage(employeeSignature, 'PNG', 20, y, 70, 35);
-    }
+    doc.setFont("times", "bold");
+    doc.setFontSize(8);
+    const signatureText = `Firmado Digitalmente el ${format(fechaInicio, "dd/MM/yyyy")}`;
+
+    // Employee Signature
+    doc.text(signatureText, 52.5, y + 35, { align: 'center' });
     doc.line(15, y + 40, 90, y + 40);
+    doc.setFontSize(10);
     doc.text(employee.name || '', 52.5, y + 45, { align: 'center'});
     doc.text(`RUT: ${employee.rut || ''}`, 52.5, y + 50, { align: 'center'});
     doc.text("EL TRABAJADOR", 52.5, y + 55, { align: 'center'});
 
-    if (employerSignature) {
-        doc.addImage(employerSignature, 'PNG', 120, y, 70, 35);
-    }
+    // Employer Signature
+    doc.setFontSize(8);
+    doc.text(signatureText, 152.5, y + 35, { align: 'center' });
     doc.line(115, y + 40, 190, y + 40);
+    doc.setFontSize(10);
     doc.text(employer.name, 152.5, y + 45, { align: 'center'});
     doc.text(`RUT: ${employer.rut}`, 152.5, y + 50, { align: 'center'});
     doc.text("EL EMPLEADOR", 152.5, y + 55, { align: 'center'});
@@ -286,27 +286,8 @@ export default function ContratoTrabajoPage() {
         </CardContent>
       </Card>
       
-      <Card>
-        <CardHeader>
-          <CardTitle>Firmas</CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <div className="space-y-2">
-                <Label>Firma del Trabajador</Label>
-                <SignaturePad onSignatureEnd={setEmployeeSignature} />
-                <p className="text-xs text-muted-foreground text-center">{employee.name || 'Trabajador'}</p>
-            </div>
-            <div className="space-y-2">
-                <Label>Firma del Empleador</Label>
-                <SignaturePad onSignatureEnd={setEmployerSignature} />
-                <p className="text-xs text-muted-foreground text-center">{employer.repLegal}</p>
-            </div>
-        </CardContent>
-      </Card>
       </div>
       </ScrollArea>
     </div>
   );
 }
-
-    
