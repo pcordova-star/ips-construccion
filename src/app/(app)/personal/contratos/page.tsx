@@ -23,8 +23,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { collection, getDocs, query, DocumentData, QueryDocumentSnapshot, orderBy } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { collection, getDocs, query, DocumentData, QueryDocumentSnapshot, orderBy, addDoc, serverTimestamp } from "firebase/firestore";
+import { db, storage } from "@/lib/firebase";
+import { ref, uploadString, getDownloadURL } from 'firebase/storage';
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
 import { format, toDate } from "date-fns";
@@ -116,7 +117,7 @@ export default function ContratoTrabajoPage() {
     }
   }, [selectedPerson]);
   
-  const handleGeneratePDF = () => {
+  const handleGeneratePDF = async () => {
     if (!selectedPerson || !fechaContrato || !fechaInicio) {
         toast({ title: "Datos incompletos", description: "Completa todos los campos requeridos.", variant: "destructive" });
         return;
@@ -157,7 +158,7 @@ export default function ContratoTrabajoPage() {
     addClause("PRIMERO", `El trabajador se compromete a ejecutar la labor o servicio de ${cargo}, y las funciones que sean anexas o propias de dicha labor.`);
     addClause("SEGUNDO", `Los servicios se prestarán en ${lugarTrabajo}. Sin perjuicio de lo anterior, el trabajador podrá ser destinado a otra faena u obra que se adjudique la empresa, siempre que esta se encuentre dentro de la misma ciudad.`);
     addClause("TERCERO", `La jornada de trabajo será de ${jornada}.`);
-
+    
     const sueldoBaseWords = toWords(sueldoBase, { lang: 'es' });
     const colacionWords = toWords(colacion, { lang: 'es' });
     const movilizacionWords = toWords(movilizacion, { lang: 'es' });
@@ -195,7 +196,26 @@ export default function ContratoTrabajoPage() {
     doc.text(`RUT: ${employer.rut}`, 152.5, y + 50, { align: 'center'});
     doc.text("EL EMPLEADOR", 152.5, y + 55, { align: 'center'});
 
-    doc.save(`Contrato_${employee.name?.replace(/ /g, '_')}.pdf`);
+    const pdfOutput = doc.output('datauristring');
+    const pdfName = `Contrato_${employee.name?.replace(/ /g, '_')}.pdf`;
+    
+    // Save to storage
+    const storageRef = ref(storage, `legalDocuments/${pdfName}`);
+    try {
+        await uploadString(storageRef, pdfOutput, 'data_url');
+        const downloadURL = await getDownloadURL(storageRef);
+        await addDoc(collection(db, "legalDocuments"), {
+            fileName: pdfName,
+            fileUrl: downloadURL,
+            createdAt: serverTimestamp(),
+        });
+        toast({ title: "Contrato Guardado", description: "El contrato se ha guardado en el repositorio de documentos legales."});
+    } catch (error) {
+        console.error("Error saving contract:", error);
+        toast({ title: "Error al Guardar", description: "No se pudo guardar el contrato en la nube, pero se descargará localmente.", variant: "destructive"});
+    }
+
+    doc.save(pdfName);
   };
   
   return (
