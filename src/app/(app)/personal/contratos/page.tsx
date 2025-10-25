@@ -8,7 +8,6 @@ import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -28,12 +27,139 @@ import { db, storage } from "@/lib/firebase";
 import { ref, uploadString, getDownloadURL } from 'firebase/storage';
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
-import { format, toDate } from "date-fns";
+import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { toWords } from 'number-to-words';
+
+// --- Number to Words in Spanish ---
+function Unidades(num: number): string {
+    switch(num) {
+        case 1: return 'un';
+        case 2: return 'dos';
+        case 3: return 'tres';
+        case 4: return 'cuatro';
+        case 5: return 'cinco';
+        case 6: return 'seis';
+        case 7: return 'siete';
+        case 8: return 'ocho';
+        case 9: return 'nueve';
+        default: return '';
+    }
+}
+
+function Decenas(num: number): string {
+    const decena = Math.floor(num/10);
+    const unidad = num - (decena * 10);
+
+    switch(decena) {
+        case 1:
+            switch(unidad) {
+                case 0: return 'diez';
+                case 1: return 'once';
+                case 2: return 'doce';
+                case 3: return 'trece';
+                case 4: return 'catorce';
+                case 5: return 'quince';
+                default: return 'dieci' + Unidades(unidad).toLowerCase();
+            }
+        case 2:
+            return unidad === 0 ? 'veinte' : 'veinti' + Unidades(unidad).toLowerCase();
+        case 3: return 'treinta' + (unidad > 0 ? ' y ' + Unidades(unidad).toLowerCase() : '');
+        case 4: return 'cuarenta' + (unidad > 0 ? ' y ' + Unidades(unidad).toLowerCase() : '');
+        case 5: return 'cincuenta' + (unidad > 0 ? ' y ' + Unidades(unidad).toLowerCase() : '');
+        case 6: return 'sesenta' + (unidad > 0 ? ' y ' + Unidades(unidad).toLowerCase() : '');
+        case 7: return 'setenta' + (unidad > 0 ? ' y ' + Unidades(unidad).toLowerCase() : '');
+        case 8: return 'ochenta' + (unidad > 0 ? ' y ' + Unidades(unidad).toLowerCase() : '');
+        case 9: return 'noventa' + (unidad > 0 ? ' y ' + Unidades(unidad).toLowerCase() : '');
+        case 0: return Unidades(unidad).toLowerCase();
+        default: return '';
+    }
+}
+
+function Centenas(num: number): string {
+    const centenas = Math.floor(num / 100);
+    const decenas = num - (centenas * 100);
+
+    switch(centenas) {
+        case 1: return (decenas > 0) ? 'ciento ' + Decenas(decenas) : 'cien';
+        case 2: return 'doscientos ' + Decenas(decenas);
+        case 3: return 'trescientos ' + Decenas(decenas);
+        case 4: return 'cuatrocientos ' + Decenas(decenas);
+        case 5: return 'quinientos ' + Decenas(decenas);
+        case 6: return 'seiscientos ' + Decenas(decenas);
+        case 7: return 'setecientos ' + Decenas(decenas);
+        case 8: return 'ochocientos ' + Decenas(decenas);
+        case 9: return 'novecientos ' + Decenas(decenas);
+        default: return Decenas(decenas);
+    }
+}
+
+function Seccion(num: number, divisor: number, singular: string, plural: string): string {
+    const cientos = Math.floor(num / divisor);
+    const resto = num - (cientos * divisor);
+    let letras = '';
+
+    if (cientos > 0) {
+        if (cientos > 1) {
+            letras = Centenas(cientos) + ' ' + plural;
+        } else {
+            letras = singular;
+        }
+    }
+
+    if (resto > 0) {
+        letras += (letras ? ' ' : '') + Miles(resto);
+    }
+    return letras;
+}
+
+function Miles(num: number): string {
+    const divisor = 1000;
+    const cientos = Math.floor(num / divisor);
+    const resto = num - (cientos * divisor);
+
+    let strMiles = '';
+    if (cientos > 0) {
+        strMiles = Seccion(num, divisor, 'un mil', 'mil');
+    }
+    
+    let strResto = Centenas(resto);
+
+    if (strMiles === '') return strResto;
+
+    return strMiles + ' ' + strResto;
+}
+
+function Millones(num: number): string {
+    const divisor = 1000000;
+    const cientos = Math.floor(num / divisor);
+    const resto = num - (cientos * divisor);
+    
+    const strMillones = Seccion(num, divisor, 'un millón', 'millones');
+    const strMiles = Miles(resto);
+
+    if(strMillones === '') return strMiles;
+    
+    return strMillones + ' ' + strMiles;
+}
+
+function toWords(num: number): string {
+    if (num === 0) return 'cero';
+    const data = {
+        numero: num,
+        enteros: Math.floor(num),
+        centavos: (((Math.round(num * 100)) - (Math.floor(num) * 100))),
+        letrasCentavos: '',
+        letrasMonedaPlural: 'pesos',
+        letrasMonedaSingular: 'peso'
+    };
+
+    const result = Millones(data.enteros);
+    return result.charAt(0).toUpperCase() + result.slice(1).trim();
+}
+// --- End of Number to Words ---
 
 
 type Person = {
@@ -159,9 +285,9 @@ export default function ContratoTrabajoPage() {
     addClause("SEGUNDO", `Los servicios se prestarán en ${lugarTrabajo}. Sin perjuicio de lo anterior, el trabajador podrá ser destinado a otra faena u obra que se adjudique la empresa, siempre que esta se encuentre dentro de la misma ciudad.`);
     addClause("TERCERO", `La jornada de trabajo será de ${jornada}.`);
     
-    const sueldoBaseWords = toWords(sueldoBase, { lang: 'es' });
-    const colacionWords = toWords(colacion, { lang: 'es' });
-    const movilizacionWords = toWords(movilizacion, { lang: 'es' });
+    const sueldoBaseWords = toWords(sueldoBase);
+    const colacionWords = toWords(colacion);
+    const movilizacionWords = toWords(movilizacion);
     
     const fourthClauseText = `El empleador se compromete a remunerar los servicios del trabajador con un sueldo base mensual de $${sueldoBase.toLocaleString('es-CL')} (${sueldoBaseWords} pesos), más una gratificación de ${gratificacion}. Adicionalmente, se pagará un bono de colación de $${colacion.toLocaleString('es-CL')} (${colacionWords} pesos) y un bono de movilización de $${movilizacion.toLocaleString('es-CL')} (${movilizacionWords} pesos). La remuneración será pagada por mensualmente, el último día hábil de cada mes.`;
     addClause("CUARTO", fourthClauseText);
