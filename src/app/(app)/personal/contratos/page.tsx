@@ -8,6 +8,7 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -32,7 +33,7 @@ import { SignaturePad } from "@/components/shared/signature-pad";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { toWords } from 'number-to-words-es';
+import { toWords } from 'number-to-words';
 
 
 type Person = {
@@ -162,9 +163,9 @@ export default function ContratoTrabajoPage() {
     addClause("TERCERO", `La jornada de trabajo será de ${jornada}.`);
 
     const sueldoBruto = sueldoBase + colacion + movilizacion;
-    const sueldoBaseWords = toWords(sueldoBase);
-    const colacionWords = toWords(colacion);
-    const movilizacionWords = toWords(movilizacion);
+    const sueldoBaseWords = toWords(sueldoBase, { lang: 'es' });
+    const colacionWords = toWords(colacion, { lang: 'es' });
+    const movilizacionWords = toWords(movilizacion, { lang: 'es' });
 
     const fourthClauseText = `El empleador se compromete a remunerar los servicios del trabajador con un sueldo base mensual de $${sueldoBase.toLocaleString('es-CL')} (${sueldoBaseWords} pesos), más una gratificación de ${gratificacion}. Adicionalmente, se pagará un bono de colación de $${colacion.toLocaleString('es-CL')} (${colacionWords} pesos) y un bono de movilización de $${movilizacion.toLocaleString('es-CL')} (${movilizacionWords} pesos). La remuneración será pagada por mensualmente, el último día hábil de cada mes.`;
     addClause("CUARTO", fourthClauseText);
@@ -307,3 +308,5 @@ export default function ContratoTrabajoPage() {
     </div>
   );
 }
+
+    
