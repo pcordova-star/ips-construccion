@@ -162,7 +162,7 @@ export default function ContratoTrabajoPage() {
     const sueldoBaseWords = toWords(sueldoBase, { lang: 'es' });
     const colacionWords = toWords(colacion, { lang: 'es' });
     const movilizacionWords = toWords(movilizacion, { lang: 'es' });
-
+    
     const fourthClauseText = `El empleador se compromete a remunerar los servicios del trabajador con un sueldo base mensual de $${sueldoBase.toLocaleString('es-CL')} (${sueldoBaseWords} pesos), más una gratificación de ${gratificacion}. Adicionalmente, se pagará un bono de colación de $${colacion.toLocaleString('es-CL')} (${colacionWords} pesos) y un bono de movilización de $${movilizacion.toLocaleString('es-CL')} (${movilizacionWords} pesos). La remuneración será pagada por mensualmente, el último día hábil de cada mes.`;
     addClause("CUARTO", fourthClauseText);
 
