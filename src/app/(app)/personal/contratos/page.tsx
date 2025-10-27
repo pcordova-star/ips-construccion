@@ -223,16 +223,28 @@ const renderDoc = (
     const maxLineWidth = doc.internal.pageSize.getWidth() - margin * 2;
     let y = 20;
 
-    const checkPageBreak = (neededHeight: number) => {
+    const addClause = (title: string, content: string) => {
+        const titleLines = doc.splitTextToSize(title, maxLineWidth);
+        const contentLines = doc.splitTextToSize(content, maxLineWidth - 5);
+        const neededHeight = (titleLines.length * 5 + 2) + (contentLines.length * 5 + 8);
+        
         if (y + neededHeight > doc.internal.pageSize.getHeight() - margin) {
             doc.addPage();
             y = margin;
         }
+
+        doc.setFont("times", "bold");
+        doc.text(titleLines, margin, y);
+        y += titleLines.length * 5 + 2;
+
+        doc.setFont("times", "normal");
+        doc.text(contentLines, margin + 5, y);
+        y += contentLines.length * 5 + 8;
     };
+
 
     doc.setFont("times", "bold");
     doc.setFontSize(12);
-    checkPageBreak(10);
     doc.text("CONTRATO DE TRABAJO", doc.internal.pageSize.getWidth() / 2, y, { align: "center" });
     y += 10;
 
@@ -241,7 +253,6 @@ const renderDoc = (
     
     const firstClauseText = `En ${ciudadContrato}, a ${format(fechaContrato, "d 'de' MMMM 'del' yyyy", { locale: es })}, ${employer.repLegal}, Rut ${employer.rutRepLegal}, en representación de la Empresa ${employer.name}, Rut ${employer.rut}, con domicilio en ${employer.address}, en adelante Empleador y por la otra Don(a) ${employee.name}, Rut ${employee.rut}, de Nacionalidad ${employee.nacionalidad}; Estado ${employee.estadoCivil}; nacido(a) el ${employee.fechaNacimiento} y domiciliado en ${employee.domicilio}, comuna de ${employee.comuna}, Santiago, En adelante el trabajador, se ha convenido el siguiente contrato:`;
     const introLines = doc.splitTextToSize(firstClauseText, maxLineWidth);
-    checkPageBreak(introLines.length * 5 + 5);
     doc.text(introLines, margin, y);
     y += introLines.length * 5 + 5;
 
@@ -263,20 +274,13 @@ const renderDoc = (
     ];
     
     for (const clause of clauses) {
-        checkPageBreak(20); // Minimum space for a clause
-        doc.setFont("times", "bold");
-        const titleLines = doc.splitTextToSize(clause.title, maxLineWidth);
-        doc.text(titleLines, margin, y);
-        y += titleLines.length * 5 + 2;
-
-        checkPageBreak(10);
-        doc.setFont("times", "normal");
-        const contentLines = doc.splitTextToSize(clause.content, maxLineWidth - 5);
-        doc.text(contentLines, margin + 5, y);
-        y += contentLines.length * 5 + 8;
+        addClause(clause.title, clause.content);
     }
-
-    checkPageBreak(60); // Space for signatures
+    
+    if (y + 60 > doc.internal.pageSize.getHeight() - margin) {
+        doc.addPage();
+        y = margin;
+    }
 
     // Employer signature
     y += 20; // Move down for the signature block
@@ -299,7 +303,7 @@ const renderDoc = (
 
 
     // Reset y for worker signature to be parallel
-    let workerY = y - 25; // Align with the start of the employer's signature text
+    let workerY = y - 30;
     
     // Worker signature
     doc.addImage(workerSignatureDataUrl, 'JPEG', 115, workerY - 15, 65, 25);
@@ -614,7 +618,7 @@ export default function ContratoTrabajoPage() {
                     <Label>Firma del Representante Legal (Empleador)</Label>
                     <div className="border rounded-lg flex flex-col items-center justify-center h-24 bg-muted/50 p-2">
                         <p className="text-sm font-semibold italic">Firmado Digitalmente</p>
-                        <p className="text-xs text-muted-foreground">Erick Leonardo Pizarro</p>
+                        <p className="text-xs text-muted-foreground">{employer.repLegal}</p>
                         <p className="text-xs text-muted-foreground">{format(fechaContrato || new Date(), 'PPP', {locale: es})}</p>
                     </div>
                 </div>
@@ -650,6 +654,8 @@ export default function ContratoTrabajoPage() {
     </div>
   );
 }
+
+
 
 
 
