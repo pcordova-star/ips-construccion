@@ -283,7 +283,14 @@ const renderDoc = (
     doc.setFont("italic");
     doc.text("Firmado Digitalmente", 62.5, y, { align: 'center' });
     y += 5;
-    doc.setFont("normal");
+    const formattedDate = format(fechaContrato, 'PPP', {locale: es});
+    doc.setFont("italic", "normal");
+    doc.setFontSize(8);
+    doc.text(formattedDate, 62.5, y, { align: 'center' });
+    y += 5;
+
+    doc.setFont("times", "normal");
+    doc.setFontSize(10);
     doc.line(30, y, 95, y); // Signature line
     y += 5;
     doc.text(employer.name, 62.5, y, { align: 'center' });
@@ -292,7 +299,7 @@ const renderDoc = (
 
 
     // Reset y for worker signature to be parallel
-    let workerY = y - 20; // Align with the start of the employer's signature text
+    let workerY = y - 25; // Align with the start of the employer's signature text
     
     // Worker signature
     doc.addImage(workerSignatureDataUrl, 'JPEG', 115, workerY - 15, 65, 25);
@@ -643,5 +650,6 @@ export default function ContratoTrabajoPage() {
     </div>
   );
 }
+
 
 
