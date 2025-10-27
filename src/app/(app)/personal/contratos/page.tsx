@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -195,8 +194,8 @@ type ContractData = {
 
 const renderDoc = (
     doc: jsPDF, 
-    employerSignatureImg: HTMLImageElement, 
-    workerSignatureImg: HTMLImageElement,
+    employerSignatureUrl: string, 
+    workerSignatureUrl: string,
     data: {
         ciudadContrato: string;
         fechaContrato: Date;
@@ -279,12 +278,12 @@ const renderDoc = (
 
     checkPageBreak(60); // Space for signatures
 
-    doc.addImage(employerSignatureImg, 'PNG', 30, y, 65, 25);
+    doc.addImage(employerSignatureUrl, 'PNG', 30, y, 65, 25);
     doc.line(30, y + 25, 95, y + 25);
     doc.text(employer.name, 62.5, y + 30, { align: 'center' });
     doc.text(`Rut: ${employer.rut}`, 62.5, y + 35, { align: 'center' });
 
-    doc.addImage(workerSignatureImg, 'PNG', 115, y, 65, 25);
+    doc.addImage(workerSignatureUrl, 'PNG', 115, y, 65, 25);
     doc.line(115, y + 25, 180, y + 25);
     doc.text(employee.name || '', 147.5, y + 30, { align: 'center' });
     doc.text(`Rut: ${employee.rut || ''}`, 147.5, y + 35, { align: 'center' });
@@ -452,24 +451,10 @@ export default function ContratoTrabajoPage() {
         return;
     }
 
-    const loadImage = (src: string): Promise<HTMLImageElement> => {
-        return new Promise((resolve, reject) => {
-            const img = new Image();
-            img.src = src;
-            img.onload = () => resolve(img);
-            img.onerror = (err) => reject(err);
-        });
-    };
-
     try {
-        const [employerSignatureImg, workerSignatureImg] = await Promise.all([
-            loadImage('/firma-erick-pizarro.png'),
-            loadImage(workerSignature)
-        ]);
-        
         const doc = new jsPDF();
-
-        renderDoc(doc, employerSignatureImg, workerSignatureImg, {
+        
+        renderDoc(doc, '/firma-erick-pizarro.png', workerSignature, {
             ciudadContrato, fechaContrato, employer, employee, cargo, lugarTrabajo, tipoContrato, duracionContrato, sueldoBase, colacion, movilizacion, gratificacion, jornada, fechaInicio, salud, afp
         });
         
@@ -479,6 +464,7 @@ export default function ContratoTrabajoPage() {
         const storageRef = ref(storage, `legalDocuments/${pdfName}`);
         await uploadString(storageRef, pdfOutput, 'data_url');
         const downloadURL = await getDownloadURL(storageRef);
+        
         await addDoc(collection(db, "legalDocuments"), {
             fileName: pdfName,
             fileUrl: downloadURL,
@@ -486,8 +472,8 @@ export default function ContratoTrabajoPage() {
             documentType: "Contrato de Trabajo",
             createdAt: serverTimestamp(),
         });
-        toast({ title: "Contrato Guardado", description: "El contrato se ha guardado en el repositorio de documentos legales."});
-
+        
+        toast({ title: "Contrato Guardado en la Nube", description: "El contrato se ha guardado en el repositorio de documentos legales."});
         doc.save(pdfName);
 
     } catch (error) {
@@ -495,6 +481,7 @@ export default function ContratoTrabajoPage() {
         toast({title: "Error", description: "No se pudieron cargar las imágenes o guardar el PDF.", variant: "destructive"});
     }
   };
+
 
   const formatRut = (rut: string): string => {
     if (!rut) return "";
@@ -642,3 +629,6 @@ export default function ContratoTrabajoPage() {
     </div>
   );
 }
+
+
+    
