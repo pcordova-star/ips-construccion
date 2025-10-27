@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -121,11 +120,7 @@ function Miles(num: number): string {
     const cientos = Math.floor(num / divisor);
     const resto = num - (cientos * divisor);
     
-    let strMiles = '';
-    if (cientos > 0) {
-        strMiles = (cientos === 1 ? 'un' : Centenas(cientos)) + ' mil';
-    }
-    
+    const strMiles = Seccion(num, divisor, 'un mil', 'mil');
     const strResto = Centenas(resto);
 
     if (resto > 0) {
@@ -177,6 +172,8 @@ type ContractData = {
   personId?: string;
   cargo: string;
   lugarTrabajo: string;
+  tipoContrato: string;
+  duracionContrato: string;
   jornada: string;
   sueldoBase: number;
   gratificacion: string;
@@ -202,9 +199,9 @@ export default function ContratoTrabajoPage() {
   const [employer, setEmployer] = React.useState({
       name: "INVERSIONES PIZARRO SOTO LIMITADA",
       rut: "77.958.172-1",
-      repLegal: "PAULO ANDRÉS PIZARRO SOTO",
-      rutRepLegal: "13.978.895-3",
-      address: "AVENIDA EL PARQUE N° 1240, CERRILLOS, SANTIAGO"
+      repLegal: "Don Erick Leonardo Pizarro",
+      rutRepLegal: "12.889.580-9",
+      address: "Los limoneros #7480, Cerrillos, Santiago"
   });
 
   // Employee data
@@ -212,8 +209,10 @@ export default function ContratoTrabajoPage() {
 
   // Contract details
   const [cargo, setCargo] = React.useState("");
-  const [lugarTrabajo, setLugarTrabajo] = React.useState("");
-  const [jornada, setJornada] = React.useState("Lunes a Jueves de 08:00 a 18:00 hrs y Viernes de 08:00 a 17:00 hrs, ambas jornadas con 60 minutos de colación.");
+  const [lugarTrabajo, setLugarTrabajo] = React.useState("Los limoneros #7480 Cerrillos");
+  const [tipoContrato, setTipoContrato] = React.useState("Plazo Fijo");
+  const [duracionContrato, setDuracionContrato] = React.useState("30 días");
+  const [jornada, setJornada] = React.useState("44 Horas semanales las cuales serán distribuidas en el siguiente turno:\n• Lunes a jueves de 08:00 a 18:00 Horas y con 1 hora de colación.\n• Viernes 08:00 a 17:00 Horas y con 1 hora de colación");
   const [sueldoBase, setSueldoBase] = React.useState(0);
   const [gratificacion, setGratificacion] = React.useState("25% del sueldo base con tope legal de 4.75 IMM.");
   const [colacion, setColacion] = React.useState(0);
@@ -245,7 +244,7 @@ export default function ContratoTrabajoPage() {
   
   const handleSelectPerson = (id: string | undefined) => {
     setSelectedPersonId(id);
-    if (id) {
+    if (id && id !== "new") {
         const person = personnel.find(p => p.id === id);
         if (person) {
             setEmployee({
@@ -276,7 +275,7 @@ export default function ContratoTrabajoPage() {
 
     try {
         // If it's a new worker, create them first
-        if (!personId) {
+        if (!personId || personId === 'new') {
             const q = query(collection(db, "personnel"), where("rut", "==", employee.rut));
             const existing = await getDocs(q);
             if (!existing.empty) {
@@ -298,12 +297,10 @@ export default function ContratoTrabajoPage() {
 
         const contractData: ContractData = {
             personId,
-            cargo, lugarTrabajo, jornada, sueldoBase, gratificacion, colacion, movilizacion,
+            cargo, lugarTrabajo, tipoContrato, duracionContrato, jornada, sueldoBase, gratificacion, colacion, movilizacion,
             fechaInicio, afp, salud, ciudadContrato, fechaContrato
         };
         
-        // For simplicity, we create a new contract document each time.
-        // A more complex system might version contracts.
         const newContractRef = doc(collection(db, "contracts"));
         await setDoc(newContractRef, {
             ...contractData,
@@ -335,7 +332,6 @@ export default function ContratoTrabajoPage() {
     
     let y = 20;
 
-    // Title
     doc.setFont("times", "bold");
     doc.text("CONTRATO DE TRABAJO", doc.internal.pageSize.getWidth() / 2, y, { align: "center" });
     y += 10;
@@ -345,64 +341,54 @@ export default function ContratoTrabajoPage() {
     const addClause = (title: string, text: string) => {
         if(y > 250) { doc.addPage(); y = 20; }
         doc.setFont("times", "bold");
-        doc.text(`${title.toUpperCase()}:`, 15, y);
-        const splitText = doc.splitTextToSize(text, 175);
+        const splitTitle = doc.splitTextToSize(`${title.toUpperCase()}:`, 180);
+        doc.text(splitTitle, 15, y);
+        y += (splitTitle.length * 5);
+        const splitText = doc.splitTextToSize(text, 180);
         doc.setFont("times", "normal");
-        doc.text(splitText, 15, y + 5);
-        y += (splitText.length * 5) + 8;
+        doc.text(splitText, 15, y, {align: 'justify'});
+        y += (splitText.length * 5) + 5;
     };
 
-    const firstClauseText = `En ${ciudadContrato}, a ${format(fechaContrato, "d 'de' MMMM 'del' yyyy", { locale: es })}, entre ${employer.name}, RUT ${employer.rut}, representada legalmente por ${employer.repLegal}, RUT ${employer.rutRepLegal}, ambos domiciliados en ${employer.address}, en adelante "el empleador"; y Don(a) ${employee.name}, de nacionalidad ${employee.nacionalidad}, nacido(a) el ${employee.fechaNacimiento}, estado civil ${employee.estadoCivil}, cédula de identidad N° ${employee.rut}, domiciliado en ${employee.domicilio}, comuna de ${employee.comuna}, correo electrónico ${employee.email}, en adelante "el trabajador", se ha convenido el siguiente contrato de trabajo.`;
+    const firstClauseText = `En ${ciudadContrato}, a ${format(fechaContrato, "d 'de' MMMM 'del' yyyy", { locale: es })}, ${employer.repLegal}, Rut ${employer.rutRepLegal}, en representación de la Empresa ${employer.name}, Rut ${employer.rut}, con domicilio en ${employer.address}, en adelante Empleador y por la otra Don(a) ${employee.name}, Rut ${employee.rut}, de Nacionalidad ${employee.nacionalidad}; Estado ${employee.estadoCivil}; nacido(a) el ${employee.fechaNacimiento} y domiciliado en ${employee.domicilio}, comuna de ${employee.comuna}, Santiago, en adelante el trabajador, se ha convenido el siguiente contrato:`;
     const splitFirst = doc.splitTextToSize(firstClauseText, 180);
     doc.text(splitFirst, 15, y, { align: 'justify' });
     y += (splitFirst.length * 5) + 8;
 
 
-    addClause("PRIMERO", `El trabajador se compromete a ejecutar la labor o servicio de ${cargo}, y las funciones que sean anexas o propias de dicha labor.`);
-    addClause("SEGUNDO", `Los servicios se prestarán en ${lugarTrabajo}. Sin perjuicio de lo anterior, el trabajador podrá ser destinado a otra faena u obra que se adjudique la empresa, siempre que esta se encuentre dentro de la misma ciudad.`);
-    addClause("TERCERO", `La jornada de trabajo será de ${jornada}.`);
+    addClause("PRIMERO", `El trabajador se compromete y obliga a ejecutar, en el ${cargo}, ubicado en ${lugarTrabajo}, pudiendo ser trasladado a otra instalación u obra o faena de la empresa, en labores similares dentro de la ciudad, por causa justificada, sin que ello importe menoscabo para el trabajador. El presente contrato será a ${tipoContrato} con una duración de ${duracionContrato}.`);
     
     const sueldoBaseWords = numeroALetras(sueldoBase);
-    const colacionWords = numeroALetras(colacion);
-    const movilizacionWords = numeroALetras(movilizacion);
-    
-    const fourthClauseText = `El empleador se compromete a remunerar los servicios del trabajador con un sueldo base mensual de $${sueldoBase.toLocaleString('es-CL')} (${sueldoBaseWords} pesos), más una gratificación de ${gratificacion}. Adicionalmente, se pagará un bono de colación de $${colacion.toLocaleString('es-CL')} (${colacionWords} pesos) y un bono de movilización de $${movilizacion.toLocaleString('es-CL')} (${movilizacionWords} pesos). La remuneración será pagada por mensualmente, el último día hábil de cada mes.`;
-    addClause("CUARTO", fourthClauseText);
+    const fourthClauseText = `Por las labores indicadas en la cláusula anterior, el trabajador percibe una renta de acuerdo con lo siguiente. Sueldo Base: $${sueldoBase.toLocaleString('es-CL')} mensual (${sueldoBaseWords} pesos). Además, la Empresa se obliga a pagar al empleado una gratificación anual equivalente al ${gratificacion}. De las remuneraciones en dinero efectivo anteriormente mencionadas le serán canceladas al trabajador en el lugar de trabajo, entre los cinco días del mes siguiente vencido, y de cuyo monto se harán los descuentos legales vigentes. La remuneración en dinero será reajustada en la forma y condiciones que determinen las leyes vigentes.`;
+    addClause("SEGUNDO", fourthClauseText);
+
+    addClause("TERCERO", `La jornada ordinaria de trabajo será de ${jornada}.`);
+    addClause("CUARTO", "Se conviene que el trabajador, accede a trabajar horas extraordinarias las que serán pagadas en el exceso de la jornada ordinaria semanal en conformidad a la ley. Las horas extraordinarias aquí aludidas previamente deben estar autorizadas por el empleador. La falta de esta autorización se entenderá por no autorizadas y por ende no serán canceladas. El trabajador, se compromete a comunicar por escrito al empleador todo cambio o rectificación de régimen de pensiones o salud que le corresponda y ello en la debida oportunidad. En todo caso, se deja constancia que no es responsabilidad del empleador las consecuencias de eventuales datos erróneos dados para efectos por parte del trabajador.");
 
     addClause("QUINTO", `Se deja constancia que el trabajador individualizado precedentemente, ingreso a prestar servicios a contar del día ${format(fechaInicio, "d 'de' MMMM 'del' yyyy", { locale: es })}.`);
-    addClause("SEXTO", "Desde ya las partes vienen a elevar a la categoría de incumplimiento grave de las obligaciones que impone el contrato, y que, por ende, darán derecho al empleador a poner término al contrato de trabajo en forma inmediata y sin derecho a indemnización alguna, por las siguientes circunstancias:\na.- Ingerir o consumir cualquier tipo de bebidas alcohólicas...\nb.- El retraso reiterado en el ingreso...\nc.- El retiro anticipado de la jornada...\nd.-Cualquier tipo de agresión física o verbal...");
-    addClause("SÉPTIMO", "Cláusula de vigencia: la obligación de prestar servicios emanadas del siguiente contrato solo podrá cumplirse una vez que el trabajador haya obtenido la visación de residencia correspondiente en Chile o el permiso especial de trabajo para extranjeros con visa en trámite.");
-    addClause("OCTAVO", `Cláusula de régimen previsional: se deja constancia que el trabajador cotizará en el régimen previsional chileno. El trabajador informa a ${salud} y ${afp} como sus organismos previsionales.`);
-    addClause("NOVENO", "El presente contrato de trabajo se suscribe en tres ejemplares, quedando uno en poder del empleador y uno en poder del trabajador...");
+    addClause("SEXTO", "Desde ya las partes vienen a elevar a la categoría de incumplimiento grave de las obligaciones que impone el contrato, y que, por ende, darán derecho al empleador a poner término al contrato de trabajo en forma inmediata y sin derecho a indemnización alguna, por las siguientes circunstancias.\na.- Ingerir o consumir cualquier tipo de bebidas alcohólicas y cualquier sustancia cuya circulación se encuentre prohibida por la ley, que tenga la virtud de producir alucinaciones o la obnubilación de los sentidos, en el lugar de trabajo y dentro de la jornada de trabajo.\nb.- El retraso reiterado en el ingreso a la jornada diaria de trabajo, entendiendo por atraso reiterado más de 4 retrasos en el mes, o un total de dos horas en una semana.\nc.- El retiro anticipado de la jornada de trabajo, sin autorización previa y por escrito del empleador, entendiendo, las partes, que la expiración de la jornada diaria de trabajo se produce en el mismo lugar en el cual desempeñan las funciones para las cuales fue contratado.\nd.-Cualquier tipo de agresión física o verbal hacia otros trabajadores o a sus jefes directos o indirectos.");
+    addClause("SEPTIMO", "Clausula de vigencia; la obligación de prestar servicios emanadas del siguiente contrato solo podrá cumplirse una vez que el trabajador haya obtenido la visación de residencia correspondiente en Chile o el permiso especial de trabajo para extranjeros con visa en trámite.");
+    addClause("OCTAVO", "Clausula de régimen previsional; se deja constancia que el trabajador cotizará en el régimen previsional chileno, comprometiéndose el empleador a efectuar las retenciones y entregarlas a las instituciones correspondientes.");
+    addClause("NOVENO", `El presente contrato de trabajo se suscribe en tres ejemplares, quedando uno en poder del empleador y uno en poder del trabajador dejando testimonio el trabajador que lo leído y entendiendo que recibe en este acto un ejemplar del mismo tenor, debidamente firmado por el empleador. El trabajador informo a ${salud} y ${afp} como sus organismos previsionales.`);
 
     y += 15;
     if(y > 200) { doc.addPage(); y = 20; }
     
-    doc.setFont("times", "bold");
-    doc.setFontSize(8);
-    const signatureText = `Firmado Digitalmente el ${format(fechaInicio, "dd/MM/yyyy")}`;
-
+    doc.setFont("times", "normal");
+    
     // Employee Signature
-    doc.text(signatureText, 52.5, y + 35, { align: 'center' });
-    doc.line(15, y + 40, 90, y + 40);
-    doc.setFontSize(10);
-    doc.text(employee.name || '', 52.5, y + 45, { align: 'center'});
-    doc.text(`RUT: ${employee.rut || ''}`, 52.5, y + 50, { align: 'center'});
-    doc.text("EL TRABAJADOR", 52.5, y + 55, { align: 'center'});
+    doc.line(30, y + 40, 95, y + 40);
+    doc.text(employee.name || '', 62.5, y + 45, { align: 'center'});
+    doc.text(`Rut: ${employee.rut || ''}`, 62.5, y + 50, { align: 'center'});
 
     // Employer Signature
-    doc.setFontSize(8);
-    doc.text(signatureText, 152.5, y + 35, { align: 'center' });
-    doc.line(115, y + 40, 190, y + 40);
-    doc.setFontSize(10);
-    doc.text(employer.name, 152.5, y + 45, { align: 'center'});
-    doc.text(`RUT: ${employer.rut}`, 152.5, y + 50, { align: 'center'});
-    doc.text("EL EMPLEADOR", 152.5, y + 55, { align: 'center'});
+    doc.line(115, y + 40, 180, y + 40);
+    doc.text(employer.name, 147.5, y + 45, { align: 'center'});
+    doc.text(`Rut: ${employer.rut}`, 147.5, y + 50, { align: 'center'});
 
     const pdfOutput = doc.output('datauristring');
     const pdfName = `Contrato_${employee.name?.replace(/ /g, '_')}_${employee.rut}.pdf`;
     
-    // Save to storage
     const storageRef = ref(storage, `legalDocuments/${pdfName}`);
     try {
         await uploadString(storageRef, pdfOutput, 'data_url');
@@ -425,7 +411,7 @@ export default function ContratoTrabajoPage() {
 
   const formatRut = (rut: string): string => {
     if (!rut) return "";
-    let value = rut.replace(/[^\dkK]/g, "").toUpperCase();
+    let value = rut.replace(/[^d0-9kK]/g, "").toUpperCase();
     if (!value) return "";
 
     let body = value.slice(0, -1);
@@ -509,7 +495,24 @@ export default function ContratoTrabajoPage() {
                 <div className="space-y-2"><Label>Cargo / Función</Label><Input value={cargo} onChange={e => setCargo(e.target.value)} required/></div>
                 <div className="space-y-2"><Label>Lugar de Prestación de Servicios</Label><Input value={lugarTrabajo} onChange={e => setLugarTrabajo(e.target.value)}/></div>
             </div>
-             <div className="space-y-2"><Label>Jornada de Trabajo</Label><Textarea value={jornada} onChange={e => setJornada(e.target.value)}/></div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                    <Label>Tipo de Contrato</Label>
+                    <Select value={tipoContrato} onValueChange={setTipoContrato}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="Plazo Fijo">Plazo Fijo</SelectItem>
+                            <SelectItem value="Indefinido">Indefinido</SelectItem>
+                            <SelectItem value="Por Obra o Faena">Por Obra o Faena</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+                 <div className="space-y-2">
+                    <Label>Duración del Contrato</Label>
+                    <Input value={duracionContrato} onChange={e => setDuracionContrato(e.target.value)} placeholder="Ej: 30 días, Indefinida..."/>
+                </div>
+            </div>
+             <div className="space-y-2"><Label>Jornada de Trabajo</Label><Textarea value={jornada} onChange={e => setJornada(e.target.value)} rows={4}/></div>
              <div className="space-y-2"><Label>Fecha Inicio de Servicios</Label><DatePicker name="fechaInicio" defaultDate={fechaInicio} onSelect={setFechaInicio}/></div>
         </CardContent>
       </Card>
