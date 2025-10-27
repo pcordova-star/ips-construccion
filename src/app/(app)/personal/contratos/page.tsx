@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -126,12 +127,12 @@ function Miles(num: number): string {
     const strResto = Centenas(resto);
     
     if (strMiles === '') {
-        return strResto;
+        return strResto.trim();
     }
     
     if (resto === 0) return strMiles.trim();
 
-    return strMiles.trim() + ' ' + strResto;
+    return (strMiles + ' ' + strResto).trim();
 }
 
 function Millones(num: number): string {
@@ -144,7 +145,7 @@ function Millones(num: number): string {
 
     if(strMillones === '') return strMiles;
     
-    return strMillones + ' ' + strMiles;
+    return (strMillones + ' ' + strMiles).trim();
 }
 
 function numeroALetras(num: number): string {
@@ -354,17 +355,11 @@ export default function ContratoTrabajoPage() {
         return;
     }
 
-    const doc = new jsPDF('p', 'mm', 'a4');
-    const margin = 15;
-    const maxLineWidth = doc.internal.pageSize.getWidth() - margin * 2;
-    
-    const logoImg = new Image();
-    logoImg.src = '/logoips.png'; 
-
-    const employerSignatureImg = new Image();
-    employerSignatureImg.src = '/firma-erick-pizarro.png';
-
-    const renderDoc = async () => {
+    const renderDoc = async (logoImg: HTMLImageElement, employerSignatureImg: HTMLImageElement) => {
+        const doc = new jsPDF('p', 'mm', 'a4');
+        const margin = 15;
+        const maxLineWidth = doc.internal.pageSize.getWidth() - margin * 2;
+        
         doc.setFont("times", "bold");
         doc.setFontSize(12);
         doc.text("CONTRATO DE TRABAJO", doc.internal.pageSize.getWidth() / 2, 20, { align: "center" });
@@ -457,18 +452,25 @@ export default function ContratoTrabajoPage() {
         doc.save(pdfName);
     };
 
-     // Ensure both images are loaded before rendering
-    let loadedImages = 0;
-    const totalImages = 2;
-    const onImageLoad = () => {
-        loadedImages++;
-        if (loadedImages === totalImages) {
-            renderDoc();
-        }
+    const loadImage = (src: string): Promise<HTMLImageElement> => {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.src = src;
+            img.onload = () => resolve(img);
+            img.onerror = (err) => reject(err);
+        });
     };
-    logoImg.onload = onImageLoad;
-    employerSignatureImg.onload = onImageLoad;
 
+    try {
+        const [logoImg, employerSigImg] = await Promise.all([
+            loadImage('/logoips.png'),
+            loadImage('/firma-erick-pizarro.png')
+        ]);
+        renderDoc(logoImg, employerSigImg);
+    } catch (error) {
+        console.error("Error loading images for PDF:", error);
+        toast({title: "Error", description: "No se pudieron cargar las imágenes para el PDF.", variant: "destructive"});
+    }
   };
 
   const formatRut = (rut: string): string => {
@@ -581,11 +583,6 @@ export default function ContratoTrabajoPage() {
                 <SignaturePad onSignatureEnd={setWorkerSignature} />
                 <p className="text-xs text-muted-foreground text-center">(Firma de: {employee.name || 'Trabajador'})</p>
               </div>
-               <div className="space-y-2 border-t pt-4">
-                <Label>Firma del Empleador</Label>
-                 <SignaturePad onSignatureEnd={setEmployerSignature} />
-                <p className="text-xs text-muted-foreground text-center">(Firma de: {employer.repLegal})</p>
-              </div>
         </CardContent>
       </Card>
       
@@ -611,4 +608,3 @@ export default function ContratoTrabajoPage() {
     </div>
   );
 }
-
