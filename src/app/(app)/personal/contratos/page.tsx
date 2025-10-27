@@ -211,7 +211,6 @@ export default function ContratoTrabajoPage() {
       address: "Los limoneros #7480, Cerrillos, Santiago"
   });
   const [workerSignature, setWorkerSignature] = React.useState("");
-  const [employerSignature, setEmployerSignature] = React.useState("");
 
 
   // Employee data
@@ -343,130 +342,116 @@ export default function ContratoTrabajoPage() {
         toast({ title: "Error", description: "No se pudo guardar la información.", variant: "destructive"});
     }
   };
+  
+    const renderDoc = (doc: jsPDF, employerSignatureUrl: string, workerSignatureUrl: string) => {
+        const margin = 15;
+        const maxLineWidth = doc.internal.pageSize.getWidth() - margin * 2;
+        let y = 20;
 
-  const renderDoc = (doc: jsPDF, employerSignatureImg: HTMLImageElement) => {
-    const margin = 15;
-    const maxLineWidth = doc.internal.pageSize.getWidth() - margin * 2;
-    let y = 20;
-
-    const checkPageBreak = (neededHeight: number) => {
-        if (y + neededHeight > doc.internal.pageSize.getHeight() - margin) {
-            doc.addPage();
-            y = margin;
-        }
-    };
-
-    doc.setFont("times", "bold");
-    doc.setFontSize(12);
-    checkPageBreak(10);
-    doc.text("CONTRATO DE TRABAJO", doc.internal.pageSize.getWidth() / 2, y, { align: "center" });
-    y += 10;
-
-    doc.setFont("times", "normal");
-    doc.setFontSize(10);
-    
-    const firstClauseText = `En ${ciudadContrato}, a ${format(fechaContrato!, "d 'de' MMMM 'del' yyyy", { locale: es })}, ${employer.repLegal}, Rut ${employer.rutRepLegal}, en representación de la Empresa ${employer.name}, Rut ${employer.rut}, con domicilio en ${employer.address}, en adelante Empleador y por la otra Don(a) ${employee.name}, Rut ${employee.rut}, de Nacionalidad ${employee.nacionalidad}; Estado ${employee.estadoCivil}; nacido(a) el ${employee.fechaNacimiento} y domiciliado en ${employee.domicilio}, comuna de ${employee.comuna}, Santiago, En adelante el trabajador, se ha convenido el siguiente contrato:`;
-    const introLines = doc.splitTextToSize(firstClauseText, maxLineWidth);
-    checkPageBreak(introLines.length * 5 + 5);
-    doc.text(introLines, margin, y);
-    y += introLines.length * 5 + 5;
-
-
-    const sueldoBaseWords = numeroALetras(sueldoBase);
-    const colacionWords = numeroALetras(colacion);
-    const movilizacionWords = numeroALetras(movilizacion);
-
-    const clauses = [
-        { title: "PRIMERO:", content: `El trabajador se compromete y obliga a ejecutar, en el ${cargo}, ubicado en ${lugarTrabajo}, pudiendo ser trasladado a otra instalación u obra o faena de la empresa, en labores similares dentro de la ciudad, por causa justificada, sin que ello importe menoscabo para el trabajador.\nEl presente contrato será a ${tipoContrato} con una duración de ${duracionContrato}.` },
-        { title: "SEGUNDO:", content: `Por las labores indicadas en la cláusula anterior, el trabajador percibe una renta de acuerdo con lo siguiente.\nSueldo Base: $${sueldoBase.toLocaleString('es-CL')} mensual (${sueldoBaseWords} pesos).\nAdicionalmente, se pagará un bono de colación de $${colacion.toLocaleString('es-CL')} (${colacionWords} pesos) y un bono de movilización de $${movilizacion.toLocaleString('es-CL')} (${movilizacionWords} pesos).\nAdemás, la Empresa se obliga a pagar al empleado una gratificación anual equivalente al ${gratificacion}.\nDe las remuneraciones en dinero efectivo anteriormente mencionadas le serán canceladas al trabajador en el lugar de trabajo, entre los cinco días del mes siguiente vencido, y de cuyo monto se harán los descuentos legales vigentes.\nLa remuneración en dinero será reajustada en la forma y condiciones que determinen las leyes vigentes.` },
-        { title: "TERCERO:", content: `La jornada ordinaria de trabajo será de 44 Horas semanales las cuales serán distribuidas en el siguiente turno:\n- ${jornada}` },
-        { title: "CUARTO:", content: "Se conviene que el trabajador, accede a trabajar horas extraordinarias las que serán pagadas en el exceso de la jornada ordinaria semanal en conformidad a la ley.\nLas horas extraordinarias aquí aludidas previamente deben estar autorizadas por el empleador.\nLa falta de esta autorización se entenderá por no autorizadas y por ende no serán canceladas.\nEl trabajador, se compromete a comunicar por escrito al empleador todo cambio o rectificación de régimen de pensiones o salud que le corresponda y ello en la debida oportunidad. En todo caso, se deja constancia que no es responsabilidad del empleador las consecuencias de eventuales datos erróneos dados para efectos por parte del trabajador." },
-        { title: "QUINTO:", content: `Se deja constancia que el trabajador individualizado precedentemente, ingreso a prestar servicios a contar del día ${format(fechaInicio!, "d 'de' MMMM 'del' yyyy", { locale: es })}.` },
-        { title: "SEXTO:", content: "Desde ya las partes vienen a elevar a la categoría de incumplimiento grave de las obligaciones que impone el contrato, y que, por ende, darán derecho al empleador a poner término al contrato de trabajo en forma inmediata y sin derecho a indemnización alguna, por las siguientes circunstancias.\na.- Ingerir o consumir cualquier tipo de bebidas alcohólicas y cualquier sustancia cuya circulación se encuentre prohibida por la ley, que tenga la virtud de producir alucinaciones o la obnubilación de los sentidos, en el lugar de trabajo y dentro de la jornada de trabajo.\nb.- El retraso reiterado en el ingreso a la jornada diaria de trabajo, entendiendo por atraso reiterado más de 4 retrasos en el mes, o un total de dos horas en una semana.\nc.- El retiro anticipado de la jornada de trabajo, sin autorización previa y por escrito del empleador, entendiendo, las partes, que la expiración de la jornada diaria de trabajo se produce en el mismo lugar en el cual desempeñan las funciones para las cuales fue contratado.\nd.-Cualquier tipo de agresión física o verbal hacia otros trabajadores o a sus jefes directos o indirectos." },
-        { title: "SEPTIMO:", content: "Clausula de vigencia; la obligación de prestar servicios emanadas del siguiente contrato solo podrá cumplirse una vez que el trabajador haya obtenido la visación de residencia correspondiente en Chile o el permiso especial de trabajo para extranjeros con visa en trámite." },
-        { title: "OCTAVO:", content: "Clausula de régimen previsional; se deja constancia que el trabajador cotizará en el régimen previsional chileno, comprometiéndose el empleador a efectuar las retenciones y entregarlas a las instituciones correspondientes." },
-        { title: "NOVENO:", content: `El presente contrato de trabajo se suscribe en tres ejemplares, quedando uno en poder del empleador y uno en poder del trabajador dejando testimonio el trabajador que lo leído y entendiendo que recibe en este acto un ejemplar del mismo tenor, debidamente firmado por el empleador.\nEl trabajador informo a ${salud} y ${afp} como sus organismos previsionales.` }
-    ];
-    
-    for (const clause of clauses) {
-        const titleLines = doc.splitTextToSize(clause.title, maxLineWidth);
-        const contentLines = doc.splitTextToSize(clause.content, maxLineWidth - 5);
-        
-        checkPageBreak((titleLines.length + contentLines.length) * 5 + 10);
+        const checkPageBreak = (neededHeight: number) => {
+            if (y + neededHeight > doc.internal.pageSize.getHeight() - margin) {
+                doc.addPage();
+                y = margin;
+            }
+        };
 
         doc.setFont("times", "bold");
-        doc.text(titleLines, margin, y);
-        y += titleLines.length * 5 + 2;
+        doc.setFontSize(12);
+        checkPageBreak(10);
+        doc.text("CONTRATO DE TRABAJO", doc.internal.pageSize.getWidth() / 2, y, { align: "center" });
+        y += 10;
 
         doc.setFont("times", "normal");
-        doc.text(contentLines, margin + 5, y);
-        y += contentLines.length * 5 + 8;
-    }
+        doc.setFontSize(10);
+        
+        const firstClauseText = `En ${ciudadContrato}, a ${format(fechaContrato!, "d 'de' MMMM 'del' yyyy", { locale: es })}, ${employer.repLegal}, Rut ${employer.rutRepLegal}, en representación de la Empresa ${employer.name}, Rut ${employer.rut}, con domicilio en ${employer.address}, en adelante Empleador y por la otra Don(a) ${employee.name}, Rut ${employee.rut}, de Nacionalidad ${employee.nacionalidad}; Estado ${employee.estadoCivil}; nacido(a) el ${employee.fechaNacimiento} y domiciliado en ${employee.domicilio}, comuna de ${employee.comuna}, Santiago, En adelante el trabajador, se ha convenido el siguiente contrato:`;
+        const introLines = doc.splitTextToSize(firstClauseText, maxLineWidth);
+        checkPageBreak(introLines.length * 5 + 5);
+        doc.text(introLines, margin, y);
+        y += introLines.length * 5 + 5;
 
-    checkPageBreak(60); // Space for signatures
 
-    doc.addImage(employerSignatureImg, 'PNG', 30, y, 65, 25);
-    doc.line(30, y + 25, 95, y + 25);
-    doc.text(employer.name, 62.5, y + 30, { align: 'center' });
-    doc.text(`Rut: ${employer.rut}`, 62.5, y + 35, { align: 'center' });
+        const sueldoBaseWords = numeroALetras(sueldoBase);
+        const colacionWords = numeroALetras(colacion);
+        const movilizacionWords = numeroALetras(movilizacion);
 
-    if (workerSignature) {
-        doc.addImage(workerSignature, 'PNG', 115, y, 65, 25);
-    }
-    doc.line(115, y + 25, 180, y + 25);
-    doc.text(employee.name || '', 147.5, y + 30, { align: 'center' });
-    doc.text(`Rut: ${employee.rut || ''}`, 147.5, y + 35, { align: 'center' });
-  };
-  
-  const handleGeneratePDF = async () => {
-    if (!savedContractId) {
-        toast({ title: "Contrato no guardado", description: "Primero debes guardar los datos del contrato.", variant: "destructive" });
-        return;
-    }
-    if (!employee.name || !fechaContrato || !fechaInicio || !workerSignature) {
-        toast({ title: "Datos incompletos", description: "Faltan datos del trabajador, fechas o la firma del trabajador.", variant: "destructive" });
-        return;
-    }
+        const clauses = [
+            { title: "PRIMERO:", content: `El trabajador se compromete y obliga a ejecutar, en el ${cargo}, ubicado en ${lugarTrabajo}, pudiendo ser trasladado a otra instalación u obra o faena de la empresa, en labores similares dentro de la ciudad, por causa justificada, sin que ello importe menoscabo para el trabajador.\nEl presente contrato será a ${tipoContrato} con una duración de ${duracionContrato}.` },
+            { title: "SEGUNDO:", content: `Por las labores indicadas en la cláusula anterior, el trabajador percibe una renta de acuerdo con lo siguiente.\nSueldo Base: $${sueldoBase.toLocaleString('es-CL')} mensual (${sueldoBaseWords} pesos).\nAdicionalmente, se pagará un bono de colación de $${colacion.toLocaleString('es-CL')} (${colacionWords} pesos) y un bono de movilización de $${movilizacion.toLocaleString('es-CL')} (${movilizacionWords} pesos).\nAdemás, la Empresa se obliga a pagar al empleado una gratificación anual equivalente al ${gratificacion}.\nDe las remuneraciones en dinero efectivo anteriormente mencionadas le serán canceladas al trabajador en el lugar de trabajo, entre los cinco días del mes siguiente vencido, y de cuyo monto se harán los descuentos legales vigentes.\nLa remuneración en dinero será reajustada en la forma y condiciones que determinen las leyes vigentes.` },
+            { title: "TERCERO:", content: `La jornada ordinaria de trabajo será de 44 Horas semanales las cuales serán distribuidas en el siguiente turno:\n- ${jornada}` },
+            { title: "CUARTO:", content: "Se conviene que el trabajador, accede a trabajar horas extraordinarias las que serán pagadas en el exceso de la jornada ordinaria semanal en conformidad a la ley.\nLas horas extraordinarias aquí aludidas previamente deben estar autorizadas por el empleador.\nLa falta de esta autorización se entenderá por no autorizadas y por ende no serán canceladas.\nEl trabajador, se compromete a comunicar por escrito al empleador todo cambio o rectificación de régimen de pensiones o salud que le corresponda y ello en la debida oportunidad. En todo caso, se deja constancia que no es responsabilidad del empleador las consecuencias de eventuales datos erróneos dados para efectos por parte del trabajador." },
+            { title: "QUINTO:", content: `Se deja constancia que el trabajador individualizado precedentemente, ingreso a prestar servicios a contar del día ${format(fechaInicio!, "d 'de' MMMM 'del' yyyy", { locale: es })}.` },
+            { title: "SEXTO:", content: "Desde ya las partes vienen a elevar a la categoría de incumplimiento grave de las obligaciones que impone el contrato, y que, por ende, darán derecho al empleador a poner término al contrato de trabajo en forma inmediata y sin derecho a indemnización alguna, por las siguientes circunstancias.\na.- Ingerir o consumir cualquier tipo de bebidas alcohólicas y cualquier sustancia cuya circulación se encuentre prohibida por la ley, que tenga la virtud de producir alucinaciones o la obnubilación de los sentidos, en el lugar de trabajo y dentro de la jornada de trabajo.\nb.- El retraso reiterado en el ingreso a la jornada diaria de trabajo, entendiendo por atraso reiterado más de 4 retrasos en el mes, o un total de dos horas en una semana.\nc.- El retiro anticipado de la jornada de trabajo, sin autorización previa y por escrito del empleador, entendiendo, las partes, que la expiración de la jornada diaria de trabajo se produce en el mismo lugar en el cual desempeñan las funciones para las cuales fue contratado.\nd.-Cualquier tipo de agresión física o verbal hacia otros trabajadores o a sus jefes directos o indirectos." },
+            { title: "SEPTIMO:", content: "Clausula de vigencia; la obligación de prestar servicios emanadas del siguiente contrato solo podrá cumplirse una vez que el trabajador haya obtenido la visación de residencia correspondiente en Chile o el permiso especial de trabajo para extranjeros con visa en trámite." },
+            { title: "OCTAVO:", content: "Clausula de régimen previsional; se deja constancia que el trabajador cotizará en el régimen previsional chileno, comprometiéndose el empleador a efectuar las retenciones y entregarlas a las instituciones correspondientes." },
+            { title: "NOVENO:", content: `El presente contrato de trabajo se suscribe en tres ejemplares, quedando uno en poder del empleador y uno en poder del trabajador dejando testimonio el trabajador que lo leído y entendiendo que recibe en este acto un ejemplar del mismo tenor, debidamente firmado por el empleador.\nEl trabajador informo a ${salud} y ${afp} como sus organismos previsionales.` }
+        ];
+        
+        for (const clause of clauses) {
+            checkPageBreak(20); // Minimum space for a clause
+            doc.setFont("times", "bold");
+            const titleLines = doc.splitTextToSize(clause.title, maxLineWidth);
+            doc.text(titleLines, margin, y);
+            y += titleLines.length * 5 + 2;
 
-    const loadImage = (src: string): Promise<HTMLImageElement> => {
-        return new Promise((resolve, reject) => {
-            const img = new Image();
-            img.crossOrigin = "Anonymous"; 
-            img.src = src;
-            img.onload = () => resolve(img);
-            img.onerror = (err) => reject(err);
-        });
+            checkPageBreak(10);
+            doc.setFont("times", "normal");
+            const contentLines = doc.splitTextToSize(clause.content, maxLineWidth - 5);
+            doc.text(contentLines, margin + 5, y);
+            y += contentLines.length * 5 + 8;
+        }
+
+        checkPageBreak(60); // Space for signatures
+
+        doc.addImage(employerSignatureUrl, 'PNG', 30, y, 65, 25);
+        doc.line(30, y + 25, 95, y + 25);
+        doc.text(employer.name, 62.5, y + 30, { align: 'center' });
+        doc.text(`Rut: ${employer.rut}`, 62.5, y + 35, { align: 'center' });
+
+        if (workerSignatureUrl) {
+            doc.addImage(workerSignatureUrl, 'PNG', 115, y, 65, 25);
+        }
+        doc.line(115, y + 25, 180, y + 25);
+        doc.text(employee.name || '', 147.5, y + 30, { align: 'center' });
+        doc.text(`Rut: ${employee.rut || ''}`, 147.5, y + 35, { align: 'center' });
     };
-    
-    try {
-        const employerSigImg = await loadImage('/firma-erick-pizarro.png');
-        
-        const doc = new jsPDF();
-        renderDoc(doc, employerSigImg);
-        
-        const pdfOutput = doc.output('datauristring');
-        const pdfName = `Contrato_${employee.name?.replace(/ /g, '_')}_${employee.rut}.pdf`;
-        
-        const storageRef = ref(storage, `legalDocuments/${pdfName}`);
-        await uploadString(storageRef, pdfOutput, 'data_url');
-        const downloadURL = await getDownloadURL(storageRef);
-        await addDoc(collection(db, "legalDocuments"), {
-            fileName: pdfName,
-            fileUrl: downloadURL,
-            personId: selectedPersonId,
-            documentType: "Contrato de Trabajo",
-            createdAt: serverTimestamp(),
-        });
-        toast({ title: "Contrato Guardado", description: "El contrato se ha guardado en el repositorio de documentos legales."});
 
-        doc.save(pdfName);
+    const handleGeneratePDF = async () => {
+        if (!savedContractId) {
+            toast({ title: "Contrato no guardado", description: "Primero debes guardar los datos del contrato.", variant: "destructive" });
+            return;
+        }
+        if (!employee.name || !fechaContrato || !fechaInicio || !workerSignature) {
+            toast({ title: "Datos incompletos", description: "Faltan datos del trabajador, fechas o la firma del trabajador.", variant: "destructive" });
+            return;
+        }
 
-    } catch (error) {
-        console.error("Error processing PDF:", error);
-        toast({title: "Error", description: "No se pudieron cargar las imágenes o guardar el PDF.", variant: "destructive"});
-    }
-  };
+        try {
+            const doc = new jsPDF();
+            renderDoc(doc, '/firma-erick-pizarro.png', workerSignature);
 
+            const pdfOutput = doc.output('datauristring');
+            const pdfName = `Contrato_${employee.name?.replace(/ /g, '_')}_${employee.rut}.pdf`;
+            
+            const storageRef = ref(storage, `legalDocuments/${pdfName}`);
+            await uploadString(storageRef, pdfOutput, 'data_url');
+            const downloadURL = await getDownloadURL(storageRef);
+            await addDoc(collection(db, "legalDocuments"), {
+                fileName: pdfName,
+                fileUrl: downloadURL,
+                personId: selectedPersonId,
+                documentType: "Contrato de Trabajo",
+                createdAt: serverTimestamp(),
+            });
+            toast({ title: "Contrato Guardado", description: "El contrato se ha guardado en el repositorio de documentos legales."});
+
+            doc.save(pdfName);
+
+        } catch (error) {
+            console.error("Error processing PDF:", error);
+            toast({title: "Error", description: "No se pudo generar el PDF.", variant: "destructive"});
+        }
+    };
 
   const formatRut = (rut: string): string => {
     if (!rut) return "";
@@ -614,3 +599,5 @@ export default function ContratoTrabajoPage() {
     </div>
   );
 }
+
+    
