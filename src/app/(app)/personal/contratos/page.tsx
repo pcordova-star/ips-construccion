@@ -211,7 +211,6 @@ export default function ContratoTrabajoPage() {
       address: "Los limoneros #7480, Cerrillos, Santiago"
   });
   const [workerSignature, setWorkerSignature] = React.useState("");
-  const [employerSignature, setEmployerSignature] = React.useState("");
 
 
   // Employee data
@@ -354,8 +353,7 @@ const handleGeneratePDF = async () => {
         return;
     }
 
-    const renderDoc = (employerSignatureImg: HTMLImageElement) => {
-        const doc = new jsPDF('p', 'mm', 'a4');
+    const renderDoc = (doc: jsPDF, employerSignatureImg: HTMLImageElement) => {
         const margin = 15;
         const maxLineWidth = doc.internal.pageSize.getWidth() - margin * 2;
         let y = 20;
@@ -369,6 +367,7 @@ const handleGeneratePDF = async () => {
 
         doc.setFont("times", "bold");
         doc.setFontSize(12);
+        checkPageBreak(10);
         doc.text("CONTRATO DE TRABAJO", doc.internal.pageSize.getWidth() / 2, y, { align: "center" });
         y += 10;
 
@@ -402,15 +401,15 @@ const handleGeneratePDF = async () => {
             const titleLines = doc.splitTextToSize(clause.title, maxLineWidth);
             const contentLines = doc.splitTextToSize(clause.content, maxLineWidth - 5);
             
-            checkPageBreak((titleLines.length + contentLines.length) * 5 + 5);
+            checkPageBreak((titleLines.length + contentLines.length) * 5 + 10);
 
             doc.setFont("times", "bold");
             doc.text(titleLines, margin, y);
-            y += titleLines.length * 5;
+            y += titleLines.length * 5 + 2;
 
             doc.setFont("times", "normal");
             doc.text(contentLines, margin + 5, y);
-            y += contentLines.length * 5 + 5;
+            y += contentLines.length * 5 + 8;
         }
 
         checkPageBreak(60); // Space for signatures
@@ -429,6 +428,7 @@ const handleGeneratePDF = async () => {
     const loadImage = (src: string): Promise<HTMLImageElement> => {
         return new Promise((resolve, reject) => {
             const img = new Image();
+            img.crossOrigin = "Anonymous"; 
             img.src = src;
             img.onload = () => resolve(img);
             img.onerror = (err) => reject(err);
@@ -437,10 +437,9 @@ const handleGeneratePDF = async () => {
     
     try {
         const employerSigImg = await loadImage('/firma-erick-pizarro.png');
-        renderDoc(employerSigImg);
         
         const doc = new jsPDF();
-        renderDoc(employerSigImg) // Call again to get a fresh instance
+        renderDoc(doc, employerSigImg);
         
         const pdfOutput = doc.output('datauristring');
         const pdfName = `Contrato_${employee.name?.replace(/ /g, '_')}_${employee.rut}.pdf`;
@@ -601,3 +600,4 @@ const handleGeneratePDF = async () => {
     </div>
   );
 }
+
