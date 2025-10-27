@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -32,6 +33,7 @@ import { es } from "date-fns/locale";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { SignaturePad } from "@/components/shared/signature-pad";
 
 // --- Number to Words in Spanish ---
 function Unidades(num: number): string {
@@ -122,11 +124,11 @@ function Miles(num: number): string {
     
     const strMiles = Seccion(num, divisor, 'un mil', 'mil');
     const strResto = Centenas(resto);
-
-    if (resto > 0) {
-      return (strMiles ? strMiles + ' ' : '') + strResto;
-    }
-    return strMiles;
+    
+    if (strMiles === '') return strResto;
+    if (resto === 0) return strMiles;
+    
+    return strMiles + ' ' + strResto;
 }
 
 function Millones(num: number): string {
@@ -203,6 +205,8 @@ export default function ContratoTrabajoPage() {
       rutRepLegal: "12.889.580-9",
       address: "Los limoneros #7480, Cerrillos, Santiago"
   });
+  const [employerSignature, setEmployerSignature] = React.useState("");
+
 
   // Employee data
   const [employee, setEmployee] = React.useState<Partial<Person>>({});
@@ -212,7 +216,7 @@ export default function ContratoTrabajoPage() {
   const [lugarTrabajo, setLugarTrabajo] = React.useState("Los limoneros #7480 Cerrillos");
   const [tipoContrato, setTipoContrato] = React.useState("Plazo Fijo");
   const [duracionContrato, setDuracionContrato] = React.useState("30 días");
-  const [jornada, setJornada] = React.useState("44 Horas semanales las cuales serán distribuidas en el siguiente turno:\n• Lunes a jueves de 08:00 a 18:00 Horas y con 1 hora de colación.\n• Viernes 08:00 a 17:00 Horas y con 1 hora de colación");
+  const [jornada, setJornada] = React.useState("Lunes a Jueves de 08:00 a 18:00 hrs y Viernes de 08:00 a 17:00 hrs, ambas jornadas con 60 minutos de colación");
   const [sueldoBase, setSueldoBase] = React.useState(0);
   const [gratificacion, setGratificacion] = React.useState("25% del sueldo base con tope legal de 4.75 IMM.");
   const [colacion, setColacion] = React.useState(0);
@@ -338,13 +342,13 @@ export default function ContratoTrabajoPage() {
     
     doc.setFont("times", "normal");
     
-    const addClause = (title: string, text: string) => {
+    const addClause = (title: string, content: string) => {
         if(y > 250) { doc.addPage(); y = 20; }
         doc.setFont("times", "bold");
         const splitTitle = doc.splitTextToSize(`${title.toUpperCase()}:`, 180);
         doc.text(splitTitle, 15, y);
         y += (splitTitle.length * 5);
-        const splitText = doc.splitTextToSize(text, 180);
+        const splitText = doc.splitTextToSize(content, 180);
         doc.setFont("times", "normal");
         doc.text(splitText, 15, y, {align: 'justify'});
         y += (splitText.length * 5) + 5;
@@ -382,6 +386,9 @@ export default function ContratoTrabajoPage() {
     doc.text(`Rut: ${employee.rut || ''}`, 62.5, y + 50, { align: 'center'});
 
     // Employer Signature
+    if (employerSignature) {
+      doc.addImage(employerSignature, 'PNG', 115, y + 10, 65, 30);
+    }
     doc.line(115, y + 40, 180, y + 40);
     doc.text(employer.name, 147.5, y + 45, { align: 'center'});
     doc.text(`Rut: ${employer.rut}`, 147.5, y + 50, { align: 'center'});
@@ -514,6 +521,11 @@ export default function ContratoTrabajoPage() {
             </div>
              <div className="space-y-2"><Label>Jornada de Trabajo</Label><Textarea value={jornada} onChange={e => setJornada(e.target.value)} rows={4}/></div>
              <div className="space-y-2"><Label>Fecha Inicio de Servicios</Label><DatePicker name="fechaInicio" defaultDate={fechaInicio} onSelect={setFechaInicio}/></div>
+              <div className="space-y-2 border-t pt-4">
+                <Label>Firma del Representante del Empleador</Label>
+                <SignaturePad onSignatureEnd={setEmployerSignature} />
+                <p className="text-xs text-muted-foreground text-center">({employer.repLegal})</p>
+              </div>
         </CardContent>
       </Card>
       
@@ -540,3 +552,4 @@ export default function ContratoTrabajoPage() {
     </div>
   );
 }
+
