@@ -75,6 +75,7 @@ import { db, storage } from "@/lib/firebase";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { ref, uploadString, getDownloadURL } from "firebase/storage";
 
@@ -119,11 +120,11 @@ export default function PersonalPage() {
   const [docsForPerson, setDocsForPerson] = React.useState<LegalDocument[]>([]);
   const [isDocsLoading, setIsDocsLoading] = React.useState(false);
   const [selectedPerson, setSelectedPerson] = React.useState<Person | null>(null);
-  const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [deletingPerson, setDeletingPerson] = React.useState<Person | null>(null);
 
   const { toast } = useToast();
+  const router = useRouter();
 
   const fetchAllData = React.useCallback(async () => {
     try {
@@ -201,8 +202,6 @@ export default function PersonalPage() {
 
         await fetchAllData();
         setIsFormDialogOpen(false);
-        form.reset();
-        setSelectedFile(null);
         setSelectedPerson(null);
     } catch (e) {
         console.error("Error saving person: ", e);
@@ -242,14 +241,6 @@ export default function PersonalPage() {
     } catch (e) {
         console.error("Error updating person status: ", e);
         toast({ title: "Error", description: "No se pudo actualizar el estado de la persona.", variant: "destructive"});
-    }
-  };
-
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (event.target.files && event.target.files.length > 0) {
-        setSelectedFile(event.target.files[0]);
-    } else {
-        setSelectedFile(null);
     }
   };
 
@@ -324,6 +315,11 @@ export default function PersonalPage() {
           setDeletingPerson(null);
       }
   }
+
+  const handleGenerateContract = (personId: string) => {
+    router.push(`/personal/contratos?personId=${personId}`);
+  };
+
 
   return (
     <>
@@ -403,7 +399,6 @@ export default function PersonalPage() {
                 </div>
                 <Dialog open={isFormDialogOpen} onOpenChange={(isOpen) => {
                   if (!isOpen) {
-                    setSelectedFile(null);
                     setSelectedPerson(null);
                   }
                   setIsFormDialogOpen(isOpen);
@@ -498,9 +493,12 @@ export default function PersonalPage() {
                             <DropdownMenuContent align="end">
                                 <DropdownMenuItem onSelect={() => openFormDialog(person)}>
                                   <Edit className="mr-2 h-4 w-4" />
-                                  Editar
+                                  Editar Datos
                                 </DropdownMenuItem>
-                                <DropdownMenuSeparator/>
+                                 <DropdownMenuItem onSelect={() => handleGenerateContract(person.id)}>
+                                  <FileSignature className="mr-2 h-4 w-4" />
+                                  Generar Contrato
+                                </DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => openAssignDialog(person)}>
                                     <UserCog className="mr-2 h-4 w-4"/>
                                     Asignar a Obra
