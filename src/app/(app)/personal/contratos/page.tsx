@@ -8,6 +8,7 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -127,9 +128,10 @@ function Miles(num: number): string {
     
     const strResto = Centenas(resto);
 
-    if (strMiles === '' || resto === 0) return strMiles || strResto;
-    
-    return strMiles + ' ' + strResto;
+    if (resto > 0) {
+      return (strMiles ? strMiles + ' ' : '') + strResto;
+    }
+    return strMiles;
 }
 
 function Millones(num: number): string {
@@ -137,7 +139,7 @@ function Millones(num: number): string {
     const cientos = Math.floor(num / divisor);
     const resto = num - (cientos * divisor);
     
-    const strMillones = Seccion(num, divisor, 'un millón', 'millones');
+    const strMillones = Seccion(num, divisor, 'un millón de', 'millones de');
     const strMiles = Miles(resto);
 
     if(strMillones === '') return strMiles;
@@ -420,6 +422,21 @@ export default function ContratoTrabajoPage() {
 
     doc.save(pdfName);
   };
+
+  const formatRut = (rut: string): string => {
+    if (!rut) return "";
+    let value = rut.replace(/[^\dkK]/g, "").toUpperCase();
+    if (!value) return "";
+
+    let body = value.slice(0, -1);
+    let dv = value.slice(-1);
+
+    if (body) {
+        body = body.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    }
+
+    return body ? `${body}-${dv}` : value;
+  };
   
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -468,7 +485,7 @@ export default function ContratoTrabajoPage() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div className="space-y-2"><Label>Nombre</Label><Input value={employee.name || ''} onChange={e => setEmployee(p => ({...p, name: e.target.value}))} required/></div>
-                <div className="space-y-2"><Label>RUT</Label><Input value={employee.rut || ''} onChange={e => setEmployee(p => ({...p, rut: e.target.value}))} required/></div>
+                <div className="space-y-2"><Label>RUT</Label><Input value={employee.rut || ''} onChange={e => setEmployee(p => ({...p, rut: formatRut(e.target.value)}))} required/></div>
                 <div className="space-y-2"><Label>Nacionalidad</Label><Input value={employee.nacionalidad || ''} onChange={e => setEmployee(p => ({...p, nacionalidad: e.target.value}))}/></div>
                 <div className="space-y-2"><Label>Fecha de Nacimiento</Label><Input value={employee.fechaNacimiento || ''} onChange={e => setEmployee(p => ({...p, fechaNacimiento: e.target.value}))}/></div>
                 <div className="space-y-2"><Label>Estado Civil</Label><Input value={employee.estadoCivil || ''} onChange={e => setEmployee(p => ({...p, estadoCivil: e.target.value}))}/></div>
@@ -520,6 +537,3 @@ export default function ContratoTrabajoPage() {
     </div>
   );
 }
-
-
-    
