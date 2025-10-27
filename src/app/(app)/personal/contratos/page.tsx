@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -128,7 +129,7 @@ function Miles(num: number): string {
         return strResto;
     }
     
-    if (resto === 0) return strMiles;
+    if (resto === 0) return strMiles.trim();
 
     return strMiles.trim() + ' ' + strResto;
 }
@@ -604,4 +605,10 @@ export default function ContratoTrabajoPage() {
                 <div className="space-y-2"><Label>Institución Previsional (AFP)</Label><Input value={afp} onChange={e => setAfp(e.target.value)} placeholder="Ej: AFP Modelo"/></div>
             </div>
         </CardContent>
-      
+      </Card>
+      </div>
+      </ScrollArea>
+    </div>
+  );
+}
+
