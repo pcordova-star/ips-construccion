@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -8,6 +9,7 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -343,7 +345,7 @@ export default function ContratoTrabajoPage() {
     }
   };
   
-    const renderDoc = (doc: jsPDF, employerSignatureUrl: string, workerSignatureUrl: string) => {
+    const renderDoc = (doc: jsPDF, employerSignatureImg: HTMLImageElement, workerSignatureUrl: string) => {
         const margin = 15;
         const maxLineWidth = doc.internal.pageSize.getWidth() - margin * 2;
         let y = 20;
@@ -403,7 +405,7 @@ export default function ContratoTrabajoPage() {
 
         checkPageBreak(60); // Space for signatures
 
-        doc.addImage(employerSignatureUrl, 'PNG', 30, y, 65, 25);
+        doc.addImage(employerSignatureImg, 'PNG', 30, y, 65, 25);
         doc.line(30, y + 25, 95, y + 25);
         doc.text(employer.name, 62.5, y + 30, { align: 'center' });
         doc.text(`Rut: ${employer.rut}`, 62.5, y + 35, { align: 'center' });
@@ -416,42 +418,53 @@ export default function ContratoTrabajoPage() {
         doc.text(`Rut: ${employee.rut || ''}`, 147.5, y + 35, { align: 'center' });
     };
 
-    const handleGeneratePDF = async () => {
-        if (!savedContractId) {
-            toast({ title: "Contrato no guardado", description: "Primero debes guardar los datos del contrato.", variant: "destructive" });
-            return;
-        }
-        if (!employee.name || !fechaContrato || !fechaInicio || !workerSignature) {
-            toast({ title: "Datos incompletos", description: "Faltan datos del trabajador, fechas o la firma del trabajador.", variant: "destructive" });
-            return;
-        }
+  const handleGeneratePDF = async () => {
+    if (!savedContractId) {
+        toast({ title: "Contrato no guardado", description: "Primero debes guardar los datos del contrato.", variant: "destructive" });
+        return;
+    }
+    if (!employee.name || !fechaContrato || !fechaInicio || !workerSignature) {
+        toast({ title: "Datos incompletos", description: "Faltan datos del trabajador, fechas o la firma del trabajador.", variant: "destructive" });
+        return;
+    }
 
-        try {
-            const doc = new jsPDF();
-            renderDoc(doc, '/firma-erick-pizarro.png', workerSignature);
-
-            const pdfOutput = doc.output('datauristring');
-            const pdfName = `Contrato_${employee.name?.replace(/ /g, '_')}_${employee.rut}.pdf`;
-            
-            const storageRef = ref(storage, `legalDocuments/${pdfName}`);
-            await uploadString(storageRef, pdfOutput, 'data_url');
-            const downloadURL = await getDownloadURL(storageRef);
-            await addDoc(collection(db, "legalDocuments"), {
-                fileName: pdfName,
-                fileUrl: downloadURL,
-                personId: selectedPersonId,
-                documentType: "Contrato de Trabajo",
-                createdAt: serverTimestamp(),
-            });
-            toast({ title: "Contrato Guardado", description: "El contrato se ha guardado en el repositorio de documentos legales."});
-
-            doc.save(pdfName);
-
-        } catch (error) {
-            console.error("Error processing PDF:", error);
-            toast({title: "Error", description: "No se pudo generar el PDF.", variant: "destructive"});
-        }
+    const loadImage = (src: string): Promise<HTMLImageElement> => {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.src = src;
+            img.onload = () => resolve(img);
+            img.onerror = (err) => reject(err);
+        });
     };
+
+    try {
+        const employerSignatureImg = await loadImage('/firma-erick-pizarro.png');
+        
+        const doc = new jsPDF();
+        renderDoc(doc, employerSignatureImg, workerSignature);
+
+        const pdfOutput = doc.output('datauristring');
+        const pdfName = `Contrato_${employee.name?.replace(/ /g, '_')}_${employee.rut}.pdf`;
+        
+        const storageRef = ref(storage, `legalDocuments/${pdfName}`);
+        await uploadString(storageRef, pdfOutput, 'data_url');
+        const downloadURL = await getDownloadURL(storageRef);
+        await addDoc(collection(db, "legalDocuments"), {
+            fileName: pdfName,
+            fileUrl: downloadURL,
+            personId: selectedPersonId,
+            documentType: "Contrato de Trabajo",
+            createdAt: serverTimestamp(),
+        });
+        toast({ title: "Contrato Guardado", description: "El contrato se ha guardado en el repositorio de documentos legales."});
+
+        doc.save(pdfName);
+
+    } catch (error) {
+        console.error("Error processing PDF:", error);
+        toast({title: "Error", description: "No se pudieron cargar las imágenes o guardar el PDF.", variant: "destructive"});
+    }
+  };
 
   const formatRut = (rut: string): string => {
     if (!rut) return "";
@@ -600,4 +613,3 @@ export default function ContratoTrabajoPage() {
   );
 }
 
-    
