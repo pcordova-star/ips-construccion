@@ -128,7 +128,9 @@ function Miles(num: number): string {
         return strResto;
     }
     
-    return strMiles.trim() + (resto > 0 ? ' ' + strResto : '');
+    if (resto === 0) return strMiles;
+
+    return strMiles.trim() + ' ' + strResto;
 }
 
 function Millones(num: number): string {
@@ -208,6 +210,7 @@ export default function ContratoTrabajoPage() {
       address: "Los limoneros #7480, Cerrillos, Santiago"
   });
   const [workerSignature, setWorkerSignature] = React.useState("");
+  const [employerSignature, setEmployerSignature] = React.useState("");
 
 
   // Employee data
@@ -218,7 +221,7 @@ export default function ContratoTrabajoPage() {
   const [lugarTrabajo, setLugarTrabajo] = React.useState("Los limoneros #7480 Cerrillos");
   const [tipoContrato, setTipoContrato] = React.useState("Plazo Fijo");
   const [duracionContrato, setDuracionContrato] = React.useState("30 días");
-  const [jornada, setJornada] = React.useState("Lunes a Jueves de 08:00 a 18:00 hrs y Viernes de 08:00 a 17:00 hrs, ambas jornadas con 60 minutos de colación");
+  const [jornada, setJornada] = React.useState("Lunes a jueves de 08:00 a 18:00 Horas y con 1 hora de colación.\nViernes 08:00 a 17:00 Horas y con 1 hora de colación");
   const [sueldoBase, setSueldoBase] = React.useState(0);
   const [gratificacion, setGratificacion] = React.useState("25% (veinticinco por ciento) del total de las remuneraciones mensuales que éste hubiere percibido en el año, con tope de 4,75 Ingresos Mínimos Mensuales");
   const [colacion, setColacion] = React.useState(0);
@@ -358,7 +361,7 @@ export default function ContratoTrabajoPage() {
     logoImg.src = '/logoips.png'; 
 
     const employerSignatureImg = new Image();
-    employerSignatureImg.src = '/firma-erick-pizarro.svg';
+    employerSignatureImg.src = '/firma-erick-pizarro.png';
 
     const renderDoc = async () => {
         doc.setFont("times", "bold");
@@ -420,7 +423,7 @@ export default function ContratoTrabajoPage() {
 
         const finalSignatureY = checkPageBreakForSignature(50);
         
-        doc.addImage(employerSignatureImg, 'SVG', 30, finalSignatureY, 65, 25);
+        doc.addImage(employerSignatureImg, 'PNG', 30, finalSignatureY, 65, 25);
         doc.line(30, finalSignatureY + 25, 95, finalSignatureY + 25);
         doc.text(employer.name, 62.5, finalSignatureY + 30, { align: 'center' });
         doc.text(`Rut: ${employer.rut}`, 62.5, finalSignatureY + 35, { align: 'center' });
@@ -577,6 +580,11 @@ export default function ContratoTrabajoPage() {
                 <SignaturePad onSignatureEnd={setWorkerSignature} />
                 <p className="text-xs text-muted-foreground text-center">(Firma de: {employee.name || 'Trabajador'})</p>
               </div>
+               <div className="space-y-2 border-t pt-4">
+                <Label>Firma del Empleador</Label>
+                 <SignaturePad onSignatureEnd={setEmployerSignature} />
+                <p className="text-xs text-muted-foreground text-center">(Firma de: {employer.repLegal})</p>
+              </div>
         </CardContent>
       </Card>
       
@@ -596,10 +604,4 @@ export default function ContratoTrabajoPage() {
                 <div className="space-y-2"><Label>Institución Previsional (AFP)</Label><Input value={afp} onChange={e => setAfp(e.target.value)} placeholder="Ej: AFP Modelo"/></div>
             </div>
         </CardContent>
-      </Card>
       
-      </div>
-      </ScrollArea>
-    </div>
-  );
-}
