@@ -8,13 +8,12 @@ import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { FileDown, ChevronLeft } from "lucide-react";
+import { FileDown, ChevronLeft, Save } from "lucide-react";
 import { DatePicker } from "@/components/shared/date-picker";
 import {
   Select,
@@ -23,7 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { collection, getDocs, query, DocumentData, QueryDocumentSnapshot, orderBy, addDoc, serverTimestamp } from "firebase/firestore";
+import { collection, getDocs, query, DocumentData, QueryDocumentSnapshot, orderBy, addDoc, serverTimestamp, where, doc, setDoc } from "firebase/firestore";
 import { db, storage } from "@/lib/firebase";
 import { ref, uploadString, getDownloadURL } from 'firebase/storage';
 import { useToast } from "@/hooks/use-toast";
@@ -128,9 +127,9 @@ function Miles(num: number): string {
     
     const strResto = Centenas(resto);
 
-    if (strMiles === '') return strResto;
+    if (strMiles === '' || resto === 0) return strMiles || strResto;
     
-    return strResto ? strMiles + ' ' + strResto : strMiles;
+    return strMiles + ' ' + strResto;
 }
 
 function Millones(num: number): string {
@@ -169,18 +168,35 @@ type Person = {
   domicilio?: string;
   comuna?: string;
   email?: string;
+  position?: string;
 };
+
+type ContractData = {
+  personId?: string;
+  cargo: string;
+  lugarTrabajo: string;
+  jornada: string;
+  sueldoBase: number;
+  gratificacion: string;
+  colacion: number;
+  movilizacion: number;
+  fechaInicio?: Date;
+  afp: string;
+  salud: string;
+  ciudadContrato: string;
+  fechaContrato?: Date;
+}
+
 
 export default function ContratoTrabajoPage() {
   const router = useRouter();
   const [personnel, setPersonnel] = React.useState<Person[]>([]);
-  const [selectedPerson, setSelectedPerson] = React.useState<Person | null>(null);
+  const [selectedPersonId, setSelectedPersonId] = React.useState<string | undefined>();
 
   // Form state
   const [ciudadContrato, setCiudadContrato] = React.useState("Santiago");
   const [fechaContrato, setFechaContrato] = React.useState<Date | undefined>(new Date());
   
-  // Employer data (could be fetched from a company profile)
   const [employer, setEmployer] = React.useState({
       name: "INVERSIONES PIZARRO SOTO LIMITADA",
       rut: "77.958.172-1",
@@ -204,6 +220,8 @@ export default function ContratoTrabajoPage() {
   const [afp, setAfp] = React.useState("");
   const [salud, setSalud] = React.useState("");
 
+  const [savedContractId, setSavedContractId] = React.useState<string | null>(null);
+
   const { toast } = useToast();
 
   React.useEffect(() => {
@@ -223,31 +241,93 @@ export default function ContratoTrabajoPage() {
     fetchPersonnel();
   }, [toast]);
   
-  React.useEffect(() => {
-    if (selectedPerson) {
-        setEmployee({
-            name: selectedPerson.name,
-            rut: selectedPerson.rut,
-            nacionalidad: selectedPerson.nacionalidad || '',
-            fechaNacimiento: selectedPerson.fechaNacimiento || '',
-            estadoCivil: selectedPerson.estadoCivil || '',
-            domicilio: selectedPerson.domicilio || '',
-            comuna: selectedPerson.comuna || '',
-            email: selectedPerson.email || ''
-        });
+  const handleSelectPerson = (id: string | undefined) => {
+    setSelectedPersonId(id);
+    if (id) {
+        const person = personnel.find(p => p.id === id);
+        if (person) {
+            setEmployee({
+                name: person.name,
+                rut: person.rut,
+                nacionalidad: person.nacionalidad || '',
+                fechaNacimiento: person.fechaNacimiento || '',
+                estadoCivil: person.estadoCivil || '',
+                domicilio: person.domicilio || '',
+                comuna: person.comuna || '',
+                email: person.email || ''
+            });
+            setCargo(person.position || '');
+        }
     } else {
         setEmployee({});
     }
-  }, [selectedPerson]);
+    setSavedContractId(null); // Reset saved state when person changes
+  };
+
+  const handleSaveContract = async () => {
+    if (!employee.name || !employee.rut || !cargo) {
+        toast({ title: "Datos incompletos", description: "El nombre, RUT del trabajador y el cargo son obligatorios.", variant: "destructive" });
+        return;
+    }
+
+    let personId = selectedPersonId;
+
+    try {
+        // If it's a new worker, create them first
+        if (!personId) {
+            const q = query(collection(db, "personnel"), where("rut", "==", employee.rut));
+            const existing = await getDocs(q);
+            if (!existing.empty) {
+                toast({ title: "Error", description: `El RUT ${employee.rut} ya está registrado.`, variant: "destructive"});
+                return;
+            }
+            
+            const newPersonRef = doc(collection(db, "personnel"));
+            await setDoc(newPersonRef, {
+                ...employee,
+                position: cargo,
+                status: 'Activo',
+                createdAt: serverTimestamp()
+            });
+            personId = newPersonRef.id;
+            setSelectedPersonId(personId); // Update state for future actions
+            toast({ title: "Trabajador Creado", description: `${employee.name} ha sido añadido a la lista de personal.`});
+        }
+
+        const contractData: ContractData = {
+            personId,
+            cargo, lugarTrabajo, jornada, sueldoBase, gratificacion, colacion, movilizacion,
+            fechaInicio, afp, salud, ciudadContrato, fechaContrato
+        };
+        
+        // For simplicity, we create a new contract document each time.
+        // A more complex system might version contracts.
+        const newContractRef = doc(collection(db, "contracts"));
+        await setDoc(newContractRef, {
+            ...contractData,
+            createdAt: serverTimestamp()
+        });
+        
+        setSavedContractId(newContractRef.id);
+        toast({ title: "Contrato Guardado", description: "Los datos del contrato han sido guardados. Ahora puedes generar el PDF."});
+
+    } catch (error) {
+        console.error("Error saving contract/person", error);
+        toast({ title: "Error", description: "No se pudo guardar la información.", variant: "destructive"});
+    }
+  };
   
   const handleGeneratePDF = async () => {
-    if (!selectedPerson || !fechaContrato || !fechaInicio) {
-        toast({ title: "Datos incompletos", description: "Completa todos los campos requeridos.", variant: "destructive" });
+    if (!savedContractId) {
+        toast({ title: "Contrato no guardado", description: "Primero debes guardar los datos del contrato.", variant: "destructive" });
+        return;
+    }
+    if (!employee.name || !fechaContrato || !fechaInicio) {
+        toast({ title: "Datos incompletos", description: "Faltan datos del trabajador o fechas.", variant: "destructive" });
         return;
     }
 
     const doc = new jsPDF('p', 'mm', 'a4');
-
     doc.setFontSize(10);
     doc.setFont("times", "normal");
     
@@ -261,21 +341,19 @@ export default function ContratoTrabajoPage() {
     doc.setFont("times", "normal");
     
     const addClause = (title: string, text: string) => {
+        if(y > 250) { doc.addPage(); y = 20; }
         doc.setFont("times", "bold");
         doc.text(`${title.toUpperCase()}:`, 15, y);
         const splitText = doc.splitTextToSize(text, 175);
         doc.setFont("times", "normal");
         doc.text(splitText, 15, y + 5);
         y += (splitText.length * 5) + 8;
-        if(y > 270) {
-            doc.addPage();
-            y = 20;
-        }
     };
 
     const firstClauseText = `En ${ciudadContrato}, a ${format(fechaContrato, "d 'de' MMMM 'del' yyyy", { locale: es })}, entre ${employer.name}, RUT ${employer.rut}, representada legalmente por ${employer.repLegal}, RUT ${employer.rutRepLegal}, ambos domiciliados en ${employer.address}, en adelante "el empleador"; y Don(a) ${employee.name}, de nacionalidad ${employee.nacionalidad}, nacido(a) el ${employee.fechaNacimiento}, estado civil ${employee.estadoCivil}, cédula de identidad N° ${employee.rut}, domiciliado en ${employee.domicilio}, comuna de ${employee.comuna}, correo electrónico ${employee.email}, en adelante "el trabajador", se ha convenido el siguiente contrato de trabajo.`;
-    doc.text(firstClauseText, 15, y, { maxWidth: 180, align: 'justify' });
-    y += (doc.splitTextToSize(firstClauseText, 180).length * 5) + 8;
+    const splitFirst = doc.splitTextToSize(firstClauseText, 180);
+    doc.text(splitFirst, 15, y, { align: 'justify' });
+    y += (splitFirst.length * 5) + 8;
 
 
     addClause("PRIMERO", `El trabajador se compromete a ejecutar la labor o servicio de ${cargo}, y las funciones que sean anexas o propias de dicha labor.`);
@@ -330,14 +408,14 @@ export default function ContratoTrabajoPage() {
         await addDoc(collection(db, "legalDocuments"), {
             fileName: pdfName,
             fileUrl: downloadURL,
-            personId: selectedPerson.id, // Associate with person
+            personId: selectedPersonId,
             documentType: "Contrato de Trabajo",
             createdAt: serverTimestamp(),
         });
         toast({ title: "Contrato Guardado", description: "El contrato se ha guardado en el repositorio de documentos legales."});
     } catch (error) {
-        console.error("Error saving contract:", error);
-        toast({ title: "Error al Guardar", description: "No se pudo guardar el contrato en la nube, pero se descargará localmente.", variant: "destructive"});
+        console.error("Error saving contract PDF:", error);
+        toast({ title: "Error al Guardar PDF", description: "No se pudo guardar el PDF en la nube, pero se descargará localmente.", variant: "destructive"});
     }
 
     doc.save(pdfName);
@@ -355,13 +433,19 @@ export default function ContratoTrabajoPage() {
                 Generador de Contrato de Trabajo
             </h2>
             <p className="text-muted-foreground">
-                Completa los datos para generar el contrato en formato PDF.
+                Crea o selecciona un trabajador y completa los datos para generar el contrato.
             </p>
         </div>
-        <Button onClick={handleGeneratePDF}>
-            <FileDown className="mr-2 h-4 w-4"/>
-            Generar Contrato en PDF
-        </Button>
+        <div className="flex items-center gap-2">
+            <Button variant="secondary" onClick={handleSaveContract}>
+                <Save className="mr-2 h-4 w-4"/>
+                Guardar Contrato
+            </Button>
+            <Button onClick={handleGeneratePDF} disabled={!savedContractId}>
+                <FileDown className="mr-2 h-4 w-4"/>
+                Generar PDF
+            </Button>
+        </div>
       </div>
       
       <ScrollArea className="h-[calc(100vh-15rem)]">
@@ -369,21 +453,22 @@ export default function ContratoTrabajoPage() {
       <Card>
         <CardHeader>
           <CardTitle>Datos del Trabajador</CardTitle>
-          <CardDescription>Selecciona un trabajador existente para autocompletar.</CardDescription>
+          <CardDescription>Selecciona un trabajador existente para autocompletar o ingresa los datos de uno nuevo.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
             <div className="space-y-2">
-                <Label htmlFor="person-select">Seleccionar Trabajador</Label>
-                <Select onValueChange={id => setSelectedPerson(personnel.find(p => p.id === id) || null)}>
-                    <SelectTrigger><SelectValue placeholder="Busca un trabajador..." /></SelectTrigger>
+                <Label htmlFor="person-select">Seleccionar Trabajador (Opcional)</Label>
+                <Select onValueChange={handleSelectPerson} value={selectedPersonId}>
+                    <SelectTrigger><SelectValue placeholder="Busca un trabajador o crea uno nuevo..." /></SelectTrigger>
                     <SelectContent>
+                        <SelectItem value="new">Crear Nuevo Trabajador</SelectItem>
                         {personnel.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
                     </SelectContent>
                 </Select>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                <div className="space-y-2"><Label>Nombre</Label><Input value={employee.name || ''} onChange={e => setEmployee(p => ({...p, name: e.target.value}))}/></div>
-                <div className="space-y-2"><Label>RUT</Label><Input value={employee.rut || ''} onChange={e => setEmployee(p => ({...p, rut: e.target.value}))}/></div>
+                <div className="space-y-2"><Label>Nombre</Label><Input value={employee.name || ''} onChange={e => setEmployee(p => ({...p, name: e.target.value}))} required/></div>
+                <div className="space-y-2"><Label>RUT</Label><Input value={employee.rut || ''} onChange={e => setEmployee(p => ({...p, rut: e.target.value}))} required/></div>
                 <div className="space-y-2"><Label>Nacionalidad</Label><Input value={employee.nacionalidad || ''} onChange={e => setEmployee(p => ({...p, nacionalidad: e.target.value}))}/></div>
                 <div className="space-y-2"><Label>Fecha de Nacimiento</Label><Input value={employee.fechaNacimiento || ''} onChange={e => setEmployee(p => ({...p, fechaNacimiento: e.target.value}))}/></div>
                 <div className="space-y-2"><Label>Estado Civil</Label><Input value={employee.estadoCivil || ''} onChange={e => setEmployee(p => ({...p, estadoCivil: e.target.value}))}/></div>
@@ -404,7 +489,7 @@ export default function ContratoTrabajoPage() {
                 <div className="space-y-2"><Label>Fecha de firma</Label><DatePicker name="fechaContrato" defaultDate={fechaContrato} onSelect={setFechaContrato}/></div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Cargo / Función</Label><Input value={cargo} onChange={e => setCargo(e.target.value)}/></div>
+                <div className="space-y-2"><Label>Cargo / Función</Label><Input value={cargo} onChange={e => setCargo(e.target.value)} required/></div>
                 <div className="space-y-2"><Label>Lugar de Prestación de Servicios</Label><Input value={lugarTrabajo} onChange={e => setLugarTrabajo(e.target.value)}/></div>
             </div>
              <div className="space-y-2"><Label>Jornada de Trabajo</Label><Textarea value={jornada} onChange={e => setJornada(e.target.value)}/></div>
@@ -435,3 +520,6 @@ export default function ContratoTrabajoPage() {
     </div>
   );
 }
+
+
+    
