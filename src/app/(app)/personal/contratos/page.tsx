@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -345,7 +344,7 @@ export default function ContratoTrabajoPage() {
     }
   };
   
-  const handleGeneratePDF = async () => {
+const handleGeneratePDF = async () => {
     if (!savedContractId) {
         toast({ title: "Contrato no guardado", description: "Primero debes guardar los datos del contrato.", variant: "destructive" });
         return;
@@ -355,17 +354,34 @@ export default function ContratoTrabajoPage() {
         return;
     }
 
-    const renderDoc = async (logoImg: HTMLImageElement, employerSignatureImg: HTMLImageElement) => {
+    const renderDoc = (employerSignatureImg: HTMLImageElement) => {
         const doc = new jsPDF('p', 'mm', 'a4');
         const margin = 15;
         const maxLineWidth = doc.internal.pageSize.getWidth() - margin * 2;
-        
+        let y = 20;
+
+        const checkPageBreak = (neededHeight: number) => {
+            if (y + neededHeight > doc.internal.pageSize.getHeight() - margin) {
+                doc.addPage();
+                y = margin;
+            }
+        };
+
         doc.setFont("times", "bold");
         doc.setFontSize(12);
-        doc.text("CONTRATO DE TRABAJO", doc.internal.pageSize.getWidth() / 2, 20, { align: "center" });
+        doc.text("CONTRATO DE TRABAJO", doc.internal.pageSize.getWidth() / 2, y, { align: "center" });
+        y += 10;
 
-        const firstClauseText = `En ${ciudadContrato}, a ${format(fechaContrato, "d 'de' MMMM 'del' yyyy", { locale: es })}, ${employer.repLegal}, Rut ${employer.rutRepLegal}, en representación de la Empresa ${employer.name}, Rut ${employer.rut}, con domicilio en ${employer.address}, en adelante Empleador y por la otra Don(a) ${employee.name}, Rut ${employee.rut}, de Nacionalidad ${employee.nacionalidad}; Estado ${employee.estadoCivil}; nacido(a) el ${employee.fechaNacimiento} y domiciliado en ${employee.domicilio}, comuna de ${employee.comuna}, Santiago, En adelante el trabajador, se ha convenido el siguiente contrato:`;
+        doc.setFont("times", "normal");
+        doc.setFontSize(10);
         
+        const firstClauseText = `En ${ciudadContrato}, a ${format(fechaContrato, "d 'de' MMMM 'del' yyyy", { locale: es })}, ${employer.repLegal}, Rut ${employer.rutRepLegal}, en representación de la Empresa ${employer.name}, Rut ${employer.rut}, con domicilio en ${employer.address}, en adelante Empleador y por la otra Don(a) ${employee.name}, Rut ${employee.rut}, de Nacionalidad ${employee.nacionalidad}; Estado ${employee.estadoCivil}; nacido(a) el ${employee.fechaNacimiento} y domiciliado en ${employee.domicilio}, comuna de ${employee.comuna}, Santiago, En adelante el trabajador, se ha convenido el siguiente contrato:`;
+        const introLines = doc.splitTextToSize(firstClauseText, maxLineWidth);
+        checkPageBreak(introLines.length * 5 + 5);
+        doc.text(introLines, margin, y);
+        y += introLines.length * 5 + 5;
+
+
         const sueldoBaseWords = numeroALetras(sueldoBase);
         const colacionWords = numeroALetras(colacion);
         const movilizacionWords = numeroALetras(movilizacion);
@@ -381,75 +397,33 @@ export default function ContratoTrabajoPage() {
             { title: "OCTAVO:", content: "Clausula de régimen previsional; se deja constancia que el trabajador cotizará en el régimen previsional chileno, comprometiéndose el empleador a efectuar las retenciones y entregarlas a las instituciones correspondientes." },
             { title: "NOVENO:", content: `El presente contrato de trabajo se suscribe en tres ejemplares, quedando uno en poder del empleador y uno en poder del trabajador dejando testimonio el trabajador que lo leído y entendiendo que recibe en este acto un ejemplar del mismo tenor, debidamente firmado por el empleador.\nEl trabajador informo a ${salud} y ${afp} como sus organismos previsionales.` }
         ];
-
-        let y = 30;
-        doc.setFontSize(10);
-        doc.setFont("times", "normal");
-        const introLines = doc.splitTextToSize(firstClauseText, maxLineWidth);
-        doc.text(introLines, margin, y);
-        y += introLines.length * 5 + 5;
-
+        
         for (const clause of clauses) {
             const titleLines = doc.splitTextToSize(clause.title, maxLineWidth);
-            const contentLines = doc.splitTextToSize(clause.content, maxLineWidth - 10);
+            const contentLines = doc.splitTextToSize(clause.content, maxLineWidth - 5);
             
-            if (y + (titleLines.length + contentLines.length) * 5 > doc.internal.pageSize.getHeight() - margin) {
-                doc.addPage();
-                y = margin;
-            }
-            
+            checkPageBreak((titleLines.length + contentLines.length) * 5 + 5);
+
             doc.setFont("times", "bold");
             doc.text(titleLines, margin, y);
             y += titleLines.length * 5;
-            
+
             doc.setFont("times", "normal");
             doc.text(contentLines, margin + 5, y);
             y += contentLines.length * 5 + 5;
         }
 
-        const signatureY = y + 20;
-        
-        const checkPageBreakForSignature = (neededHeight: number) => {
-          if (signatureY + neededHeight > doc.internal.pageSize.getHeight() - margin) {
-            doc.addPage();
-            return margin; // new Y start
-          }
-          return signatureY;
-        };
+        checkPageBreak(60); // Space for signatures
 
-        const finalSignatureY = checkPageBreakForSignature(50);
-        
-        doc.addImage(employerSignatureImg, 'PNG', 30, finalSignatureY, 65, 25);
-        doc.line(30, finalSignatureY + 25, 95, finalSignatureY + 25);
-        doc.text(employer.name, 62.5, finalSignatureY + 30, { align: 'center' });
-        doc.text(`Rut: ${employer.rut}`, 62.5, finalSignatureY + 35, { align: 'center' });
+        doc.addImage(employerSignatureImg, 'PNG', 30, y, 65, 25);
+        doc.line(30, y + 25, 95, y + 25);
+        doc.text(employer.name, 62.5, y + 30, { align: 'center' });
+        doc.text(`Rut: ${employer.rut}`, 62.5, y + 35, { align: 'center' });
 
-        doc.addImage(workerSignature, 'PNG', 115, finalSignatureY, 65, 25);
-        doc.line(115, finalSignatureY + 25, 180, finalSignatureY + 25);
-        doc.text(employee.name || '', 147.5, finalSignatureY + 30, { align: 'center'});
-        doc.text(`Rut: ${employee.rut || ''}`, 147.5, finalSignatureY + 35, { align: 'center'});
-
-        const pdfOutput = doc.output('datauristring');
-        const pdfName = `Contrato_${employee.name?.replace(/ /g, '_')}_${employee.rut}.pdf`;
-        
-        const storageRef = ref(storage, `legalDocuments/${pdfName}`);
-        try {
-            await uploadString(storageRef, pdfOutput, 'data_url');
-            const downloadURL = await getDownloadURL(storageRef);
-            await addDoc(collection(db, "legalDocuments"), {
-                fileName: pdfName,
-                fileUrl: downloadURL,
-                personId: selectedPersonId,
-                documentType: "Contrato de Trabajo",
-                createdAt: serverTimestamp(),
-            });
-            toast({ title: "Contrato Guardado", description: "El contrato se ha guardado en el repositorio de documentos legales."});
-        } catch (error) {
-            console.error("Error saving contract PDF:", error);
-            toast({ title: "Error al Guardar PDF", description: "No se pudo guardar el PDF en la nube, pero se descargará localmente.", variant: "destructive"});
-        }
-
-        doc.save(pdfName);
+        doc.addImage(workerSignature, 'PNG', 115, y, 65, 25);
+        doc.line(115, y + 25, 180, y + 25);
+        doc.text(employee.name || '', 147.5, y + 30, { align: 'center' });
+        doc.text(`Rut: ${employee.rut || ''}`, 147.5, y + 35, { align: 'center' });
     };
 
     const loadImage = (src: string): Promise<HTMLImageElement> => {
@@ -460,18 +434,37 @@ export default function ContratoTrabajoPage() {
             img.onerror = (err) => reject(err);
         });
     };
-
+    
     try {
-        const [logoImg, employerSigImg] = await Promise.all([
-            loadImage('/logoips.png'),
-            loadImage('/firma-erick-pizarro.png')
-        ]);
-        renderDoc(logoImg, employerSigImg);
+        const employerSigImg = await loadImage('/firma-erick-pizarro.png');
+        renderDoc(employerSigImg);
+        
+        const doc = new jsPDF();
+        renderDoc(employerSigImg) // Call again to get a fresh instance
+        
+        const pdfOutput = doc.output('datauristring');
+        const pdfName = `Contrato_${employee.name?.replace(/ /g, '_')}_${employee.rut}.pdf`;
+        
+        const storageRef = ref(storage, `legalDocuments/${pdfName}`);
+        await uploadString(storageRef, pdfOutput, 'data_url');
+        const downloadURL = await getDownloadURL(storageRef);
+        await addDoc(collection(db, "legalDocuments"), {
+            fileName: pdfName,
+            fileUrl: downloadURL,
+            personId: selectedPersonId,
+            documentType: "Contrato de Trabajo",
+            createdAt: serverTimestamp(),
+        });
+        toast({ title: "Contrato Guardado", description: "El contrato se ha guardado en el repositorio de documentos legales."});
+
+        doc.save(pdfName);
+
     } catch (error) {
-        console.error("Error loading images for PDF:", error);
-        toast({title: "Error", description: "No se pudieron cargar las imágenes para el PDF.", variant: "destructive"});
+        console.error("Error processing PDF:", error);
+        toast({title: "Error", description: "No se pudieron cargar las imágenes o guardar el PDF.", variant: "destructive"});
     }
   };
+
 
   const formatRut = (rut: string): string => {
     if (!rut) return "";
