@@ -32,6 +32,7 @@ import {
   Loader2,
   FileText,
   Download,
+  Trash2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -51,6 +52,16 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -59,12 +70,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { collection, getDocs, query, addDoc, updateDoc, doc, DocumentData, QueryDocumentSnapshot, orderBy, where } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { collection, getDocs, query, addDoc, updateDoc, doc, DocumentData, QueryDocumentSnapshot, orderBy, where, deleteDoc } from "firebase/firestore";
+import { db, storage } from "@/lib/firebase";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import Link from "next/link";
 import { format } from "date-fns";
+import { ref, uploadString, getDownloadURL } from "firebase/storage";
+
 
 type PersonStatus = "Activo" | "Inactivo";
 
@@ -107,6 +120,9 @@ export default function PersonalPage() {
   const [isDocsLoading, setIsDocsLoading] = React.useState(false);
   const [selectedPerson, setSelectedPerson] = React.useState<Person | null>(null);
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
+  const [deletingPerson, setDeletingPerson] = React.useState<Person | null>(null);
+
   const { toast } = useToast();
 
   const fetchAllData = React.useCallback(async () => {
@@ -145,7 +161,7 @@ export default function PersonalPage() {
   
   const subcontractorCompanies = React.useMemo(() => {
       const companies = personnel
-        .filter(p => p.company.toLowerCase() !== 'constructora ips')
+        .filter(p => p.company && p.company.toLowerCase() !== 'constructora ips')
         .map(p => p.company);
       return new Set(companies).size;
   }, [personnel]);
@@ -165,11 +181,6 @@ export default function PersonalPage() {
         return;
     }
     
-    if (selectedFile) {
-        console.log("Uploading file:", selectedFile.name);
-        alert(`Archivo "${selectedFile.name}" seleccionado y listo para ser subido.`);
-    }
-
     try {
         const personData = {
           name,
@@ -247,15 +258,23 @@ export default function PersonalPage() {
     setIsDocsDialogOpen(true);
     setIsDocsLoading(true);
     try {
-        if (!person.rut) {
-            setDocsForPerson([]);
-            return;
-        }
-        // Assuming file name contains RUT, e.g., "Contrato_Juan_Perez_12345678-9.pdf"
-        const docsQuery = query(collection(db, "legalDocuments"), where("fileName", "==", `Contrato_${person.name.replace(/ /g, '_')}.pdf`));
-        const snapshot = await getDocs(docsQuery);
-        const docsList = snapshot.docs.map(d => ({...d.data(), id: d.id}) as LegalDocument);
-        setDocsForPerson(docsList);
+        const [legalDocsSnap, checklistSnap] = await Promise.all([
+            getDocs(query(collection(db, "legalDocuments"), where("personId", "==", person.id))),
+            getDocs(query(collection(db, "completedChecklists"), where("personId", "==", person.id))),
+        ]);
+
+        const legalDocs = legalDocsSnap.docs.map(d => ({...d.data(), id: d.id}) as LegalDocument);
+        
+        const checklistDocs = checklistSnap.docs.map(d => ({
+            id: d.id,
+            fileName: `${d.data().checklistType} - ${format(d.data().fecha.toDate(), 'dd-MM-yyyy')}`,
+            fileUrl: d.data().pdfUrl,
+            createdAt: d.data().createdAt,
+        }) as LegalDocument);
+        
+        const allDocs = [...legalDocs, ...checklistDocs].sort((a,b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+        setDocsForPerson(allDocs);
+
     } catch(error) {
         console.error("Error fetching documents for person:", error);
         toast({ title: "Error", description: "No se pudo buscar la documentación.", variant: "destructive"});
@@ -263,7 +282,20 @@ export default function PersonalPage() {
         setIsDocsLoading(false);
     }
   };
-  
+
+   const handleDeleteDoc = async (docId: string, collectionName: string) => {
+    if (!window.confirm("¿Estás seguro de que quieres eliminar este documento? Esta acción no se puede deshacer.")) return;
+
+    try {
+      await deleteDoc(doc(db, collectionName, docId));
+      toast({ title: "Documento Eliminado" });
+      await openDocsDialog(selectedPerson!);
+    } catch (error) {
+      console.error("Error deleting document: ", error);
+      toast({ title: "Error", description: "No se pudo eliminar el documento.", variant: "destructive"});
+    }
+  }
+
   const openAssignDialog = (person: Person) => {
     setSelectedPerson(person);
     setIsAssignDialogOpen(true);
@@ -272,6 +304,25 @@ export default function PersonalPage() {
   const openFormDialog = (person: Person | null) => {
     setSelectedPerson(person);
     setIsFormDialogOpen(true);
+  }
+
+  const openDeleteDialog = (person: Person) => {
+    setDeletingPerson(person);
+    setIsDeleteDialogOpen(true);
+  }
+
+  const handleDeletePerson = async () => {
+      if (!deletingPerson) return;
+      try {
+          await deleteDoc(doc(db, "personnel", deletingPerson.id));
+          toast({ title: "Éxito", description: `${deletingPerson.name} ha sido eliminado.`});
+          await fetchAllData();
+      } catch (error) {
+          toast({ title: "Error", description: "No se pudo eliminar al trabajador.", variant: "destructive"});
+      } finally {
+          setIsDeleteDialogOpen(false);
+          setDeletingPerson(null);
+      }
   }
 
   return (
@@ -393,19 +444,6 @@ export default function PersonalPage() {
                                     <Label htmlFor="contact">Teléfono de Contacto</Label>
                                     <Input id="contact" name="contact" type="tel" defaultValue={selectedPerson?.contact}/>
                                 </div>
-                                <div className="space-y-2">
-                                  <Label htmlFor="documentation">Documentación (Contrato, ODI, etc.)</Label>
-                                  <div className="flex items-center gap-2">
-                                    <Button asChild variant="outline" className="w-full justify-start font-normal">
-                                        <Label htmlFor="file-upload" className="cursor-pointer">
-                                            <Upload className="mr-2 h-4 w-4"/>
-                                            {selectedFile ? 'Cambiar archivo' : 'Seleccionar archivo'}
-                                        </Label>
-                                    </Button>
-                                    <Input id="file-upload" type="file" className="hidden" onChange={handleFileChange}/>
-                                  </div>
-                                   {selectedFile && <p className="text-xs text-muted-foreground mt-1">Archivo seleccionado: {selectedFile.name}</p>}
-                                </div>
                             </div>
                             <DialogFooter className="mt-4">
                                 <Button type="button" variant="outline" onClick={() => setIsFormDialogOpen(false)}>Cancelar</Button>
@@ -473,6 +511,11 @@ export default function PersonalPage() {
                                   <FileText className="mr-2 h-4 w-4"/>
                                   Ver Documentación
                                 </DropdownMenuItem>
+                                <DropdownMenuSeparator/>
+                                <DropdownMenuItem onSelect={() => openDeleteDialog(person)} className="text-destructive focus:text-destructive">
+                                    <Trash2 className="mr-2 h-4 w-4"/>
+                                    Eliminar
+                                </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
                         </TableCell>
@@ -517,49 +560,70 @@ export default function PersonalPage() {
       </Dialog>
       
       <Dialog open={isDocsDialogOpen} onOpenChange={setIsDocsDialogOpen}>
-          <DialogContent>
-              <DialogHeader>
-                  <DialogTitle>Documentación de {selectedPerson?.name}</DialogTitle>
-                  <DialogDescription>
-                      Listado de documentos legales asociados a este trabajador.
-                  </DialogDescription>
-              </DialogHeader>
-              <div className="py-4">
-                  {isDocsLoading ? (
-                      <div className="flex items-center justify-center h-24">
-                          <Loader2 className="h-6 w-6 animate-spin"/>
-                      </div>
-                  ) : docsForPerson.length > 0 ? (
-                      <ul className="space-y-2">
-                          {docsForPerson.map(doc => (
-                              <li key={doc.id} className="flex items-center justify-between rounded-md border p-3">
-                                  <div className="flex items-center gap-3">
-                                      <FileText className="h-5 w-5 text-muted-foreground"/>
-                                      <div>
-                                          <p className="font-medium">{doc.fileName}</p>
-                                          <p className="text-xs text-muted-foreground">Subido: {doc.createdAt ? format(doc.createdAt.toDate(), 'dd-MM-yyyy') : 'N/A'}</p>
-                                      </div>
-                                  </div>
-                                  <Button asChild variant="outline" size="sm">
-                                      <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer">
-                                          <Download className="mr-2 h-3 w-3"/>
-                                          Descargar
-                                      </a>
-                                  </Button>
-                              </li>
-                          ))}
-                      </ul>
-                  ) : (
-                      <p className="text-center text-muted-foreground py-8">
-                          No se encontró documentación para este trabajador.
-                      </p>
-                  )}
-              </div>
-              <DialogFooter>
-                  <Button variant="outline" onClick={() => setIsDocsDialogOpen(false)}>Cerrar</Button>
-              </DialogFooter>
-          </DialogContent>
-      </Dialog>
+        <DialogContent className="sm:max-w-3xl">
+            <DialogHeader>
+                <DialogTitle>Documentación de {selectedPerson?.name}</DialogTitle>
+                <DialogDescription>
+                    Listado de documentos legales y de seguridad asociados a este trabajador.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="py-4">
+                {isDocsLoading ? (
+                    <div className="flex items-center justify-center h-24">
+                        <Loader2 className="h-6 w-6 animate-spin"/>
+                    </div>
+                ) : docsForPerson.length > 0 ? (
+                    <ScrollArea className="h-72">
+                    <ul className="space-y-2 pr-4">
+                        {docsForPerson.map(doc => (
+                            <li key={doc.id} className="flex items-center justify-between rounded-md border p-3">
+                                <div className="flex items-center gap-3">
+                                    <FileText className="h-5 w-5 text-muted-foreground"/>
+                                    <div>
+                                        <p className="font-medium">{doc.fileName}</p>
+                                        <p className="text-xs text-muted-foreground">Subido: {doc.createdAt ? format(doc.createdAt.toDate(), 'dd-MM-yyyy') : 'N/A'}</p>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                <Button asChild variant="ghost" size="icon" className="h-8 w-8">
+                                    <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer">
+                                        <Download className="h-4 w-4"/>
+                                    </a>
+                                </Button>
+                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => handleDeleteDoc(doc.id, doc.fileName.startsWith('Contrato') ? 'legalDocuments' : 'completedChecklists')}>
+                                    <Trash2 className="h-4 w-4" />
+                                </Button>
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                    </ScrollArea>
+                ) : (
+                    <p className="text-center text-muted-foreground py-8">
+                        No se encontró documentación para este trabajador.
+                    </p>
+                )}
+            </div>
+            <DialogFooter>
+                <Button variant="outline" onClick={() => setIsDocsDialogOpen(false)}>Cerrar</Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+
+    <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>¿Eliminar trabajador?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    Esta acción no se puede deshacer. El registro de <span className="font-bold">{deletingPerson?.name}</span> será eliminado permanentemente.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setDeletingPerson(null)}>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDeletePerson}>Eliminar</AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
     </>
   );
 }
