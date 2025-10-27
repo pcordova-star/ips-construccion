@@ -36,7 +36,7 @@ import autoTable from "jspdf-autotable";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SignaturePad } from "@/components/shared/signature-pad";
 import { Switch } from "@/components/ui/switch";
-import { urlToDataURL, normalizeDataURL } from "@/lib/image-utils";
+import { normalizeDataURL } from "@/lib/image-utils";
 
 // --- Number to Words in Spanish ---
 function Unidades(num: number): string {
@@ -195,7 +195,6 @@ type ContractData = {
 
 const renderDoc = (
     doc: jsPDF, 
-    employerSignatureDataUrl: string, 
     workerSignatureDataUrl: string,
     data: {
         ciudadContrato: string;
@@ -279,15 +278,27 @@ const renderDoc = (
 
     checkPageBreak(60); // Space for signatures
 
-    doc.addImage(employerSignatureDataUrl, 'JPEG', 30, y, 65, 25);
-    doc.line(30, y + 25, 95, y + 25);
-    doc.text(employer.name, 62.5, y + 30, { align: 'center' });
-    doc.text(`Rut: ${employer.rut}`, 62.5, y + 35, { align: 'center' });
+    // Employer signature
+    y += 20; // Move down for the signature block
+    doc.setFont("italic");
+    doc.text("Firmado Digitalmente", 62.5, y, { align: 'center' });
+    y += 5;
+    doc.setFont("normal");
+    doc.line(30, y, 95, y); // Signature line
+    y += 5;
+    doc.text(employer.name, 62.5, y, { align: 'center' });
+    y += 5;
+    doc.text(`Rut: ${employer.rut}`, 62.5, y, { align: 'center' });
 
-    doc.addImage(workerSignatureDataUrl, 'JPEG', 115, y, 65, 25);
-    doc.line(115, y + 25, 180, y + 25);
-    doc.text(employee.name || '', 147.5, y + 30, { align: 'center' });
-    doc.text(`Rut: ${employee.rut || ''}`, 147.5, y + 35, { align: 'center' });
+
+    // Reset y for worker signature to be parallel
+    let workerY = y - 20; // Align with the start of the employer's signature text
+    
+    // Worker signature
+    doc.addImage(workerSignatureDataUrl, 'JPEG', 115, workerY - 15, 65, 25);
+    doc.line(115, workerY + 10, 180, workerY + 10);
+    doc.text(employee.name || '', 147.5, workerY + 15, { align: 'center' });
+    doc.text(`Rut: ${employee.rut || ''}`, 147.5, workerY + 20, { align: 'center' });
 };
 
 
@@ -453,14 +464,10 @@ export default function ContratoTrabajoPage() {
     }
 
     try {
-        const [employerSig, workerSig] = await Promise.all([
-            urlToDataURL('/firma-erick-pizarro.png', 'jpeg'),
-            normalizeDataURL(workerSignature, 'jpeg')
-        ]);
-        
+        const workerSigDataUrl = await normalizeDataURL(workerSignature, 'jpeg');
         const doc = new jsPDF();
         
-        renderDoc(doc, employerSig, workerSig, {
+        renderDoc(doc, workerSigDataUrl, {
             ciudadContrato, fechaContrato, employer, employee, cargo, lugarTrabajo, tipoContrato, duracionContrato, sueldoBase, colacion, movilizacion, gratificacion, jornada, fechaInicio, salud, afp
         });
         
@@ -598,10 +605,11 @@ export default function ContratoTrabajoPage() {
              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-4 border-t">
                 <div className="space-y-2">
                     <Label>Firma del Representante Legal (Empleador)</Label>
-                    <div className="border rounded-lg flex items-center justify-center h-24 bg-muted/50">
-                        <img src="/firma-erick-pizarro.png" alt="Firma Erick Pizarro" className="h-20" />
+                    <div className="border rounded-lg flex flex-col items-center justify-center h-24 bg-muted/50 p-2">
+                        <p className="text-sm font-semibold italic">Firmado Digitalmente</p>
+                        <p className="text-xs text-muted-foreground">Erick Leonardo Pizarro</p>
+                        <p className="text-xs text-muted-foreground">{format(fechaContrato || new Date(), 'PPP', {locale: es})}</p>
                     </div>
-                    <p className="text-xs text-muted-foreground text-center">Firma de: Erick Leonardo Pizarro</p>
                 </div>
                 <div className="space-y-2">
                     <Label>Firma del Trabajador</Label>
@@ -635,4 +643,5 @@ export default function ContratoTrabajoPage() {
     </div>
   );
 }
+
 
