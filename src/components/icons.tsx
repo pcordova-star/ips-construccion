@@ -1,3 +1,4 @@
+
 import Image from 'next/image';
 
 export const Icons = {
@@ -7,6 +8,7 @@ export const Icons = {
       alt="Logo de IPS Constructora"
       width={props.width || 64}
       height={props.height || 64}
+      style={{ width: 'auto', height: 'auto' }}
       unoptimized
       {...props}
       // Si el logo es oscuro y no se ve bien sobre fondo oscuro,
