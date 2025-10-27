@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -34,6 +35,7 @@ import autoTable from "jspdf-autotable";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SignaturePad } from "@/components/shared/signature-pad";
 import { Switch } from "@/components/ui/switch";
+import { urlToDataURL } from "@/lib/image-utils";
 
 // --- Number to Words in Spanish ---
 function Unidades(num: number): string {
@@ -234,8 +236,8 @@ export default function ContratoTrabajoPage() {
 
     const renderDoc = (
         doc: jsPDF, 
-        employerSignatureImg: HTMLImageElement, 
-        workerSignatureUrl: string,
+        employerSignatureDataUrl: string, 
+        workerSignatureDataUrl: string,
         data: {
             ciudadContrato: string;
             fechaContrato: Date;
@@ -318,12 +320,12 @@ export default function ContratoTrabajoPage() {
 
         checkPageBreak(60); // Space for signatures
 
-        doc.addImage(employerSignatureImg, 'PNG', 30, y, 65, 25);
+        doc.addImage(employerSignatureDataUrl, 'JPEG', 30, y, 65, 25);
         doc.line(30, y + 25, 95, y + 25);
         doc.text(employer.name, 62.5, y + 30, { align: 'center' });
         doc.text(`Rut: ${employer.rut}`, 62.5, y + 35, { align: 'center' });
 
-        doc.addImage(workerSignatureUrl, 'PNG', 115, y, 65, 25);
+        doc.addImage(workerSignatureDataUrl, 'JPEG', 115, y, 65, 25);
         doc.line(115, y + 25, 180, y + 25);
         doc.text(employee.name || '', 147.5, y + 30, { align: 'center' });
         doc.text(`Rut: ${employee.rut || ''}`, 147.5, y + 35, { align: 'center' });
@@ -448,21 +450,19 @@ export default function ContratoTrabajoPage() {
         return;
     }
 
-    const loadImage = (src: string): Promise<HTMLImageElement> => {
-        return new Promise((resolve, reject) => {
-            const img = new Image();
-            img.onload = () => resolve(img);
-            img.onerror = (err) => reject(err);
-            img.src = src;
-        });
-    };
-
     try {
-        const employerSignatureImg = await loadImage('/firma-erick-pizarro.png');
+        // Correctly get the absolute URL for the employer's signature
+        const employerSignatureStaticUrl = new URL('/firma-erick-pizarro.png', window.location.origin).href;
+
+        // Use Promise.all to ensure both images are processed before rendering
+        const [employerSignatureDataUrl, workerSignatureDataUrl] = await Promise.all([
+            urlToDataURL(employerSignatureStaticUrl, 'jpeg'),
+            urlToDataURL(workerSignature, 'jpeg')
+        ]);
         
         const doc = new jsPDF();
         
-        renderDoc(doc, employerSignatureImg, workerSignature, {
+        renderDoc(doc, employerSignatureDataUrl, workerSignatureDataUrl, {
             ciudadContrato, fechaContrato, employer, employee, cargo, lugarTrabajo, tipoContrato, duracionContrato, sueldoBase, colacion, movilizacion, gratificacion, jornada, fechaInicio, salud, afp
         });
         
