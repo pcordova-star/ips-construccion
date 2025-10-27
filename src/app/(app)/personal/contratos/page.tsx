@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -129,7 +128,7 @@ function Miles(num: number): string {
         return strResto;
     }
     
-    return strMiles + (resto > 0 ? ' ' + strResto : '');
+    return strMiles.trim() + (resto > 0 ? ' ' + strResto : '');
 }
 
 function Millones(num: number): string {
@@ -208,7 +207,7 @@ export default function ContratoTrabajoPage() {
       rutRepLegal: "12.889.580-9",
       address: "Los limoneros #7480, Cerrillos, Santiago"
   });
-  const [employerSignature, setEmployerSignature] = React.useState("");
+  const [workerSignature, setWorkerSignature] = React.useState("");
 
 
   // Employee data
@@ -346,17 +345,22 @@ export default function ContratoTrabajoPage() {
         toast({ title: "Contrato no guardado", description: "Primero debes guardar los datos del contrato.", variant: "destructive" });
         return;
     }
-    if (!employee.name || !fechaContrato || !fechaInicio) {
-        toast({ title: "Datos incompletos", description: "Faltan datos del trabajador o fechas.", variant: "destructive" });
+    if (!employee.name || !fechaContrato || !fechaInicio || !workerSignature) {
+        toast({ title: "Datos incompletos", description: "Faltan datos del trabajador, fechas o la firma del trabajador.", variant: "destructive" });
         return;
     }
 
     const doc = new jsPDF('p', 'mm', 'a4');
+    const margin = 15;
+    const maxLineWidth = doc.internal.pageSize.getWidth() - margin * 2;
     
     const logoImg = new Image();
     logoImg.src = '/logoips.png'; 
 
-    logoImg.onload = async () => {
+    const employerSignatureImg = new Image();
+    employerSignatureImg.src = '/firma-erick-pizarro.svg';
+
+    const renderDoc = async () => {
         doc.setFont("times", "bold");
         doc.setFontSize(12);
         doc.text("CONTRATO DE TRABAJO", doc.internal.pageSize.getWidth() / 2, 20, { align: "center" });
@@ -368,53 +372,60 @@ export default function ContratoTrabajoPage() {
         const movilizacionWords = numeroALetras(movilizacion);
 
         const clauses = [
-            { title: "PRIMERO", content: `El trabajador se compromete y obliga a ejecutar, en el ${cargo}, ubicado en ${lugarTrabajo}, pudiendo ser trasladado a otra instalación u obra o faena de la empresa, en labores similares dentro de la ciudad, por causa justificada, sin que ello importe menoscabo para el trabajador.\nEl presente contrato será a ${tipoContrato} con una duración de ${duracionContrato}.` },
-            { title: "SEGUNDO", content: `Por las labores indicadas en la cláusula anterior, el trabajador percibe una renta de acuerdo con lo siguiente.\nSueldo Base: $${sueldoBase.toLocaleString('es-CL')} mensual (${sueldoBaseWords} pesos).\nAdicionalmente, se pagará un bono de colación de $${colacion.toLocaleString('es-CL')} (${colacionWords} pesos) y un bono de movilización de $${movilizacion.toLocaleString('es-CL')} (${movilizacionWords} pesos).\nAdemás, la Empresa se obliga a pagar al empleado una gratificación anual equivalente al ${gratificacion}.\nDe las remuneraciones en dinero efectivo anteriormente mencionadas le serán canceladas al trabajador en el lugar de trabajo, entre los cinco días del mes siguiente vencido, y de cuyo monto se harán los descuentos legales vigentes.\nLa remuneración en dinero será reajustada en la forma y condiciones que determinen las leyes vigentes.` },
-            { title: "TERCERO", content: `La jornada ordinaria de trabajo será de 44 Horas semanales las cuales serán distribuidas en el siguiente turno:\n- ${jornada}` },
-            { title: "CUARTO", content: "Se conviene que el trabajador, accede a trabajar horas extraordinarias las que serán pagadas en el exceso de la jornada ordinaria semanal en conformidad a la ley.\nLas horas extraordinarias aquí aludidas previamente deben estar autorizadas por el empleador. La falta de esta autorización se entenderá por no autorizadas y por ende no serán canceladas.\nEl trabajador, se compromete a comunicar por escrito al empleador todo cambio o rectificación de régimen de pensiones o salud que le corresponda y ello en la debida oportunidad. En todo caso, se deja constancia que no es responsabilidad del empleador las consecuencias de eventuales datos erróneos dados para efectos por parte del trabajador." },
-            { title: "QUINTO", content: `Se deja constancia que el trabajador individualizado precedentemente, ingreso a prestar servicios a contar del día ${format(fechaInicio, "d 'de' MMMM 'del' yyyy", { locale: es })}.` },
-            { title: "SEXTO", content: "Desde ya las partes vienen a elevar a la categoría de incumplimiento grave de las obligaciones que impone el contrato, y que, por ende, darán derecho al empleador a poner término al contrato de trabajo en forma inmediata y sin derecho a indemnización alguna, por las siguientes circunstancias.\na.- Ingerir o consumir cualquier tipo de bebidas alcohólicas y cualquier sustancia cuya circulación se encuentre prohibida por la ley, que tenga la virtud de producir alucinaciones o la obnubilación de los sentidos, en el lugar de trabajo y dentro de la jornada de trabajo.\nb.- El retraso reiterado en el ingreso a la jornada diaria de trabajo, entendiendo por atraso reiterado más de 4 retrasos en el mes, o un total de dos horas en una semana.\nc.- El retiro anticipado de la jornada de trabajo, sin autorización previa y por escrito del empleador, entendiendo, las partes, que la expiración de la jornada diaria de trabajo se produce en el mismo lugar en el cual desempeñan las funciones para las cuales fue contratado.\nd.-Cualquier tipo de agresión física o verbal hacia otros trabajadores o a sus jefes directos o indirectos." },
-            { title: "SEPTIMO", content: "Clausula de vigencia; la obligación de prestar servicios emanadas del siguiente contrato solo podrá cumplirse una vez que el trabajador haya obtenido la visación de residencia correspondiente en Chile o el permiso especial de trabajo para extranjeros con visa en trámite." },
-            { title: "OCTAVO", content: "Clausula de régimen previsional; se deja constancia que el trabajador cotizará en el régimen previsional chileno, comprometiéndose el empleador a efectuar las retenciones y entregarlas a las instituciones correspondientes." },
-            { title: "NOVENO", content: `El presente contrato de trabajo se suscribe en tres ejemplares, quedando uno en poder del empleador y uno en poder del trabajador dejando testimonio el trabajador que lo leído y entendiendo que recibe en este acto un ejemplar del mismo tenor, debidamente firmado por el empleador.\nEl trabajador informo a ${salud} y ${afp} como sus organismos previsionales.` }
+            { title: "PRIMERO:", content: `El trabajador se compromete y obliga a ejecutar, en el ${cargo}, ubicado en ${lugarTrabajo}, pudiendo ser trasladado a otra instalación u obra o faena de la empresa, en labores similares dentro de la ciudad, por causa justificada, sin que ello importe menoscabo para el trabajador.\nEl presente contrato será a ${tipoContrato} con una duración de ${duracionContrato}.` },
+            { title: "SEGUNDO:", content: `Por las labores indicadas en la cláusula anterior, el trabajador percibe una renta de acuerdo con lo siguiente.\nSueldo Base: $${sueldoBase.toLocaleString('es-CL')} mensual (${sueldoBaseWords} pesos).\nAdicionalmente, se pagará un bono de colación de $${colacion.toLocaleString('es-CL')} (${colacionWords} pesos) y un bono de movilización de $${movilizacion.toLocaleString('es-CL')} (${movilizacionWords} pesos).\nAdemás, la Empresa se obliga a pagar al empleado una gratificación anual equivalente al ${gratificacion}.\nDe las remuneraciones en dinero efectivo anteriormente mencionadas le serán canceladas al trabajador en el lugar de trabajo, entre los cinco días del mes siguiente vencido, y de cuyo monto se harán los descuentos legales vigentes.\nLa remuneración en dinero será reajustada en la forma y condiciones que determinen las leyes vigentes.` },
+            { title: "TERCERO:", content: `La jornada ordinaria de trabajo será de 44 Horas semanales las cuales serán distribuidas en el siguiente turno:\n- ${jornada}` },
+            { title: "CUARTO:", content: "Se conviene que el trabajador, accede a trabajar horas extraordinarias las que serán pagadas en el exceso de la jornada ordinaria semanal en conformidad a la ley.\nLas horas extraordinarias aquí aludidas previamente deben estar autorizadas por el empleador.\nLa falta de esta autorización se entenderá por no autorizadas y por ende no serán canceladas.\nEl trabajador, se compromete a comunicar por escrito al empleador todo cambio o rectificación de régimen de pensiones o salud que le corresponda y ello en la debida oportunidad. En todo caso, se deja constancia que no es responsabilidad del empleador las consecuencias de eventuales datos erróneos dados para efectos por parte del trabajador." },
+            { title: "QUINTO:", content: `Se deja constancia que el trabajador individualizado precedentemente, ingreso a prestar servicios a contar del día ${format(fechaInicio, "d 'de' MMMM 'del' yyyy", { locale: es })}.` },
+            { title: "SEXTO:", content: "Desde ya las partes vienen a elevar a la categoría de incumplimiento grave de las obligaciones que impone el contrato, y que, por ende, darán derecho al empleador a poner término al contrato de trabajo en forma inmediata y sin derecho a indemnización alguna, por las siguientes circunstancias.\na.- Ingerir o consumir cualquier tipo de bebidas alcohólicas y cualquier sustancia cuya circulación se encuentre prohibida por la ley, que tenga la virtud de producir alucinaciones o la obnubilación de los sentidos, en el lugar de trabajo y dentro de la jornada de trabajo.\nb.- El retraso reiterado en el ingreso a la jornada diaria de trabajo, entendiendo por atraso reiterado más de 4 retrasos en el mes, o un total de dos horas en una semana.\nc.- El retiro anticipado de la jornada de trabajo, sin autorización previa y por escrito del empleador, entendiendo, las partes, que la expiración de la jornada diaria de trabajo se produce en el mismo lugar en el cual desempeñan las funciones para las cuales fue contratado.\nd.-Cualquier tipo de agresión física o verbal hacia otros trabajadores o a sus jefes directos o indirectos." },
+            { title: "SEPTIMO:", content: "Clausula de vigencia; la obligación de prestar servicios emanadas del siguiente contrato solo podrá cumplirse una vez que el trabajador haya obtenido la visación de residencia correspondiente en Chile o el permiso especial de trabajo para extranjeros con visa en trámite." },
+            { title: "OCTAVO:", content: "Clausula de régimen previsional; se deja constancia que el trabajador cotizará en el régimen previsional chileno, comprometiéndose el empleador a efectuar las retenciones y entregarlas a las instituciones correspondientes." },
+            { title: "NOVENO:", content: `El presente contrato de trabajo se suscribe en tres ejemplares, quedando uno en poder del empleador y uno en poder del trabajador dejando testimonio el trabajador que lo leído y entendiendo que recibe en este acto un ejemplar del mismo tenor, debidamente firmado por el empleador.\nEl trabajador informo a ${salud} y ${afp} como sus organismos previsionales.` }
         ];
 
-        autoTable(doc, {
-            startY: 28,
-            theme: 'plain',
-            styles: { font: 'times', fontSize: 10, cellPadding: 0 },
-            body: [[{ content: firstClauseText, styles: { halign: 'justify' }}]],
-        });
+        let y = 30;
+        doc.setFontSize(10);
+        doc.setFont("times", "normal");
+        const introLines = doc.splitTextToSize(firstClauseText, maxLineWidth);
+        doc.text(introLines, margin, y);
+        y += introLines.length * 5 + 5;
 
-        autoTable(doc, {
-            startY: (doc as any).lastAutoTable.finalY + 5,
-            theme: 'plain',
-            styles: { font: 'times', fontSize: 10, cellPadding: 0 },
-            body: clauses.map(c => [
-                { content: `${c.title}:`, styles: { fontStyle: 'bold' } },
-                { content: c.content, styles: { halign: 'justify' } }
-            ]),
-        });
+        for (const clause of clauses) {
+            const titleLines = doc.splitTextToSize(clause.title, maxLineWidth);
+            const contentLines = doc.splitTextToSize(clause.content, maxLineWidth - 10);
+            
+            if (y + (titleLines.length + contentLines.length) * 5 > doc.internal.pageSize.getHeight() - margin) {
+                doc.addPage();
+                y = margin;
+            }
+            
+            doc.setFont("times", "bold");
+            doc.text(titleLines, margin, y);
+            y += titleLines.length * 5;
+            
+            doc.setFont("times", "normal");
+            doc.text(contentLines, margin + 5, y);
+            y += contentLines.length * 5 + 5;
+        }
 
-        const signatureY = (doc as any).lastAutoTable.finalY + 20;
+        const signatureY = y + 20;
         
         const checkPageBreakForSignature = (neededHeight: number) => {
-          if (signatureY + neededHeight > doc.internal.pageSize.getHeight() - 15) {
+          if (signatureY + neededHeight > doc.internal.pageSize.getHeight() - margin) {
             doc.addPage();
-            return 20; // new Y start
+            return margin; // new Y start
           }
           return signatureY;
         };
 
         const finalSignatureY = checkPageBreakForSignature(50);
         
-        if (employerSignature) {
-          doc.addImage(employerSignature, 'PNG', 30, finalSignatureY, 65, 25);
-        }
+        doc.addImage(employerSignatureImg, 'SVG', 30, finalSignatureY, 65, 25);
         doc.line(30, finalSignatureY + 25, 95, finalSignatureY + 25);
         doc.text(employer.name, 62.5, finalSignatureY + 30, { align: 'center' });
         doc.text(`Rut: ${employer.rut}`, 62.5, finalSignatureY + 35, { align: 'center' });
 
+        doc.addImage(workerSignature, 'PNG', 115, finalSignatureY, 65, 25);
         doc.line(115, finalSignatureY + 25, 180, finalSignatureY + 25);
         doc.text(employee.name || '', 147.5, finalSignatureY + 30, { align: 'center'});
         doc.text(`Rut: ${employee.rut || ''}`, 147.5, finalSignatureY + 35, { align: 'center'});
@@ -440,7 +451,20 @@ export default function ContratoTrabajoPage() {
         }
 
         doc.save(pdfName);
-    }
+    };
+
+     // Ensure both images are loaded before rendering
+    let loadedImages = 0;
+    const totalImages = 2;
+    const onImageLoad = () => {
+        loadedImages++;
+        if (loadedImages === totalImages) {
+            renderDoc();
+        }
+    };
+    logoImg.onload = onImageLoad;
+    employerSignatureImg.onload = onImageLoad;
+
   };
 
   const formatRut = (rut: string): string => {
@@ -549,9 +573,9 @@ export default function ContratoTrabajoPage() {
              <div className="space-y-2"><Label>Jornada de Trabajo</Label><Textarea value={jornada} onChange={e => setJornada(e.target.value)} rows={4}/></div>
              <div className="space-y-2"><Label>Fecha Inicio de Servicios</Label><DatePicker name="fechaInicio" defaultDate={fechaInicio} onSelect={setFechaInicio}/></div>
               <div className="space-y-2 border-t pt-4">
-                <Label>Firma del Representante del Empleador</Label>
-                <SignaturePad onSignatureEnd={setEmployerSignature} />
-                <p className="text-xs text-muted-foreground text-center">({employer.repLegal})</p>
+                <Label>Firma del Trabajador</Label>
+                <SignaturePad onSignatureEnd={setWorkerSignature} />
+                <p className="text-xs text-muted-foreground text-center">(Firma de: {employee.name || 'Trabajador'})</p>
               </div>
         </CardContent>
       </Card>
