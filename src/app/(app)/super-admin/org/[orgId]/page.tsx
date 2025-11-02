@@ -2,16 +2,15 @@
 "use client";
 
 import * as React from "react";
-import { useParams, useRouter } from "next/navigation";
-import { collection, doc, getDoc, query, where, orderBy, onSnapshot } from "firebase/firestore";
+import { useParams } from "next/navigation";
+import { collection, doc, getDoc, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertTriangle, Building, Mail, Phone, User, Users } from "lucide-react";
+import { AlertTriangle, Building, Users } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { CommunicationChannel } from "@/app/(app)/obras/[obraId]/components/communication-channel";
 
 
@@ -31,7 +30,6 @@ type OrgUser = {
 
 export default function OrgDetailPage() {
   const params = useParams();
-  const router = useRouter();
   const orgId = params.orgId as string;
   
   const [org, setOrg] = React.useState<Org | null>(null);
@@ -158,4 +156,3 @@ export default function OrgDetailPage() {
     </div>
   );
 }
-
