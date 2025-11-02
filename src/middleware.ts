@@ -1,4 +1,3 @@
-
 // This file is intentionally deactivated by renaming it with a leading underscore.
 // The primary routing logic post-login is now handled by the /dashboard page,
 // which acts as a "dispatcher" to avoid race conditions between middleware and client-side auth state.
