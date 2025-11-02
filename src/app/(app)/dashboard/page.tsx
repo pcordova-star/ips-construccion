@@ -18,6 +18,7 @@ import { Icons } from '@/components/icons';
 import { motion } from "framer-motion";
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
+import { useRouter } from 'next/navigation';
 
 type SiteCompliance = {
   id: string;
@@ -89,12 +90,19 @@ const itemVariants = {
 };
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
+  const router = useRouter();
   const [programCompliance, setProgramCompliance] = React.useState<SiteCompliance[]>([]);
   const [openRisks, setOpenRisks] = React.useState(0);
   const [totalBudget, setTotalBudget] = React.useState(0);
   const [stockStatus, setStockStatus] = React.useState({ percentage: 100, label: "Niveles normales" });
   const [recentDocs, setRecentDocs] = React.useState<SupportDocument[]>([]);
+  
+  React.useEffect(() => {
+    if (userProfile?.superadmin) {
+      router.replace('/super-admin');
+    }
+  }, [userProfile, router]);
   
   React.useEffect(() => {
     const fetchDashboardData = async () => {
@@ -173,6 +181,15 @@ export default function DashboardPage() {
 
     fetchDashboardData();
   }, []);
+  
+  if (userProfile?.superadmin) {
+    return (
+       <div className="flex h-screen w-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+        <p className="ml-2">Redirigiendo al panel de administrador...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">

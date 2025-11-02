@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -12,7 +13,6 @@ import {
   AuthError,
 } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
-import { collection, query, where, limit, getDocs } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -140,12 +140,9 @@ export default function LoginPage() {
 
     } catch (error: any) {
         const firebaseError = error as AuthError;
-        const errorMessage = getFirebaseErrorMessage(firebaseError);
-        const detailMessage = error.details ? ` Detalle: ${error.details}` : ` Detalle: ${error.message}`;
-        
         toast({
             title: "Error en el registro",
-            description: `${errorMessage}${detailMessage}`,
+            description: getFirebaseErrorMessage(firebaseError),
             variant: "destructive",
         });
     } finally {
