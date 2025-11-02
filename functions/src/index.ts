@@ -14,12 +14,16 @@ if (!admin.apps.length) {
   admin.initializeApp();
 }
 
+const storage = admin.storage();
+
+
 // Export claims function
 export { setUserOrgRole } from './claims';
 export { assignCourses } from './courses';
 export { recertCheck } from './scheduler';
 export { getDailyTalk } from './talks';
 export { planDailyTalks } from './dailyTalks';
+export { markAttendance } from './attendance';
 
 
 type Tipo = "obra" | "planta" | "faena";
@@ -158,6 +162,36 @@ export const sendWelcomeEmail = onCall(async (req) => {
         console.error('Error creating welcome email doc:', error);
         throw new HttpsError('internal', 'No se pudo programar el envío del correo de bienvenida.');
     }
+});
+
+
+export const uploadProjectPhoto = onCall(async (request) => {
+  if (!request.auth) {
+    throw new Error("Authentication required.");
+  }
+
+  const { fileBuffer, fileName, contentType, obraId } = request.data;
+  if (!fileBuffer || !fileName || !contentType || !obraId) {
+    throw new Error("Invalid photo data provided.");
+  }
+
+  const bucket = storage.bucket(); 
+  const file = bucket.file(`projectPhotos/${obraId}/${Date.now()}_${fileName}`);
+
+  const buffer = Buffer.from(fileBuffer, "base64");
+
+  await file.save(buffer, {
+    metadata: {
+      contentType: contentType,
+    },
+  });
+
+  const [url] = await file.getSignedUrl({
+    action: "read",
+    expires: "03-09-2491", // Far-future expiration date
+  });
+
+  return { fileUrl: url, fileName: fileName };
 });
 
 
