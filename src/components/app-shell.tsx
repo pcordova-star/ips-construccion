@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -127,14 +126,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { toast } = useToast();
-  const { user, userProfile, loading } = useAuth();
-
-
-  React.useEffect(() => {
-    if (!loading && !user) {
-        router.replace('/login');
-    }
-  }, [user, loading, router]);
+  const { user, userProfile } = useAuth();
   
   const handleLogout = async () => {
     try {

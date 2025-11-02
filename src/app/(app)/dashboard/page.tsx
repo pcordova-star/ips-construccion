@@ -97,13 +97,6 @@ export default function Dashboard() {
   const [totalBudget, setTotalBudget] = React.useState(0);
   const [stockStatus, setStockStatus] = React.useState({ percentage: 100, label: "Niveles normales" });
   const [recentDocs, setRecentDocs] = React.useState<SupportDocument[]>([]);
-  const router = useRouter();
-
-  React.useEffect(() => {
-    if (userProfile?.superadmin) {
-      router.replace('/super-admin');
-    }
-  }, [userProfile, router]);
   
   React.useEffect(() => {
     const fetchDashboardData = async () => {
