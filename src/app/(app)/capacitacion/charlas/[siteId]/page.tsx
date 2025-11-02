@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from 'react';
@@ -5,9 +6,11 @@ import QRCode from 'qrcode';
 import { collection, query, where, getDocs, Timestamp, doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { startOfDay, endOfDay } from 'date-fns';
-import { Loader2, QrCode, Check, Shield } from 'lucide-react';
+import { Loader2, QrCode, Check, Shield, ChevronLeft } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import type { Session, TalkTemplate } from '@/types/capacitacion';
+import { Button } from '@/components/ui/button';
+import { useRouter } from 'next/navigation';
 
 export default function CharlaHoyPage({ params }: { params:{ siteId:string } }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -15,6 +18,7 @@ export default function CharlaHoyPage({ params }: { params:{ siteId:string } }) 
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     if (!params.siteId) return;
@@ -92,6 +96,10 @@ export default function CharlaHoyPage({ params }: { params:{ siteId:string } }) 
 
   return (
     <div className="max-w-4xl mx-auto p-4 md:p-6 space-y-6">
+        <Button variant="ghost" onClick={() => router.back()} className="mb-2 -ml-4">
+            <ChevronLeft className="mr-2 h-4 w-4"/>
+            Volver a la selección de obra
+        </Button>
       <Card>
           <CardHeader>
               <CardTitle className="text-3xl font-bold font-headline">{session.tema}</CardTitle>
