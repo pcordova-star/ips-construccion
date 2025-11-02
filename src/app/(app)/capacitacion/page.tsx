@@ -26,7 +26,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, Loader2, Upload, ArrowRight, Video, MoreVertical, Edit, Trash2, Download, Filter, BookCopy, ChevronLeft } from "lucide-react";
+import { PlusCircle, Loader2, Upload, ArrowRight, Video, MoreVertical, Edit, Trash2, Download, Filter, BookCopy, ChevronLeft, Presentation } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -373,13 +373,28 @@ export default function CapacitacionPage() {
                 </CardContent>
             </Link>
         </Card>
+        <Card asChild className="hover:shadow-md transition-colors cursor-pointer">
+            <Link href="/capacitacion/charlas">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                        <Presentation className="h-6 w-6 text-primary"/>
+                        Charlas Diarias por Obra
+                    </CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <p className="text-sm text-muted-foreground">
+                        Accede a la charla de seguridad programada para hoy en cada obra y proyecta el QR de asistencia.
+                    </p>
+                </CardContent>
+            </Link>
+        </Card>
         {loading ? (
-            Array.from({length: 2}).map((_, i) => (
+            Array.from({length: 1}).map((_, i) => (
                 <Card key={i}><CardContent className="p-6"><Skeleton className="h-48 w-full"/></CardContent></Card>
             ))
         ) : trainings.length === 0 ? (
-             <div className="col-span-full text-center text-muted-foreground py-10">
-                <p>No hay capacitaciones disponibles.</p>
+             <div className="col-span-full md:col-span-1 text-center text-muted-foreground py-10 flex flex-col items-center justify-center border rounded-lg">
+                <p>No hay capacitaciones generales.</p>
                 <Button onClick={() => setIsAddDialogOpen(true)} variant="link">Añade la primera</Button>
             </div>
         ) : (
