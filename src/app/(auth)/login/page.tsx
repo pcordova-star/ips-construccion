@@ -77,8 +77,7 @@ export default function LoginPage() {
     const formData = new FormData(event.currentTarget);
     const email = (formData.get('email') as string)?.trim();
     const password = formData.get('password') as string;
-    const target = activeTab === 'login' || activeTab === 'register' ? 'dashboard' : 'portal';
-
+    
     if (!email || !password) {
         toast({
             title: "Campos requeridos",
@@ -90,29 +89,13 @@ export default function LoginPage() {
     }
 
     try {
-      if (target === 'portal') {
-        const q = query(
-          collection(db, "sites"),
-          where("clientEmail", "==", email.toLowerCase()),
-          where("status", "==", "Adjudicada"),
-          limit(1)
-        );
-        const querySnapshot = await getDocs(q);
-        if (querySnapshot.empty) {
-            throw new Error("Acceso Denegado: No se encontró una obra activa para este correo.");
-        }
-         await signInWithEmailAndPassword(auth, email, password);
-         router.push('/portal');
-      } else {
-        await signInWithEmailAndPassword(auth, email, password);
-        router.push('/dashboard');
-      }
-
+      await signInWithEmailAndPassword(auth, email, password);
+      router.push('/dashboard');
     } catch (error: any) {
       const firebaseError = error as AuthError;
       toast({
         title: "Error al iniciar sesión",
-        description: error.message || getFirebaseErrorMessage(firebaseError),
+        description: getFirebaseErrorMessage(firebaseError),
         variant: "destructive",
       });
     } finally {
@@ -146,7 +129,6 @@ export default function LoginPage() {
 
         await updateProfile(user, { displayName });
         
-        // Asumiendo que esta función está definida para llamar a la Cloud Function
         await sendWelcomeEmail({ email, displayName, companyName });
         
         toast({
@@ -158,9 +140,12 @@ export default function LoginPage() {
 
     } catch (error: any) {
         const firebaseError = error as AuthError;
+        const errorMessage = getFirebaseErrorMessage(firebaseError);
+        const detailMessage = error.details ? ` Detalle: ${error.details}` : '';
+        
         toast({
             title: "Error en el registro",
-            description: getFirebaseErrorMessage(firebaseError),
+            description: `${errorMessage}${detailMessage}`,
             variant: "destructive",
         });
     } finally {
