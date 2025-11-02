@@ -28,6 +28,11 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin(request.resource.data.orgId);
     }
     
+    match /talkTemplates/{tplId} {
+      allow read: if resource.data.orgId == 'global' || inOrg(resource.data.orgId);
+      allow create, update, delete: if isAdmin(request.resource.data.orgId);
+    }
+    
     // La colección de correos solo debe ser accesible desde el backend (Cloud Functions)
     match /mail/{docId} {
       allow read, write: if false;
