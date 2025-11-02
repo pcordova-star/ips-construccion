@@ -4,9 +4,26 @@
 import * as admin from 'firebase-admin';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import type { Site, TalkTemplate } from '../../types/capacitacion';
+import { format } from 'date-fns';
+
 
 if (!admin.apps.length) admin.initializeApp();
 const db = admin.firestore();
+
+
+/**
+ * Genera un índice determinista basado en un string (seed).
+ * @param total El número total de items para elegir.
+ * @param seed El string a partir del cual generar el hash.
+ * @returns Un índice entre 0 y total-1.
+ */
+function pickDeterministicIndex(total: number, seed: string): number {
+  if (total <= 0) return 0;
+  // hash simple FNV-1a
+  let h = 2166136261;
+  for (let i=0; i<seed.length; i++) h = (h ^ seed.charCodeAt(i)) * 16777619;
+  return Math.abs(h) % total;
+}
 
 
 /**
@@ -63,13 +80,12 @@ export const getDailyTalk = onCall({ region: "us-central1" }, async (req) => {
     return { talk: null, message: "No se encontraron charlas disponibles para este sitio." };
   }
 
-  // 4. Lógica de rotación determinista
+  // 4. Lógica de rotación determinista usando el hash
   const today = new Date();
-  const dayOfYear = Math.floor((today.getTime() - new Date(today.getFullYear(), 0, 0).getTime()) / 1000 / 60 / 60 / 24);
-  const siteNumericId = siteId.replace(/\D/g, '').slice(0, 5); // Tomar algunos números del ID
-  const seed = dayOfYear + parseInt(siteNumericId || "0", 10);
+  const dateSeed = format(today, "yyyy-MM-dd");
+  const seed = `${dateSeed}:${siteId}`;
   
-  const selectedIndex = seed % templates.length;
+  const selectedIndex = pickDeterministicIndex(templates.length, seed);
   const selectedTalk = templates[selectedIndex];
 
   return { talk: selectedTalk };
