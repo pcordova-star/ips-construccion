@@ -6,8 +6,12 @@ if (!admin.apps.length) admin.initializeApp();
 type Rol = 'admin'|'prevencionista'|'jefe_obra'|'trabajador'|'contratista';
 
 export const setUserOrgRole = onCall<{ uid:string; orgId:string; rol:Rol }>(async (req) => {
+  if (!req.auth?.token) {
+    throw new Error('No autenticado');
+  }
+
   const { uid, orgId, rol } = req.data;
-  // Seguridad: solo admins podrán llamar esto (revisa req.auth?.token)
+  // Seguridad: solo admins podrán llamar esto
   const caller = req.auth?.token as any;
   if (!caller?.rolesPorOrg || !caller?.orgs?.includes(orgId) || !['admin','prevencionista'].includes(caller.rolesPorOrg[orgId])) {
     throw new Error('No autorizado');

@@ -12,6 +12,51 @@ if (admin.apps.length === 0) {
 // Export claims function
 export { setUserOrgRole } from './claims';
 
+export const createSite = onCall<{
+  name:string;
+  description: string;
+  clientName: string;
+  clientEmail: string;
+  address?: string;
+  city?: string;
+  amount: number;
+  status: "En Estudio" | "Presupuestada" | "Adjudicada";
+  solicitaAnticipo?: boolean;
+  anticipoPorcentaje?: number;
+  latitude?: number;
+  longitude?: number;
+  tipo: 'obra'|'planta'|'faena';
+}>(async (req) => {
+  const claims = req.auth?.token as any;
+  if (!claims) throw new Error('No autenticado');
+
+  const orgId: string | undefined = claims.orgs?.[0];
+  if (!orgId) throw new Error('Usuario sin organización activa.');
+
+  const input = req.data;
+
+  const payload = {
+    orgId,
+    name: input.name?.trim() ?? '',
+    description: input.description?.trim() ?? '',
+    clientName: input.clientName?.trim() ?? '',
+    clientEmail: input.clientEmail?.trim() ?? '',
+    address: input.address?.trim() ?? '',
+    city: input.city?.trim() ?? '',
+    amount: input.amount ?? 0,
+    status: input.status ?? 'En Estudio',
+    solicitaAnticipo: input.solicitaAnticipo ?? false,
+    anticipoPorcentaje: input.anticipoPorcentaje ?? 0,
+    latitude: input.latitude,
+    longitude: input.longitude,
+    tipo: input.tipo ?? 'obra',
+    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+  };
+
+  const ref = await admin.firestore().collection('sites').add(payload);
+  return { id: ref.id };
+});
+
 
 // Nodemailer transporter setup (using a non-production example)
 // For production, use a secure way to store credentials (e.g., environment variables or Secret Manager)
@@ -68,4 +113,3 @@ export const exampleFunction = onCall(async (request) => {
   // ... function logic here
   return { success: true, message: "Example function executed." };
 });
-
