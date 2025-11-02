@@ -129,20 +129,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { toast } = useToast();
   const { user, userProfile, loading } = useAuth();
   
-  React.useEffect(() => {
-    if (!loading) {
-      if (userProfile?.superadmin && !pathname.startsWith('/super-admin')) {
-        router.replace('/super-admin');
-      } else if (!userProfile?.superadmin && pathname.startsWith('/super-admin')) {
-        router.replace('/dashboard');
-      } else if (!userProfile) {
-        // This case handles when user might be logged in but has no profile data (e.g. not in a company)
-        // You might want to redirect them to a specific page or log them out.
-        // For now, we'll let the login page handle it if they get redirected.
-      }
-    }
-  }, [userProfile, loading, pathname, router]);
-
   const handleLogout = async () => {
     try {
       await signOut(auth);
@@ -234,25 +220,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </>
   );
 
-  if (loading) {
-    return (
-      <div className="flex h-screen w-full items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin" />
-        <p className="ml-2">Verificando credenciales...</p>
-      </div>
-    );
-  }
-
-  // If user is superadmin but not on a super-admin page yet, show a redirecting state
-  if (userProfile?.superadmin && !pathname.startsWith('/super-admin')) {
-      return (
-        <div className="flex h-screen w-full items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin" />
-          <p className="ml-2">Redirigiendo al panel de administrador...</p>
-        </div>
-      );
-  }
-
 
   return (
     <SidebarProvider>
@@ -315,3 +282,5 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </SidebarProvider>
   );
 }
+
+    

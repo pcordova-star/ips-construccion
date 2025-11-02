@@ -2,13 +2,15 @@
 "use client";
 
 import * as React from 'react';
+import { useAuth } from '@/hooks/use-auth';
+import { useRouter } from 'next/navigation';
+import { Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { DollarSign, Package, GanttChartSquare, AlertTriangle, ClipboardList, BadgeCheck, ShieldCheck, Wrench, Users, GraduationCap, Building2, ListChecks, FileText, Banknote, Landmark, HeartHandshake, Download } from 'lucide-react';
 import Link from "next/link";
 import { RecentActivity } from "./components/recent-activity";
 import { collection, getDocs, query, where, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy, collectionGroup, limit } from 'firebase/firestore';
-import { db, auth } from "@/lib/firebase";
-import { onAuthStateChanged, User } from 'firebase/auth';
+import { db } from "@/lib/firebase";
 import { differenceInDays, format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Progress } from '@/components/ui/progress';
@@ -17,8 +19,6 @@ import { Icons } from '@/components/icons';
 import { motion } from "framer-motion";
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
-import { useAuth } from '@/hooks/use-auth';
-import { useRouter } from 'next/navigation';
 
 type SiteCompliance = {
   id: string;
@@ -89,9 +89,8 @@ const itemVariants = {
   },
 };
 
-
-export default function Dashboard() {
-  const { user, userProfile } = useAuth();
+function DashboardContent() {
+  const { user } = useAuth();
   const [programCompliance, setProgramCompliance] = React.useState<SiteCompliance[]>([]);
   const [openRisks, setOpenRisks] = React.useState(0);
   const [totalBudget, setTotalBudget] = React.useState(0);
@@ -173,10 +172,8 @@ export default function Dashboard() {
       setRecentDocs(recentDocsList);
     };
 
-    if (userProfile && !userProfile.superadmin) {
-        fetchDashboardData();
-    }
-  }, [userProfile]);
+    fetchDashboardData();
+  }, []);
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -434,3 +431,38 @@ export default function Dashboard() {
     </div>
   );
 }
+
+export default function DashboardPage() {
+  const { userProfile, loading } = useAuth();
+  const router = useRouter();
+
+  React.useEffect(() => {
+    if (!loading) {
+      if (userProfile?.superadmin) {
+        router.replace('/super-admin');
+      }
+    }
+  }, [userProfile, loading, router]);
+
+  if (loading || userProfile?.superadmin) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+        <p className="ml-2">Verificando credenciales...</p>
+      </div>
+    );
+  }
+  
+  if (!userProfile) {
+     return (
+      <div className="flex h-screen w-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+        <p className="ml-2">Cargando perfil de usuario...</p>
+      </div>
+    );
+  }
+
+  return <DashboardContent />;
+}
+
+    
