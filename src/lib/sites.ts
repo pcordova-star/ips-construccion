@@ -37,7 +37,7 @@ export async function createSite(data: CreateSiteInput) {
     return res.data as { id: string };
   } catch (err: any) {
     console.error("Callable error (raw):", err);
-    console.error("code:", err?.code, "message:", err?.message);
+    console.error("code:", err?.code, "message:", err?.message, "details:", err?.details);
     throw new Error(`${err?.code ?? "error"}: ${err?.message ?? "Fallo creando el sitio"}`);
   }
 }
