@@ -26,7 +26,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, Loader2, Upload, ArrowRight, Video, MoreVertical, Edit, Trash2, Download, Filter, BookCopy } from "lucide-react";
+import { PlusCircle, Loader2, Upload, ArrowRight, Video, MoreVertical, Edit, Trash2, Download, Filter, BookCopy, ChevronLeft } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -299,6 +299,10 @@ export default function CapacitacionPage() {
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
       <div className="flex items-center justify-between space-y-2">
         <div>
+          <Button variant="ghost" onClick={() => router.back()} className="w-fit -ml-4">
+              <ChevronLeft className="mr-2 h-4 w-4"/>
+              Volver al Panel
+          </Button>
           <h2 className="text-3xl font-bold tracking-tight font-headline">
             Módulo de Capacitación
           </h2>

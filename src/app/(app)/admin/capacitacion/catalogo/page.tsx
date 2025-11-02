@@ -6,11 +6,20 @@ import { CursosTab } from "./components/cursos-tab";
 import { CargosTab } from "./components/cargos-tab";
 import { ProcesosTab } from "./components/procesos-tab";
 import { MallasTab } from "./components/mallas-tab";
+import { Button } from "@/components/ui/button";
+import { ChevronLeft } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 export default function CatalogoCapacitacionPage() {
+  const router = useRouter();
+  
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
-      <div className="flex flex-col space-y-2">
+       <div className="flex flex-col space-y-2">
+         <Button variant="ghost" onClick={() => router.back()} className="w-fit -ml-4">
+            <ChevronLeft className="mr-2 h-4 w-4"/>
+            Volver a Capacitación
+        </Button>
         <h2 className="text-3xl font-bold tracking-tight font-headline">
           Catálogo de Capacitación
         </h2>
