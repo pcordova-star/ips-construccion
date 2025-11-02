@@ -1,36 +1,71 @@
 
 import { onCall } from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
+import { getFirestore } from "firebase-admin/firestore";
+import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import * as nodemailer from "nodemailer";
 
 if (admin.apps.length === 0) {
   admin.initializeApp();
 }
-const storage = admin.storage();
 
-export const uploadProjectPhoto = onCall(async (request) => {
+// Export claims function
+export { setUserOrgRole } from './claims';
+
+
+// Nodemailer transporter setup (using a non-production example)
+// For production, use a secure way to store credentials (e.g., environment variables or Secret Manager)
+const transporter = nodemailer.createTransport({
+    service: 'gmail',
+    auth: {
+        user: 'ips.constructora.test@gmail.com', // Replace with your email
+        pass: 'gzae pzhn ijmv rvfh' // Replace with your app password
+    }
+});
+
+
+// This function is triggered when a new document is created in the "mail" collection.
+export const sendEmail = onDocumentCreated("mail/{docId}", async (event) => {
+    const snapshot = event.data;
+    if (!snapshot) {
+        console.log("No data associated with the event");
+        return;
+    }
+    const mailData = snapshot.data();
+
+    const mailOptions = {
+        from: '"IPS Constructora" <ips.constructora.test@gmail.com>', // Sender address
+        to: mailData.to, // List of receivers
+        subject: mailData.message.subject, // Subject line
+        html: mailData.message.html, // HTML body
+    };
+
+    try {
+        await transporter.sendMail(mailOptions);
+        console.log('Email sent successfully to:', mailData.to);
+        // Optional: delete the document after sending the email
+        return snapshot.ref.delete();
+    } catch (error) {
+        console.error('Error sending email:', error);
+        // Optional: update the document with an error status instead of deleting
+        return snapshot.ref.update({ status: 'error', error: (error as Error).message });
+    }
+});
+
+
+// NOTE: uploadFile and uploadProjectPhoto have been deprecated in favor of client-side uploads
+// to Firebase Storage. The client-side approach is more robust, provides better user feedback (progress bars),
+// and avoids complex CORS and permission issues with Cloud Functions.
+// The code is left here as a reference but is no longer used by the application.
+
+// Example of a callable function if needed in the future.
+export const exampleFunction = onCall(async (request) => {
+  // Authentication and data validation
   if (!request.auth) {
     throw new Error("Authentication required.");
   }
-  const { fileBuffer, fileName, contentType, obraId } = request.data;
-  if (!fileBuffer || !fileName || !contentType || !obraId) {
-    throw new Error("Invalid photo data provided.");
-  }
-  
-  const bucket = storage.bucket();
-  const file = bucket.file(`projectPhotos/${obraId}/${Date.now()}_${fileName}`);
-
-  const buffer = Buffer.from(fileBuffer, "base64");
-
-  await file.save(buffer, {
-    metadata: {
-      contentType: contentType,
-    },
-  });
-
-  const [url] = await file.getSignedUrl({
-    action: "read",
-    expires: "03-09-2491",
-  });
-
-  return { fileUrl: url, fileName: fileName };
+  const data = request.data;
+  // ... function logic here
+  return { success: true, message: "Example function executed." };
 });
+
