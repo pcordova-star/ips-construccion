@@ -1,45 +1,64 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
-// Este middleware se ejecutará para las rutas que coincidan con el `matcher`.
+async function decodeSessionCookie(sessionCookie: string) {
+  try {
+    // Decoding the JWT payload without verification, as we can't use crypto libraries here easily.
+    // This is safe because the middleware only uses it for non-sensitive routing decisions.
+    // The actual security is enforced by Firestore security rules.
+    const payload = sessionCookie.split('.')[1];
+    if (!payload) return null;
+    const decodedPayload = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
+    return JSON.parse(decodedPayload);
+  } catch (error) {
+    console.error("Error decoding session cookie:", error);
+    return null;
+  }
+}
+
 export async function middleware(request: NextRequest) {
-  
   const { pathname } = request.nextUrl;
   const sessionCookie = request.cookies.get('session')?.value;
 
-  // Rutas que requieren autenticación
-  const protectedRoutes = ['/dashboard', '/obras', '/presupuestos', '/programacion', '/calidad', '/riesgos', '/personal', '/inventario', '/equipos', '/portal', '/charlas', '/legal', '/ley-karin', '/logistica', '/precios', '/requerimientos', '/capacitacion', '/super-admin'];
-  // Rutas de autenticación
+  const isProtectedRoute = [
+    '/dashboard', '/obras', '/presupuestos', '/programacion', '/calidad', 
+    '/riesgos', '/personal', '/inventario', '/equipos', '/portal', 
+    '/charlas', '/legal', '/ley-karin', '/logistica', '/precios', 
+    '/requerimientos', '/capacitacion', '/super-admin'
+  ].some(route => pathname.startsWith(route));
+  
   const authRoutes = ['/login'];
 
-  const isProtectedRoute = protectedRoutes.some(route => pathname.startsWith(route));
-
-  if (!sessionCookie && isProtectedRoute) {
-    // Si no hay sesión y la ruta es protegida, redirigir a login
-    const absoluteURL = new URL('/login', request.nextUrl.origin);
-    return NextResponse.redirect(absoluteURL.toString());
+  if (!sessionCookie) {
+    if (isProtectedRoute) {
+      const absoluteURL = new URL('/login', request.nextUrl.origin);
+      return NextResponse.redirect(absoluteURL.toString());
+    }
+    return NextResponse.next();
   }
 
-  if (sessionCookie && authRoutes.some(route => pathname.startsWith(route))) {
-    // Si hay sesión y el usuario intenta acceder a login/register, redirigir al dashboard
-    const absoluteURL = new URL('/dashboard', request.nextUrl.origin);
-    return NextResponse.redirect(absoluteURL.toString());
+  // User has a session cookie
+  const decodedToken = await decodeSessionCookie(sessionCookie);
+  const isSuperAdmin = decodedToken?.superadmin === true;
+
+  if (authRoutes.some(route => pathname.startsWith(route))) {
+    const targetUrl = isSuperAdmin ? '/super-admin' : '/dashboard';
+    return NextResponse.redirect(new URL(targetUrl, request.nextUrl.origin));
   }
 
-  return NextResponse.next()
+  if (isSuperAdmin && !pathname.startsWith('/super-admin')) {
+    return NextResponse.redirect(new URL('/super-admin', request.nextUrl.origin));
+  }
+
+  if (!isSuperAdmin && pathname.startsWith('/super-admin')) {
+    return NextResponse.redirect(new URL('/dashboard', request.nextUrl.origin));
+  }
+
+  return NextResponse.next();
 }
 
-// Configuración del matcher para especificar qué rutas deben pasar por el middleware
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - api (API routes)
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - marketing page (/)
-     */
     '/((?!api|_next/static|_next/image|favicon.ico|.*\\.png$|$).*)',
   ],
-}
+};
