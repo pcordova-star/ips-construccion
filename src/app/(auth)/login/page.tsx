@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import {
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
+  createUserWithEmailAndPassword,
+  updateProfile,
   AuthError,
 } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
@@ -33,6 +35,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, ArrowLeft } from "lucide-react";
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { sendWelcomeEmail } from "@/lib/auth";
 
 function getFirebaseErrorMessage(error: AuthError): string {
   switch (error.code) {
@@ -74,7 +77,7 @@ export default function LoginPage() {
     const formData = new FormData(event.currentTarget);
     const email = (formData.get('email') as string)?.trim();
     const password = formData.get('password') as string;
-    const target = activeTab === 'login' ? 'dashboard' : 'portal';
+    const target = activeTab === 'login' || activeTab === 'register' ? 'dashboard' : 'portal';
 
     if (!email || !password) {
         toast({
@@ -117,6 +120,54 @@ export default function LoginPage() {
     }
   };
 
+  const handleRegister = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLoading(true);
+
+    const formData = new FormData(event.currentTarget);
+    const displayName = (formData.get('displayName') as string)?.trim();
+    const companyName = (formData.get('companyName') as string)?.trim();
+    const email = (formData.get('email') as string)?.trim();
+    const password = (formData.get('password') as string);
+    
+    if (!displayName || !companyName || !email || !password) {
+        toast({
+            title: "Campos requeridos",
+            description: "Por favor, completa todos los campos para registrarte.",
+            variant: "destructive",
+        });
+        setLoading(false);
+        return;
+    }
+
+    try {
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        const user = userCredential.user;
+
+        await updateProfile(user, { displayName });
+        
+        // Asumiendo que esta función está definida para llamar a la Cloud Function
+        await sendWelcomeEmail({ email, displayName, companyName });
+        
+        toast({
+            title: "¡Registro exitoso!",
+            description: `Bienvenido, ${displayName}. Serás redirigido al panel de control.`,
+        });
+
+        router.push('/dashboard');
+
+    } catch (error: any) {
+        const firebaseError = error as AuthError;
+        toast({
+            title: "Error en el registro",
+            description: getFirebaseErrorMessage(firebaseError),
+            variant: "destructive",
+        });
+    } finally {
+        setLoading(false);
+    }
+  };
+
   const handlePasswordReset = async (event: React.FormEvent) => {
     event.preventDefault();
     setLoading(true);
@@ -153,11 +204,12 @@ export default function LoginPage() {
       <p className="text-muted-foreground">Selecciona tu tipo de acceso.</p>
       <TooltipProvider>
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full max-w-sm">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="login">Usuarios</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="login">Ingresar</TabsTrigger>
+          <TabsTrigger value="register">Registro</TabsTrigger>
           <Tooltip>
             <TooltipTrigger asChild>
-                <TabsTrigger value="client" className="text-accent-foreground font-semibold">Portal de Clientes</TabsTrigger>
+                <TabsTrigger value="client" className="text-accent-foreground font-semibold">Portal Clientes</TabsTrigger>
             </TooltipTrigger>
             <TooltipContent>
                 <p>Acceso exclusivo para mandantes (clientes) para ver el avance de su proyecto.</p>
@@ -194,6 +246,40 @@ export default function LoginPage() {
           </Card>
         </TabsContent>
         
+         <TabsContent value="register">
+          <Card>
+             <CardHeader>
+              <CardTitle className="text-2xl">Crear Cuenta</CardTitle>
+              <CardDescription>
+                Regístrate para comenzar a gestionar tus proyectos.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <form onSubmit={handleRegister} className="space-y-4 pt-4">
+                    <div className="space-y-2 text-left">
+                      <Label htmlFor="displayName">Nombre Completo</Label>
+                      <Input id="displayName" name="displayName" placeholder="Tu nombre y apellido" required />
+                    </div>
+                     <div className="space-y-2 text-left">
+                      <Label htmlFor="companyName">Nombre de tu Empresa</Label>
+                      <Input id="companyName" name="companyName" placeholder="Constructora Ejemplo SpA" required />
+                    </div>
+                    <div className="space-y-2 text-left">
+                      <Label htmlFor="email-register">Correo Electrónico</Label>
+                      <Input id="email-register" name="email" type="email" placeholder="tu@email.com" required />
+                    </div>
+                    <div className="space-y-2 text-left">
+                       <Label htmlFor="password-register">Contraseña</Label>
+                       <Input id="password-register" name="password" type="password" required />
+                    </div>
+                    <Button type="submit" className="w-full" disabled={loading}>
+                    {loading ? <Loader2 className="animate-spin" /> : "Crear Cuenta"}
+                    </Button>
+                </form>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
         <TabsContent value="client">
            <Card>
             <CardHeader>
