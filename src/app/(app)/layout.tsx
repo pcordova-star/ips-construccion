@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from 'react';
@@ -28,7 +27,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
   
   if (!user) {
-    return null; // El useEffect ya se encargó de la redirección
+    // Render nothing while redirecting
+    return null;
   }
 
   return <AppShell>{children}</AppShell>;

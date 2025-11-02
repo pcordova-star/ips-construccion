@@ -5,15 +5,12 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
   AuthError,
-  updateProfile,
 } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
-import { collection, addDoc, getDocs, query, where, limit, setDoc, doc } from "firebase/firestore";
-import { Icons } from "@/components/icons";
+import { collection, query, where, limit, getDocs } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -29,7 +26,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,7 +33,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, ArrowLeft } from "lucide-react";
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
-import { sendWelcomeEmail } from "@/lib/auth";
 
 function getFirebaseErrorMessage(error: AuthError): string {
   switch (error.code) {
@@ -61,8 +56,6 @@ function getFirebaseErrorMessage(error: AuthError): string {
 }
 
 export default function LoginPage() {
-  const [email, setEmail] = React.useState("");
-  const [password, setPassword] = React.useState("");
   const [loading, setLoading] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState("login");
   const [isResetDialogOpen, setIsResetDialogOpen] = React.useState(false);
@@ -72,13 +65,27 @@ export default function LoginPage() {
   
   const handleTabChange = (value: string) => {
     setActiveTab(value);
-    setEmail("");
-    setPassword("");
   }
 
-  const handleLogin = async (event: React.FormEvent, target: 'dashboard' | 'portal') => {
+  const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setLoading(true);
+
+    const formData = new FormData(event.currentTarget);
+    const email = (formData.get('email') as string)?.trim();
+    const password = formData.get('password') as string;
+    const target = activeTab === 'login' ? 'dashboard' : 'portal';
+
+    if (!email || !password) {
+        toast({
+            title: "Campos requeridos",
+            description: "Por favor, ingresa tu correo y contraseña.",
+            variant: "destructive",
+        });
+        setLoading(false);
+        return;
+    }
+
     try {
       if (target === 'portal') {
         const q = query(
@@ -94,7 +101,6 @@ export default function LoginPage() {
          await signInWithEmailAndPassword(auth, email, password);
          router.push('/portal');
       } else {
-        // Internal user login
         await signInWithEmailAndPassword(auth, email, password);
         router.push('/dashboard');
       }
@@ -130,7 +136,6 @@ export default function LoginPage() {
         setResetEmail("");
     } catch (error) {
         const firebaseError = error as AuthError;
-        console.log("RESET ERROR:", firebaseError.code, firebaseError.message);
         toast({
             title: "Error",
             description: getFirebaseErrorMessage(firebaseError),
@@ -160,7 +165,6 @@ export default function LoginPage() {
           </Tooltip>
         </TabsList>
         
-        {/* Pestaña de Login/Register para Personal Interno */}
         <TabsContent value="login">
           <Card>
              <CardHeader>
@@ -170,17 +174,17 @@ export default function LoginPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-                <form onSubmit={(e) => handleLogin(e, 'dashboard')} className="space-y-4 pt-4">
+                <form onSubmit={handleLogin} className="space-y-4 pt-4">
                     <div className="space-y-2 text-left">
-                    <Label htmlFor="email-login">Correo Electrónico</Label>
-                    <Input id="email-login" type="email" placeholder="tu@email.com" required value={email} onChange={(e) => setEmail(e.target.value)} />
+                      <Label htmlFor="email-login">Correo Electrónico</Label>
+                      <Input id="email-login" name="email" type="email" placeholder="tu@email.com" required />
                     </div>
                     <div className="space-y-2 text-left">
                         <div className="flex items-center justify-between">
                             <Label htmlFor="password-login">Contraseña</Label>
                             <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={() => setIsResetDialogOpen(true)}>¿Olvidaste tu contraseña?</Button>
                         </div>
-                        <Input id="password-login" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+                        <Input id="password-login" name="password" type="password" required />
                     </div>
                     <Button type="submit" className="w-full" disabled={loading}>
                     {loading ? <Loader2 className="animate-spin" /> : "Iniciar Sesión"}
@@ -190,7 +194,6 @@ export default function LoginPage() {
           </Card>
         </TabsContent>
         
-        {/* Pestaña de Acceso para Clientes */}
         <TabsContent value="client">
            <Card>
             <CardHeader>
@@ -200,17 +203,17 @@ export default function LoginPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-               <form onSubmit={(e) => handleLogin(e, 'portal')} className="space-y-4">
+               <form onSubmit={handleLogin} className="space-y-4">
                 <div className="space-y-2 text-left">
                   <Label htmlFor="email-client">Correo Electrónico</Label>
-                  <Input id="email-client" type="email" placeholder="cliente@email.com" required value={email} onChange={(e) => setEmail(e.target.value)} />
+                  <Input id="email-client" name="email" type="email" placeholder="cliente@email.com" required />
                 </div>
                 <div className="space-y-2 text-left">
                   <div className="flex items-center justify-between">
                     <Label htmlFor="password-client">Contraseña</Label>
                     <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={() => setIsResetDialogOpen(true)}>¿Olvidaste tu contraseña?</Button>
                   </div>
-                  <Input id="password-client" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <Input id="password-client" name="password" type="password" required />
                 </div>
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading ? <Loader2 className="animate-spin" /> : "Acceder al Portal"}
