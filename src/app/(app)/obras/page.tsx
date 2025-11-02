@@ -130,7 +130,7 @@ export default function ObrasPage() {
   
   const router = useRouter();
   const { toast } = useToast();
-  const { userProfile } = useAuth();
+  const { userProfile, loading: authLoading } = useAuth();
 
 
   const hasDateChanged = React.useMemo(() => {
@@ -142,12 +142,11 @@ export default function ObrasPage() {
 
 
   const fetchSites = React.useCallback(async () => {
-    if (!userProfile?.orgIds || userProfile.orgIds.length === 0) return;
+    if (authLoading || !userProfile?.orgIds || userProfile.orgIds.length === 0) return;
     try {
         const sitesCol = collection(db, "sites");
         const q = query(sitesCol, where("orgId", "==", userProfile.orgIds[0]), orderBy("name"));
         
-        // Use a more efficient collectionGroup query for date history
         const historyQuery = query(collectionGroup(db, 'dateHistory'), where("orgId", "==", userProfile.orgIds[0]));
 
         const [siteSnapshot, historySnapshot] = await Promise.all([getDocs(q), getDocs(historyQuery)]);
@@ -177,18 +176,16 @@ export default function ObrasPage() {
     } catch (error) {
         console.error("Error fetching sites:", error);
     }
-}, [userProfile]);
+}, [userProfile, authLoading]);
 
   React.useEffect(() => {
-    if(userProfile) {
-        fetchSites();
-    }
-  }, [fetchSites, userProfile]);
+    fetchSites();
+  }, [fetchSites]);
 
   const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!userProfile || !userProfile.orgIds || userProfile.orgIds.length === 0) {
-        toast({ title: "Error", description: "No se pudo identificar la organización del usuario.", variant: "destructive" });
+        toast({ title: "Error", description: "No se pudo identificar la organización del usuario. Por favor, recarga la página.", variant: "destructive" });
         return;
     }
     const form = event.currentTarget;
@@ -204,7 +201,6 @@ export default function ObrasPage() {
     const latitude = parseFloat((form.elements.namedItem("latitude") as HTMLInputElement).value) || undefined;
     const longitude = parseFloat((form.elements.namedItem("longitude") as HTMLInputElement).value) || undefined;
     
-    // Read from state for Switch component
     const solicitaAnticipoValue = solicitaAnticipo;
     
     const anticipoPorcentaje = Number((form.elements.namedItem("anticipoPorcentaje") as HTMLInputElement)?.value || "0");
@@ -236,7 +232,6 @@ export default function ObrasPage() {
       longitude,
     };
     
-    // Conditionally add dates to avoid saving undefined
     if (startDate) {
         siteData.startDate = Timestamp.fromDate(startDate);
     }
@@ -251,7 +246,7 @@ export default function ObrasPage() {
             
             if (hasDateChanged) {
                 const historyEntry: Partial<DateHistoryItem> = { 
-                    user: "Admin", // Placeholder
+                    user: userProfile.displayName || userProfile.email,
                     reason,
                     orgId: userProfile.orgIds[0],
                 }; 
@@ -421,8 +416,8 @@ export default function ObrasPage() {
             setIsFormDialogOpen(isOpen);
         }}>
           <DialogTrigger asChild>
-            <Button onClick={() => openFormDialog()}>
-              <PlusCircle className="mr-2 h-4 w-4" />
+            <Button onClick={() => openFormDialog()} disabled={authLoading}>
+              {authLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
               Agregar Sitio
             </Button>
           </DialogTrigger>
