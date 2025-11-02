@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { onAuthStateChanged, User } from 'firebase/auth';
+import { onIdTokenChanged, User, getAuth } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
@@ -22,29 +22,43 @@ export function useAuth() {
   const router = useRouter();
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+    const authInstance = getAuth();
+    const unsubscribe = onIdTokenChanged(authInstance, async (currentUser) => {
       setUser(currentUser);
       if (currentUser) {
-        const userDocRef = doc(db, "users", currentUser.uid);
-        const userDocSnap = await getDoc(userDocRef);
-        if (userDocSnap.exists()) {
-          setUserProfile(userDocSnap.data() as UserProfile);
-        } else {
-          // This could happen if the user document is not created yet, or for client accounts
-          // For now, we'll leave it null for clients.
-          setUserProfile(null);
+        try {
+            const tokenResult = await currentUser.getIdTokenResult();
+            const claims = tokenResult.claims;
+            
+            // Reconstruct UserProfile from claims
+            const profile: UserProfile = {
+                uid: currentUser.uid,
+                email: currentUser.email || '',
+                displayName: currentUser.displayName || '',
+                orgIds: (claims.orgs as string[]) || [],
+                rolesPorOrg: (claims.rolesPorOrg as UserProfile['rolesPorOrg']) || {},
+            };
+            setUserProfile(profile);
+
+        } catch (error) {
+            console.error("Error fetching user claims, falling back to Firestore:", error);
+            // Fallback to Firestore if claims are not available (e.g., during initial sign-up)
+            const userDocRef = doc(db, "users", currentUser.uid);
+            const userDocSnap = await getDoc(userDocRef);
+            if (userDocSnap.exists()) {
+                setUserProfile(userDocSnap.data() as UserProfile);
+            } else {
+                setUserProfile(null);
+            }
         }
       } else {
         setUserProfile(null);
-        if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login') && !window.location.pathname.startsWith('/portal')) {
-           router.replace('/login');
-        }
       }
       setLoading(false);
     });
 
     return () => unsubscribe();
-  }, [router]);
+  }, []);
 
   return { user, userProfile, loading };
 }
