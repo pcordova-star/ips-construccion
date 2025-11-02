@@ -18,6 +18,8 @@ if (!admin.apps.length) {
 export { setUserOrgRole } from './claims';
 export { assignCourses } from './courses';
 export { recertCheck } from './scheduler';
+export { getDailyTalk } from './talks';
+export { planDailyTalks } from './dailyTalks';
 
 
 type Tipo = "obra" | "planta" | "faena";
