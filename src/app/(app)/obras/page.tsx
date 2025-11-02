@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -187,8 +188,8 @@ export default function ObrasPage() {
 
   const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!userProfile || !userProfile.orgIds || userProfile.orgIds.length === 0) {
-        toast({ title: "Error", description: "No se pudo identificar la organización del usuario. Por favor, recarga la página.", variant: "destructive" });
+    if (!userProfile?.orgIds?.[0]) {
+        toast({ title: "Error de Autenticación", description: "No se pudo identificar la organización del usuario. Por favor, recarga la página e intenta de nuevo.", variant: "destructive" });
         return;
     }
     const form = event.currentTarget;
@@ -259,7 +260,9 @@ export default function ObrasPage() {
 
         } else {
             // Logic for creating a new site
+            const orgId = userProfile.orgIds[0];
             const newSiteRef = await createSite({
+                orgId, // Pass the validated orgId
                 name, description, clientName, clientEmail, address, city, amount, status,
                 solicitaAnticipo: solicitaAnticipoValue,
                 anticipoPorcentaje: anticipoPorcentaje,

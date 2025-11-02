@@ -1,25 +1,11 @@
 
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { db, auth } from '@/lib/firebase';
-
-// Helper to get the active organization ID from the user's custom claims
-async function getActiveOrgId(): Promise<string | null> {
-  const user = auth.currentUser;
-  if (!user) return null;
-  
-  // Force a refresh of the token to get the latest claims
-  const tokenResult = await user.getIdTokenResult(true);
-  const claims = tokenResult.claims;
-
-  // For now, we assume the user belongs to one organization.
-  // In a multi-org setup, this would need to get the currently selected org from UI state.
-  const claimOrgs = (claims?.orgs as string[] | undefined) ?? [];
-  return claimOrgs[0] ?? null;
-}
+import { db } from '@/lib/firebase';
 
 type SiteTipo = 'obra'|'planta'|'faena';
 
 interface CreateSiteInput {
+  orgId: string; // orgId is now a required parameter
   name: string;
   description: string;
   clientName: string;
@@ -36,15 +22,13 @@ interface CreateSiteInput {
 }
 
 export async function createSite(input: CreateSiteInput) {
-  const orgId = await getActiveOrgId();
-
-  if (!orgId) {
-    // This check prevents sending an undefined orgId to Firestore.
-    throw new Error('No se pudo determinar la organización activa del usuario. Por favor, asegúrate de haber iniciado sesión correctamente.');
+  // The orgId is now passed directly, ensuring it's never undefined here.
+  if (!input.orgId) {
+    throw new Error('El ID de la organización es obligatorio para crear un sitio.');
   }
 
   const payload = {
-    orgId,
+    orgId: input.orgId,
     name: input.name?.trim(),
     description: input.description?.trim(),
     clientName: input.clientName?.trim(),
@@ -62,11 +46,14 @@ export async function createSite(input: CreateSiteInput) {
   };
 
   // Final sanity check to ensure no undefined values are sent to Firestore.
-  Object.entries(payload).forEach(([key, value]) => {
-    if (value === undefined) {
-      throw new Error(`El campo '${key}' es indefinido. Todos los campos deben tener un valor (o ser nulos/vacíos).`);
+  // Although the input type should prevent this, it's a good safeguard.
+  for (const key in payload) {
+    if (payload[key as keyof typeof payload] === undefined) {
+      // Allow undefined for optional fields that are not part of the base payload
+      if (['latitude', 'longitude'].includes(key)) continue;
+      throw new Error(`Error de desarrollo: El campo '${key}' es indefinido. Todos los campos deben tener un valor válido.`);
     }
-  });
+  }
 
   return addDoc(collection(db, 'sites'), payload);
 }
