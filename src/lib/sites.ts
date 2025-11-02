@@ -1,7 +1,7 @@
 
 'use client';
 
-import { getFunctions, httpsCallable } from "firebase/functions";
+import { getFunctions, httpsCallable, FunctionsError } from "firebase/functions";
 
 type SiteTipo = 'obra'|'planta'|'faena';
 
@@ -23,14 +23,15 @@ interface CreateSiteInput {
 
 export async function createSite(input: CreateSiteInput) {
   const functions = getFunctions();
-  const createSiteCallable = httpsCallable(functions, 'createSite');
+  const createSiteCallable = httpsCallable<CreateSiteInput, { id: string }>(functions, 'createSite');
 
   try {
     const result = await createSiteCallable(input);
-    return result.data as { id: string };
+    return result.data;
   } catch (error) {
-    console.error("Error calling createSite function:", error);
+    const httpsError = error as FunctionsError;
+    console.error("Error calling createSite function:", httpsError.message);
     // Re-throw a more user-friendly error or handle it as needed
-    throw new Error("No se pudo crear el sitio. Verifica tu conexión y permisos.");
+    throw new Error(httpsError.message || "No se pudo crear el sitio. Verifica tu conexión y permisos.");
   }
 }
