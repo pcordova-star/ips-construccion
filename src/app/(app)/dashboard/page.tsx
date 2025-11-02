@@ -437,10 +437,8 @@ export default function DashboardPage() {
   const router = useRouter();
 
   React.useEffect(() => {
-    if (!loading) {
-      if (userProfile?.superadmin) {
-        router.replace('/super-admin');
-      }
+    if (!loading && userProfile?.superadmin) {
+      router.replace('/super-admin');
     }
   }, [userProfile, loading, router]);
 

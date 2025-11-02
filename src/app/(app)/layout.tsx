@@ -5,9 +5,11 @@ import * as React from 'react';
 import { AppShell } from "@/components/app-shell";
 import { useAuth } from '@/hooks/use-auth';
 import { Loader2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const { loading } = useAuth();
+  const { userProfile, loading } = useAuth();
+  const router = useRouter();
 
   if (loading) {
     return (

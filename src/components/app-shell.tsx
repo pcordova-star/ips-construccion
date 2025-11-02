@@ -127,7 +127,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { toast } = useToast();
-  const { user, userProfile, loading } = useAuth();
+  const { user, userProfile } = useAuth();
   
   const handleLogout = async () => {
     try {
@@ -282,3 +282,4 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </SidebarProvider>
   );
 }
+
