@@ -33,6 +33,7 @@ import {
   Truck,
   Settings,
   BookCopy,
+  BookMarked,
 } from "lucide-react";
 import {
   SidebarProvider,
@@ -102,15 +103,8 @@ const menuItems = [
   { href: "/logistica", label: "Logística", icon: Truck },
   { href: "/personal", label: "Control de Personal", icon: Users },
   { href: "/legal", label: "Doc. Legal", icon: Landmark },
-  { 
-    label: "Capacitación", 
-    icon: GraduationCap,
-    href: "/capacitacion",
-    subItems: [
-        { href: "/capacitacion", label: "Charlas y Firmas" },
-        { href: "/admin/capacitacion/catalogo", label: "Catálogo" },
-    ]
-  },
+  { href: "/capacitacion", label: "Capacitación", icon: GraduationCap },
+  { href: "/admin/capacitacion/catalogo", label: "Catálogo Capacitación", icon: BookMarked },
 ];
 
 
