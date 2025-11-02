@@ -76,6 +76,7 @@ type DateHistoryItem = {
     newEndDate?: Timestamp;
     user: string;
     reason?: string;
+    orgId: string;
 };
 
 export type Site = {
@@ -186,8 +187,8 @@ export default function ObrasPage() {
 
   const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!userProfile) {
-        toast({ title: "Error", description: "No se pudo identificar la organización.", variant: "destructive" });
+    if (!userProfile || !userProfile.orgIds || userProfile.orgIds.length === 0) {
+        toast({ title: "Error", description: "No se pudo identificar la organización del usuario.", variant: "destructive" });
         return;
     }
     const form = event.currentTarget;
