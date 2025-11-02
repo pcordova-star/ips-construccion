@@ -7,7 +7,12 @@ service cloud.firestore {
     function orgs() { return authed() ? request.auth.token.orgs : []; }
     function roles() { return authed() ? request.auth.token.rolesPorOrg : {}; }
     function inOrg(orgId) { return authed() && orgs().hasAny([orgId]); }
-    function isAdmin(orgId) { return authed() && roles()[orgId] in ['admin','prevencionista']; }
+    
+    // Función isAdmin actualizada para verificar la existencia de la clave antes de acceder.
+    function isAdmin(orgId) { 
+      return authed() && (orgId in roles()) && roles()[orgId] in ['admin','prevencionista']; 
+    }
+    
     function isSuperAdmin() { return authed() && request.auth.token.superadmin == true; }
 
     match /orgs/{orgId} {
@@ -21,16 +26,16 @@ service cloud.firestore {
       allow create, delete: if false; // Solo vía funciones con privilegios
     }
 
-    // Colecciones con campo orgId
+    // Colecciones con campo orgId (regla actualizada)
     match /{collName=sites|courses|curricula|enrollments|sessions|attendance|evidence|contractors|accreditations|budgets|tasks|inventoryItems|equipos|personnel|nonConformities|planos|fichas|eetts|rdis|otrosDocumentos|clientRequests|dispatchNotes|attendanceRecords|leyKarinCases|projectPhotos|clientEvaluations|cargos|procesos}/{docId} {
-      allow read: if isSuperAdmin() || inOrg(resource.data.orgId);
-      // Al crear/actualizar, el orgId viene del *nuevo* recurso
-      allow create, update, delete: if isAdmin(request.resource.data.orgId) || isSuperAdmin();
+      // Se verifica que 'orgId' exista en el recurso antes de usarlo.
+      allow read: if isSuperAdmin() || ('orgId' in resource.data && resource.data.orgId is string && inOrg(resource.data.orgId));
+      allow create, update, delete: if isSuperAdmin() || ('orgId' in request.resource.data && request.resource.data.orgId is string && isAdmin(request.resource.data.orgId));
     }
     
     match /talkTemplates/{tplId} {
-      allow read: if isSuperAdmin() || resource.data.orgId == 'global' || inOrg(resource.data.orgId);
-      allow create, update, delete: if isAdmin(request.resource.data.orgId) || isSuperAdmin();
+      allow read: if isSuperAdmin() || resource.data.orgId == 'global' || ('orgId' in resource.data && resource.data.orgId is string && inOrg(resource.data.orgId));
+      allow create, update, delete: if isSuperAdmin() || ('orgId' in request.resource.data && request.resource.data.orgId is string && isAdmin(request.resource.data.orgId));
     }
     
     // La colección de correos solo debe ser accesible desde el backend (Cloud Functions)
