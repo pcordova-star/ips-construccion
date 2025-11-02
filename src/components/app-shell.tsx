@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -115,6 +116,10 @@ const menuItems = [
   },
 ];
 
+const adminMenuItems = [
+    { href: "/super-admin", label: "Super Admin", icon: ShieldCheck },
+]
+
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -210,6 +215,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <SidebarContent>
         <SidebarMenu>
           {renderMenuItems(menuItems)}
+          <SidebarSeparator />
+          {renderMenuItems(adminMenuItems)}
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter>
