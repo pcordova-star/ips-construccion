@@ -35,6 +35,7 @@ import {
   BookCopy,
   BookMarked,
   Presentation,
+  ShieldCheck,
 } from "lucide-react";
 import {
   SidebarProvider,
