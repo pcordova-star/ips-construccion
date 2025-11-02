@@ -42,7 +42,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PlusCircle, MoreVertical, Edit, Trash2, FileClock, Banknote, GanttChartSquare, Loader2 } from "lucide-react";
-import { collection, getDocs, query, addDoc, updateDoc, deleteDoc, doc, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy, serverTimestamp, writeBatch, where, limit } from "firebase/firestore";
+import { collection, getDocs, query, addDoc, updateDoc, deleteDoc, doc, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy, serverTimestamp, writeBatch, where, limit, collectionGroup } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import {
   DropdownMenu,
@@ -143,33 +143,40 @@ export default function ObrasPage() {
   const fetchSites = React.useCallback(async () => {
     if (!userProfile?.orgIds || userProfile.orgIds.length === 0) return;
     try {
-      const sitesCol = collection(db, "sites");
-      // Assuming user has one primary org for now
-      const q = query(sitesCol, where("orgId", "==", userProfile.orgIds[0]), orderBy("name"));
-      const siteSnapshot = await getDocs(q);
-      
-      const sitesListPromises = siteSnapshot.docs.map(
-        async (doc: QueryDocumentSnapshot<DocumentData>) => {
-            const siteData = {
-                id: doc.id,
-                ...doc.data(),
-            } as Site;
+        const sitesCol = collection(db, "sites");
+        const q = query(sitesCol, where("orgId", "==", userProfile.orgIds[0]), orderBy("name"));
+        
+        // Use a more efficient collectionGroup query for date history
+        const historyQuery = query(collectionGroup(db, 'dateHistory'), where("orgId", "==", userProfile.orgIds[0]));
 
-            const dateHistoryCol = collection(db, "sites", doc.id, "dateHistory");
-            const historySnapshot = await getDocs(query(dateHistoryCol, orderBy("changeDate", "desc")));
-            siteData.dateHistory = historySnapshot.docs.map(d => ({id: d.id, ...d.data()}) as DateHistoryItem);
-            
+        const [siteSnapshot, historySnapshot] = await Promise.all([getDocs(q), getDocs(historyQuery)]);
+
+        const historyBySiteId = new Map<string, DateHistoryItem[]>();
+        historySnapshot.forEach(doc => {
+            const historyItem = { id: doc.id, ...doc.data() } as DateHistoryItem;
+            const siteId = doc.ref.parent.parent?.id;
+            if (siteId) {
+                if (!historyBySiteId.has(siteId)) {
+                    historyBySiteId.set(siteId, []);
+                }
+                historyBySiteId.get(siteId)!.push(historyItem);
+            }
+        });
+
+        const sitesList = siteSnapshot.docs.map(doc => {
+            const siteData = { id: doc.id, ...doc.data() } as Site;
+            const history = historyBySiteId.get(doc.id) || [];
+            history.sort((a,b) => b.changeDate.toMillis() - a.changeDate.toMillis());
+            siteData.dateHistory = history;
             return siteData;
-        }
-      );
+        });
 
-      const sitesList = await Promise.all(sitesListPromises);
-      setSites(sitesList);
+        setSites(sitesList);
 
     } catch (error) {
-      console.error("Error fetching sites:", error);
+        console.error("Error fetching sites:", error);
     }
-  }, [userProfile]);
+}, [userProfile]);
 
   React.useEffect(() => {
     if(userProfile) {
@@ -242,7 +249,11 @@ export default function ObrasPage() {
             const siteRef = doc(db, "sites", selectedSite.id);
             
             if (hasDateChanged) {
-                const historyEntry: Partial<DateHistoryItem> = { user: "Admin", reason }; // Placeholder
+                const historyEntry: Partial<DateHistoryItem> = { 
+                    user: "Admin", // Placeholder
+                    reason,
+                    orgId: userProfile.orgIds[0],
+                }; 
                 
                 if (startDate?.getTime() !== selectedSite.startDate?.toDate().getTime()) {
                     historyEntry.previousStartDate = selectedSite.startDate;
