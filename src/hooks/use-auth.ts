@@ -23,23 +23,19 @@ export function useAuth() {
 
   useEffect(() => {
     const authInstance = getAuth();
-    const unsubscribe = onIdTokenChanged(authInstance, (currentUser) => {
+    const unsubscribe = onIdTokenChanged(authInstance, async (currentUser) => {
+      setLoading(true);
       setUser(currentUser);
-    });
-    return () => unsubscribe();
-  }, []);
 
-  useEffect(() => {
-    const fetchProfile = async () => {
-      if (user) {
+      if (currentUser) {
         try {
-            const tokenResult = await user.getIdTokenResult();
+            const tokenResult = await currentUser.getIdTokenResult(true); // Force refresh for latest claims
             const claims = tokenResult.claims;
             
             const profile: UserProfile = {
-                uid: user.uid,
-                email: user.email || '',
-                displayName: user.displayName || '',
+                uid: currentUser.uid,
+                email: currentUser.email || '',
+                displayName: currentUser.displayName || '',
                 orgIds: (claims.orgs as string[]) || [],
                 rolesPorOrg: (claims.rolesPorOrg as UserProfile['rolesPorOrg']) || {},
             };
@@ -47,7 +43,8 @@ export function useAuth() {
 
         } catch (error) {
             console.error("Error fetching user claims, falling back to Firestore:", error);
-            const userDocRef = doc(db, "users", user.uid);
+            // Fallback to Firestore if claims fail
+            const userDocRef = doc(db, "users", currentUser.uid);
             const userDocSnap = await getDoc(userDocRef);
             if (userDocSnap.exists()) {
                 setUserProfile(userDocSnap.data() as UserProfile);
@@ -59,10 +56,10 @@ export function useAuth() {
         setUserProfile(null);
       }
       setLoading(false);
-    };
-
-    fetchProfile();
-  }, [user]);
+    });
+    
+    return () => unsubscribe();
+  }, []);
 
   return { user, userProfile, loading };
 }
