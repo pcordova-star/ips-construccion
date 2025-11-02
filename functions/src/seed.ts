@@ -48,12 +48,58 @@ export const seedDemo = async () => {
   console.log('Seeding complete!');
 };
 
+export const seedCharlas = async () => {
+  const db = admin.firestore();
+  const orgId = 'global';
+
+  console.log('Seeding global talk templates...');
+
+  const plantillas = [
+    {
+      titulo:'Trabajo en Altura: Tres puntos de anclaje',
+      peligro:'caída', rubro:'construccion', duracionMin:8, activo:true,
+      bullets:[
+        'Inspección de arnés y líneas antes de uso',
+        'Anclaje certificado y punto “a prueba de caída”',
+        'Mantener 3 puntos de contacto en ascenso/descenso',
+        'Orden y limpieza en plataformas y andamios',
+        'Permiso de trabajo en altura vigente'
+      ],
+      eppRecordatorio:['Arnés certificado','Anclaje','Casco con barboquejo']
+    },
+    {
+      titulo:'Bloqueo y Etiquetado (LOTO) básico',
+      peligro:'energía', rubro:'mineria', duracionMin:10, activo:true,
+      bullets:[
+        'Identificar todas las fuentes de energía',
+        'Aplicar dispositivo de bloqueo personal',
+        'Verificación de cero energía antes de intervenir',
+        'Retiro del bloqueo solo por quien lo colocó',
+        'Comunicación al supervisor'
+      ],
+      eppRecordatorio:['Guantes','Casco','Protección ocular']
+    }
+  ];
+
+  for (const p of plantillas) {
+    // Usamos el título como ID para evitar duplicados en re-ejecuciones
+    const safeId = p.titulo.toLowerCase().replace(/\s+/g, '-');
+    await db.collection('talkTemplates').doc(safeId).set({ orgId, ...p });
+    console.log(`Seeded talk template: ${p.titulo}`);
+  }
+  console.log('Talk templates seeding complete!');
+};
+
+
 // To run from shell:
 // cd functions
 // npm install -g tsx
 // tsx src/seed.ts
 if (require.main === module) {
-  seedDemo().then(() => {
+  Promise.all([
+    seedDemo(),
+    seedCharlas()
+  ]).then(() => {
     console.log("Seed script finished successfully.");
     process.exit(0);
   }).catch(error => {
