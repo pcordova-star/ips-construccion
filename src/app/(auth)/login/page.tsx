@@ -2,12 +2,8 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  signInWithEmailAndPassword,
-  sendPasswordResetEmail,
-} from "firebase/auth";
+import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,6 +17,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+
 
 function getFirebaseErrorMessage(errorCode: string): string {
   switch (errorCode) {
@@ -37,31 +45,30 @@ function getFirebaseErrorMessage(errorCode: string): string {
   }
 }
 
+const loginSchema = z.object({
+    email: z.string().email({ message: "Por favor, ingresa un correo válido." }),
+    password: z.string().min(1, { message: "La contraseña es obligatoria." }),
+});
+
+type LoginFormValues = z.infer<typeof loginSchema>;
+
 export default function LoginPage() {
-  const [loading, setLoading] = React.useState(false);
   const router = useRouter();
   const { toast } = useToast();
+  
+  const form = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      email: "",
+      password: "",
+    },
+  });
 
-  const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setLoading(true);
+  const { isSubmitting } = form.formState;
 
-    const formData = new FormData(event.currentTarget);
-    const email = (formData.get('email') as string)?.trim();
-    const password = formData.get('password') as string;
-    
-    if (!email || !password) {
-        toast({
-            title: "Campos requeridos",
-            description: "Por favor, ingresa tu correo y contraseña.",
-            variant: "destructive",
-        });
-        setLoading(false);
-        return;
-    }
-
+  const handleLogin = async (data: LoginFormValues) => {
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      await signInWithEmailAndPassword(auth, data.email, data.password);
       router.push('/dashboard');
     } catch (error: any) {
       toast({
@@ -69,8 +76,6 @@ export default function LoginPage() {
         description: getFirebaseErrorMessage(error.code),
         variant: "destructive",
       });
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -83,19 +88,39 @@ export default function LoginPage() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-          <form onSubmit={handleLogin} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email-login">Correo Electrónico</Label>
-                <Input id="email-login" name="email" type="email" placeholder="tu@email.com" required />
-              </div>
-              <div className="space-y-2">
-                  <Label htmlFor="password-login">Contraseña</Label>
-                  <Input id="password-login" name="password" type="password" required />
-              </div>
-              <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? <Loader2 className="animate-spin" /> : "Iniciar Sesión"}
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(handleLogin)} className="space-y-4">
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Correo Electrónico</FormLabel>
+                    <FormControl>
+                      <Input placeholder="tu@email.com" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Contraseña</FormLabel>
+                    <FormControl>
+                      <Input type="password" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <Button type="submit" className="w-full" disabled={isSubmitting}>
+              {isSubmitting ? <Loader2 className="animate-spin" /> : "Iniciar Sesión"}
               </Button>
           </form>
+        </Form>
       </CardContent>
     </Card>
   );
