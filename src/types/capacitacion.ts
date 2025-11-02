@@ -49,7 +49,21 @@ export interface Module {
   urlContenido: string;
 }
 
+export interface TalkTemplate {
+  id?: string;
+  orgId: string;
+  titulo: string;
+  peligro: string;
+  rubro?: string;
+  duracionMin: number;
+  bullets: string[];
+  eppRecordatorio?: string[];
+  recursos?: { tipo: 'pdf' | 'img' | 'video'; url: string }[];
+  activo: boolean;
+}
+
 export interface Cargo {
+  id?: string;
   orgId: string;
   nombre: string;
   descripcion?: string;
@@ -57,6 +71,7 @@ export interface Cargo {
 }
 
 export interface Proceso {
+  id?: string;
   orgId: string;
   nombre: string;
   descripcion?: string;
@@ -64,6 +79,7 @@ export interface Proceso {
 }
 
 export interface Curricula {
+  id?: string;
   orgId: string;
   nombre: string;
   reglas: Array<{
@@ -77,6 +93,7 @@ export interface Curricula {
 }
 
 export interface Enrollment {
+  id: string;
   orgId: string;
   userId: string;
   courseId: string;
