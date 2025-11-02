@@ -1,30 +1,9 @@
+
 'use client';
 
-import { addDoc, collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
-import { getAuth } from 'firebase/auth';
+import { getFunctions, httpsCallable } from "firebase/functions";
 
 type SiteTipo = 'obra'|'planta'|'faena';
-
-function stripUndefined<T extends Record<string, any>>(obj: T): T {
-  const copy: any = {};
-  for (const [k, v] of Object.entries(obj)) {
-    if (v !== undefined) copy[k] = v;
-  }
-  return copy;
-}
-
-async function resolveOrgId(): Promise<string> {
-  const u = getAuth().currentUser;
-  if (!u) throw new Error('No autenticado');
-  // refresca token para traer claims actuales
-  await u.reload();
-  const token = await u.getIdTokenResult(true);
-  const arr = (token.claims?.orgs as string[] | undefined) ?? [];
-  const id = arr[0];
-  if (!id || typeof id !== 'string') throw new Error('Usuario sin organización activa');
-  return id;
-}
 
 interface CreateSiteInput {
   name: string;
@@ -42,43 +21,16 @@ interface CreateSiteInput {
   tipo: SiteTipo;
 }
 
-
 export async function createSite(input: CreateSiteInput) {
-  const orgId = await resolveOrgId();
+  const functions = getFunctions();
+  const createSiteCallable = httpsCallable(functions, 'createSite');
 
-  if (!orgId) {
-    throw new Error('No hay organización activa. Selecciona una antes de crear el sitio.');
+  try {
+    const result = await createSiteCallable(input);
+    return result.data as { id: string };
+  } catch (error) {
+    console.error("Error calling createSite function:", error);
+    // Re-throw a more user-friendly error or handle it as needed
+    throw new Error("No se pudo crear el sitio. Verifica tu conexión y permisos.");
   }
-
-  const payloadBase = {
-    name: input.name?.trim() ?? '',
-    description: input.description?.trim(),
-    clientName: input.clientName?.trim(),
-    clientEmail: input.clientEmail?.trim(),
-    address: input.address?.trim() ?? '',
-    city: input.city?.trim() ?? '',
-    amount: input.amount,
-    status: input.status,
-    solicitaAnticipo: input.solicitaAnticipo ?? false,
-    anticipoPorcentaje: input.anticipoPorcentaje ?? 0,
-    latitude: input.latitude,
-    longitude: input.longitude,
-    tipo: input.tipo ?? 'obra',
-  };
-  
-  const clean = stripUndefined(payloadBase);
-
-  const payload = {
-    ...clean,
-    orgId,
-    createdAt: serverTimestamp(),
-  };
-
-  // Verificación dura
-  if (!payload.orgId) throw new Error('orgId faltante');
-  Object.entries(payload).forEach(([k, v]) => {
-    if (v === undefined) throw new Error(`Campo ${k} undefined`);
-  });
-
-  return addDoc(collection(db, 'sites'), payload);
 }

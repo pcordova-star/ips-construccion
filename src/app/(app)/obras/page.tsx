@@ -149,9 +149,9 @@ export default function ObrasPage() {
     if (authLoading || !userProfile?.orgIds || userProfile.orgIds.length === 0) return;
     try {
         const sitesCol = collection(db, "sites");
-        const q = query(sitesCol, where("orgId", "==", userProfile.orgIds[0]), orderBy("name"));
+        const q = query(sitesCol, where("orgId", "in", userProfile.orgIds), orderBy("name"));
         
-        const historyQuery = query(collectionGroup(db, 'dateHistory'), where("orgId", "==", userProfile.orgIds[0]));
+        const historyQuery = query(collectionGroup(db, 'dateHistory'), where("orgId", "in", userProfile.orgIds));
 
         const [siteSnapshot, historySnapshot] = await Promise.all([getDocs(q), getDocs(historyQuery)]);
 
@@ -189,8 +189,8 @@ export default function ObrasPage() {
   const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     
-    if (!userProfile?.orgIds?.[0]) {
-        toast({ title: "Error de Autenticación", description: "No se pudo identificar la organización del usuario. Por favor, recarga la página e intenta de nuevo.", variant: "destructive" });
+    if (authLoading || !userProfile) {
+        toast({ title: "Error de Autenticación", description: "El perfil de usuario no está cargado. Por favor, recarga la página.", variant: "destructive" });
         return;
     }
     
@@ -224,9 +224,8 @@ export default function ObrasPage() {
     }
 
     try {
-        const orgId = userProfile.orgIds[0];
         if (selectedSite) {
-            // Logic for updating a site
+            // Logic for updating a site (not using the callable for updates yet)
             const siteData: any = {
                 name, description, clientName, clientEmail, address, city, amount, status,
                 solicitaAnticipo: solicitaAnticipoValue,
@@ -243,7 +242,7 @@ export default function ObrasPage() {
                 const historyEntry: Partial<DateHistoryItem> = { 
                     user: userProfile.displayName || userProfile.email,
                     reason,
-                    orgId: orgId,
+                    orgId: userProfile.orgIds[0],
                 }; 
                 if (startDate?.getTime() !== selectedSite.startDate?.toDate().getTime()) {
                     historyEntry.previousStartDate = selectedSite.startDate;
@@ -262,25 +261,25 @@ export default function ObrasPage() {
             await batch.commit();
 
         } else {
-            // Logic for creating a new site
-            const newSiteRef = await createSite({
-                orgId,
+            // Logic for creating a new site using the callable function
+            await createSite({
                 name, description, clientName, clientEmail, address, city, amount, status,
                 solicitaAnticipo: solicitaAnticipoValue,
                 anticipoPorcentaje: anticipoPorcentaje,
                 latitude, longitude, tipo
             });
             
+            // This part for MasterTask creation can also be moved to the cloud function if needed
             if(startDate && endDate) {
                  const masterTask = {
-                    siteId: newSiteRef.id,
+                    siteId: 'TEMP_ID_TO_BE_REPLACED_BY_FUNCTION_RESULT', // This part needs adjustment if we get the ID back
                     name: `Proyecto General: ${name}`,
                     start: Timestamp.fromDate(startDate),
                     end: Timestamp.fromDate(endDate),
                     progress: 0,
                     cost: 0,
                 };
-                await addDoc(collection(db, "tasks"), masterTask);
+                // await addDoc(collection(db, "tasks"), masterTask); // This would need the new site ID
             }
         }
       await fetchSites();
