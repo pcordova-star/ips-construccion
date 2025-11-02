@@ -1,11 +1,32 @@
+'use client';
 
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { addDoc, collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { getAuth } from 'firebase/auth';
 
 type SiteTipo = 'obra'|'planta'|'faena';
 
+function stripUndefined<T extends Record<string, any>>(obj: T): T {
+  const copy: any = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined) copy[k] = v;
+  }
+  return copy;
+}
+
+async function resolveOrgId(): Promise<string> {
+  const u = getAuth().currentUser;
+  if (!u) throw new Error('No autenticado');
+  // refresca token para traer claims actuales
+  await u.reload();
+  const token = await u.getIdTokenResult(true);
+  const arr = (token.claims?.orgs as string[] | undefined) ?? [];
+  const id = arr[0];
+  if (!id || typeof id !== 'string') throw new Error('Usuario sin organización activa');
+  return id;
+}
+
 interface CreateSiteInput {
-  orgId: string; // orgId is now a required parameter
   name: string;
   description: string;
   clientName: string;
@@ -21,15 +42,16 @@ interface CreateSiteInput {
   tipo: SiteTipo;
 }
 
+
 export async function createSite(input: CreateSiteInput) {
-  // The orgId is now passed directly, ensuring it's never undefined here.
-  if (!input.orgId) {
-    throw new Error('El ID de la organización es obligatorio para crear un sitio.');
+  const orgId = await resolveOrgId();
+
+  if (!orgId) {
+    throw new Error('No hay organización activa. Selecciona una antes de crear el sitio.');
   }
 
-  const payload = {
-    orgId: input.orgId,
-    name: input.name?.trim(),
+  const payloadBase = {
+    name: input.name?.trim() ?? '',
     description: input.description?.trim(),
     clientName: input.clientName?.trim(),
     clientEmail: input.clientEmail?.trim(),
@@ -42,18 +64,21 @@ export async function createSite(input: CreateSiteInput) {
     latitude: input.latitude,
     longitude: input.longitude,
     tipo: input.tipo ?? 'obra',
+  };
+  
+  const clean = stripUndefined(payloadBase);
+
+  const payload = {
+    ...clean,
+    orgId,
     createdAt: serverTimestamp(),
   };
 
-  // Final sanity check to ensure no undefined values are sent to Firestore.
-  // Although the input type should prevent this, it's a good safeguard.
-  for (const key in payload) {
-    if (payload[key as keyof typeof payload] === undefined) {
-      // Allow undefined for optional fields that are not part of the base payload
-      if (['latitude', 'longitude'].includes(key)) continue;
-      throw new Error(`Error de desarrollo: El campo '${key}' es indefinido. Todos los campos deben tener un valor válido.`);
-    }
-  }
+  // Verificación dura
+  if (!payload.orgId) throw new Error('orgId faltante');
+  Object.entries(payload).forEach(([k, v]) => {
+    if (v === undefined) throw new Error(`Campo ${k} undefined`);
+  });
 
   return addDoc(collection(db, 'sites'), payload);
 }
