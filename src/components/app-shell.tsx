@@ -71,7 +71,7 @@ import { useToast } from "@/hooks/use-toast";
 
 
 const menuItems = [
-  { href: "/home", label: "Panel de Control", icon: LayoutDashboard },
+  { href: "/dashboard", label: "Panel de Control", icon: LayoutDashboard },
   { href: "/obras", label: "Obras", icon: Building2 },
   { href: "/requerimientos", label: "Requerimientos", icon: MessageSquare },
   { href: "/presupuestos", label: "Presupuestos", icon: Banknote },

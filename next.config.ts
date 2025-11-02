@@ -32,9 +32,7 @@ const nextConfig: NextConfig = {
     ],
   },
   async redirects() {
-    return [
-      // No default redirect needed now, as /dashboard is the dispatcher
-    ]
+    return []
   },
   staticPageGenerationTimeout: 120, // Aumenta el tiempo de espera para la generación de páginas estáticas
   experimental: {

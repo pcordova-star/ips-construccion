@@ -3,8 +3,33 @@
 "use client";
 
 import * as React from 'react';
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/hooks/use-auth";
 import { AppShell } from "@/components/app-shell";
+import { Loader2 } from "lucide-react";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
+  const { user, loading } = useAuth();
+  const router = useRouter();
+
+  React.useEffect(() => {
+    if (!loading && !user) {
+      router.replace('/login');
+    }
+  }, [user, loading, router]);
+  
+  if (loading) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+        <p className="ml-2">Verificando sesión...</p>
+      </div>
+    );
+  }
+  
+  if (!user) {
+    return null; // El useEffect ya se encargó de la redirección
+  }
+
   return <AppShell>{children}</AppShell>;
 }
