@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview Main Cloud Functions file.
@@ -19,7 +20,7 @@ export { assignCourses } from './courses';
 export { recertCheck } from './scheduler';
 export { getDailyTalk } from './talks';
 export { planDailyTalks } from './dailyTalks';
-export { registerAttendance } from './attendance';
+export { markAttendance } from './attendance';
 
 
 type Tipo = "obra" | "planta" | "faena";

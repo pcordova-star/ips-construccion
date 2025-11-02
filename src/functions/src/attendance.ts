@@ -7,69 +7,45 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 if (!admin.apps.length) admin.initializeApp();
 const db = admin.firestore();
 
-type RegisterAttendancePayload = {
-    qrPayload: {
-        v: number;
-        orgId: string;
-        sessionId: string;
-        nonce: string;
-        exp?: number;
+export const markAttendance = onCall({ region:'us-central1' }, async (req) => {
+  try {
+    if (!req.auth?.token) throw new HttpsError('unauthenticated','No autenticado');
+    const claims = req.auth.token as any;
+    const orgId = claims.orgs?.[0] as string;
+    if (!orgId) throw new HttpsError('permission-denied','Sin organización');
+
+    const { sessionId, signatureUrl, metodo } = (req.data ?? {}) as {
+      sessionId:string; signatureUrl?: string; metodo?: 'qr'|'manual'|'nfc';
     };
-    userId: string;
-    signatureDataUrl?: string; // Opcional
-};
+    if (!sessionId) throw new HttpsError('invalid-argument','sessionId requerido');
 
-export const registerAttendance = onCall(
-  { region: "us-central1" },
-  async (req) => {
-    if (!req.auth?.token) {
-        throw new HttpsError("unauthenticated", "El usuario debe estar autenticado.");
-    }
-    
-    const { qrPayload, userId, signatureDataUrl } = req.data as RegisterAttendancePayload;
-    const { orgId, sessionId, exp } = qrPayload;
+    const sessionDoc = await db.collection('sessions').doc(sessionId).get();
+    if (!sessionDoc.exists) throw new HttpsError('not-found','Sesión no existe');
+    const session = sessionDoc.data() as any;
+    if (session.orgId !== orgId) throw new HttpsError('permission-denied','Sesión de otra organización');
 
-    // 1. Validar expiración del QR (si existe)
-    if (exp && Date.now() / 1000 > exp) {
-        throw new HttpsError("deadline-exceeded", "El código QR ha expirado.");
-    }
+    const userId = (req.auth.token as any).user_id || req.auth.uid;
 
-    // 2. Validar que el usuario pertenece a la organización
-    const callerClaims = req.auth.token as any;
-    if (!callerClaims.orgs || !callerClaims.orgs.includes(orgId)) {
-        throw new HttpsError("permission-denied", "No perteneces a la organización de esta charla.");
+    // Evita duplicado (mismo user en misma sesión)
+    const dup = await db.collection('attendance')
+      .where('orgId','==',orgId).where('sessionId','==',sessionId)
+      .where('userId','==',userId).limit(1).get();
+    if (!dup.empty) {
+      // idempotente
+      return { ok:true, already:true };
     }
 
-    // 3. Validar que la sesión existe y pertenece a la org
-    const sessionRef = db.collection('sessions').doc(sessionId);
-    const sessionDoc = await sessionRef.get();
-    if (!sessionDoc.exists || sessionDoc.data()?.orgId !== orgId) {
-        throw new HttpsError("not-found", "La sesión de capacitación no es válida.");
-    }
-    
-    // 4. Validar que el usuario que firma la asistencia es el mismo que está autenticado
-    // (Opcional, pero recomendado si el userId viene en el payload)
-    if (userId !== req.auth.uid) {
-         throw new HttpsError("permission-denied", "La firma no corresponde al usuario autenticado.");
-    }
-    
-    // 5. Registrar la asistencia
-    const attendanceRef = db.collection('sessions', sessionId, 'attendance');
-    
-    const newAttendance = {
-        orgId,
-        userId,
-        timestamp: admin.firestore.FieldValue.serverTimestamp(),
-        metodo: 'qr' as const,
-        ...(signatureDataUrl && { firmaUrl: signatureDataUrl }) // Solo añadir si se proporciona
-    };
+    await db.collection('attendance').add({
+      orgId, sessionId, userId,
+      timestamp: admin.firestore.FieldValue.serverTimestamp(),
+      metodo: metodo ?? 'qr',
+      firmaUrl: signatureUrl ?? null
+    });
 
-    try {
-        const docRef = await attendanceRef.add(newAttendance);
-        return { success: true, attendanceId: docRef.id, message: "Asistencia registrada con éxito." };
-    } catch (error) {
-        console.error("Error al registrar asistencia:", error);
-        throw new HttpsError("internal", "No se pudo registrar la asistencia en la base de datos.");
-    }
+    return { ok:true };
+  } catch (e:any) {
+    console.error('markAttendance> error:', { code:e?.code, msg:e?.message, details:e?.details, data:req?.data });
+    if (e instanceof HttpsError) throw e;
+    throw new HttpsError('internal','Error interno en asistencia', e?.message ?? String(e));
   }
-);
+});
