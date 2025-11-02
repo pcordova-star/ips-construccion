@@ -141,7 +141,7 @@ export default function LoginPage() {
     } catch (error: any) {
         const firebaseError = error as AuthError;
         const errorMessage = getFirebaseErrorMessage(firebaseError);
-        const detailMessage = error.details ? ` Detalle: ${error.details}` : '';
+        const detailMessage = error.details ? ` Detalle: ${error.details}` : ` Detalle: ${error.message}`;
         
         toast({
             title: "Error en el registro",
