@@ -131,16 +131,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
 
   React.useEffect(() => {
-    if (!loading && userProfile?.superadmin && pathname !== '/super-admin' && !pathname.startsWith('/super-admin/')) {
-        router.replace('/super-admin');
-    }
-  }, [userProfile, loading, pathname, router]);
-
-  React.useEffect(() => {
     if (!loading && !user) {
         router.replace('/login');
     }
   }, [user, loading, router]);
+  
+  React.useEffect(() => {
+    if (userProfile?.superadmin && !pathname.startsWith('/super-admin')) {
+      router.replace('/super-admin');
+    }
+  }, [userProfile, pathname, router]);
 
   const handleLogout = async () => {
     try {
