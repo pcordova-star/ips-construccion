@@ -25,34 +25,39 @@ export function useAuth() {
     const authInstance = getAuth();
     const unsubscribe = onIdTokenChanged(authInstance, async (currentUser) => {
       setLoading(true);
-      setUser(currentUser);
-
+      
       if (currentUser) {
+        setUser(currentUser);
         try {
-            const tokenResult = await currentUser.getIdTokenResult(true); // Force refresh for latest claims
+            // Force refresh to get the latest claims.
+            const tokenResult = await currentUser.getIdTokenResult(true); 
             const claims = tokenResult.claims;
             
-            const profile: UserProfile = {
-                uid: currentUser.uid,
-                email: currentUser.email || '',
-                displayName: currentUser.displayName || '',
-                orgIds: (claims.orgs as string[]) || [],
-                rolesPorOrg: (claims.rolesPorOrg as UserProfile['rolesPorOrg']) || {},
-            };
-            setUserProfile(profile);
-
-        } catch (error) {
-            console.error("Error fetching user claims, falling back to Firestore:", error);
-            // Fallback to Firestore if claims fail
-            const userDocRef = doc(db, "users", currentUser.uid);
-            const userDocSnap = await getDoc(userDocRef);
-            if (userDocSnap.exists()) {
-                setUserProfile(userDocSnap.data() as UserProfile);
+            if (claims.orgs && Array.isArray(claims.orgs)) {
+                const profile: UserProfile = {
+                    uid: currentUser.uid,
+                    email: currentUser.email || '',
+                    displayName: currentUser.displayName || '',
+                    orgIds: (claims.orgs as string[]) || [],
+                    rolesPorOrg: (claims.rolesPorOrg as UserProfile['rolesPorOrg']) || {},
+                };
+                setUserProfile(profile);
             } else {
-                setUserProfile(null);
+                 // Fallback if claims are not yet populated
+                const userDocRef = doc(db, "users", currentUser.uid);
+                const userDocSnap = await getDoc(userDocRef);
+                if (userDocSnap.exists()) {
+                    setUserProfile(userDocSnap.data() as UserProfile);
+                } else {
+                    setUserProfile(null);
+                }
             }
+        } catch (error) {
+            console.error("Error fetching user profile:", error);
+            setUserProfile(null);
         }
       } else {
+        setUser(null);
         setUserProfile(null);
       }
       setLoading(false);

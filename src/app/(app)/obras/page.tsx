@@ -224,7 +224,8 @@ export default function ObrasPage() {
     }
 
     try {
-        if(selectedSite) {
+        const orgId = userProfile.orgIds[0];
+        if (selectedSite) {
             // Logic for updating a site
             const siteData: any = {
                 name, description, clientName, clientEmail, address, city, amount, status,
@@ -242,7 +243,7 @@ export default function ObrasPage() {
                 const historyEntry: Partial<DateHistoryItem> = { 
                     user: userProfile.displayName || userProfile.email,
                     reason,
-                    orgId: userProfile.orgIds[0],
+                    orgId: orgId,
                 }; 
                 if (startDate?.getTime() !== selectedSite.startDate?.toDate().getTime()) {
                     historyEntry.previousStartDate = selectedSite.startDate;
@@ -263,7 +264,7 @@ export default function ObrasPage() {
         } else {
             // Logic for creating a new site
             const newSiteRef = await createSite({
-                orgId: userProfile.orgIds[0],
+                orgId,
                 name, description, clientName, clientEmail, address, city, amount, status,
                 solicitaAnticipo: solicitaAnticipoValue,
                 anticipoPorcentaje: anticipoPorcentaje,
