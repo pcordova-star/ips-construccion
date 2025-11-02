@@ -1,3 +1,4 @@
+
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -26,6 +27,12 @@ service cloud.firestore {
       // Al crear/actualizar, el orgId viene del *nuevo* recurso
       allow create, update, delete: if isAdmin(request.resource.data.orgId);
     }
+    
+    // La colección de correos solo debe ser accesible desde el backend (Cloud Functions)
+    match /mail/{docId} {
+      allow read, write: if false;
+    }
+
 
     // modules depende de course: lectura si lees el curso de tu org
     match /modules/{moduleId} {
@@ -42,7 +49,12 @@ service cloud.firestore {
 
     function canAccessParent(parentCollection, parentId) {
       let parentDoc = get(/databases/$(database)/documents/$(parentCollection)/$(parentId));
-      return parentDoc.data.orgId != null && inOrg(parentDoc.data.orgId);
+      // Need to handle cases where parent doc might not have orgId (e.g. users collection)
+      if (parentDoc.data.orgId != null) {
+          return inOrg(parentDoc.data.orgId);
+      }
+      // Add other conditions for parent collections without orgId if needed
+      return request.auth != null; // Fallback for other collections, adjust as needed
     }
   }
 }

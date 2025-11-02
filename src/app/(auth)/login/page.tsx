@@ -37,6 +37,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, ArrowLeft } from "lucide-react";
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { sendWelcomeEmail } from "@/lib/auth";
 
 function getFirebaseErrorMessage(error: AuthError): string {
   switch (error.code) {
@@ -138,14 +139,8 @@ export default function LoginPage() {
           companyName: companyName,
       });
 
-      await addDoc(collection(db, "mail"), {
-          to: [userCredential.user.email],
-          message: {
-            subject: "¡Bienvenido a la Plataforma de Gestión IPS!",
-            html: `<h1>¡Bienvenido a bordo, ${displayName}!</h1><p>Tu cuenta para la empresa <strong>${companyName}</strong> ha sido creada exitosamente. Ahora tienes acceso a nuestras herramientas de gestión de proyectos.</p><p>Inicia sesión y explora todo lo que puedes hacer.</p>`,
-          },
-      });
-
+      await sendWelcomeEmail({ email: userCredential.user.email!, displayName, companyName });
+      
        toast({
         title: "Registro Exitoso",
         description: "Tu cuenta ha sido creada y se ha enviado un correo de bienvenida.",
