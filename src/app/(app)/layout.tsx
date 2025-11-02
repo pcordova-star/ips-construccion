@@ -27,8 +27,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     );
   }
   
+  // While the redirect is in progress for superadmin, don't render the children
   if (userProfile?.superadmin && !pathname.startsWith('/super-admin')) {
-      // While redirecting, show a loading state to prevent flashing the wrong content.
       return (
           <div className="flex h-screen w-full items-center justify-center">
             <Loader2 className="h-8 w-8 animate-spin" />
@@ -37,6 +37,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       );
   }
 
+  // Render the app shell for regular users or for superadmin already in their section
   return (
       <AppShell>{children}</AppShell>
   );
