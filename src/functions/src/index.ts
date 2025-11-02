@@ -39,33 +39,26 @@ export const createSite = onCall<
 
   const input = req.data;
 
-  const payload = {
+  const payload: any = {
     orgId,
     name: (input.name || '').trim(),
     description: (input.description || '').trim(),
     clientName: (input.clientName || '').trim(),
     clientEmail: (input.clientEmail || '').trim(),
-    address: (input.address || '').trim(),
-    city: (input.city || '').trim(),
     amount: input.amount || 0,
     status: input.status || 'En Estudio',
     solicitaAnticipo: input.solicitaAnticipo === true,
     anticipoPorcentaje: input.anticipoPorcentaje || 0,
-    latitude: input.latitude,
-    longitude: input.longitude,
     tipo: input.tipo || 'obra',
     createdAt: admin.firestore.FieldValue.serverTimestamp(),
   };
 
-  Object.entries(payload).forEach(([k, v]) => {
-    if (v === undefined) {
-        // This check helps prevent Firestore errors, but latitude/longitude can legitimately be undefined if not provided.
-        // We allow them to pass and they won't be written to the document.
-        if (k !== 'latitude' && k !== 'longitude') {
-             throw new Error(`Error Interno: El campo ${k} es indefinido.`);
-        }
-    }
-  });
+  // Safely add optional fields
+  if (input.address) payload.address = input.address.trim();
+  if (input.city) payload.city = input.city.trim();
+  if (input.latitude !== undefined) payload.latitude = input.latitude;
+  if (input.longitude !== undefined) payload.longitude = input.longitude;
+
 
   const ref = await admin.firestore().collection('sites').add(payload);
   return { id: ref.id };
