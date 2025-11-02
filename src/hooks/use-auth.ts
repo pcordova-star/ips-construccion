@@ -13,6 +13,7 @@ export type UserProfile = {
     displayName: string;
     orgIds: string[];
     rolesPorOrg: { [orgId: string]: 'admin' | 'prevencionista' | 'jefe_obra' | 'trabajador' | 'contratista' };
+    superadmin?: boolean;
 };
 
 export function useAuth() {
@@ -33,21 +34,28 @@ export function useAuth() {
             const tokenResult = await currentUser.getIdTokenResult(true); 
             const claims = tokenResult.claims;
             
-            if (claims.orgs && Array.isArray(claims.orgs)) {
-                const profile: UserProfile = {
-                    uid: currentUser.uid,
-                    email: currentUser.email || '',
-                    displayName: currentUser.displayName || '',
-                    orgIds: (claims.orgs as string[]) || [],
-                    rolesPorOrg: (claims.rolesPorOrg as UserProfile['rolesPorOrg']) || {},
-                };
-                setUserProfile(profile);
+            const profile: UserProfile = {
+                uid: currentUser.uid,
+                email: currentUser.email || '',
+                displayName: currentUser.displayName || '',
+                orgIds: (claims.orgs as string[]) || [],
+                rolesPorOrg: (claims.rolesPorOrg as UserProfile['rolesPorOrg']) || {},
+                superadmin: (claims.superadmin as boolean) || false,
+            };
+
+            if (profile.orgIds.length > 0 || profile.superadmin) {
+                 setUserProfile(profile);
             } else {
                  // Fallback if claims are not yet populated
                 const userDocRef = doc(db, "users", currentUser.uid);
                 const userDocSnap = await getDoc(userDocRef);
                 if (userDocSnap.exists()) {
-                    setUserProfile(userDocSnap.data() as UserProfile);
+                    const docData = userDocSnap.data();
+                    setUserProfile({
+                      ...profile,
+                      orgIds: docData.orgIds || [],
+                      rolesPorOrg: docData.rolesPorOrg || {},
+                    });
                 } else {
                     setUserProfile(null);
                 }
