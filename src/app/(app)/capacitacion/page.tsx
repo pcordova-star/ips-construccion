@@ -26,7 +26,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, Loader2, Upload, ArrowRight, Video, MoreVertical, Edit, Trash2, Download, Filter } from "lucide-react";
+import { PlusCircle, Loader2, Upload, ArrowRight, Video, MoreVertical, Edit, Trash2, Download, Filter, BookCopy } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -354,12 +354,30 @@ export default function CapacitacionPage() {
       </div>
       
       <div className="grid gap-6 mt-8 md:grid-cols-2 lg:grid-cols-3">
+        <Card asChild className="hover:shadow-md transition-colors cursor-pointer">
+            <Link href="/admin/capacitacion/catalogo">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                        <BookCopy className="h-6 w-6 text-primary"/>
+                        Catálogo de Capacitación
+                    </CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <p className="text-sm text-muted-foreground">
+                        Administra los cursos, cargos, procesos y mallas de capacitación de la organización.
+                    </p>
+                </CardContent>
+            </Link>
+        </Card>
         {loading ? (
-            Array.from({length: 3}).map((_, i) => (
+            Array.from({length: 2}).map((_, i) => (
                 <Card key={i}><CardContent className="p-6"><Skeleton className="h-48 w-full"/></CardContent></Card>
             ))
         ) : trainings.length === 0 ? (
-            <p className="col-span-full text-center text-muted-foreground py-10">No hay capacitaciones disponibles.</p>
+             <div className="col-span-full text-center text-muted-foreground py-10">
+                <p>No hay capacitaciones disponibles.</p>
+                <Button onClick={() => setIsAddDialogOpen(true)} variant="link">Añade la primera</Button>
+            </div>
         ) : (
             trainings.map(training => (
                 <Card key={training.id} className="flex flex-col">
