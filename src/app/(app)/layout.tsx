@@ -27,7 +27,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     );
   }
   
-  // While the redirect is in progress for superadmin, don't render the children
+  // Mientras se redirige al superadmin, no mostramos el AppShell para evitar flashes de contenido incorrecto.
   if (userProfile?.superadmin && !pathname.startsWith('/super-admin')) {
       return (
           <div className="flex h-screen w-full items-center justify-center">
