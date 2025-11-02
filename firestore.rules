@@ -21,7 +21,7 @@ service cloud.firestore {
     }
 
     // Colecciones con campo orgId
-    match /{collName=sites|courses|curricula|enrollments|sessions|attendance|evidence|contractors|accreditations}/{docId} {
+    match /{collName=sites|courses|curricula|enrollments|sessions|attendance|evidence|contractors|accreditations|budgets|tasks|inventoryItems|equipos|personnel|nonConformities|planos|fichas|eetts|rdis|otrosDocumentos|clientRequests|dispatchNotes|attendanceRecords|leyKarinCases|projectPhotos|clientEvaluations}/{docId} {
       allow read: if inOrg(resource.data.orgId);
       // Al crear/actualizar, el orgId viene del *nuevo* recurso
       allow create, update, delete: if isAdmin(request.resource.data.orgId);
@@ -33,6 +33,16 @@ service cloud.firestore {
                    && inOrg(get(/databases/$(database)/documents/courses/$(resource.data.courseId)).data.orgId);
       allow create, update, delete: if exists(/databases/$(database)/documents/courses/$(request.resource.data.courseId))
                    && isAdmin(get(/databases/$(database)/documents/courses/$(request.resource.data.courseId)).data.orgId);
+    }
+    
+     // Subcolecciones como dailyProgress, maintenanceHistory, etc.
+    match /{parentCollection}/{parentId}/{subCollection}/{subDocId} {
+      allow read, write: if canAccessParent(parentCollection, parentId);
+    }
+
+    function canAccessParent(parentCollection, parentId) {
+      let parentDoc = get(/databases/$(database)/documents/$(parentCollection)/$(parentId));
+      return parentDoc.data.orgId != null && inOrg(parentDoc.data.orgId);
     }
   }
 }
