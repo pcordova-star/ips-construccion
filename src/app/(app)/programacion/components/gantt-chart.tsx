@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -67,7 +66,7 @@ import { GanttTaskDialog } from "./gantt-task-dialog";
 import { GanttTimeline } from "./gantt-timeline";
 import { GanttTable } from "./gantt-table";
 import { useToast } from "@/hooks/use-toast";
-import type { Obra } from "../page";
+import type { Site } from "../page";
 import { ProgressChart } from "@/components/shared/progress-chart";
 import { PrintableReport } from "./printable-report";
 import jsPDF from "jspdf";
@@ -76,7 +75,7 @@ import { GanttDailyProgressDialog } from "./gantt-daily-progress-dialog";
 
 type ProjectPhoto = {
     id: string;
-    obraId: string;
+    siteId: string;
     fileName: string;
     fileUrl: string;
     description: string;
@@ -84,7 +83,7 @@ type ProjectPhoto = {
     createdAt: any; // Timestamp
 }
 interface GanttChartProps {
-  obra: Obra | null;
+  obra: Site | null;
   tasks: Task[];
   photos: ProjectPhoto[];
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
@@ -151,7 +150,7 @@ export function GanttChart({ obra, tasks, photos, setTasks, totalProgress }: Gan
   React.useEffect(() => {
     if (obra?.id) {
       const tasksCol = collection(db, "tasks");
-      const q = query(tasksCol, where("obraId", "==", obra.id));
+      const q = query(tasksCol, where("siteId", "==", obra.id));
       
       const unsubscribe = onSnapshot(q, async (querySnapshot) => {
         const tasksListPromises = querySnapshot.docs.map(
@@ -170,7 +169,7 @@ export function GanttChart({ obra, tasks, photos, setTasks, totalProgress }: Gan
 
                 const taskData = {
                     id: doc.id,
-                    obraId: data.obraId,
+                    siteId: data.siteId,
                     name: data.name,
                     itemNumber: data.itemNumber,
                     start: data.start as Timestamp,
@@ -210,7 +209,7 @@ export function GanttChart({ obra, tasks, photos, setTasks, totalProgress }: Gan
 
         const budgetsQuery = query(
             collection(db, "budgets"),
-            where("obraId", "==", obra.id),
+            where("siteId", "==", obra.id),
             where("status", "in", ["Aprobado", "Presentado"])
         );
         const budgetsSnapshot = await getDocs(budgetsQuery);
@@ -291,7 +290,7 @@ export function GanttChart({ obra, tasks, photos, setTasks, totalProgress }: Gan
          toast({ title: "Éxito", description: "Tarea actualizada correctamente." });
       } else {
         const newTaskData = {
-          obraId: obra.id,
+          siteId: obra.id,
           ...taskData,
           progress: 0,
         };
@@ -322,7 +321,7 @@ export function GanttChart({ obra, tasks, photos, setTasks, totalProgress }: Gan
         budgetItems.forEach(item => {
             const taskRef = doc(collection(db, "tasks"));
             batch.set(taskRef, {
-                obraId: obra.id,
+                siteId: obra.id,
                 name: item.name,
                 itemNumber: item.itemNumber,
                 start: obra.startDate, 
@@ -370,7 +369,7 @@ export function GanttChart({ obra, tasks, photos, setTasks, totalProgress }: Gan
         budgetItems.forEach(item => {
             const taskRef = doc(collection(db, "tasks"));
             batch.set(taskRef, {
-                obraId: obra.id,
+                siteId: obra.id,
                 name: item.name,
                 itemNumber: item.itemNumber,
                 start: obra.startDate || Timestamp.now(), // Fallback to now

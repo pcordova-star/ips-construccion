@@ -5,13 +5,13 @@ import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DollarSign, CheckCircle, CalendarDays, Hourglass } from 'lucide-react';
 import type { Task } from '../lib/types';
-import type { Obra } from '../page';
+import type { Site } from '../page';
 import { differenceInDays, format } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 interface GanttBudgetCardsProps {
     tasks: Task[];
-    obra: Obra | null;
+    obra: Site | null;
 }
 
 export function GanttBudgetCards({ tasks, obra }: GanttBudgetCardsProps) {

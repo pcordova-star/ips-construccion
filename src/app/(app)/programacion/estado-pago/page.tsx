@@ -76,7 +76,7 @@ import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { Obra } from "../page";
+import type { Site } from "../page";
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Badge } from "@/components/ui/badge";
@@ -90,7 +90,7 @@ type PaymentStatusType = "Generado" | "Aprobado" | "Observado" | "Cancelado";
 
 type PaymentStatus = {
     id: string;
-    obraId: string;
+    siteId: string;
     correlative: number;
     cutoffDate: Timestamp;
     totalAmount: number;
@@ -105,7 +105,7 @@ type SupportDocument = {
 }
 
 type EnrichedPaymentStatus = PaymentStatus & {
-    obraName: string;
+    siteName: string;
 };
 
 const statusVariant: { [key in PaymentStatusType]: { variant: "default" | "secondary" | "destructive" | "outline", icon: React.ElementType } } = {
@@ -151,7 +151,7 @@ function SupportDocumentsDialog({ status, isOpen, onOpenChange }: { status: Enri
         setIsUploading(true);
         setUploadProgress(0);
 
-        const storageRef = ref(storage, `paymentStatusDocuments/${status.obraId}/${status.id}/${file.name}`);
+        const storageRef = ref(storage, `paymentStatusDocuments/${status.siteId}/${status.id}/${file.name}`);
         const uploadTask = uploadBytesResumable(storageRef, file);
 
         uploadTask.on(
@@ -171,8 +171,8 @@ function SupportDocumentsDialog({ status, isOpen, onOpenChange }: { status: Enri
                     fileName: file.name,
                     fileUrl: downloadURL,
                     createdAt: serverTimestamp(),
-                    obraId: status.obraId, 
-                    obraName: status.obraName,
+                    siteId: status.siteId, 
+                    siteName: status.siteName,
                     paymentStatusCorrelative: status.correlative,
                 });
 
@@ -190,7 +190,7 @@ function SupportDocumentsDialog({ status, isOpen, onOpenChange }: { status: Enri
                 <DialogHeader>
                     <DialogTitle>Documentación de Respaldo</DialogTitle>
                     <DialogDescription>
-                        Archivos asociados al Estado de Pago N°{status?.correlative.toString().padStart(4, '0')} para la obra {status?.obraName}.
+                        Archivos asociados al Estado de Pago N°{status?.correlative.toString().padStart(4, '0')} para la obra {status?.siteName}.
                     </DialogDescription>
                 </DialogHeader>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
@@ -247,10 +247,10 @@ function SupportDocumentsDialog({ status, isOpen, onOpenChange }: { status: Enri
 
 
 export default function EstadoDePagoListPage() {
-  const [obras, setObras] = React.useState<Pick<Obra, 'id' | 'name'>[]>([]);
+  const [sites, setSites] = React.useState<Pick<Site, 'id' | 'name'>[]>([]);
   const [paymentStatuses, setPaymentStatuses] = React.useState<EnrichedPaymentStatus[]>([]);
   const [filteredStatuses, setFilteredStatuses] = React.useState<EnrichedPaymentStatus[]>([]);
-  const [selectedObraId, setSelectedObraId] = React.useState<string | "all">("all");
+  const [selectedSiteId, setSelectedSiteId] = React.useState<string | "all">("all");
   const [isCancelDialogOpen, setIsCancelDialogOpen] = React.useState(false);
   const [deletingBudget, setDeletingBudget] = React.useState<PaymentStatus | null>(null);
   const [isDocDialogOpen, setIsDocDialogOpen] = React.useState(false);
@@ -262,22 +262,22 @@ export default function EstadoDePagoListPage() {
   
   const fetchAllData = React.useCallback(async () => {
     try {
-        const obrasCol = collection(db, "obras");
-        const obrasQuery = query(obrasCol, orderBy("name"));
-        const obrasSnapshot = await getDocs(obrasQuery);
-        const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, name: doc.data().name })) as Pick<Obra, 'id' | 'name'>[];
-        setObras(obrasList);
+        const sitesCol = collection(db, "sites");
+        const sitesQuery = query(sitesCol, orderBy("name"));
+        const sitesSnapshot = await getDocs(sitesQuery);
+        const sitesList = sitesSnapshot.docs.map(doc => ({ id: doc.id, name: doc.data().name })) as Pick<Site, 'id' | 'name'>[];
+        setSites(sitesList);
 
         const paymentStatusCol = collection(db, "estadosDePago");
         const paymentStatusQuery = query(paymentStatusCol, orderBy("correlative", "desc"));
         const paymentStatusSnapshot = await getDocs(paymentStatusQuery);
         const statusesList = paymentStatusSnapshot.docs.map((doc: QueryDocumentSnapshot<DocumentData>) => {
             const data = doc.data();
-            const obra = obrasList.find(o => o.id === data.obraId);
+            const site = sitesList.find(o => o.id === data.siteId);
             return {
                 id: doc.id,
                 ...data,
-                obraName: obra?.name || 'N/A'
+                siteName: site?.name || 'N/A'
             }
         }) as EnrichedPaymentStatus[];
         setPaymentStatuses(statusesList);
@@ -294,12 +294,12 @@ export default function EstadoDePagoListPage() {
   }, [fetchAllData]);
 
   React.useEffect(() => {
-    if (selectedObraId === "all") {
+    if (selectedSiteId === "all") {
         setFilteredStatuses(paymentStatuses);
     } else {
-        setFilteredStatuses(paymentStatuses.filter(ps => ps.obraId === selectedObraId));
+        setFilteredStatuses(paymentStatuses.filter(ps => ps.siteId === selectedSiteId));
     }
-  }, [selectedObraId, paymentStatuses]);
+  }, [selectedSiteId, paymentStatuses]);
 
   const openCancelDialog = (status: PaymentStatus) => {
     setDeletingBudget(status);
@@ -359,15 +359,15 @@ export default function EstadoDePagoListPage() {
             </CardDescription>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4">
                 <div className="space-y-2">
-                  <Select onValueChange={setSelectedObraId} value={selectedObraId}>
+                  <Select onValueChange={setSelectedSiteId} value={selectedSiteId}>
                       <SelectTrigger>
                       <SelectValue placeholder="Filtrar por obra..." />
                       </SelectTrigger>
                       <SelectContent>
                       <SelectItem value="all">Todas las Obras</SelectItem>
-                      {obras.map((obra) => (
-                          <SelectItem key={obra.id} value={obra.id}>
-                          {obra.name}
+                      {sites.map((site) => (
+                          <SelectItem key={site.id} value={site.id}>
+                          {site.name}
                           </SelectItem>
                       ))}
                       </SelectContent>
@@ -394,7 +394,7 @@ export default function EstadoDePagoListPage() {
                   return (
                       <TableRow key={status.id}>
                           <TableCell className="font-medium">{status.correlative.toString().padStart(4, '0')}</TableCell>
-                          <TableCell>{status.obraName}</TableCell>
+                          <TableCell>{status.siteName}</TableCell>
                           <TableCell>{format(status.cutoffDate.toDate(), 'dd-MM-yyyy', { locale: es })}</TableCell>
                           <TableCell>${status.totalAmount.toLocaleString('es-CL')}</TableCell>
                           <TableCell>

@@ -1,5 +1,4 @@
 
-
 import { Timestamp } from "firebase/firestore";
 import { differenceInDays, isAfter, startOfDay } from "date-fns";
 
@@ -15,7 +14,7 @@ export type DailyProgress = {
 
 export type Task = {
   id: string;
-  obraId: string;
+  siteId: string;
   name: string;
   itemNumber?: string;
   start: Timestamp;

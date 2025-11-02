@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -10,7 +9,7 @@ import { ProgressChart } from "@/components/shared/progress-chart";
 import { GanttTable } from "./gantt-table";
 import { GanttTimeline } from "./gantt-timeline";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Obra, Task } from "../page";
+import { Site, Task } from "../page";
 import { DollarSign, CheckCircle, CalendarDays, Hourglass, Target, Camera } from 'lucide-react';
 import Image from 'next/image';
 
@@ -23,7 +22,7 @@ type ChartDataPoint = {
 
 type ProjectPhoto = {
     id: string;
-    obraId: string;
+    siteId: string;
     fileName: string;
     fileUrl: string;
     description: string;
@@ -32,7 +31,7 @@ type ProjectPhoto = {
 }
 
 interface PrintableReportProps {
-  obra: Obra | null;
+  obra: Site | null;
   tasks: Task[];
   photos: ProjectPhoto[];
   totalProgress: number;

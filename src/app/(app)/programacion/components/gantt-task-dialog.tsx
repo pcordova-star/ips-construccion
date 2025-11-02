@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from 'react';
@@ -32,8 +31,8 @@ interface GanttTaskDialogProps {
     endDate: Date | undefined;
     setStartDate: (date: Date | undefined) => void;
     setEndDate: (date: Date | undefined) => void;
-    obraStartDate?: Date;
-    obraEndDate?: Date;
+    siteStartDate?: Date;
+    siteEndDate?: Date;
 }
 
 export function GanttTaskDialog({ 
@@ -47,8 +46,8 @@ export function GanttTaskDialog({
     endDate,
     setStartDate,
     setEndDate,
-    obraStartDate,
-    obraEndDate
+    siteStartDate,
+    siteEndDate
 }: GanttTaskDialogProps) {
 
     const handleOpenChange = (open: boolean) => {

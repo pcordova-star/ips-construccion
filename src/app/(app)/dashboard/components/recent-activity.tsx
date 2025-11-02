@@ -40,8 +40,8 @@ const fetchActivities = async (): Promise<Activity[]> => {
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
     const sevenDaysAgoTimestamp = Timestamp.fromDate(sevenDaysAgo);
 
-    const obrasSnapshot = await getDocs(query(collection(db, "obras"), orderBy("name")));
-    const obrasMap = new Map(obrasSnapshot.docs.map(doc => [doc.id, doc.data().name]));
+    const sitesSnapshot = await getDocs(query(collection(db, "sites"), orderBy("name")));
+    const sitesMap = new Map(sitesSnapshot.docs.map(doc => [doc.id, doc.data().name]));
 
     // Fetch new client requests
     const requestsQuery = query(
@@ -72,7 +72,7 @@ const fetchActivities = async (): Promise<Activity[]> => {
     const evaluationsSnapshot = await getDocs(evaluationsQuery);
     const evaluationActivities: Activity[] = evaluationsSnapshot.docs.map(doc => {
         const data = doc.data() as Omit<ClientEvaluation, 'id'>;
-        const obraName = obrasMap.get(data.obraId) || "Obra Desconocida";
+        const obraName = sitesMap.get(data.obraId) || "Obra Desconocida";
         return {
             user: { name: data.clientName || 'Un cliente', fallback: "⭐" },
             action: "envió una nueva evaluación para la obra",
@@ -138,7 +138,7 @@ const fetchActivities = async (): Promise<Activity[]> => {
     const tasksSnapshot = await getDocs(tasksQuery);
     const taskActivities: Activity[] = tasksSnapshot.docs.map(doc => {
         const data = doc.data();
-        const obraName = obrasMap.get(data.obraId) || "una obra";
+        const obraName = sitesMap.get(data.siteId) || "una obra";
         return {
             user: { name: "Jefe de Proyecto", fallback: "JP" },
             action: "completó la tarea",

@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -57,7 +56,7 @@ import { Loader2, ChevronLeft } from "lucide-react";
 
 const IVA_RATE = 0.19;
 
-type Obra = {
+type Site = {
   id: string;
   name: string;
   clientName: string;
@@ -75,7 +74,7 @@ type PaymentStatusTask = {
 
 type PaymentStatus = {
     id: string;
-    obraId: string;
+    siteId: string;
     correlative: number;
     cutoffDate: Timestamp;
     totalAmount: number;
@@ -84,8 +83,8 @@ type PaymentStatus = {
 };
 
 export default function NuevoEstadoDePagoPage() {
-  const [obras, setObras] = React.useState<Obra[]>([]);
-  const [selectedObraId, setSelectedObraId] = React.useState<string | undefined>();
+  const [sites, setSites] = React.useState<Site[]>([]);
+  const [selectedSiteId, setSelectedSiteId] = React.useState<string | undefined>();
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [isSaving, setIsSaving] = React.useState(false);
@@ -101,11 +100,11 @@ export default function NuevoEstadoDePagoPage() {
   const editId = searchParams.get('id');
   const isEditMode = !!editId;
 
-  const fetchTasksForObra = async (obraId: string) => {
+  const fetchTasksForSite = async (siteId: string) => {
     setLoading(true);
     try {
         const tasksCol = collection(db, "tasks");
-        const q = query(tasksCol, where("obraId", "==", obraId), orderBy("start"));
+        const q = query(tasksCol, where("siteId", "==", siteId), orderBy("start"));
         const taskSnapshot = await getDocs(q);
         const tasksList = taskSnapshot.docs.map(
             (doc: QueryDocumentSnapshot<DocumentData>) => ({
@@ -126,21 +125,21 @@ export default function NuevoEstadoDePagoPage() {
   React.useEffect(() => {
     const fetchInitialData = async () => {
         setLoading(true);
-        const obrasCol = collection(db, "obras");
-        const q = query(obrasCol, orderBy("name"));
-        const obrasSnapshot = await getDocs(q);
-        const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Obra[];
-        setObras(obrasList);
+        const sitesCol = collection(db, "sites");
+        const q = query(sitesCol, orderBy("name"));
+        const sitesSnapshot = await getDocs(q);
+        const sitesList = sitesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Site[];
+        setSites(sitesList);
 
         if (isEditMode) {
             const docRef = doc(db, "estadosDePago", editId);
             const docSnap = await getDoc(docRef);
             if (docSnap.exists()) {
                 const data = docSnap.data() as PaymentStatus;
-                setSelectedObraId(data.obraId);
+                setSelectedSiteId(data.siteId);
                 setCutoffDate(data.cutoffDate.toDate());
                 setCorrelative(data.correlative);
-                await handleObraSelection(data.obraId, data.correlative); 
+                await handleSiteSelection(data.siteId, data.correlative); 
             } else {
                 toast({ title: "Error", description: "No se encontró el estado de pago a editar.", variant: "destructive"});
                 setLoading(false);
@@ -153,21 +152,21 @@ export default function NuevoEstadoDePagoPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editId, isEditMode, toast]);
 
-  const handleObraSelection = async (obraId: string, currentCorrelative?: number) => {
-    if (isEditMode && selectedObraId === obraId) {
-        await fetchTasksForObra(obraId);
+  const handleSiteSelection = async (siteId: string, currentCorrelative?: number) => {
+    if (isEditMode && selectedSiteId === siteId) {
+        await fetchTasksForSite(siteId);
         return;
     };
 
-    setSelectedObraId(obraId);
+    setSelectedSiteId(siteId);
     setLoading(true);
     try {
         const tasksCol = collection(db, "tasks");
-        const tasksQuery = query(tasksCol, where("obraId", "==", obraId), orderBy("start"));
+        const tasksQuery = query(tasksCol, where("siteId", "==", siteId), orderBy("start"));
         
         const paymentStatusCol = collection(db, "estadosDePago");
         // Simplified query to avoid composite index requirement
-        const allPaymentsQuery = query(paymentStatusCol, where("obraId", "==", obraId), orderBy("correlative"));
+        const allPaymentsQuery = query(paymentStatusCol, where("siteId", "==", siteId), orderBy("correlative"));
 
         const [taskSnapshot, allPaymentsSnapshot] = await Promise.all([
             getDocs(tasksQuery),
@@ -200,7 +199,7 @@ export default function NuevoEstadoDePagoPage() {
         }
 
     } catch (error) {
-        console.error("Error fetching obra data:", error);
+        console.error("Error fetching site data:", error);
         toast({ title: "Error", description: "No se pudieron cargar los datos de la obra.", variant: "destructive" });
     } finally {
         setLoading(false);
@@ -208,7 +207,7 @@ export default function NuevoEstadoDePagoPage() {
   };
   
   const handleExportPDF = () => {
-      if (!selectedObra || !cutoffDate || tasks.length === 0) {
+      if (!selectedSite || !cutoffDate || tasks.length === 0) {
         toast({ title: "Datos incompletos", description: "Asegúrate de seleccionar una obra y que tenga partidas.", variant: "destructive"});
         return;
       }
@@ -247,7 +246,7 @@ export default function NuevoEstadoDePagoPage() {
             theme: 'grid',
             headStyles: { fillColor: '#f8f9fa', textColor: '#212529', fontStyle: 'bold' },
             body: [
-              [{ content: 'Cliente:', styles: { fontStyle: 'bold'}}, selectedObra.clientName, { content: 'Obra:', styles: { fontStyle: 'bold'}}, selectedObra.name]
+              [{ content: 'Cliente:', styles: { fontStyle: 'bold'}}, selectedSite.clientName, { content: 'Obra:', styles: { fontStyle: 'bold'}}, selectedSite.name]
             ]
           });
           
@@ -283,8 +282,8 @@ export default function NuevoEstadoDePagoPage() {
               [{content: 'Monto a Pagar (Neto)', styles: {fontStyle: 'bold'}}, {content: `$${totalsData.montoAPagar.toLocaleString("es-CL", {maximumFractionDigits: 0})}`, styles: {fontStyle: 'bold'}}],
           ];
           
-          if(selectedObra.solicitaAnticipo){
-              totalsBody.push(['Descuento Anticipo (' + selectedObra.anticipoPorcentaje + '%)', `-$${totalsData.descuentoAnticipo.toLocaleString("es-CL", {maximumFractionDigits: 0})}`]);
+          if(selectedSite.solicitaAnticipo){
+              totalsBody.push(['Descuento Anticipo (' + selectedSite.anticipoPorcentaje + '%)', `-$${totalsData.descuentoAnticipo.toLocaleString("es-CL", {maximumFractionDigits: 0})}`]);
               totalsBody.push(['Monto Imponible', `$${totalsData.montoImponible.toLocaleString("es-CL", {maximumFractionDigits: 0})}`]);
           }
 
@@ -308,13 +307,13 @@ export default function NuevoEstadoDePagoPage() {
           doc.text("Constructora IPS - Comprometidos con la Calidad y la Excelencia.", doc.internal.pageSize.getWidth() / 2, finalY + 20, { align: 'center'});
 
 
-          doc.save(`Estado_de_Pago_N${correlative.toString().padStart(4, '0')}_${selectedObra.name.replace(/ /g, '_')}.pdf`);
+          doc.save(`Estado_de_Pago_N${correlative.toString().padStart(4, '0')}_${selectedSite.name.replace(/ /g, '_')}.pdf`);
       };
   };
 
 
   const handleSave = async () => {
-    if (!selectedObraId || !cutoffDate) {
+    if (!selectedSiteId || !cutoffDate) {
         toast({ title: "Faltan datos", description: "Debe seleccionar una obra y una fecha de corte.", variant: "destructive"});
         return;
     }
@@ -325,7 +324,7 @@ export default function NuevoEstadoDePagoPage() {
     try {
         const totals = calculateTotals();
         const paymentStatusData = {
-            obraId: selectedObraId,
+            siteId: selectedSiteId,
             cutoffDate: Timestamp.fromDate(cutoffDate),
             totalAmount: totals.totalGeneral,
             tasks: tasks.map(({ id, name, cost, progress }) => ({ id, name, cost, progress })), // Snapshot
@@ -353,9 +352,9 @@ export default function NuevoEstadoDePagoPage() {
     }
   }
 
-  const selectedObra = React.useMemo(() => {
-    return obras.find(o => o.id === selectedObraId);
-  }, [selectedObraId, obras]);
+  const selectedSite = React.useMemo(() => {
+    return sites.find(o => o.id === selectedSiteId);
+  }, [selectedSiteId, sites]);
 
   const calculateTotals = React.useCallback(() => {
     const subtotalNeto = tasks.reduce((sum, task) => sum + (task.cost * (task.progress / 100)), 0);
@@ -368,8 +367,8 @@ export default function NuevoEstadoDePagoPage() {
     const montoAPagar = subtotalNeto - previousPaymentsTotal;
 
     let descuentoAnticipo = 0;
-    if (selectedObra?.solicitaAnticipo && selectedObra.anticipoPorcentaje) {
-        descuentoAnticipo = montoAPagar * (selectedObra.anticipoPorcentaje / 100);
+    if (selectedSite?.solicitaAnticipo && selectedSite.anticipoPorcentaje) {
+        descuentoAnticipo = montoAPagar * (selectedSite.anticipoPorcentaje / 100);
     }
     
     const montoImponible = montoAPagar - descuentoAnticipo;
@@ -377,7 +376,7 @@ export default function NuevoEstadoDePagoPage() {
     const totalGeneral = montoImponible + totalIva;
 
     return { subtotalNeto, previousPaymentsTotal, montoAPagar, descuentoAnticipo, montoImponible, totalIva, totalGeneral };
-  }, [tasks, selectedObra, previousPayments]);
+  }, [tasks, selectedSite, previousPayments]);
 
 
   if (loading && !isEditMode) {
@@ -411,14 +410,14 @@ export default function NuevoEstadoDePagoPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="space-y-2">
               <Label>Obra</Label>
-              <Select onValueChange={(obraId) => handleObraSelection(obraId)} value={selectedObraId} disabled={isEditMode}>
+              <Select onValueChange={(siteId) => handleSiteSelection(siteId)} value={selectedSiteId} disabled={isEditMode}>
                 <SelectTrigger>
                   <SelectValue placeholder="Seleccionar una obra" />
                 </SelectTrigger>
                 <SelectContent>
-                  {obras.map((obra) => (
-                    <SelectItem key={obra.id} value={obra.id}>
-                      {obra.name}
+                  {sites.map((site) => (
+                    <SelectItem key={site.id} value={site.id}>
+                      {site.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -453,11 +452,11 @@ export default function NuevoEstadoDePagoPage() {
                         <div className="grid grid-cols-2 gap-4 text-sm">
                             <div>
                                 <p className="font-semibold">Cliente:</p>
-                                <p>{selectedObra?.clientName || 'No seleccionado'}</p>
+                                <p>{selectedSite?.clientName || 'No seleccionado'}</p>
                             </div>
                             <div>
                                 <p className="font-semibold">Obra:</p>
-                                <p>{selectedObra?.name || 'No seleccionada'}</p>
+                                <p>{selectedSite?.name || 'No seleccionada'}</p>
                             </div>
                         </div>
                     </div>
@@ -516,10 +515,10 @@ export default function NuevoEstadoDePagoPage() {
                                 <TableCell className="text-right font-bold">${totals.montoAPagar.toLocaleString("es-CL", {maximumFractionDigits: 0})}</TableCell>
                             </TableRow>
 
-                            {selectedObra?.solicitaAnticipo && (
+                            {selectedSite?.solicitaAnticipo && (
                                 <>
                                     <TableRow>
-                                        <TableCell colSpan={4} className="text-right font-medium text-red-600">Descuento Anticipo ({selectedObra.anticipoPorcentaje}%)</TableCell>
+                                        <TableCell colSpan={4} className="text-right font-medium text-red-600">Descuento Anticipo ({selectedSite.anticipoPorcentaje}%)</TableCell>
                                         <TableCell className="text-right font-bold text-red-600">-${totals.descuentoAnticipo.toLocaleString("es-CL", {maximumFractionDigits: 0})}</TableCell>
                                     </TableRow>
                                      <TableRow>
@@ -558,8 +557,3 @@ export default function NuevoEstadoDePagoPage() {
     </div>
   );
 }
-
-
-
-
-

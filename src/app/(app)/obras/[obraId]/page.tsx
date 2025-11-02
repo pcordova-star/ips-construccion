@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -12,7 +11,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertTriangle, FileArchive, FileDown, ChevronLeft, Package } from "lucide-react";
 import { CommunicationChannel } from "./components/communication-channel";
 import { useAuth } from "@/hooks/use-auth";
-import type { Obra as ObraType } from "../page";
+import type { Site as SiteType } from "../page";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
@@ -25,19 +24,19 @@ import { Badge } from "@/components/ui/badge";
 type CompletedChecklist = {
   id: string;
   checklistType: string;
-  obraId: string;
+  siteId: string;
   fecha: any;
   elaboradoPor: string;
   revisorSignature: string;
   observacionesGenerales: string;
   checklistData: any;
   // Enriched data
-  obraName?: string;
+  siteName?: string;
   elaboradoPorName?: string;
   clientName?: string;
 };
 
-type ObraInventoryItem = {
+type SiteInventoryItem = {
     id: string;
     category: string;
     detail: string;
@@ -50,17 +49,17 @@ type ObraInventoryItem = {
 export default function ObraDashboardPage() {
   const params = useParams();
   const router = useRouter();
-  const obraId = params.obraId as string;
-  const [obra, setObra] = React.useState<ObraType | null>(null);
+  const siteId = params.obraId as string;
+  const [site, setSite] = React.useState<SiteType | null>(null);
   const [checklists, setChecklists] = React.useState<CompletedChecklist[]>([]);
-  const [inventory, setInventory] = React.useState<ObraInventoryItem[]>([]);
+  const [inventory, setInventory] = React.useState<SiteInventoryItem[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const { user } = useAuth();
 
 
   React.useEffect(() => {
-    if (!obraId) {
+    if (!siteId) {
         setError("No se ha proporcionado un ID de obra.");
         setLoading(false);
         return;
@@ -69,27 +68,27 @@ export default function ObraDashboardPage() {
     const fetchObra = async () => {
       try {
         setLoading(true);
-        const obraRef = doc(db, "obras", obraId);
-        const obraSnap = await getDoc(obraRef);
+        const siteRef = doc(db, "sites", siteId);
+        const siteSnap = await getDoc(siteRef);
 
-        if (obraSnap.exists()) {
-          setObra({ id: obraSnap.id, ...obraSnap.data() } as ObraType);
+        if (siteSnap.exists()) {
+          setSite({ id: siteSnap.id, ...siteSnap.data() } as SiteType);
 
-          const checklistsQuery = query(collection(db, "completedChecklists"), where("obraId", "==", obraId), orderBy("createdAt", "desc"));
+          const checklistsQuery = query(collection(db, "completedChecklists"), where("siteId", "==", siteId), orderBy("createdAt", "desc"));
           const checklistsSnap = await getDocs(checklistsQuery);
           const checklistsList = checklistsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }) as CompletedChecklist);
           setChecklists(checklistsList);
           
-          const inventoryQuery = query(collection(db, "obras", obraId, "inventory"), orderBy("category"));
+          const inventoryQuery = query(collection(db, "sites", siteId, "inventory"), orderBy("category"));
           const inventorySnap = await getDocs(inventoryQuery);
-          const inventoryList = inventorySnap.docs.map(doc => ({ id: doc.id, ...doc.data()}) as ObraInventoryItem);
+          const inventoryList = inventorySnap.docs.map(doc => ({ id: doc.id, ...doc.data()}) as SiteInventoryItem);
           setInventory(inventoryList);
 
         } else {
           setError("No se encontró la obra especificada.");
         }
       } catch (err) {
-        console.error("Error fetching obra:", err);
+        console.error("Error fetching site:", err);
         setError("Ocurrió un error al cargar los datos de la obra.");
       } finally {
         setLoading(false);
@@ -97,10 +96,10 @@ export default function ObraDashboardPage() {
     };
 
     fetchObra();
-  }, [obraId]);
+  }, [siteId]);
 
    const handleExportChecklistPDF = (protocol: CompletedChecklist) => {
-    if(!obra) return;
+    if(!site) return;
     const doc = new jsPDF();
     
     doc.setFontSize(16);
@@ -110,8 +109,8 @@ export default function ObraDashboardPage() {
         startY: 30,
         head: [['Obra', 'Mandante', 'Fecha']],
         body: [[
-            obra.name,
-            obra.clientName,
+            site.name,
+            site.clientName,
             format(protocol.fecha.toDate(), "dd/MM/yyyy", { locale: es }),
         ]],
         theme: 'grid'
@@ -152,7 +151,7 @@ export default function ObraDashboardPage() {
         doc.addImage(protocol.revisorSignature, 'PNG', 120, finalY + 15, 60, 30);
     }
     
-    doc.save(`Protocolo_${protocol.checklistType.replace(/ /g, '_')}_${obra.name}.pdf`);
+    doc.save(`Protocolo_${protocol.checklistType.replace(/ /g, '_')}_${site.name}.pdf`);
   };
 
   if (loading) {
@@ -180,7 +179,7 @@ export default function ObraDashboardPage() {
     );
   }
 
-  if (!obra) {
+  if (!site) {
     return null; // Should be handled by error state
   }
 
@@ -194,10 +193,10 @@ export default function ObraDashboardPage() {
                   Volver a Obras
               </Button>
               <h2 className="text-3xl font-bold tracking-tight font-headline">
-                  {obra.name}
+                  {site.name}
               </h2>
               <p className="text-muted-foreground">
-                  Panel de control para la obra: {obra.description}
+                  Panel de control para la obra: {site.description}
               </p>
             </div>
         </div>
@@ -210,12 +209,12 @@ export default function ObraDashboardPage() {
             <TabsContent value="comunicacion">
                 <Card>
                     <CardHeader>
-                        <CardTitle>Canal de Comunicación con Cliente: {obra.clientName}</CardTitle>
+                        <CardTitle>Canal de Comunicación con Cliente: {site.clientName}</CardTitle>
                         <CardDescription>Gestiona solicitudes, documentos y mensajes con el cliente.</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <CommunicationChannel 
-                            obraId={obra.id} 
+                            obraId={site.id} 
                             userType="internal" 
                             userName={user?.displayName || user?.email || "Usuario IPS"} 
                         />
@@ -308,6 +307,3 @@ export default function ObraDashboardPage() {
     </div>
   );
 }
-
-
-    

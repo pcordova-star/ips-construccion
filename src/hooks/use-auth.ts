@@ -11,8 +11,8 @@ export type UserProfile = {
     uid: string;
     email: string;
     displayName: string;
-    companyId: string;
-    companyName: string;
+    orgIds: string[];
+    rolesPorOrg: { [orgId: string]: 'admin' | 'prevencionista' | 'jefe_obra' | 'trabajador' | 'contratista' };
 };
 
 export function useAuth() {
@@ -51,5 +51,7 @@ export function useAuth() {
 
 export function useCompany() {
     const { userProfile } = useAuth();
-    return userProfile ? { companyId: userProfile.companyId, companyName: userProfile.companyName } : null;
+    // For multi-org, you might need a way to select the current organization.
+    // For now, we'll just use the first one.
+    return userProfile && userProfile.orgIds.length > 0 ? { orgId: userProfile.orgIds[0] } : null;
 }

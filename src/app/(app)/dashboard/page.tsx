@@ -7,7 +7,7 @@ import { DollarSign, Package, GanttChartSquare, AlertTriangle, ClipboardList, Ba
 import Link from "next/link";
 import { RecentActivity } from "./components/recent-activity";
 import { collection, getDocs, query, where, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy, collectionGroup, limit } from 'firebase/firestore';
-import { db, auth } from '@/lib/firebase';
+import { db, auth } from "@/lib/firebase";
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { differenceInDays, format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -18,7 +18,7 @@ import { motion } from "framer-motion";
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
 
-type ObraCompliance = {
+type SiteCompliance = {
   id: string;
   name: string;
   compliance: number;
@@ -29,7 +29,7 @@ type SupportDocument = {
     fileName: string;
     fileUrl: string;
     createdAt: Timestamp;
-    obraName: string;
+    siteName: string;
     paymentStatusCorrelative: number;
 }
 
@@ -41,9 +41,9 @@ const tourSteps: TourStep[] = [
     ),
   },
   {
-    title: "Gestión de Obras",
+    title: "Gestión de Sitios",
     description: (
-      <p>En la sección de <strong className="text-primary">Obras</strong>, puedes crear y administrar todos tus proyectos. Es el punto de partida para todo lo demás.</p>
+      <p>En la sección de <strong className="text-primary">Sitios</strong>, puedes crear y administrar todos tus proyectos, plantas o faenas. Es el punto de partida para todo lo demás.</p>
     ),
   },
   {
@@ -90,7 +90,7 @@ const itemVariants = {
 
 export default function Dashboard() {
   const [user, setUser] = React.useState<User | null>(null);
-  const [programCompliance, setProgramCompliance] = React.useState<ObraCompliance[]>([]);
+  const [programCompliance, setProgramCompliance] = React.useState<SiteCompliance[]>([]);
   const [openRisks, setOpenRisks] = React.useState(0);
   const [totalBudget, setTotalBudget] = React.useState(0);
   const [stockStatus, setStockStatus] = React.useState({ percentage: 100, label: "Niveles normales" });
@@ -106,28 +106,28 @@ export default function Dashboard() {
 
   React.useEffect(() => {
     const fetchDashboardData = async () => {
-      // Program Compliance per Obra
+      // Program Compliance per Site
       const today = new Date();
       today.setHours(0, 0, 0, 0);
 
-      const obrasQuery = query(collection(db, "obras"));
+      const sitesQuery = query(collection(db, "sites"));
       const tasksQuery = query(collection(db, "tasks"));
 
-      const [obrasSnapshot, tasksSnapshot] = await Promise.all([getDocs(obrasQuery), getDocs(tasksQuery)]);
+      const [sitesSnapshot, tasksSnapshot] = await Promise.all([getDocs(sitesQuery), getDocs(tasksQuery)]);
 
-      const obras = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...(doc.data() as {name: string}) }));
-      const tasks = tasksSnapshot.docs.map(doc => doc.data() as { obraId: string; start: Timestamp; end: Timestamp; progress: number; });
+      const sites = sitesSnapshot.docs.map(doc => ({ id: doc.id, ...(doc.data() as {name: string}) }));
+      const tasks = tasksSnapshot.docs.map(doc => doc.data() as { siteId: string; start: Timestamp; end: Timestamp; progress: number; });
       
-      const complianceByObra = obras.map(obra => {
-        const obraTasks = tasks.filter(t => t.obraId === obra.id);
-        if (obraTasks.length === 0) {
-            return { id: obra.id, name: obra.name, compliance: 100 };
+      const complianceBySite = sites.map(site => {
+        const siteTasks = tasks.filter(t => t.siteId === site.id);
+        if (siteTasks.length === 0) {
+            return { id: site.id, name: site.name, compliance: 100 };
         }
         
         let totalPlannedProgress = 0;
         let totalActualProgress = 0;
 
-        obraTasks.forEach(task => {
+        siteTasks.forEach(task => {
             const startDate = task.start.toDate();
             const endDate = task.end.toDate();
             
@@ -141,10 +141,10 @@ export default function Dashboard() {
         });
 
         const compliance = totalPlannedProgress > 0 ? Math.round((totalActualProgress / totalPlannedProgress) * 100) : 100;
-        return { id: obra.id, name: obra.name, compliance };
+        return { id: site.id, name: site.name, compliance };
       });
 
-      setProgramCompliance(complianceByObra);
+      setProgramCompliance(complianceBySite);
 
 
       // Open Risks
@@ -155,9 +155,9 @@ export default function Dashboard() {
       const risksSnapshot = await getDocs(risksQuery);
       setOpenRisks(risksSnapshot.size);
       
-      // Total Budget from all obras
-      const totalBudgetFromObras = obrasSnapshot.docs.reduce((sum, doc) => sum + (doc.data().amount || 0), 0);
-      setTotalBudget(totalBudgetFromObras);
+      // Total Budget from all sites
+      const totalBudgetFromSites = sitesSnapshot.docs.reduce((sum, doc) => sum + (doc.data().amount || 0), 0);
+      setTotalBudget(totalBudgetFromSites);
 
       // Stock Status
       const inventoryQuery = query(collection(db, "inventoryItems"), where("category", "in", ["Material", "EPP"]));
@@ -222,7 +222,7 @@ export default function Dashboard() {
             <Link href="/obras" className="block">
                 <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
                     <Building2 className="h-8 w-8 mb-3 text-primary" />
-                    <div className="text-xl font-bold">Obras</div>
+                    <div className="text-xl font-bold">Sitios</div>
                     <p className="text-xs text-muted-foreground mt-1">
                     Gestión y seguimiento de proyectos.
                     </p>
@@ -396,7 +396,7 @@ export default function Dashboard() {
                               <div className="flex-1 truncate">
                                   <p className="text-sm font-medium truncate" title={doc.fileName}>{doc.fileName}</p>
                                   <p className="text-xs text-muted-foreground">
-                                    {doc.obraName} - EEPP N°{doc.paymentStatusCorrelative}
+                                    {doc.siteName} - EEPP N°{doc.paymentStatusCorrelative}
                                   </p>
                               </div>
                                <Button asChild variant="outline" size="sm">
@@ -416,19 +416,19 @@ export default function Dashboard() {
       </div>
       <Card>
           <CardHeader>
-              <CardTitle>Cumplimiento de Plazo por Obra</CardTitle>
+              <CardTitle>Cumplimiento de Plazo por Sitio</CardTitle>
               <CardDescription>Comparación entre el avance real y el avance planificado para cada proyecto activo.</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-6 md:grid-cols-2">
-              {programCompliance.length > 0 ? programCompliance.map(obra => (
-                  <div key={obra.id}>
+              {programCompliance.length > 0 ? programCompliance.map(site => (
+                  <div key={site.id}>
                       <div className="flex justify-between items-center mb-1">
-                          <Link href={`/programacion?obraId=${obra.id}`} className="text-sm font-medium hover:underline truncate" title={obra.name}>
-                              {obra.name}
+                          <Link href={`/programacion?siteId=${site.id}`} className="text-sm font-medium hover:underline truncate" title={site.name}>
+                              {site.name}
                           </Link>
-                          <span className="text-sm font-bold">{obra.compliance}%</span>
+                          <span className="text-sm font-bold">{site.compliance}%</span>
                       </div>
-                      <Progress value={obra.compliance} aria-label={`Cumplimiento de ${obra.name}`} />
+                      <Progress value={site.compliance} aria-label={`Cumplimiento de ${site.name}`} />
                   </div>
               )) : (
                   <p className="text-sm text-muted-foreground text-center py-4 md:col-span-2">No hay datos de programación para mostrar.</p>
@@ -438,5 +438,3 @@ export default function Dashboard() {
     </div>
   );
 }
-
-    

@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -64,8 +63,9 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import { formatCurrency, parseCurrency } from "@/lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useAuth } from "@/hooks/use-auth";
 
-type ObraStatus = "En Estudio" | "Presupuestada" | "Adjudicada";
+type SiteStatus = "En Estudio" | "Presupuestada" | "Adjudicada";
 
 type DateHistoryItem = {
     id: string;
@@ -78,18 +78,19 @@ type DateHistoryItem = {
     reason?: string;
 };
 
-export type Obra = {
+export type Site = {
   id: string;
+  orgId: string;
   name: string;
   description: string;
-  clientName: string; // Mandante
+  clientName: string;
   clientEmail: string;
   address?: string;
   city?: string;
-  amount: number; // Monto Bruto
+  amount: number;
   startDate?: Timestamp;
   endDate?: Timestamp;
-  status: ObraStatus;
+  status: SiteStatus;
   solicitaAnticipo?: boolean;
   anticipoPorcentaje?: number;
   dateHistory?: DateHistoryItem[];
@@ -100,7 +101,7 @@ export type Obra = {
 
 const IVA_RATE = 0.19;
 
-const statusVariant: { [key in ObraStatus]: { variant: "secondary" | "outline" | "default" } } = {
+const statusVariant: { [key in SiteStatus]: { variant: "secondary" | "outline" | "default" } } = {
   "En Estudio": { variant: "secondary" },
   "Presupuestada": { variant: "outline" },
   "Adjudicada": { variant: "default" },
@@ -108,10 +109,10 @@ const statusVariant: { [key in ObraStatus]: { variant: "secondary" | "outline" |
 
 
 export default function ObrasPage() {
-  const [obras, setObras] = React.useState<Obra[]>([]);
+  const [sites, setSites] = React.useState<Site[]>([]);
   const [isFormDialogOpen, setIsFormDialogOpen] = React.useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
-  const [selectedObra, setSelectedObra] = React.useState<Obra | null>(null);
+  const [selectedSite, setSelectedSite] = React.useState<Site | null>(null);
   const [isNavigating, setIsNavigating] = React.useState<string | null>(null);
   
   const [startDate, setStartDate] = React.useState<Date | undefined>();
@@ -120,7 +121,7 @@ export default function ObrasPage() {
   const [montoBruto, setMontoBruto] = React.useState("");
 
   const [isHistoryDialogOpen, setIsHistoryDialogOpen] = React.useState(false);
-  const [currentObraForHistory, setCurrentObraForHistory] = React.useState<Obra | null>(null);
+  const [currentSiteForHistory, setCurrentSiteForHistory] = React.useState<Site | null>(null);
   const [isEditHistoryDialogOpen, setIsEditHistoryDialogOpen] = React.useState(false);
   const [isDeleteHistoryDialogOpen, setIsDeleteHistoryDialogOpen] = React.useState(false);
   const [selectedHistoryItem, setSelectedHistoryItem] = React.useState<DateHistoryItem | null>(null);
@@ -128,49 +129,60 @@ export default function ObrasPage() {
   
   const router = useRouter();
   const { toast } = useToast();
+  const { userProfile } = useAuth();
+
 
   const hasDateChanged = React.useMemo(() => {
-    if (!selectedObra) return false;
-    const startChanged = startDate?.getTime() !== selectedObra.startDate?.toDate().getTime();
-    const endChanged = endDate?.getTime() !== selectedObra.endDate?.toDate().getTime();
+    if (!selectedSite) return false;
+    const startChanged = startDate?.getTime() !== selectedSite.startDate?.toDate().getTime();
+    const endChanged = endDate?.getTime() !== selectedSite.endDate?.toDate().getTime();
     return startChanged || endChanged;
-  }, [selectedObra, startDate, endDate]);
+  }, [selectedSite, startDate, endDate]);
 
 
-  const fetchObras = React.useCallback(async () => {
+  const fetchSites = React.useCallback(async () => {
+    if (!userProfile?.orgIds || userProfile.orgIds.length === 0) return;
     try {
-      const obrasCol = collection(db, "obras");
-      const obraSnapshot = await getDocs(query(obrasCol, orderBy("name")));
+      const sitesCol = collection(db, "sites");
+      // Assuming user has one primary org for now
+      const q = query(sitesCol, where("orgId", "==", userProfile.orgIds[0]), orderBy("name"));
+      const siteSnapshot = await getDocs(q);
       
-      const obrasListPromises = obraSnapshot.docs.map(
+      const sitesListPromises = siteSnapshot.docs.map(
         async (doc: QueryDocumentSnapshot<DocumentData>) => {
-            const obraData = {
+            const siteData = {
                 id: doc.id,
                 ...doc.data(),
-            } as Obra;
+            } as Site;
 
-            const dateHistoryCol = collection(db, "obras", doc.id, "dateHistory");
+            const dateHistoryCol = collection(db, "sites", doc.id, "dateHistory");
             const historySnapshot = await getDocs(query(dateHistoryCol, orderBy("changeDate", "desc")));
-            obraData.dateHistory = historySnapshot.docs.map(d => ({id: d.id, ...d.data()}) as DateHistoryItem);
+            siteData.dateHistory = historySnapshot.docs.map(d => ({id: d.id, ...d.data()}) as DateHistoryItem);
             
-            return obraData;
+            return siteData;
         }
       );
 
-      const obrasList = await Promise.all(obrasListPromises);
-      setObras(obrasList);
+      const sitesList = await Promise.all(sitesListPromises);
+      setSites(sitesList);
 
     } catch (error) {
-      console.error("Error fetching obras:", error);
+      console.error("Error fetching sites:", error);
     }
-  }, []);
+  }, [userProfile]);
 
   React.useEffect(() => {
-    fetchObras();
-  }, [fetchObras]);
+    if(userProfile) {
+        fetchSites();
+    }
+  }, [fetchSites, userProfile]);
 
   const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!userProfile) {
+        toast({ title: "Error", description: "No se pudo identificar la organización.", variant: "destructive" });
+        return;
+    }
     const form = event.currentTarget;
     const name = (form.elements.namedItem("name") as HTMLInputElement).value;
     const description = (form.elements.namedItem("description") as HTMLTextAreaElement).value;
@@ -179,7 +191,7 @@ export default function ObrasPage() {
     const address = (form.elements.namedItem("address") as HTMLInputElement).value;
     const city = (form.elements.namedItem("city") as HTMLInputElement).value;
     const amount = parseCurrency((form.elements.namedItem("amount") as HTMLInputElement).value);
-    const status = (form.elements.namedItem("status") as HTMLSelectElement).value as ObraStatus;
+    const status = (form.elements.namedItem("status") as HTMLSelectElement).value as SiteStatus;
     const reason = (form.elements.namedItem("reason") as HTMLTextAreaElement)?.value || "";
     const latitude = parseFloat((form.elements.namedItem("latitude") as HTMLInputElement).value) || undefined;
     const longitude = parseFloat((form.elements.namedItem("longitude") as HTMLInputElement).value) || undefined;
@@ -200,7 +212,8 @@ export default function ObrasPage() {
       return;
     }
 
-    const obraData: any = {
+    const siteData: any = {
+      orgId: userProfile.orgIds[0],
       name,
       description,
       clientName,
@@ -217,43 +230,43 @@ export default function ObrasPage() {
     
     // Conditionally add dates to avoid saving undefined
     if (startDate) {
-        obraData.startDate = Timestamp.fromDate(startDate);
+        siteData.startDate = Timestamp.fromDate(startDate);
     }
      if (endDate) {
-        obraData.endDate = Timestamp.fromDate(endDate);
+        siteData.endDate = Timestamp.fromDate(endDate);
     }
     
     try {
-        if(selectedObra) {
+        if(selectedSite) {
             const batch = writeBatch(db);
-            const obraRef = doc(db, "obras", selectedObra.id);
+            const siteRef = doc(db, "sites", selectedSite.id);
             
             if (hasDateChanged) {
                 const historyEntry: Partial<DateHistoryItem> = { user: "Admin", reason }; // Placeholder
                 
-                if (startDate?.getTime() !== selectedObra.startDate?.toDate().getTime()) {
-                    historyEntry.previousStartDate = selectedObra.startDate;
+                if (startDate?.getTime() !== selectedSite.startDate?.toDate().getTime()) {
+                    historyEntry.previousStartDate = selectedSite.startDate;
                     historyEntry.newStartDate = Timestamp.fromDate(startDate!);
                 }
-                if (endDate?.getTime() !== selectedObra.endDate?.toDate().getTime()) {
-                    historyEntry.previousEndDate = selectedObra.endDate;
+                if (endDate?.getTime() !== selectedSite.endDate?.toDate().getTime()) {
+                    historyEntry.previousEndDate = selectedSite.endDate;
                     historyEntry.newEndDate = Timestamp.fromDate(endDate!);
                 }
 
                 historyEntry.changeDate = serverTimestamp() as Timestamp;
-                const historyRef = doc(collection(db, "obras", selectedObra.id, "dateHistory"));
+                const historyRef = doc(collection(db, "sites", selectedSite.id, "dateHistory"));
                 batch.set(historyRef, historyEntry);
             }
             
-            batch.update(obraRef, obraData);
+            batch.update(siteRef, siteData);
             await batch.commit();
 
         } else {
-            const newObraRef = await addDoc(collection(db, "obras"), obraData);
+            const newSiteRef = await addDoc(collection(db, "sites"), siteData);
             
             if(startDate && endDate) {
                  const masterTask = {
-                    obraId: newObraRef.id,
+                    siteId: newSiteRef.id,
                     name: `Proyecto General: ${name}`,
                     start: Timestamp.fromDate(startDate),
                     end: Timestamp.fromDate(endDate),
@@ -263,48 +276,48 @@ export default function ObrasPage() {
                 await addDoc(collection(db, "tasks"), masterTask);
             }
         }
-      await fetchObras();
+      await fetchSites();
       setIsFormDialogOpen(false);
-      setSelectedObra(null);
+      setSelectedSite(null);
     } catch (e) {
-      console.error("Error saving obra: ", e);
+      console.error("Error saving site: ", e);
     }
   };
   
-  const handleDeleteObra = async () => {
-    if (!selectedObra) return;
+  const handleDeleteSite = async () => {
+    if (!selectedSite) return;
     try {
-        await deleteDoc(doc(db, "obras", selectedObra.id));
-        await fetchObras();
+        await deleteDoc(doc(db, "sites", selectedSite.id));
+        await fetchSites();
         setIsDeleteDialogOpen(false);
-        setSelectedObra(null);
+        setSelectedSite(null);
     } catch (error) {
-        console.error("Error deleting obra: ", error);
+        console.error("Error deleting site: ", error);
         alert("Hubo un error al eliminar la obra.");
     }
   }
 
-  const openFormDialog = (obra: Obra | null = null) => {
-    setSelectedObra(obra);
-    setStartDate(obra?.startDate?.toDate());
-    setEndDate(obra?.endDate?.toDate());
-    setSolicitaAnticipo(obra?.solicitaAnticipo || false);
-    setMontoBruto(obra ? formatCurrency(obra.amount.toString()) : "");
+  const openFormDialog = (site: Site | null = null) => {
+    setSelectedSite(site);
+    setStartDate(site?.startDate?.toDate());
+    setEndDate(site?.endDate?.toDate());
+    setSolicitaAnticipo(site?.solicitaAnticipo || false);
+    setMontoBruto(site ? formatCurrency(site.amount.toString()) : "");
     setIsFormDialogOpen(true);
   }
 
-  const openDeleteDialog = (obra: Obra) => {
-    setSelectedObra(obra);
+  const openDeleteDialog = (site: Site) => {
+    setSelectedSite(site);
     setIsDeleteDialogOpen(true);
   }
 
-  const handleViewBudget = async (obraId: string) => {
-      setIsNavigating(obraId);
+  const handleViewBudget = async (siteId: string) => {
+      setIsNavigating(siteId);
       try {
           const budgetsCol = collection(db, "budgets");
           const q = query(
               budgetsCol,
-              where("obraId", "==", obraId),
+              where("siteId", "==", siteId),
               orderBy("createdAt", "desc"),
               limit(1)
           );
@@ -318,7 +331,7 @@ export default function ObrasPage() {
                   title: "Sin Presupuestos",
                   description: "No se encontraron presupuestos para esta obra. Redirigiendo para crear uno nuevo.",
               });
-              router.push(`/presupuestos/nuevo?obraId=${obraId}`);
+              router.push(`/presupuestos/nuevo?siteId=${siteId}`);
           }
       } catch (error) {
           console.error("Error finding latest budget:", error);
@@ -331,8 +344,8 @@ export default function ObrasPage() {
       }
   };
   
-  const openHistoryDialog = (obra: Obra) => {
-    setCurrentObraForHistory(obra);
+  const openHistoryDialog = (site: Site) => {
+    setCurrentSiteForHistory(site);
     setIsHistoryDialogOpen(true);
   }
   
@@ -344,13 +357,13 @@ export default function ObrasPage() {
   
   const handleEditHistorySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentObraForHistory || !selectedHistoryItem) return;
+    if (!currentSiteForHistory || !selectedHistoryItem) return;
     
     try {
-        const historyRef = doc(db, "obras", currentObraForHistory.id, "dateHistory", selectedHistoryItem.id);
+        const historyRef = doc(db, "sites", currentSiteForHistory.id, "dateHistory", selectedHistoryItem.id);
         await updateDoc(historyRef, { reason: historyReason });
         toast({ title: "Éxito", description: "El motivo del cambio ha sido actualizado." });
-        await fetchObras();
+        await fetchSites();
         setIsEditHistoryDialogOpen(false);
         setIsHistoryDialogOpen(false);
     } catch (error) {
@@ -365,12 +378,12 @@ export default function ObrasPage() {
   };
 
   const handleDeleteHistory = async () => {
-    if (!currentObraForHistory || !selectedHistoryItem) return;
+    if (!currentSiteForHistory || !selectedHistoryItem) return;
     try {
-        const historyRef = doc(db, "obras", currentObraForHistory.id, "dateHistory", selectedHistoryItem.id);
+        const historyRef = doc(db, "sites", currentSiteForHistory.id, "dateHistory", selectedHistoryItem.id);
         await deleteDoc(historyRef);
         toast({ title: "Éxito", description: "El registro de historial ha sido eliminado." });
-        await fetchObras();
+        await fetchSites();
         setIsDeleteHistoryDialogOpen(false);
         setIsHistoryDialogOpen(false);
     } catch (error) {
@@ -385,27 +398,27 @@ export default function ObrasPage() {
       <div className="flex items-center justify-between space-y-2">
         <div>
           <h2 className="text-3xl font-bold tracking-tight font-headline">
-            Gestión de Obras
+            Gestión de Obras y Sitios
           </h2>
           <p className="text-muted-foreground">
-            Crea, visualiza y gestiona tus proyectos.
+            Crea, visualiza y gestiona tus proyectos, plantas o faenas.
           </p>
         </div>
         <Dialog open={isFormDialogOpen} onOpenChange={(isOpen) => {
-            if(!isOpen) setSelectedObra(null);
+            if(!isOpen) setSelectedSite(null);
             setIsFormDialogOpen(isOpen);
         }}>
           <DialogTrigger asChild>
             <Button onClick={() => openFormDialog()}>
               <PlusCircle className="mr-2 h-4 w-4" />
-              Agregar Obra
+              Agregar Sitio
             </Button>
           </DialogTrigger>
           <DialogContent className="sm:max-w-3xl">
             <DialogHeader>
-              <DialogTitle>{selectedObra ? 'Editar Obra' : 'Agregar Nueva Obra'}</DialogTitle>
+              <DialogTitle>{selectedSite ? 'Editar Sitio' : 'Agregar Nuevo Sitio'}</DialogTitle>
               <DialogDescription>
-                {selectedObra ? 'Modifica los detalles del proyecto.' : 'Completa los detalles del nuevo proyecto.'}
+                {selectedSite ? 'Modifica los detalles del proyecto.' : 'Completa los detalles del nuevo proyecto, planta o faena.'}
               </DialogDescription>
             </DialogHeader>
             <ScrollArea className="max-h-[70vh] p-1">
@@ -413,12 +426,12 @@ export default function ObrasPage() {
               <div className="grid gap-6 py-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="name">Nombre de la Obra</Label>
-                      <Input id="name" name="name" required placeholder="Ej: Edificio Central, Torre Oriente" defaultValue={selectedObra?.name} />
+                      <Label htmlFor="name">Nombre del Sitio</Label>
+                      <Input id="name" name="name" required placeholder="Ej: Edificio Central, Planta de Procesos" defaultValue={selectedSite?.name} />
                     </div>
                      <div className="space-y-2">
                       <Label htmlFor="status">Estado</Label>
-                      <Select name="status" required defaultValue={selectedObra?.status}>
+                      <Select name="status" required defaultValue={selectedSite?.status}>
                         <SelectTrigger>
                             <SelectValue placeholder="Selecciona un estado" />
                         </SelectTrigger>
@@ -433,28 +446,28 @@ export default function ObrasPage() {
 
                 <div className="space-y-2">
                   <Label htmlFor="description">Descripción del Proyecto</Label>
-                  <Textarea id="description" name="description" required placeholder="Breve descripción del alcance del proyecto." defaultValue={selectedObra?.description}/>
+                  <Textarea id="description" name="description" required placeholder="Breve descripción del alcance del proyecto." defaultValue={selectedSite?.description}/>
                 </div>
 
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                         <Label htmlFor="clientName">Nombre del Mandante (Cliente)</Label>
-                        <Input id="clientName" name="clientName" required placeholder="Nombre de la empresa o persona cliente" defaultValue={selectedObra?.clientName}/>
+                        <Input id="clientName" name="clientName" required placeholder="Nombre de la empresa o persona cliente" defaultValue={selectedSite?.clientName}/>
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="clientEmail">Correo del Mandante (para acceso al portal)</Label>
-                        <Input id="clientEmail" name="clientEmail" type="email" required placeholder="cliente@ejemplo.com" defaultValue={selectedObra?.clientEmail}/>
+                        <Input id="clientEmail" name="clientEmail" type="email" required placeholder="cliente@ejemplo.com" defaultValue={selectedSite?.clientEmail}/>
                     </div>
                  </div>
 
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                         <Label htmlFor="address">Dirección</Label>
-                        <Input id="address" name="address" placeholder="Ej: Av. Apoquindo 5000" defaultValue={selectedObra?.address}/>
+                        <Input id="address" name="address" placeholder="Ej: Av. Apoquindo 5000" defaultValue={selectedSite?.address}/>
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="city">Ciudad</Label>
-                        <Input id="city" name="city" placeholder="Ej: Las Condes" defaultValue={selectedObra?.city}/>
+                        <Input id="city" name="city" placeholder="Ej: Las Condes" defaultValue={selectedSite?.city}/>
                     </div>
                  </div>
 
@@ -462,11 +475,11 @@ export default function ObrasPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="startDate">Fecha de Inicio</Label>
-                    <DatePicker name="startDate" className="w-full" onSelect={setStartDate} selected={startDate} defaultDate={selectedObra?.startDate?.toDate()} />
+                    <DatePicker name="startDate" className="w-full" onSelect={setStartDate} selected={startDate} defaultDate={selectedSite?.startDate?.toDate()} />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="endDate">Fecha de Término</Label>
-                    <DatePicker name="endDate" className="w-full" onSelect={setEndDate} selected={endDate} defaultDate={selectedObra?.endDate?.toDate()} />
+                    <DatePicker name="endDate" className="w-full" onSelect={setEndDate} selected={endDate} defaultDate={selectedSite?.endDate?.toDate()} />
                   </div>
                 </div>
                 
@@ -489,11 +502,11 @@ export default function ObrasPage() {
                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                          <div className="space-y-2">
                             <Label htmlFor="latitude">Latitud (Opcional)</Label>
-                            <Input id="latitude" name="latitude" type="number" step="any" placeholder="-33.45694" defaultValue={selectedObra?.latitude} />
+                            <Input id="latitude" name="latitude" type="number" step="any" placeholder="-33.45694" defaultValue={selectedSite?.latitude} />
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="longitude">Longitud (Opcional)</Label>
-                            <Input id="longitude" name="longitude" type="number" step="any" placeholder="-70.64827" defaultValue={selectedObra?.longitude} />
+                            <Input id="longitude" name="longitude" type="number" step="any" placeholder="-70.64827" defaultValue={selectedSite?.longitude} />
                         </div>
                      </div>
                 </div>
@@ -514,13 +527,13 @@ export default function ObrasPage() {
                                 min="0" max="100"
                                 required 
                                 placeholder="Ej: 10" 
-                                defaultValue={selectedObra?.anticipoPorcentaje}
+                                defaultValue={selectedSite?.anticipoPorcentaje}
                             />
                         </div>
                     )}
                  </div>
 
-                {hasDateChanged && selectedObra && (
+                {hasDateChanged && selectedSite && (
                     <div className="space-y-2">
                       <Label htmlFor="reason">Razón de la Modificación de Fechas (Opcional)</Label>
                       <Textarea id="reason" name="reason" placeholder="Ej: Ampliación de plazo solicitada por el mandante debido a..." />
@@ -529,7 +542,7 @@ export default function ObrasPage() {
               </div>
               <DialogFooter className="mt-4">
                 <Button type="button" variant="outline" onClick={() => setIsFormDialogOpen(false)}>Cancelar</Button>
-                <Button type="submit">Guardar Obra</Button>
+                <Button type="submit">Guardar Sitio</Button>
               </DialogFooter>
             </form>
             </ScrollArea>
@@ -538,62 +551,62 @@ export default function ObrasPage() {
       </div>
       <TooltipProvider>
       <div className="grid gap-6 mt-8 md:grid-cols-2 lg:grid-cols-3">
-        {obras.map((obra) => {
-           const netAmount = obra.amount / (1 + IVA_RATE);
-           const ivaAmount = obra.amount - netAmount;
-           const statusInfo = statusVariant[obra.status as ObraStatus] || { variant: "secondary" };
+        {sites.map((site) => {
+           const netAmount = site.amount / (1 + IVA_RATE);
+           const ivaAmount = site.amount - netAmount;
+           const statusInfo = statusVariant[site.status as SiteStatus] || { variant: "secondary" };
 
            return (
-            <Card key={obra.id} className="flex flex-col">
+            <Card key={site.id} className="flex flex-col">
                 <CardHeader className="flex flex-row items-start justify-between">
                     <div className="space-y-1.5">
-                        <CardTitle>{obra.name}</CardTitle>
-                        <CardDescription className="line-clamp-2">{obra.clientName || obra.description}</CardDescription>
+                        <CardTitle>{site.name}</CardTitle>
+                        <CardDescription className="line-clamp-2">{site.clientName || site.description}</CardDescription>
                     </div>
                     <div className="flex flex-col items-end gap-2">
                       <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                               <Button variant="ghost" className="h-8 w-8 p-0">
                               <span className="sr-only">Abrir menú</span>
-                              {isNavigating === obra.id ? <Loader2 className="h-4 w-4 animate-spin"/> : <MoreVertical className="h-4 w-4" />}
+                              {isNavigating === site.id ? <Loader2 className="h-4 w-4 animate-spin"/> : <MoreVertical className="h-4 w-4" />}
                               </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                              <DropdownMenuItem onSelect={() => openFormDialog(obra)}><Edit className="mr-2 h-4 w-4" /> Editar Obra</DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => openFormDialog(site)}><Edit className="mr-2 h-4 w-4" /> Editar Sitio</DropdownMenuItem>
                               <DropdownMenuSeparator />
-                               <DropdownMenuItem onSelect={() => handleViewBudget(obra.id)}>
+                               <DropdownMenuItem onSelect={() => handleViewBudget(site.id)}>
                                     <Banknote className="mr-2 h-4 w-4" />
                                     Ver Presupuesto
                                </DropdownMenuItem>
                                <DropdownMenuItem asChild>
-                                <Link href={`/programacion?obraId=${obra.id}`}>
+                                <Link href={`/programacion?siteId=${site.id}`}>
                                   <GanttChartSquare className="mr-2 h-4 w-4" />
                                   Ver Programación
                                 </Link>
                                </DropdownMenuItem>
                               <DropdownMenuSeparator />
-                              <DropdownMenuItem onSelect={() => openDeleteDialog(obra)} className="text-destructive focus:text-destructive focus:bg-destructive/10"><Trash2 className="mr-2 h-4 w-4" /> Eliminar Obra</DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => openDeleteDialog(site)} className="text-destructive focus:text-destructive focus:bg-destructive/10"><Trash2 className="mr-2 h-4 w-4" /> Eliminar Sitio</DropdownMenuItem>
                           </DropdownMenuContent>
                       </DropdownMenu>
                       <Badge variant={statusInfo.variant}>
-                          {obra.status || "Sin Estado"}
+                          {site.status || "Sin Estado"}
                       </Badge>
                     </div>
                 </CardHeader>
                 <CardContent className="grid gap-2 text-sm flex-grow">
-                     {obra.solicitaAnticipo && (
+                     {site.solicitaAnticipo && (
                         <div className="grid grid-cols-2 gap-x-4 text-accent-foreground font-semibold">
                             <p>Anticipo Solicitado:</p>
-                            <p className="text-right">{obra.anticipoPorcentaje}%</p>
+                            <p className="text-right">{site.anticipoPorcentaje}%</p>
                         </div>
                     )}
                     <div className="grid grid-cols-2 gap-x-4">
                         <p className="text-muted-foreground">Inicio:</p> 
-                        <p className="font-semibold text-right">{obra.startDate ? format(obra.startDate.toDate(), "dd-MM-yyyy", { locale: es }) : "N/A"}</p>
+                        <p className="font-semibold text-right">{site.startDate ? format(site.startDate.toDate(), "dd-MM-yyyy", { locale: es }) : "N/A"}</p>
                     </div>
                      <div className="grid grid-cols-2 gap-x-4">
                         <p className="text-muted-foreground">Término:</p> 
-                        <p className="font-semibold text-right">{obra.endDate ? format(obra.endDate.toDate(), "dd-MM-yyyy", { locale: es }) : "N/A"}</p>
+                        <p className="font-semibold text-right">{site.endDate ? format(site.endDate.toDate(), "dd-MM-yyyy", { locale: es }) : "N/A"}</p>
                     </div>
                      <div className="grid grid-cols-2 gap-x-4">
                         <p className="text-muted-foreground">Valor Neto:</p> 
@@ -605,17 +618,17 @@ export default function ObrasPage() {
                     </div>
                      <div className="grid grid-cols-2 gap-x-4 border-t pt-2 mt-1">
                         <p className="font-bold text-base">Monto Bruto:</p> 
-                        <p className="font-bold text-base text-right">${obra.amount.toLocaleString('es-CL')}</p>
+                        <p className="font-bold text-base text-right">${site.amount.toLocaleString('es-CL')}</p>
                     </div>
                 </CardContent>
                 <CardFooter className="flex justify-between items-center">
-                    <Button asChild className="w-full" disabled={obra.status !== 'Adjudicada'}>
-                        <Link href={`/obras/${obra.id}`}>Ir a la Obra</Link>
+                    <Button asChild className="w-full" disabled={site.status !== 'Adjudicada'}>
+                        <Link href={`/obras/${site.id}`}>Ir al Sitio</Link>
                     </Button>
-                    {obra.dateHistory && obra.dateHistory.length > 0 && (
+                    {site.dateHistory && site.dateHistory.length > 0 && (
                         <Tooltip>
                             <TooltipTrigger asChild>
-                                <Button variant="ghost" size="icon" className="ml-2 flex-shrink-0" onClick={() => openHistoryDialog(obra)}>
+                                <Button variant="ghost" size="icon" className="ml-2 flex-shrink-0" onClick={() => openHistoryDialog(site)}>
                                     <FileClock className="h-4 w-4"/>
                                     <span className="sr-only">Historial de Plazos</span>
                                 </Button>
@@ -637,12 +650,12 @@ export default function ObrasPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>¿Estás seguro de que quieres eliminar esta obra?</AlertDialogTitle>
             <AlertDialogDescription>
-              Esta acción no se puede deshacer. Esto eliminará permanentemente la obra <span className="font-bold">{selectedObra?.name}</span> y todos sus datos asociados (presupuestos, programación, etc).
+              Esta acción no se puede deshacer. Esto eliminará permanentemente la obra <span className="font-bold">{selectedSite?.name}</span> y todos sus datos asociados (presupuestos, programación, etc).
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setSelectedObra(null)}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteObra}>Eliminar</AlertDialogAction>
+            <AlertDialogCancel onClick={() => setSelectedSite(null)}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteSite}>Eliminar</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -653,7 +666,7 @@ export default function ObrasPage() {
             <DialogHeader>
                 <DialogTitle>Historial de Cambios de Plazo</DialogTitle>
                 <DialogDescription>
-                    Registro de todas las modificaciones en las fechas de inicio y término para la obra: <span className="font-bold">{currentObraForHistory?.name}</span>.
+                    Registro de todas las modificaciones en las fechas de inicio y término para el sitio: <span className="font-bold">{currentSiteForHistory?.name}</span>.
                 </DialogDescription>
             </DialogHeader>
             <ScrollArea className="max-h-[60vh]">
@@ -669,7 +682,7 @@ export default function ObrasPage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {currentObraForHistory?.dateHistory?.map((item) => (
+                        {currentSiteForHistory?.dateHistory?.map((item) => (
                             <TableRow key={item.id}>
                                 <TableCell>{item.changeDate ? format(item.changeDate.toDate(), "dd-MM-yy HH:mm") : 'N/A'}</TableCell>
                                 <TableCell>

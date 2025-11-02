@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -25,7 +24,7 @@ import Image from "next/image";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 
-export type Obra = {
+export type Site = {
   id: string;
   name: string;
   amount: number;
@@ -35,7 +34,7 @@ export type Obra = {
 
 export type Task = {
   id: string;
-  obraId: string;
+  siteId: string;
   name: string;
   itemNumber?: string;
   start: Timestamp;
@@ -51,7 +50,7 @@ export type Task = {
 
 type ProjectPhoto = {
     id: string;
-    obraId: string;
+    siteId: string;
     fileName: string;
     fileUrl: string;
     description: string;
@@ -60,7 +59,7 @@ type ProjectPhoto = {
 }
 
 
-function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: string }) {
+function UploadPhotoDialog({ siteId, siteName }: { siteId: string, siteName: string }) {
     const [isOpen, setIsOpen] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
     const [uploadProgress, setUploadProgress] = React.useState(0);
@@ -92,7 +91,7 @@ function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: str
         setIsUploading(true);
         setUploadProgress(0);
 
-        const storageRef = ref(storage, `projectPhotos/${obraId}/${Date.now()}_${file.name}`);
+        const storageRef = ref(storage, `projectPhotos/${siteId}/${Date.now()}_${file.name}`);
         const uploadTask = uploadBytesResumable(storageRef, file);
 
         uploadTask.on(
@@ -110,7 +109,7 @@ function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: str
                 const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
                 
                 await addDoc(collection(db, "projectPhotos"), {
-                    obraId: obraId,
+                    siteId: siteId,
                     fileName: file.name,
                     fileUrl: downloadURL,
                     description: description,
@@ -130,7 +129,7 @@ function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: str
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-                <Button variant="outline" disabled={!obraId}>
+                <Button variant="outline" disabled={!siteId}>
                     <Camera className="mr-2 h-4 w-4" />
                     Subir Foto de Avance
                 </Button>
@@ -140,7 +139,7 @@ function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: str
                     <DialogHeader>
                         <DialogTitle>Subir Foto de Avance</DialogTitle>
                         <DialogDescription>
-                            Sube una nueva foto para la obra: <span className="font-bold">{obraName}</span>. Esta será visible para el cliente.
+                            Sube una nueva foto para la obra: <span className="font-bold">{siteName}</span>. Esta será visible para el cliente.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="py-4 space-y-4">
@@ -180,40 +179,40 @@ function UploadPhotoDialog({ obraId, obraName }: { obraId: string, obraName: str
 
 
 export default function ProgramacionPage() {
-  const [obras, setObras] = React.useState<Obra[]>([]);
+  const [sites, setSites] = React.useState<Site[]>([]);
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [photos, setPhotos] = React.useState<ProjectPhoto[]>([]);
-  const [selectedObraId, setSelectedObraId] = React.useState<string | null>(null);
+  const [selectedSiteId, setSelectedSiteId] = React.useState<string | null>(null);
   const searchParams = useSearchParams();
 
   React.useEffect(() => {
-    const obraIdFromUrl = searchParams.get("obraId");
+    const siteIdFromUrl = searchParams.get("siteId");
 
-    const fetchObras = async () => {
-        const obrasCol = collection(db, "obras");
-        const q = query(obrasCol, orderBy("name"));
+    const fetchSites = async () => {
+        const sitesCol = collection(db, "sites");
+        const q = query(sitesCol, orderBy("name"));
         const querySnapshot = await getDocs(q);
-        const obrasList = querySnapshot.docs.map(
+        const sitesList = querySnapshot.docs.map(
             (doc: QueryDocumentSnapshot<DocumentData>) => ({
                 id: doc.id,
                 ...doc.data(),
             })
-        ) as Obra[];
-        setObras(obrasList);
+        ) as Site[];
+        setSites(sitesList);
 
-        if (obraIdFromUrl) {
-            setSelectedObraId(obraIdFromUrl);
-        } else if (obrasList.length > 0 && !selectedObraId) {
-            setSelectedObraId(obrasList[0].id);
+        if (siteIdFromUrl) {
+            setSelectedSiteId(siteIdFromUrl);
+        } else if (sitesList.length > 0 && !selectedSiteId) {
+            setSelectedSiteId(sitesList[0].id);
         }
     };
-    fetchObras();
-  }, [searchParams, selectedObraId]);
+    fetchSites();
+  }, [searchParams, selectedSiteId]);
 
     React.useEffect(() => {
-        if (!selectedObraId) return;
+        if (!selectedSiteId) return;
 
-        const photosQuery = query(collection(db, "projectPhotos"), where("obraId", "==", selectedObraId));
+        const photosQuery = query(collection(db, "projectPhotos"), where("siteId", "==", selectedSiteId));
         const unsubscribePhotos = onSnapshot(photosQuery, (snapshot) => {
             const photosList = snapshot.docs.map(d => ({id: d.id, ...d.data()} as ProjectPhoto));
             photosList.sort((a, b) => {
@@ -226,11 +225,11 @@ export default function ProgramacionPage() {
 
         return () => unsubscribePhotos();
 
-    }, [selectedObraId]);
+    }, [selectedSiteId]);
 
-  const selectedObra = React.useMemo(() => {
-    return obras.find(o => o.id === selectedObraId) || null;
-  }, [selectedObraId, obras]);
+  const selectedSite = React.useMemo(() => {
+    return sites.find(o => o.id === selectedSiteId) || null;
+  }, [selectedSiteId, sites]);
   
   const totalProgress = React.useMemo(() => {
     if (tasks.length === 0) return 0;
@@ -262,7 +261,7 @@ export default function ProgramacionPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-            {selectedObra && <UploadPhotoDialog obraId={selectedObra.id} obraName={selectedObra.name} />}
+            {selectedSite && <UploadPhotoDialog siteId={selectedSite.id} siteName={selectedSite.name} />}
            <Button variant="outline" asChild>
                 <Link href="/programacion/estado-pago">
                     <FileText className="mr-2 h-4 w-4" />
@@ -272,17 +271,17 @@ export default function ProgramacionPage() {
             <span className="text-sm font-medium text-muted-foreground">Seleccionar Obra:</span>
             <Select onValueChange={(value) => {
                 const newUrl = new URL(window.location.href);
-                newUrl.searchParams.set('obraId', value);
+                newUrl.searchParams.set('siteId', value);
                 window.history.pushState({ path: newUrl.toString() }, '', newUrl.toString());
-                setSelectedObraId(value);
-            }} value={selectedObraId ?? undefined}>
+                setSelectedSiteId(value);
+            }} value={selectedSiteId ?? undefined}>
                 <SelectTrigger className="w-full md:w-[280px]">
                     <SelectValue placeholder="Elige una obra..." />
                 </SelectTrigger>
                 <SelectContent>
-                    {obras.map(obra => (
-                        <SelectItem key={obra.id} value={obra.id}>
-                            {obra.name}
+                    {sites.map(site => (
+                        <SelectItem key={site.id} value={site.id}>
+                            {site.name}
                         </SelectItem>
                     ))}
                 </SelectContent>
@@ -290,10 +289,10 @@ export default function ProgramacionPage() {
         </div>
       </div>
       <div className="mt-8">
-        <GanttChart obra={selectedObra} tasks={tasks} setTasks={setTasks} photos={photos} totalProgress={totalProgress}/>
+        <GanttChart obra={selectedSite} tasks={tasks} setTasks={setTasks} photos={photos} totalProgress={totalProgress}/>
       </div>
       
-       {selectedObra && (
+       {selectedSite && (
           <Card>
             <CardHeader>
                 <CardTitle className="flex items-center gap-2"><Camera /> Galería de Avance</CardTitle>

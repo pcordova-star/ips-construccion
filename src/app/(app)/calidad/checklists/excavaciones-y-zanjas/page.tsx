@@ -42,15 +42,15 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { SignaturePad } from "@/components/shared/signature-pad";
 
-type Obra = {
+type Site = {
   id: string;
   name: string;
-  clientName: string;
+  clientName?: string;
   address?: string;
   city?: string;
 };
 
-type Person = {
+type User = {
   id: string;
   name: string;
 };
@@ -87,9 +87,9 @@ type ChecklistState = typeof initialChecklistItems;
 
 export default function ChecklistExcavacionesZanjasPage() {
   const router = useRouter();
-  const [obras, setObras] = React.useState<Obra[]>([]);
-  const [personnel, setPersonnel] = React.useState<Person[]>([]);
-  const [selectedObraId, setSelectedObraId] = React.useState<string | undefined>();
+  const [sites, setSites] = React.useState<Site[]>([]);
+  const [users, setUsers] = React.useState<User[]>([]);
+  const [selectedSiteId, setSelectedSiteId] = React.useState<string | undefined>();
   const [fecha, setFecha] = React.useState<Date | undefined>(new Date());
   const [ciudad, setCiudad] = React.useState('');
   const [direccion, setDireccion] = React.useState('');
@@ -105,23 +105,23 @@ export default function ChecklistExcavacionesZanjasPage() {
   const checklistRef = React.useRef(null);
   const { toast } = useToast();
   
-  const selectedObra = React.useMemo(() => {
-    return obras.find(o => o.id === selectedObraId) || null;
-  }, [selectedObraId, obras]);
+  const selectedSite = React.useMemo(() => {
+    return sites.find(o => o.id === selectedSiteId) || null;
+  }, [selectedSiteId, sites]);
   
   const elaboradoPorData = React.useMemo(() => {
-      return personnel.find(p => p.id === elaboradoPor) || null;
-  }, [elaboradoPor, personnel]);
+      return users.find(p => p.id === elaboradoPor) || null;
+  }, [elaboradoPor, users]);
 
   React.useEffect(() => {
-    if (selectedObra) {
-      setDireccion(selectedObra.address || '');
-      setCiudad(selectedObra.city || '');
+    if (selectedSite) {
+      setDireccion(selectedSite.address || '');
+      setCiudad(selectedSite.city || '');
     } else {
       setDireccion('');
       setCiudad('');
     }
-  }, [selectedObra]);
+  }, [selectedSite]);
   
   React.useEffect(() => {
       if(elaboradoPorData) {
@@ -133,37 +133,37 @@ export default function ChecklistExcavacionesZanjasPage() {
 
 
   React.useEffect(() => {
-    const fetchObrasAndPersonnel = async () => {
+    const fetchSitesAndUsers = async () => {
         try {
-            const obrasCol = collection(db, "obras");
-            const personnelCol = collection(db, "personnel");
+            const sitesCol = collection(db, "sites");
+            const usersCol = collection(db, "users");
 
-            const [obraSnapshot, personnelSnapshot] = await Promise.all([
-                getDocs(query(obrasCol, orderBy("name"))),
-                getDocs(query(personnelCol, orderBy("name")))
+            const [siteSnapshot, usersSnapshot] = await Promise.all([
+                getDocs(query(sitesCol, orderBy("name"))),
+                getDocs(query(usersCol, orderBy("name")))
             ]);
             
-            const obrasList = obraSnapshot.docs.map(
+            const sitesList = siteSnapshot.docs.map(
                 (doc: QueryDocumentSnapshot<DocumentData>) => ({ id: doc.id, ...doc.data() })
-            ) as Obra[];
-            setObras(obrasList);
+            ) as Site[];
+            setSites(sitesList);
 
-            const personnelList = personnelSnapshot.docs.map(
+            const usersList = usersSnapshot.docs.map(
                 (doc: QueryDocumentSnapshot<DocumentData>) => ({ id: doc.id, ...doc.data() })
-            ) as Person[];
-            setPersonnel(personnelList);
+            ) as User[];
+            setUsers(usersList);
 
         } catch (error) {
             console.error("Error fetching data:", error);
             toast({ title: "Error", description: "No se pudieron cargar los datos.", variant: "destructive" });
         }
     };
-    fetchObrasAndPersonnel();
+    fetchSitesAndUsers();
   }, [toast]);
 
 
   const handleExportPDF = () => {
-    if (!selectedObra || !fecha || !elaboradoPorData) {
+    if (!selectedSite || !fecha || !elaboradoPorData) {
         toast({ title: "Datos incompletos", description: "Completa la información de la obra, fecha y responsable antes de exportar.", variant: "destructive"});
         return;
     }
@@ -179,8 +179,8 @@ export default function ChecklistExcavacionesZanjasPage() {
         startY: 30,
         head: [['Obra', 'Mandante', 'Fecha', 'Elaborado por']],
         body: [[
-            selectedObra.name,
-            selectedObra.clientName,
+            selectedSite.name,
+            selectedSite.clientName,
             format(fecha, "dd/MM/yyyy", { locale: es }),
             elaboradoPorData.name
         ]],
@@ -256,7 +256,7 @@ export default function ChecklistExcavacionesZanjasPage() {
   };
   
   const handleSaveProtocolo = async () => {
-    if (!selectedObraId || !fecha || !elaboradoPor) {
+    if (!selectedSiteId || !fecha || !elaboradoPor) {
         toast({
             title: "Campos incompletos",
             description: "Por favor, complete todos los campos de identificación del protocolo.",
@@ -269,7 +269,7 @@ export default function ChecklistExcavacionesZanjasPage() {
     try {
         const protocolData = {
             checklistType: "Excavaciones y Zanjas",
-            obraId: selectedObraId,
+            siteId: selectedSiteId,
             fecha: Timestamp.fromDate(fecha),
             ciudad,
             direccion,
@@ -347,20 +347,20 @@ export default function ChecklistExcavacionesZanjasPage() {
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="obra">Obra</Label>
-                    <Select onValueChange={setSelectedObraId} value={selectedObraId}>
+                    <Select onValueChange={setSelectedSiteId} value={selectedSiteId}>
                         <SelectTrigger id="obra">
                             <SelectValue placeholder="Seleccione una obra" />
                         </SelectTrigger>
                         <SelectContent>
-                            {obras.map(obra => (
-                                <SelectItem key={obra.id} value={obra.id}>{obra.name}</SelectItem>
+                            {sites.map(site => (
+                                <SelectItem key={site.id} value={site.id}>{site.name}</SelectItem>
                             ))}
                         </SelectContent>
                     </Select>
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="mandante">Mandante</Label>
-                    <Input id="mandante" placeholder="Seleccione una obra para ver mandante" value={selectedObra?.clientName || ''} disabled />
+                    <Input id="mandante" placeholder="Seleccione una obra para ver mandante" value={selectedSite?.clientName || ''} disabled />
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="ciudad">Ciudad</Label>
@@ -392,8 +392,8 @@ export default function ChecklistExcavacionesZanjasPage() {
                             <SelectValue placeholder="Seleccione un responsable" />
                         </SelectTrigger>
                         <SelectContent>
-                            {personnel.map(person => (
-                                <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>
+                            {users.map(user => (
+                                <SelectItem key={user.id} value={user.id}>{user.name}</SelectItem>
                             ))}
                         </SelectContent>
                     </Select>
@@ -495,5 +495,3 @@ export default function ChecklistExcavacionesZanjasPage() {
     </div>
   );
 }
-
-    
