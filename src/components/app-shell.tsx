@@ -102,19 +102,17 @@ const menuItems = [
   { href: "/logistica", label: "Logística", icon: Truck },
   { href: "/personal", label: "Control de Personal", icon: Users },
   { href: "/legal", label: "Doc. Legal", icon: Landmark },
-  { href: "/capacitacion", label: "Capacitación", icon: GraduationCap },
+  { 
+    label: "Capacitación", 
+    icon: GraduationCap,
+    href: "/capacitacion",
+    subItems: [
+        { href: "/capacitacion", label: "Charlas y Firmas" },
+        { href: "/admin/capacitacion/catalogo", label: "Catálogo" },
+    ]
+  },
 ];
 
-const adminMenuItems = [
-    {
-        label: "Administración",
-        icon: Settings,
-        href: "/admin",
-        subItems: [
-            { href: "/admin/capacitacion/catalogo", label: "Catálogo Capacitación", icon: BookCopy },
-        ]
-    }
-]
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -200,7 +198,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <SidebarHeader className="flex items-center justify-between">
         <Link href="/dashboard" className="flex items-center gap-2">
           <span className="text-xl font-bold font-headline text-sidebar-foreground group-data-[collapsible=icon]:hidden">
-            IPS Constructora
+            PCG
           </span>
         </Link>
          <div className="group-data-[collapsible=icon]:hidden">
@@ -210,10 +208,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <SidebarContent>
         <SidebarMenu>
           {renderMenuItems(menuItems)}
-        </SidebarMenu>
-        <SidebarSeparator />
-         <SidebarMenu>
-          {renderMenuItems(adminMenuItems as any)}
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter>
