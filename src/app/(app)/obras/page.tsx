@@ -43,7 +43,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PlusCircle, MoreVertical, Edit, Trash2, FileClock, Banknote, GanttChartSquare, Loader2 } from "lucide-react";
-import { collection, getDocs, query, addDoc, updateDoc, deleteDoc, doc, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy, serverTimestamp, writeBatch, where, limit, collectionGroup } from "firebase/firestore";
+import { collection, getDocs, query, updateDoc, deleteDoc, doc, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy, serverTimestamp, writeBatch, where, limit, collectionGroup } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import {
   DropdownMenu,
@@ -214,12 +214,12 @@ export default function ObrasPage() {
     
 
     if (!name || !description || !clientName || !clientEmail || isNaN(amount) || !status ) {
-        alert("Por favor complete todos los campos requeridos.");
+        toast({ title: "Error", description: "Por favor complete todos los campos requeridos.", variant: "destructive" });
         return;
     };
     
     if (startDate && endDate && endDate < startDate) {
-      alert("La fecha de fin no puede ser anterior a la fecha de inicio.");
+      toast({ title: "Error de Fechas", description: "La fecha de fin no puede ser anterior a la fecha de inicio.", variant: "destructive" });
       return;
     }
 
@@ -300,7 +300,7 @@ export default function ObrasPage() {
         setSelectedSite(null);
     } catch (error) {
         console.error("Error deleting site: ", error);
-        alert("Hubo un error al eliminar la obra.");
+        toast({ title: "Error al eliminar", description: "Hubo un error al eliminar la obra.", variant: "destructive" });
     }
   }
 
