@@ -21,7 +21,7 @@ service cloud.firestore {
     }
 
     // Colecciones con campo orgId
-    match /{collName=sites|courses|curricula|enrollments|sessions|attendance|evidence|contractors|accreditations|budgets|tasks|inventoryItems|equipos|personnel|nonConformities|planos|fichas|eetts|rdis|otrosDocumentos|clientRequests|dispatchNotes|attendanceRecords|leyKarinCases|projectPhotos|clientEvaluations}/{docId} {
+    match /{collName=sites|courses|curricula|enrollments|sessions|attendance|evidence|contractors|accreditations|budgets|tasks|inventoryItems|equipos|personnel|nonConformities|planos|fichas|eetts|rdis|otrosDocumentos|clientRequests|dispatchNotes|attendanceRecords|leyKarinCases|projectPhotos|clientEvaluations|cargos|procesos}/{docId} {
       allow read: if inOrg(resource.data.orgId);
       // Al crear/actualizar, el orgId viene del *nuevo* recurso
       allow create, update, delete: if isAdmin(request.resource.data.orgId);

@@ -24,6 +24,9 @@ export interface UserDoc {
   rut: string;
   phone?: string;
   createdAt: Timestamp;
+  cargoId?: string;
+  procesos?: string[];
+  siteIdActual?: string;
 }
 
 export interface Course {
@@ -33,6 +36,9 @@ export interface Course {
   horas: number;
   peligrosAsociados: string[];
   habilitante: boolean;
+  prerequisitos?: string[];
+  vigenciaDias?: number;
+  recertDiasAntes?: number;
 }
 
 export interface Module {
@@ -43,14 +49,31 @@ export interface Module {
   urlContenido: string;
 }
 
+export interface Cargo {
+  orgId: string;
+  nombre: string;
+  descripcion?: string;
+  activo: boolean;
+}
+
+export interface Proceso {
+  orgId: string;
+  nombre: string;
+  descripcion?: string;
+  activo: boolean;
+}
+
 export interface Curricula {
   orgId: string;
   nombre: string;
-  asignaciones: Array<{
-    cargo: string;
+  reglas: Array<{
+    cargos: string[];
     procesos: string[];
-    cursosObligatorios: string[]; // array of courseIds
+    peligrosCriticos: string[];
+    cursosObligatorios: string[];
   }>;
+  version: number;
+  activo: boolean;
 }
 
 export interface Enrollment {
@@ -60,6 +83,9 @@ export interface Enrollment {
   estado: 'pendiente'|'en_curso'|'aprobado'|'vencido';
   progreso: number; // 0..100
   updatedAt: Timestamp;
+  aprobadoAt?: Timestamp;
+  venceAt?: Timestamp;
+  origen?: 'malla'|'manual'|'sence';
 }
 
 export interface Session {
