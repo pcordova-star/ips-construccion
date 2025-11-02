@@ -63,8 +63,6 @@ function getFirebaseErrorMessage(error: AuthError): string {
 export default function LoginPage() {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
-  const [companyName, setCompanyName] = React.useState("");
-  const [displayName, setDisplayName] = React.useState("");
   const [loading, setLoading] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState("login");
   const [isResetDialogOpen, setIsResetDialogOpen] = React.useState(false);
@@ -76,8 +74,6 @@ export default function LoginPage() {
     setActiveTab(value);
     setEmail("");
     setPassword("");
-    setCompanyName("");
-    setDisplayName("");
   }
 
   const handleLogin = async (event: React.FormEvent, target: 'dashboard' | 'portal') => {
@@ -115,49 +111,6 @@ export default function LoginPage() {
     }
   };
 
-  const handleRegister = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setLoading(true);
-    
-    if (!companyName || !displayName) {
-        toast({ title: "Error", description: "Por favor, ingresa tu nombre y el de tu empresa.", variant: "destructive"});
-        setLoading(false);
-        return;
-    }
-
-    try {
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-      
-      await updateProfile(userCredential.user, { displayName: displayName });
-
-      const companyId = `${companyName.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
-      await setDoc(doc(db, "users", userCredential.user.uid), {
-          uid: userCredential.user.uid,
-          email: userCredential.user.email,
-          displayName: displayName,
-          companyId: companyId,
-          companyName: companyName,
-      });
-
-      await sendWelcomeEmail({ email: userCredential.user.email!, displayName, companyName });
-      
-       toast({
-        title: "Registro Exitoso",
-        description: "Tu cuenta ha sido creada y se ha enviado un correo de bienvenida.",
-      });
-      router.push("/dashboard");
-    } catch (error) {
-       const firebaseError = error as AuthError;
-       toast({
-        title: "Error en el registro",
-        description: getFirebaseErrorMessage(firebaseError),
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-  
   const handlePasswordReset = async (event: React.FormEvent) => {
     event.preventDefault();
     setLoading(true);
@@ -213,57 +166,26 @@ export default function LoginPage() {
              <CardHeader>
               <CardTitle className="text-2xl">Acceso Empresas</CardTitle>
               <CardDescription>
-                Ingresa con tus credenciales o registra tu empresa.
+                Ingresa con tus credenciales para acceder a la plataforma.
               </CardDescription>
             </CardHeader>
             <CardContent>
-                <Tabs defaultValue="signin">
-                    <TabsList className="grid w-full grid-cols-2">
-                        <TabsTrigger value="signin">Iniciar Sesión</TabsTrigger>
-                        <TabsTrigger value="signup">Registrarse</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="signin">
-                        <form onSubmit={(e) => handleLogin(e, 'dashboard')} className="space-y-4 pt-4">
-                            <div className="space-y-2 text-left">
-                            <Label htmlFor="email-login">Correo Electrónico</Label>
-                            <Input id="email-login" type="email" placeholder="tu@email.com" required value={email} onChange={(e) => setEmail(e.target.value)} />
-                            </div>
-                            <div className="space-y-2 text-left">
-                                <div className="flex items-center justify-between">
-                                    <Label htmlFor="password-login">Contraseña</Label>
-                                    <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={() => setIsResetDialogOpen(true)}>¿Olvidaste tu contraseña?</Button>
-                                </div>
-                                <Input id="password-login" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-                            </div>
-                            <Button type="submit" className="w-full" disabled={loading}>
-                            {loading ? <Loader2 className="animate-spin" /> : "Iniciar Sesión"}
-                            </Button>
-                        </form>
-                    </TabsContent>
-                    <TabsContent value="signup">
-                         <form onSubmit={handleRegister} className="space-y-4 pt-4">
-                             <div className="space-y-2 text-left">
-                                <Label htmlFor="name-signup">Tu Nombre Completo</Label>
-                                <Input id="name-signup" placeholder="Ej: Juan Pérez" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-                            </div>
-                             <div className="space-y-2 text-left">
-                                <Label htmlFor="company-signup">Nombre de tu Empresa</Label>
-                                <Input id="company-signup" placeholder="Ej: Constructora Andina" required value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
-                            </div>
-                            <div className="space-y-2 text-left">
-                                <Label htmlFor="email-signup">Tu Correo Electrónico</Label>
-                                <Input id="email-signup" type="email" placeholder="tu@email.com" required value={email} onChange={(e) => setEmail(e.target.value)} />
-                            </div>
-                            <div className="space-y-2 text-left">
-                                <Label htmlFor="password-signup">Crea una Contraseña</Label>
-                                <Input id="password-signup" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-                            </div>
-                            <Button type="submit" className="w-full" disabled={loading}>
-                                {loading ? <Loader2 className="animate-spin" /> : "Crear Cuenta de Empresa"}
-                            </Button>
-                        </form>
-                    </TabsContent>
-                </Tabs>
+                <form onSubmit={(e) => handleLogin(e, 'dashboard')} className="space-y-4 pt-4">
+                    <div className="space-y-2 text-left">
+                    <Label htmlFor="email-login">Correo Electrónico</Label>
+                    <Input id="email-login" type="email" placeholder="tu@email.com" required value={email} onChange={(e) => setEmail(e.target.value)} />
+                    </div>
+                    <div className="space-y-2 text-left">
+                        <div className="flex items-center justify-between">
+                            <Label htmlFor="password-login">Contraseña</Label>
+                            <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={() => setIsResetDialogOpen(true)}>¿Olvidaste tu contraseña?</Button>
+                        </div>
+                        <Input id="password-login" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+                    </div>
+                    <Button type="submit" className="w-full" disabled={loading}>
+                    {loading ? <Loader2 className="animate-spin" /> : "Iniciar Sesión"}
+                    </Button>
+                </form>
             </CardContent>
           </Card>
         </TabsContent>
