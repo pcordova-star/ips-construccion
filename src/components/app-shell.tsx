@@ -103,8 +103,15 @@ const menuItems = [
   { href: "/logistica", label: "Logística", icon: Truck },
   { href: "/personal", label: "Control de Personal", icon: Users },
   { href: "/legal", label: "Doc. Legal", icon: Landmark },
-  { href: "/capacitacion", label: "Capacitación", icon: GraduationCap },
-  { href: "/admin/capacitacion/catalogo", label: "Catálogo Capacitación", icon: BookMarked },
+  { 
+    label: "Capacitación", 
+    icon: GraduationCap,
+    href: "/capacitacion",
+    subItems: [
+        { href: "/capacitacion", label: "Charlas y Firmas" },
+        { href: "/admin/capacitacion/catalogo", label: "Catálogo de Cursos" },
+    ]
+  },
 ];
 
 
