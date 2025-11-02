@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import React from "react";
 import { onAuthStateChanged, signOut, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import { useAuth } from "@/hooks/use-auth";
 
 import {
   GanttChartSquare,
@@ -126,21 +127,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { toast } = useToast();
-  const [user, setUser] = React.useState<User | null>(null);
-  const [loading, setLoading] = React.useState(true);
+  const { user, userProfile, loading } = useAuth();
 
 
   React.useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-        if (!currentUser) {
-            router.replace('/login');
-        } else {
-            setUser(currentUser);
-            setLoading(false);
-        }
-    });
-    return () => unsubscribe();
-  }, [router]);
+    if (!loading && userProfile?.superadmin && pathname !== '/super-admin' && !pathname.startsWith('/super-admin/')) {
+        router.replace('/super-admin');
+    }
+  }, [userProfile, loading, pathname, router]);
+
+  React.useEffect(() => {
+    if (!loading && !user) {
+        router.replace('/login');
+    }
+  }, [user, loading, router]);
 
   const handleLogout = async () => {
     try {
@@ -216,8 +216,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <SidebarContent>
         <SidebarMenu>
           {renderMenuItems(menuItems)}
-          <SidebarSeparator />
-          {renderMenuItems(adminMenuItems)}
+          {userProfile?.superadmin && <SidebarSeparator />}
+          {userProfile?.superadmin && renderMenuItems(adminMenuItems)}
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter>
