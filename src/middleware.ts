@@ -1,21 +1,6 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
-async function decodeSessionCookie(sessionCookie: string) {
-  try {
-    // Decoding the JWT payload without verification, as we can't use crypto libraries here easily.
-    // This is safe because the middleware only uses it for non-sensitive routing decisions.
-    // The actual security is enforced by Firestore security rules.
-    const payload = sessionCookie.split('.')[1];
-    if (!payload) return null;
-    const decodedPayload = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
-    return JSON.parse(decodedPayload);
-  } catch (error) {
-    console.error("Error decoding session cookie:", error);
-    return null;
-  }
-}
-
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const sessionCookie = request.cookies.get('session')?.value;
@@ -37,23 +22,11 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // User has a session cookie
-  const decodedToken = await decodeSessionCookie(sessionCookie);
-  const isSuperAdmin = decodedToken?.superadmin === true;
-
+  // If user has a session and tries to access login page, redirect them
   if (authRoutes.some(route => pathname.startsWith(route))) {
-    const targetUrl = isSuperAdmin ? '/super-admin' : '/dashboard';
-    return NextResponse.redirect(new URL(targetUrl, request.nextUrl.origin));
-  }
-
-  if (isSuperAdmin && !pathname.startsWith('/super-admin')) {
-    return NextResponse.redirect(new URL('/super-admin', request.nextUrl.origin));
-  }
-
-  if (!isSuperAdmin && pathname.startsWith('/super-admin')) {
     return NextResponse.redirect(new URL('/dashboard', request.nextUrl.origin));
   }
-
+  
   return NextResponse.next();
 }
 
