@@ -136,12 +136,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [user, loading, router]);
   
-  React.useEffect(() => {
-    if (userProfile?.superadmin && !pathname.startsWith('/super-admin')) {
-      router.replace('/super-admin');
-    }
-  }, [userProfile, pathname, router]);
-
   const handleLogout = async () => {
     try {
       await signOut(auth);
@@ -232,14 +226,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </SidebarFooter>
     </>
   );
-
-  if (loading) {
-      return (
-          <div className="flex h-screen w-full items-center justify-center">
-              <Loader2 className="h-8 w-8 animate-spin" />
-          </div>
-      );
-  }
 
   return (
     <SidebarProvider>
