@@ -187,7 +187,7 @@ export default function Dashboard() {
       <AppTour steps={tourSteps} storageKey="dashboardTourCompleted" />
       <div className="flex items-center justify-between space-y-2">
         <div className="flex items-center gap-4">
-            <Icons.logo width={48} height={48} />
+            <Icons.logo width={24} height={24} />
             <div>
                 <h2 className="text-2xl font-bold tracking-tight font-headline">
                     ¡Bienvenido, {user?.displayName || user?.email || 'Usuario'}!

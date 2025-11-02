@@ -196,7 +196,7 @@ export default function LoginPage() {
 
   return (
     <div className="flex flex-col items-center gap-4 text-center">
-      <Icons.logo width={64} height={64} />
+      <Icons.logo width={24} height={24} />
       <h1 className="text-2xl font-bold text-foreground">Acceso a la Plataforma PCG</h1>
       <p className="text-muted-foreground">Selecciona tu tipo de acceso.</p>
       <TooltipProvider>
