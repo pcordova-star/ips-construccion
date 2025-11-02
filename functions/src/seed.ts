@@ -90,20 +90,54 @@ export const seedCharlas = async () => {
   console.log('Talk templates seeding complete!');
 };
 
+export const setSuperAdmin = async (email: string) => {
+    if (!email) {
+        console.error("Error: se requiere un email.");
+        return;
+    }
+    try {
+        const user = await admin.auth().getUserByEmail(email);
+        const currentClaims = user.customClaims || {};
+        const newClaims = { ...currentClaims, superadmin: true };
+        await admin.auth().setCustomUserClaims(user.uid, newClaims);
+        console.log(`¡Éxito! El usuario ${email} (UID: ${user.uid}) ahora es súper administrador.`);
+    } catch (error: any) {
+        if (error.code === 'auth/user-not-found') {
+            console.error(`Error: No se encontró ningún usuario con el email "${email}".`);
+        } else {
+            console.error("Ocurrió un error al asignar el rol:", error);
+        }
+    }
+};
+
 
 // To run from shell:
 // cd functions
-// npm install -g tsx
-// tsx src/seed.ts
+// tsx src/seed.ts [command] [args]
+// e.g. tsx src/seed.ts set-super-admin pcordova@woken.cl
+// e.g. tsx src/seed.ts seed-all
 if (require.main === module) {
-  Promise.all([
-    seedDemo(),
-    seedCharlas()
-  ]).then(() => {
-    console.log("Seed script finished successfully.");
+  const [,, command, ...args] = process.argv;
+
+  const run = async () => {
+    switch(command) {
+        case 'seed-all':
+            await seedDemo();
+            await seedCharlas();
+            break;
+        case 'set-super-admin':
+            await setSuperAdmin(args[0]);
+            break;
+        default:
+            console.log('Comando no reconocido. Comandos disponibles: seed-all, set-super-admin <email>');
+    }
+  };
+
+  run().then(() => {
+    console.log("Script finalizado.");
     process.exit(0);
   }).catch(error => {
-    console.error("Seed script failed:", error);
+    console.error("El script falló:", error);
     process.exit(1);
   });
 }
