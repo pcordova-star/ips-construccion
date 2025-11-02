@@ -1,19 +1,37 @@
 
-import { onCall } from "firebase-functions/v2/https";
-import * as admin from "firebase-admin";
-import { getFirestore } from "firebase-admin/firestore";
+'use server';
+/**
+ * @fileOverview Main Cloud Functions file.
+ * This file exports all the Cloud Functions for the project.
+ */
+import * as admin from 'firebase-admin';
+import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import * as nodemailer from "nodemailer";
 
-if (admin.apps.length === 0) {
+
+if (!admin.apps.length) {
   admin.initializeApp();
 }
 
 // Export claims function
 export { setUserOrgRole } from './claims';
 
-export const createSite = onCall<{
-  name:string;
+
+type Tipo = "obra" | "planta" | "faena";
+
+function isNonEmptyString(v: any): v is string {
+  return typeof v === "string" && v.trim().length > 0;
+}
+
+function stripUndefined<T extends Record<string, any>>(obj: T): T {
+  const out: any = {};
+  for (const [k, v] of Object.entries(obj)) if (v !== undefined) out[k] = v;
+  return out;
+}
+
+export const createSite = onCall<{ 
+  name: string;
   description: string;
   clientName: string;
   clientEmail: string;
@@ -25,46 +43,73 @@ export const createSite = onCall<{
   anticipoPorcentaje?: number;
   latitude?: number;
   longitude?: number;
-  tipo: 'obra'|'planta'|'faena';
-}>(async (req) => {
-  const claims = req.auth?.token as any;
-  if (!claims) throw new Error('No autenticado');
+  tipo: Tipo; 
+}, { id: string }>(async (req) => {
+  // 1) Seguridad básica
+  if (!req.auth?.token) {
+    throw new HttpsError("unauthenticated", "No autenticado");
+  }
 
-  const orgId: string | undefined = claims.orgs?.[0];
-  if (!orgId) throw new Error('Usuario sin organización activa.');
+  const claims = req.auth.token as any;
+  const orgs = (claims.orgs as string[] | undefined) ?? [];
+  const orgId = orgs[0];
 
-  const input = req.data;
+  if (!isNonEmptyString(orgId)) {
+    throw new HttpsError("permission-denied", "Usuario sin organización activa en claims");
+  }
 
-  const payload = {
+  // 2) Validación del input
+  const { 
+    name, description, clientName, clientEmail, address, city, amount, 
+    status, solicitaAnticipo, anticipoPorcentaje, latitude, longitude, tipo 
+  } = req.data || ({} as any);
+
+  if (!isNonEmptyString(name)) {
+    throw new HttpsError("invalid-argument", "El campo 'name' es obligatorio");
+  }
+  if (!["obra", "planta", "faena"].includes(tipo as any)) {
+    throw new HttpsError("invalid-argument", "El campo 'tipo' debe ser 'obra'|'planta'|'faena'");
+  }
+
+  // 3) Construcción de payload sin undefined
+  const base = stripUndefined({
     orgId,
-    name: input.name?.trim() ?? '',
-    description: input.description?.trim() ?? '',
-    clientName: input.clientName?.trim() ?? '',
-    clientEmail: input.clientEmail?.trim() ?? '',
-    address: input.address?.trim() ?? '',
-    city: input.city?.trim() ?? '',
-    amount: input.amount ?? 0,
-    status: input.status ?? 'En Estudio',
-    solicitaAnticipo: input.solicitaAnticipo ?? false,
-    anticipoPorcentaje: input.anticipoPorcentaje ?? 0,
-    latitude: input.latitude,
-    longitude: input.longitude,
-    tipo: input.tipo ?? 'obra',
+    name: name.trim(),
+    description: (description || '').trim(),
+    clientName: (clientName || '').trim(),
+    clientEmail: (clientEmail || '').trim(),
+    address: (address || "").trim(),
+    city: (city || "").trim(),
+    amount: amount || 0,
+    status: status || "En Estudio",
+    solicitaAnticipo: solicitaAnticipo === true,
+    anticipoPorcentaje: anticipoPorcentaje || 0,
+    latitude,
+    longitude,
+    tipo,
     createdAt: admin.firestore.FieldValue.serverTimestamp(),
-  };
+  });
 
-  const ref = await admin.firestore().collection('sites').add(payload);
-  return { id: ref.id };
+  // 4) Escritura + manejo explícito de errores
+  try {
+    const ref = await admin.firestore().collection("sites").add(base);
+    return { id: ref.id };
+  } catch (e: any) {
+    console.error("createSite error>", { code: e?.code, message: e?.message, stack: e?.stack, data: base });
+    if (e?.code === "invalid-argument") {
+      throw new HttpsError("invalid-argument", e.message ?? "Datos inválidos");
+    }
+    throw new HttpsError("internal", "Error interno al crear el sitio");
+  }
 });
 
 
 // Nodemailer transporter setup (using a non-production example)
-// For production, use a secure way to store credentials (e.g., environment variables or Secret Manager)
 const transporter = nodemailer.createTransport({
     service: 'gmail',
     auth: {
-        user: 'ips.constructora.test@gmail.com', // Replace with your email
-        pass: 'gzae pzhn ijmv rvfh' // Replace with your app password
+        user: 'ips.constructora.test@gmail.com',
+        pass: 'gzae pzhn ijmv rvfh'
     }
 });
 
@@ -79,37 +124,28 @@ export const sendEmail = onDocumentCreated("mail/{docId}", async (event) => {
     const mailData = snapshot.data();
 
     const mailOptions = {
-        from: '"IPS Constructora" <ips.constructora.test@gmail.com>', // Sender address
-        to: mailData.to, // List of receivers
-        subject: mailData.message.subject, // Subject line
-        html: mailData.message.html, // HTML body
+        from: '"IPS Constructora" <ips.constructora.test@gmail.com>',
+        to: mailData.to,
+        subject: mailData.message.subject,
+        html: mailData.message.html,
     };
 
     try {
         await transporter.sendMail(mailOptions);
         console.log('Email sent successfully to:', mailData.to);
-        // Optional: delete the document after sending the email
         return snapshot.ref.delete();
     } catch (error) {
         console.error('Error sending email:', error);
-        // Optional: update the document with an error status instead of deleting
         return snapshot.ref.update({ status: 'error', error: (error as Error).message });
     }
 });
 
 
-// NOTE: uploadFile and uploadProjectPhoto have been deprecated in favor of client-side uploads
-// to Firebase Storage. The client-side approach is more robust, provides better user feedback (progress bars),
-// and avoids complex CORS and permission issues with Cloud Functions.
-// The code is left here as a reference but is no longer used by the application.
-
 // Example of a callable function if needed in the future.
 export const exampleFunction = onCall(async (request) => {
-  // Authentication and data validation
   if (!request.auth) {
     throw new Error("Authentication required.");
   }
   const data = request.data;
-  // ... function logic here
   return { success: true, message: "Example function executed." };
 });
