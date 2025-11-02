@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -34,6 +33,7 @@ import {
   Settings,
   BookCopy,
   BookMarked,
+  Presentation,
 } from "lucide-react";
 import {
   SidebarProvider,
@@ -109,6 +109,7 @@ const menuItems = [
     href: "/capacitacion",
     subItems: [
         { href: "/capacitacion", label: "Charlas y Firmas" },
+        { href: "/capacitacion/charlas", label: "Charlas por Obra" },
         { href: "/admin/capacitacion/catalogo", label: "Catálogo de Cursos" },
     ]
   },
