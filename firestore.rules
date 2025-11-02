@@ -1,10 +1,36 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // WARNING: This rule allows any authenticated user to read and write to the entire database.
-    // For a production environment, you should implement more granular rules.
-    match /{document=**} {
-      allow read, write: if request.auth != null;
+
+    function authed() { return request.auth != null; }
+    function orgs() { return authed() ? request.auth.token.orgs : []; }
+    function roles() { return authed() ? request.auth.token.rolesPorOrg : {}; }
+    function inOrg(orgId) { return authed() && orgs().hasAny([orgId]); }
+    function isAdmin(orgId) { return authed() && roles()[orgId] in ['admin','prevencionista']; }
+
+    match /orgs/{orgId} {
+      allow read: if inOrg(orgId);
+      allow write: if isAdmin(orgId);
+    }
+
+    match /users/{uid} {
+      allow read: if authed() && (request.auth.uid == uid || (exists(/databases/$(database)/documents/users/$(uid)) && inOrg(get(/databases/$(database)/documents/users/$(uid)).data.orgIds[0])));
+      allow update: if authed() && request.auth.uid == uid;
+      allow delete: if false; // solo via función con privilegios
+    }
+
+    // Colecciones con campo orgId
+    match /{collName=sites|courses|curricula|enrollments|sessions|attendance|evidence|contractors|accreditations}/{docId} {
+      allow read: if inOrg(resource.data.orgId);
+      allow create, update, delete: if isAdmin(request.resource.data.orgId);
+    }
+
+    // modules depende de course: lectura si lees el curso de tu org
+    match /modules/{moduleId} {
+      allow read: if exists(/databases/$(database)/documents/courses/$(resource.data.courseId))
+                   && inOrg(get(/databases/$(database)/documents/courses/$(resource.data.courseId)).data.orgId);
+      allow create, update, delete: if exists(/databases/$(database)/documents/courses/$(request.resource.data.courseId))
+                   && isAdmin(get(/databases/$(database)/documents/courses/$(request.resource.data.courseId)).data.orgId);
     }
   }
 }
