@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import { onIdTokenChanged, User, getAuth } from 'firebase/auth';
-import { auth, db } from '@/lib/firebase';
+import { db } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
 
