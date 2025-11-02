@@ -2,9 +2,22 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // Permite la lectura y escritura a cualquier usuario autenticado.
-    // Esto es seguro para la mayoría de las aplicaciones donde el acceso
-    // a los datos se controla a través de la lógica de la aplicación y Firestore.
+    function authed() { return request.auth != null; }
+    function orgs() { return authed() ? request.auth.token.orgs : []; }
+    function canAccess(orgId) { return authed() && orgs().hasAny([orgId]); }
+
+    // Convención: evidence/{orgId}/{sessionId}/{filename}
+    match /evidence/{orgId}/{sessionId}/{file=**} {
+      allow read, write: if canAccess(orgId);
+    }
+
+    // Certificados PDF (opc.)
+    match /certificados/{orgId}/{userId}/{file=**} {
+      allow read, write: if canAccess(orgId) && (request.auth.uid == userId || isAdmin(orgId));
+    }
+
+    // Default catch-all for other paths, you might want to lock this down further
+    // For now, keeping the authenticated-user-can-write rule for other paths like projectPhotos, etc.
     match /{allPaths=**} {
       allow read, write: if request.auth != null;
     }
