@@ -8,17 +8,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Loader2 } from 'lucide-react';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const { userProfile, loading } = useAuth();
-  const router = useRouter();
-  const pathname = usePathname();
-
-  React.useEffect(() => {
-    if (!loading) {
-      if (userProfile?.superadmin && !pathname.startsWith('/super-admin')) {
-        router.replace('/super-admin');
-      }
-    }
-  }, [loading, userProfile, pathname, router]);
+  const { loading } = useAuth();
 
   if (loading) {
     return (
