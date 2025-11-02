@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -64,6 +63,7 @@ import { useToast } from "@/hooks/use-toast";
 import { formatCurrency, parseCurrency } from "@/lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/hooks/use-auth";
+import { createSite } from "@/lib/sites";
 
 type SiteStatus = "En Estudio" | "Presupuestada" | "Adjudicada";
 
@@ -97,6 +97,8 @@ export type Site = {
   dateHistory?: DateHistoryItem[];
   latitude?: number;
   longitude?: number;
+  tipo: 'obra' | 'planta' | 'faena';
+  peligrosCriticos?: string[];
 };
 
 
@@ -200,6 +202,7 @@ export default function ObrasPage() {
     const reason = (form.elements.namedItem("reason") as HTMLTextAreaElement)?.value || "";
     const latitude = parseFloat((form.elements.namedItem("latitude") as HTMLInputElement).value) || undefined;
     const longitude = parseFloat((form.elements.namedItem("longitude") as HTMLInputElement).value) || undefined;
+    const tipo = (form.elements.namedItem("tipo") as HTMLSelectElement).value as Site['tipo'];
     
     const solicitaAnticipoValue = solicitaAnticipo;
     
@@ -216,31 +219,18 @@ export default function ObrasPage() {
       return;
     }
 
-    const siteData: any = {
-      orgId: userProfile.orgIds[0],
-      name,
-      description,
-      clientName,
-      clientEmail,
-      address,
-      city,
-      amount,
-      status,
-      solicitaAnticipo: solicitaAnticipoValue,
-      anticipoPorcentaje: solicitaAnticipoValue ? anticipoPorcentaje : 0,
-      latitude,
-      longitude,
-    };
-    
-    if (startDate) {
-        siteData.startDate = Timestamp.fromDate(startDate);
-    }
-     if (endDate) {
-        siteData.endDate = Timestamp.fromDate(endDate);
-    }
-    
     try {
         if(selectedSite) {
+            // Logic for updating a site
+            const siteData: any = {
+                name, description, clientName, clientEmail, address, city, amount, status,
+                solicitaAnticipo: solicitaAnticipoValue,
+                anticipoPorcentaje: solicitaAnticipoValue ? anticipoPorcentaje : 0,
+                latitude, longitude, tipo,
+            };
+            if (startDate) siteData.startDate = Timestamp.fromDate(startDate);
+            if (endDate) siteData.endDate = Timestamp.fromDate(endDate);
+
             const batch = writeBatch(db);
             const siteRef = doc(db, "sites", selectedSite.id);
             
@@ -250,7 +240,6 @@ export default function ObrasPage() {
                     reason,
                     orgId: userProfile.orgIds[0],
                 }; 
-                
                 if (startDate?.getTime() !== selectedSite.startDate?.toDate().getTime()) {
                     historyEntry.previousStartDate = selectedSite.startDate;
                     historyEntry.newStartDate = Timestamp.fromDate(startDate!);
@@ -259,7 +248,6 @@ export default function ObrasPage() {
                     historyEntry.previousEndDate = selectedSite.endDate;
                     historyEntry.newEndDate = Timestamp.fromDate(endDate!);
                 }
-
                 historyEntry.changeDate = serverTimestamp() as Timestamp;
                 const historyRef = doc(collection(db, "sites", selectedSite.id, "dateHistory"));
                 batch.set(historyRef, historyEntry);
@@ -269,7 +257,13 @@ export default function ObrasPage() {
             await batch.commit();
 
         } else {
-            const newSiteRef = await addDoc(collection(db, "sites"), siteData);
+            // Logic for creating a new site
+            const newSiteRef = await createSite({
+                name, description, clientName, clientEmail, address, city, amount, status,
+                solicitaAnticipo: solicitaAnticipoValue,
+                anticipoPorcentaje: anticipoPorcentaje,
+                latitude, longitude, tipo
+            });
             
             if(startDate && endDate) {
                  const masterTask = {
@@ -286,8 +280,9 @@ export default function ObrasPage() {
       await fetchSites();
       setIsFormDialogOpen(false);
       setSelectedSite(null);
-    } catch (e) {
+    } catch (e: any) {
       console.error("Error saving site: ", e);
+      toast({ title: "Error al guardar", description: e.message, variant: "destructive" });
     }
   };
   
@@ -476,6 +471,18 @@ export default function ObrasPage() {
                         <Label htmlFor="city">Ciudad</Label>
                         <Input id="city" name="city" placeholder="Ej: Las Condes" defaultValue={selectedSite?.city}/>
                     </div>
+                 </div>
+
+                 <div className="space-y-2">
+                    <Label htmlFor="tipo">Tipo de Sitio</Label>
+                    <Select name="tipo" defaultValue={selectedSite?.tipo || 'obra'}>
+                        <SelectTrigger><SelectValue/></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="obra">Obra</SelectItem>
+                            <SelectItem value="planta">Planta</SelectItem>
+                            <SelectItem value="faena">Faena</SelectItem>
+                        </SelectContent>
+                    </Select>
                  </div>
 
 
