@@ -33,11 +33,7 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      {
-        source: '/home',
-        destination: '/dashboard',
-        permanent: true,
-      },
+      // No default redirect needed now, as /dashboard is the dispatcher
     ]
   },
   staticPageGenerationTimeout: 120, // Aumenta el tiempo de espera para la generación de páginas estáticas
