@@ -23,18 +23,23 @@ export function useAuth() {
 
   useEffect(() => {
     const authInstance = getAuth();
-    const unsubscribe = onIdTokenChanged(authInstance, async (currentUser) => {
+    const unsubscribe = onIdTokenChanged(authInstance, (currentUser) => {
       setUser(currentUser);
-      if (currentUser) {
+    });
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      if (user) {
         try {
-            const tokenResult = await currentUser.getIdTokenResult();
+            const tokenResult = await user.getIdTokenResult();
             const claims = tokenResult.claims;
             
-            // Reconstruct UserProfile from claims
             const profile: UserProfile = {
-                uid: currentUser.uid,
-                email: currentUser.email || '',
-                displayName: currentUser.displayName || '',
+                uid: user.uid,
+                email: user.email || '',
+                displayName: user.displayName || '',
                 orgIds: (claims.orgs as string[]) || [],
                 rolesPorOrg: (claims.rolesPorOrg as UserProfile['rolesPorOrg']) || {},
             };
@@ -42,8 +47,7 @@ export function useAuth() {
 
         } catch (error) {
             console.error("Error fetching user claims, falling back to Firestore:", error);
-            // Fallback to Firestore if claims are not available (e.g., during initial sign-up)
-            const userDocRef = doc(db, "users", currentUser.uid);
+            const userDocRef = doc(db, "users", user.uid);
             const userDocSnap = await getDoc(userDocRef);
             if (userDocSnap.exists()) {
                 setUserProfile(userDocSnap.data() as UserProfile);
@@ -55,13 +59,14 @@ export function useAuth() {
         setUserProfile(null);
       }
       setLoading(false);
-    });
+    };
 
-    return () => unsubscribe();
-  }, []);
+    fetchProfile();
+  }, [user]);
 
   return { user, userProfile, loading };
 }
+
 
 export function useCompany() {
     const { userProfile } = useAuth();
