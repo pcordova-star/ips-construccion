@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -22,8 +21,6 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
     );
   }
 
-  // The middleware should handle redirection if not superadmin.
-  // This is a client-side safeguard.
   if (!userProfile?.superadmin) {
       router.replace('/dashboard');
       return (

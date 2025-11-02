@@ -453,16 +453,5 @@ export default function DashboardPage() {
     );
   }
   
-  if (!userProfile) {
-     return (
-      <div className="flex h-screen w-full items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin" />
-        <p className="ml-2">Cargando perfil de usuario...</p>
-      </div>
-    );
-  }
-
   return <DashboardContent />;
 }
-
-    
