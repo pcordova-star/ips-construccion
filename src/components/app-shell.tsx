@@ -31,6 +31,8 @@ import {
   FileArchive,
   BrainCircuit,
   Truck,
+  Settings,
+  BookCopy,
 } from "lucide-react";
 import {
   SidebarProvider,
@@ -102,6 +104,17 @@ const menuItems = [
   { href: "/capacitacion", label: "Capacitación", icon: GraduationCap },
 ];
 
+const adminMenuItems = [
+    {
+        label: "Administración",
+        icon: Settings,
+        href: "/admin",
+        subItems: [
+            { href: "/admin/capacitacion/catalogo", label: "Catálogo Capacitación", icon: BookCopy },
+        ]
+    }
+]
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -113,7 +126,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
         if (!currentUser) {
-            // This should not happen if the root page redirect works, but as a fallback.
             router.replace('/login');
         } else {
             setUser(currentUser);
@@ -139,6 +151,48 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       });
     }
   };
+  
+  const renderMenuItems = (items: typeof menuItems) => {
+    return items.map((item) => (
+       item.subItems ? (
+           <Collapsible key={item.label} className="w-full" defaultOpen={pathname.startsWith(item.href)}>
+              <CollapsibleTrigger asChild>
+                  <SidebarMenuButton className="justify-between w-full" isActive={pathname.startsWith(item.href)}>
+                      <div className="flex items-center gap-2">
+                          <item.icon />
+                          <span>{item.label}</span>
+                      </div>
+                      <ChevronDown className="h-4 w-4 data-[state=open]:rotate-180 transition-transform group-data-[collapsible=icon]:hidden" />
+                  </SidebarMenuButton>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                  <SidebarMenuSub>
+                    {item.subItems.map(subItem => (
+                      <SidebarMenuSubItem key={subItem.href}>
+                          <SidebarMenuSubButton asChild isActive={pathname === subItem.href}>
+                            <Link href={subItem.href}>{subItem.label}</Link>
+                          </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    ))}
+                  </SidebarMenuSub>
+              </CollapsibleContent>
+          </Collapsible>
+      ) : (
+          <SidebarMenuItem key={item.href}>
+          <SidebarMenuButton
+              asChild
+              isActive={pathname === item.href}
+              tooltip={{ children: item.label }}
+          >
+              <Link href={item.href}>
+              <item.icon />
+              <span>{item.label}</span>
+              </Link>
+          </SidebarMenuButton>
+          </SidebarMenuItem>
+      )
+    ));
+  }
 
   const sidebarContent = (
     <>
@@ -154,45 +208,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu>
-          {menuItems.map((item) => (
-             item.subItems ? (
-                 <Collapsible key={item.label} className="w-full" defaultOpen={pathname.startsWith(item.href)}>
-                    <CollapsibleTrigger asChild>
-                        <SidebarMenuButton className="justify-between w-full" isActive={pathname.startsWith(item.href)}>
-                            <div className="flex items-center gap-2">
-                                <item.icon />
-                                <span>{item.label}</span>
-                            </div>
-                            <ChevronDown className="h-4 w-4 data-[state=open]:rotate-180 transition-transform group-data-[collapsible=icon]:hidden" />
-                        </SidebarMenuButton>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent>
-                        <SidebarMenuSub>
-                          {item.subItems.map(subItem => (
-                            <SidebarMenuSubItem key={subItem.href}>
-                                <SidebarMenuSubButton asChild isActive={pathname === subItem.href}>
-                                  <Link href={subItem.href}>{subItem.label}</Link>
-                                </SidebarMenuSubButton>
-                            </SidebarMenuSubItem>
-                          ))}
-                        </SidebarMenuSub>
-                    </CollapsibleContent>
-                </Collapsible>
-            ) : (
-                <SidebarMenuItem key={item.href}>
-                <SidebarMenuButton
-                    asChild
-                    isActive={pathname === item.href}
-                    tooltip={{ children: item.label }}
-                >
-                    <Link href={item.href}>
-                    <item.icon />
-                    <span>{item.label}</span>
-                    </Link>
-                </SidebarMenuButton>
-                </SidebarMenuItem>
-            )
-          ))}
+          {renderMenuItems(menuItems)}
+        </SidebarMenu>
+        <SidebarSeparator />
+         <SidebarMenu>
+          {renderMenuItems(adminMenuItems as any)}
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter>
