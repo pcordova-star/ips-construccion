@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview Main Cloud Functions file.
@@ -44,7 +43,7 @@ export const createSite = onCall<{
   latitude?: number;
   longitude?: number;
   tipo: Tipo; 
-}, { id: string }>(async (req) => {
+}, { id: string }>({ region: "us-central1" }, async (req) => {
   // 1) Seguridad básica
   if (!req.auth?.token) {
     throw new HttpsError("unauthenticated", "No autenticado");
