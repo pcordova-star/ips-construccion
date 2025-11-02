@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -78,6 +77,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { ref, uploadString, getDownloadURL } from "firebase/storage";
+import { assignCurriculum } from "@/lib/capacitacion";
 
 
 type PersonStatus = "Activo" | "Inactivo";
@@ -215,19 +215,30 @@ export default function PersonalPage() {
     
     const formData = new FormData(event.currentTarget);
     const obraId = formData.get("obraId") as string;
+    const finalObraId = obraId === 'bodega' ? '' : obraId;
     
     try {
         const personRef = doc(db, "personnel", selectedPerson.id);
         await updateDoc(personRef, {
-            obraId: obraId === 'bodega' ? null : obraId
+            obraId: finalObraId
         });
-        toast({ title: "Asignación Exitosa", description: `${selectedPerson.name} ha sido asignado.`});
+        toast({ title: "Asignación Exitosa", description: `${selectedPerson.name} ha sido asignado. Aplicando malla curricular...`});
+        
+        // Call curriculum assignment logic
+        if(finalObraId) {
+            const result = await assignCurriculum({ userId: selectedPerson.id, siteId: finalObraId });
+            toast({ 
+                title: "Malla Aplicada", 
+                description: `Se asignaron ${result.assigned.length} cursos nuevos y se actualizaron ${result.updated.length}.`
+            });
+        }
+        
         await fetchAllData();
         setIsAssignDialogOpen(false);
         setSelectedPerson(null);
-    } catch (e) {
-        console.error("Error assigning obra:", e);
-        toast({ title: "Error", description: "No se pudo asignar la obra.", variant: "destructive"});
+    } catch (e: any) {
+        console.error("Error assigning obra or curriculum:", e);
+        toast({ title: "Error", description: `No se pudo completar la operación: ${e.message}`, variant: "destructive"});
     }
   };
 
@@ -280,7 +291,7 @@ export default function PersonalPage() {
     try {
       await deleteDoc(doc(db, collectionName, docId));
       toast({ title: "Documento Eliminado" });
-      await openDocsDialog(selectedPerson!);
+      if (selectedPerson) await openDocsDialog(selectedPerson);
     } catch (error) {
       console.error("Error deleting document: ", error);
       toast({ title: "Error", description: "No se pudo eliminar el documento.", variant: "destructive"});
@@ -621,7 +632,6 @@ export default function PersonalPage() {
                 <AlertDialogAction onClick={handleDeletePerson}>Eliminar</AlertDialogAction>
             </AlertDialogFooter>
         </AlertDialogContent>
-    </AlertDialog>
     </>
   );
 }
