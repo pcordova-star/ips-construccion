@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -632,6 +633,7 @@ export default function PersonalPage() {
                 <AlertDialogAction onClick={handleDeletePerson}>Eliminar</AlertDialogAction>
             </AlertDialogFooter>
         </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
