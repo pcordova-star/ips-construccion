@@ -14,7 +14,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     if (!loading && userProfile?.superadmin && !pathname.startsWith('/super-admin')) {
-        router.replace('/super-admin');
+      router.replace('/super-admin');
     }
   }, [userProfile, loading, pathname, router]);
 
@@ -26,17 +26,17 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
-  
-  // If user is superadmin but not yet redirected, show a loading state
-  // to prevent flashing the regular dashboard.
+
   if (userProfile?.superadmin && !pathname.startsWith('/super-admin')) {
-     return (
-      <div className="flex h-screen w-full items-center justify-center">
+    // While redirecting, show a loading state to prevent flashing the regular dashboard
+    return (
+       <div className="flex h-screen w-full items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin" />
         <p className="ml-2">Redirigiendo al panel de administrador...</p>
       </div>
     );
   }
 
+  // Regular user or superadmin already on their correct page
   return <AppShell>{children}</AppShell>;
 }
