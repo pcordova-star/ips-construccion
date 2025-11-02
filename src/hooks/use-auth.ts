@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from 'react';
@@ -12,8 +11,6 @@ export type UserProfile = {
     email: string;
     displayName: string;
     orgIds: string[];
-    rolesPorOrg: { [orgId: string]: 'admin' | 'prevencionista' | 'jefe_obra' | 'trabajador' | 'contratista' };
-    superadmin?: boolean;
 };
 
 export function useAuth() {
@@ -39,11 +36,9 @@ export function useAuth() {
                 email: currentUser.email || '',
                 displayName: currentUser.displayName || '',
                 orgIds: (claims.orgs as string[]) || [],
-                rolesPorOrg: (claims.rolesPorOrg as UserProfile['rolesPorOrg']) || {},
-                superadmin: (claims.superadmin as boolean) || false,
             };
 
-            if (profile.orgIds.length > 0 || profile.superadmin) {
+            if (profile.orgIds.length > 0) {
                  setUserProfile(profile);
             } else {
                  // Fallback if claims are not yet populated
@@ -54,7 +49,6 @@ export function useAuth() {
                     setUserProfile({
                       ...profile,
                       orgIds: docData.orgIds || [],
-                      rolesPorOrg: docData.rolesPorOrg || {},
                     });
                 } else {
                     setUserProfile(null);

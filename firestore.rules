@@ -1,41 +1,24 @@
-
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function authed() { return request.auth != null; }
     function orgs() { return authed() ? request.auth.token.orgs : []; }
-    function roles() { return authed() ? request.auth.token.rolesPorOrg : {}; }
     function inOrg(orgId) { return authed() && orgs().hasAny([orgId]); }
     
-    // Función isAdmin actualizada para verificar la existencia de la clave antes de acceder.
-    function isAdmin(orgId) { 
-      return authed() && (orgId in roles()) && roles()[orgId] in ['admin','prevencionista']; 
-    }
-    
-    function isSuperAdmin() { return authed() && request.auth.token.superadmin == true; }
-
     match /orgs/{orgId} {
-      allow read: if inOrg(orgId) || isSuperAdmin();
-      allow write: if isAdmin(orgId) || isSuperAdmin();
+      allow read, write: if inOrg(orgId);
     }
 
     match /users/{uid} {
-      allow read: if isSuperAdmin() || (authed() && request.auth.uid == uid);
+      allow read: if authed() && request.auth.uid == uid;
       allow update: if authed() && request.auth.uid == uid;
       allow create, delete: if false; // Solo vía funciones con privilegios
     }
 
-    // Colecciones con campo orgId (regla actualizada)
-    match /{collName=sites|courses|curricula|enrollments|sessions|attendance|evidence|contractors|accreditations|budgets|tasks|inventoryItems|equipos|personnel|nonConformities|planos|fichas|eetts|rdis|otrosDocumentos|clientRequests|dispatchNotes|attendanceRecords|leyKarinCases|projectPhotos|clientEvaluations|cargos|procesos}/{docId} {
-      // Se verifica que 'orgId' exista en el recurso antes de usarlo.
-      allow read: if isSuperAdmin() || ('orgId' in resource.data && resource.data.orgId is string && inOrg(resource.data.orgId));
-      allow create, update, delete: if isSuperAdmin() || ('orgId' in request.resource.data && request.resource.data.orgId is string && isAdmin(request.resource.data.orgId));
-    }
-    
-    match /talkTemplates/{tplId} {
-      allow read: if isSuperAdmin() || resource.data.orgId == 'global' || ('orgId' in resource.data && resource.data.orgId is string && inOrg(resource.data.orgId));
-      allow create, update, delete: if isSuperAdmin() || ('orgId' in request.resource.data && request.resource.data.orgId is string && isAdmin(request.resource.data.orgId));
+    // Colecciones con campo orgId
+    match /{collName=sites|courses|curricula|enrollments|sessions|attendance|evidence|contractors|accreditations|budgets|tasks|inventoryItems|equipos|personnel|nonConformities|planos|fichas|eetts|rdis|otrosDocumentos|clientRequests|dispatchNotes|attendanceRecords|leyKarinCases|projectPhotos|clientEvaluations|cargos|procesos|talkTemplates}/{docId} {
+      allow read, write: if 'orgId' in resource.data && resource.data.orgId is string && inOrg(resource.data.orgId);
     }
     
     // La colección de correos solo debe ser accesible desde el backend (Cloud Functions)
@@ -46,25 +29,23 @@ service cloud.firestore {
 
     // modules depende de course: lectura si lees el curso de tu org
     match /modules/{moduleId} {
-      allow read: if isSuperAdmin() || (exists(/databases/$(database)/documents/courses/$(resource.data.courseId))
+      allow read: if (exists(/databases/$(database)/documents/courses/$(resource.data.courseId))
                    && inOrg(get(/databases/$(database)/documents/courses/$(resource.data.courseId)).data.orgId));
-      allow create, update, delete: if isSuperAdmin() || (exists(/databases/$(database)/documents/courses/$(request.resource.data.courseId))
-                   && isAdmin(get(/databases/$(database)/documents/courses/$(request.resource.data.courseId)).data.orgId));
+      allow create, update, delete: if (exists(/databases/$(database)/documents/courses/$(request.resource.data.courseId))
+                   && inOrg(get(/databases/$(database)/documents/courses/$(request.resource.data.courseId)).data.orgId));
     }
     
      // Subcolecciones como dailyProgress, maintenanceHistory, etc.
     match /{parentCollection}/{parentId}/{subCollection}/{subDocId} {
-      allow read, write: if isSuperAdmin() || canAccessParent(parentCollection, parentId);
+      allow read, write: if canAccessParent(parentCollection, parentId);
     }
 
     function canAccessParent(parentCollection, parentId) {
       let parentDoc = get(/databases/$(database)/documents/$(parentCollection)/$(parentId));
-      // Need to handle cases where parent doc might not have orgId (e.g. users collection)
       if (parentDoc.data.orgId != null) {
           return inOrg(parentDoc.data.orgId);
       }
-      // Add other conditions for parent collections without orgId if needed
-      return request.auth != null; // Fallback for other collections, adjust as needed
+      return request.auth != null; 
     }
   }
 }

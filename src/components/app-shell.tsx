@@ -119,16 +119,11 @@ const menuItems = [
   },
 ];
 
-const adminMenuItems = [
-    { href: "/super-admin", label: "Super Admin", icon: ShieldCheck },
-]
-
-
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { toast } = useToast();
-  const { user, userProfile } = useAuth();
+  const { user } = useAuth();
   
   const handleLogout = async () => {
     try {
@@ -204,8 +199,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <SidebarContent>
         <SidebarMenu>
           {renderMenuItems(menuItems)}
-          {userProfile?.superadmin && <SidebarSeparator />}
-          {userProfile?.superadmin && renderMenuItems(adminMenuItems)}
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter>
