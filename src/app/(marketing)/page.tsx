@@ -67,9 +67,9 @@ export default function MarketingPage() {
             <div className="container flex h-16 items-center">
                 <div className="mr-4 hidden md:flex">
                     <Link href="/" className="mr-6 flex items-center space-x-2">
-                        <Icons.logo width={36} height={36}/>
+                        
                         <span className="hidden font-bold sm:inline-block">
-                            IPS Constructora
+                            PCG
                         </span>
                     </Link>
                     <nav className="flex items-center space-x-6 text-sm font-medium">
@@ -180,7 +180,7 @@ export default function MarketingPage() {
           <footer className="py-12 bg-muted/20 border-t">
             <div className="container flex flex-col items-center justify-between gap-4 md:flex-row">
                 <div className="flex items-center gap-2">
-                    <Icons.logo width={28} height={28}/>
+                    
                     <p className="text-center text-sm leading-loose text-muted-foreground md:text-left">
                         © {new Date().getFullYear()} Constructora IPS. Todos los derechos reservados.
                     </p>

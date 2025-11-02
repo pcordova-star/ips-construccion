@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -39,7 +40,10 @@ import {
   Timestamp,
   writeBatch,
   getDoc,
-  serverTimestamp
+  serverTimestamp,
+  addDoc,
+  updateDoc,
+  runTransaction
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Label } from "@/components/ui/label";
@@ -435,7 +439,7 @@ export default function NuevoEstadoDePagoPage() {
                  <div className="mb-8">
                     <div className="flex justify-between items-start mb-4">
                         <div className="flex items-center gap-3">
-                            <Icons.logo width={48} height={48} />
+                            
                             <div>
                                 <h1 className="text-2xl font-bold text-primary">Constructora IPS</h1>
                                 <p className="text-xs">Los Limoneros 7480 – Cerrillos – Santiago</p>
