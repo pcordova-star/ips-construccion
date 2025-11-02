@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
-import { auth } from '@/lib/firebase'; // Assuming a separate client-side setup
+// import { auth } from '@/lib/firebase'; // Assuming a separate client-side setup
 
 // Este middleware se ejecutará para las rutas que coincidan con el `matcher`.
 export async function middleware(request: NextRequest) {
+  return NextResponse.next()
+  
+  /*
   const { pathname } = request.nextUrl
   const sessionCookie = request.cookies.get('session')?.value
 
@@ -29,6 +32,7 @@ export async function middleware(request: NextRequest) {
   }
 
   return NextResponse.next()
+  */
 }
 
 // Configuración del matcher para especificar qué rutas deben pasar por el middleware
