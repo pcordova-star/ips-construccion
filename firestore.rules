@@ -14,14 +14,16 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow read: if authed() && (request.auth.uid == uid || (exists(/databases/$(database)/documents/users/$(uid)) && inOrg(get(/databases/$(database)/documents/users/$(uid)).data.orgIds[0])));
-      allow update: if authed() && request.auth.uid == uid;
-      allow delete: if false; // solo via función con privilegios
+      // Un usuario solo puede leer su propio documento.
+      // La visibilidad de otros usuarios debe ser manejada por la aplicación.
+      allow read, update: if authed() && request.auth.uid == uid;
+      allow create, delete: if false; // Solo vía funciones con privilegios
     }
 
     // Colecciones con campo orgId
     match /{collName=sites|courses|curricula|enrollments|sessions|attendance|evidence|contractors|accreditations}/{docId} {
       allow read: if inOrg(resource.data.orgId);
+      // Al crear/actualizar, el orgId viene del *nuevo* recurso
       allow create, update, delete: if isAdmin(request.resource.data.orgId);
     }
 
