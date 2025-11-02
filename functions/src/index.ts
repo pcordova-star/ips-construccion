@@ -16,6 +16,7 @@ if (!admin.apps.length) {
 
 // Export claims function
 export { setUserOrgRole } from './claims';
+export { assignCourses } from './courses';
 
 
 type Tipo = "obra" | "planta" | "faena";
