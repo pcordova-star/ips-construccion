@@ -12,13 +12,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   React.useEffect(() => {
-    // Solo redirigir si la carga ha terminado y no hay usuario.
+    // Only redirect if loading is finished and there's no user.
     if (!loading && !user) {
       router.replace('/login');
     }
   }, [user, loading, router]);
   
-  // Muestra el loader mientras se verifica el estado de autenticación.
+  // While verifying the auth state, show a full-screen loader.
   if (loading) {
     return (
       <div className="flex h-screen w-full items-center justify-center">
@@ -28,12 +28,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Si hay un usuario, renderiza la aplicación.
+  // If there's a user, render the main app shell and its content.
   if (user) {
     return <AppShell>{children}</AppShell>;
   }
   
-  // Si no hay usuario y la carga ha terminado, la redirección ya se habrá activado.
-  // Devolvemos null para evitar cualquier renderizado momentáneo de contenido no deseado.
+  // If no user and loading is done, the redirect has already been triggered.
+  // Return null to prevent any momentary rendering of unwanted content.
   return null;
 }

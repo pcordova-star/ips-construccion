@@ -13,12 +13,11 @@ import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { collection, doc, setDoc, serverTimestamp } from "firebase/firestore";
-import { sendWelcomeEmail } from "@/lib/auth";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-
+import { sendWelcomeEmail } from "@/lib/auth";
 
 function getFirebaseErrorMessage(errorCode: string): string {
   switch (errorCode) {
@@ -72,7 +71,8 @@ export default function LoginPage() {
   const handleLogin = async (values: z.infer<typeof loginSchema>) => {
     try {
       await signInWithEmailAndPassword(auth, values.email, values.password);
-      router.replace('/dashboard');
+      // Force a full page reload to ensure auth state is synced
+      window.location.href = '/dashboard';
     } catch (error: any) {
       toast({
         title: "Error al iniciar sesión",
@@ -113,7 +113,8 @@ export default function LoginPage() {
             description: "Tu cuenta ha sido creada. ¡Bienvenido!",
         });
         
-        router.replace('/dashboard');
+        // Force a full page reload to ensure auth state is synced
+        window.location.href = '/dashboard';
 
     } catch (error: any) {
         console.error("Registration error:", error);
