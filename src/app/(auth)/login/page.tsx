@@ -32,7 +32,6 @@ import {
   serverTimestamp,
 } from "firebase/firestore";
 import { Label } from "@/components/ui/label";
-import { useAuth } from "@/hooks/use-auth";
 import { sendWelcomeEmail } from "@/lib/auth";
 
 function getFirebaseErrorMessage(errorCode: string): string {
@@ -52,11 +51,9 @@ function getFirebaseErrorMessage(errorCode: string): string {
   }
 }
 
-
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const { user, loading: authLoading } = useAuth();
   
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
@@ -64,13 +61,6 @@ export default function LoginPage() {
   const [companyName, setCompanyName] = React.useState('');
   
   const [isProcessing, setIsProcessing] = React.useState(false);
-
-
-  React.useEffect(() => {
-    if (!authLoading && user) {
-      router.replace("/dashboard");
-    }
-  }, [authLoading, user, router]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -141,14 +131,6 @@ export default function LoginPage() {
         setIsProcessing(false);
     }
   };
-
-  if (authLoading || (!authLoading && user)) {
-    return (
-      <div className="flex h-screen w-full items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    );
-  }
 
   return (
     <Card className="w-full max-w-md">
