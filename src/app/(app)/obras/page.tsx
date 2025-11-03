@@ -148,7 +148,7 @@ export default function ObrasPage() {
   const fetchSites = React.useCallback(async () => {
     if (authLoading || !userProfile?.orgIds || userProfile.orgIds.length === 0) return;
     try {
-        const sitesCol = collection(db, "sites");
+        const sitesCol = collection(db, "obras");
         const q = query(sitesCol, where("orgId", "in", userProfile.orgIds), orderBy("name"));
         
         const historyQuery = query(collectionGroup(db, 'dateHistory'), where("orgId", "in", userProfile.orgIds));
@@ -237,7 +237,7 @@ export default function ObrasPage() {
             if (endDate) siteData.endDate = Timestamp.fromDate(endDate);
 
             const batch = writeBatch(db);
-            const siteRef = doc(db, "sites", selectedSite.id);
+            const siteRef = doc(db, "obras", selectedSite.id);
             
             if (hasDateChanged) {
                 const historyEntry: Partial<DateHistoryItem> = { 
@@ -254,7 +254,7 @@ export default function ObrasPage() {
                     historyEntry.newEndDate = Timestamp.fromDate(endDate!);
                 }
                 historyEntry.changeDate = serverTimestamp() as Timestamp;
-                const historyRef = doc(collection(db, "sites", selectedSite.id, "dateHistory"));
+                const historyRef = doc(collection(db, "obras", selectedSite.id, "dateHistory"));
                 batch.set(historyRef, historyEntry);
             }
             
@@ -282,7 +282,7 @@ export default function ObrasPage() {
   const handleDeleteSite = async () => {
     if (!selectedSite) return;
     try {
-        await deleteDoc(doc(db, "sites", selectedSite.id));
+        await deleteDoc(doc(db, "obras", selectedSite.id));
         await fetchSites();
         setIsDeleteDialogOpen(false);
         setSelectedSite(null);
@@ -312,7 +312,7 @@ export default function ObrasPage() {
           const budgetsCol = collection(db, "budgets");
           const q = query(
               budgetsCol,
-              where("siteId", "==", siteId),
+              where("obraId", "==", siteId),
               orderBy("createdAt", "desc"),
               limit(1)
           );
@@ -326,7 +326,7 @@ export default function ObrasPage() {
                   title: "Sin Presupuestos",
                   description: "No se encontraron presupuestos para esta obra. Redirigiendo para crear uno nuevo.",
               });
-              router.push(`/presupuestos/nuevo?siteId=${siteId}`);
+              router.push(`/presupuestos/nuevo?obraId=${siteId}`);
           }
       } catch (error) {
           console.error("Error finding latest budget:", error);
@@ -355,7 +355,7 @@ export default function ObrasPage() {
     if (!currentSiteForHistory || !selectedHistoryItem) return;
     
     try {
-        const historyRef = doc(db, "sites", currentSiteForHistory.id, "dateHistory", selectedHistoryItem.id);
+        const historyRef = doc(db, "obras", currentSiteForHistory.id, "dateHistory", selectedHistoryItem.id);
         await updateDoc(historyRef, { reason: historyReason });
         toast({ title: "Éxito", description: "El motivo del cambio ha sido actualizado." });
         await fetchSites();
@@ -375,7 +375,7 @@ export default function ObrasPage() {
   const handleDeleteHistory = async () => {
     if (!currentSiteForHistory || !selectedHistoryItem) return;
     try {
-        const historyRef = doc(db, "sites", currentSiteForHistory.id, "dateHistory", selectedHistoryItem.id);
+        const historyRef = doc(db, "obras", currentSiteForHistory.id, "dateHistory", selectedHistoryItem.id);
         await deleteDoc(historyRef);
         toast({ title: "Éxito", description: "El registro de historial ha sido eliminado." });
         await fetchSites();

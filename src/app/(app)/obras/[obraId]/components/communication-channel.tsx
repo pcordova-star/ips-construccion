@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -65,7 +66,7 @@ export function CommunicationChannel({
   const { toast } = useToast();
 
   React.useEffect(() => {
-    const messagesCol = collection(db, "sites", obraId, "communications");
+    const messagesCol = collection(db, "obras", obraId, "communications");
     const q = query(messagesCol, orderBy("createdAt", "asc"));
 
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
@@ -155,7 +156,7 @@ export function CommunicationChannel({
             });
         }
         
-        const messagesCol = collection(db, "sites", obraId, "communications");
+        const messagesCol = collection(db, "obras", obraId, "communications");
         await addDoc(messagesCol, {
             text: newMessage,
             sender: userType,
@@ -190,7 +191,7 @@ export function CommunicationChannel({
   const handleDeleteMessage = async (messageId: string) => {
     if (window.confirm("¿Estás seguro de que quieres eliminar este mensaje?")) {
         try {
-            await deleteDoc(doc(db, "sites", obraId, "communications", messageId));
+            await deleteDoc(doc(db, "obras", obraId, "communications", messageId));
             toast({
                 title: "Mensaje Eliminado",
                 description: "El mensaje ha sido borrado exitosamente.",

@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -24,14 +25,14 @@ import { Badge } from "@/components/ui/badge";
 type CompletedChecklist = {
   id: string;
   checklistType: string;
-  siteId: string;
+  obraId: string;
   fecha: any;
   elaboradoPor: string;
   revisorSignature: string;
   observacionesGenerales: string;
   checklistData: any;
   // Enriched data
-  siteName?: string;
+  obraName?: string;
   elaboradoPorName?: string;
   clientName?: string;
 };
@@ -68,18 +69,18 @@ export default function ObraDashboardPage() {
     const fetchObra = async () => {
       try {
         setLoading(true);
-        const siteRef = doc(db, "sites", siteId);
+        const siteRef = doc(db, "obras", siteId);
         const siteSnap = await getDoc(siteRef);
 
         if (siteSnap.exists()) {
           setSite({ id: siteSnap.id, ...siteSnap.data() } as SiteType);
 
-          const checklistsQuery = query(collection(db, "completedChecklists"), where("siteId", "==", siteId), orderBy("createdAt", "desc"));
+          const checklistsQuery = query(collection(db, "completedChecklists"), where("obraId", "==", siteId), orderBy("createdAt", "desc"));
           const checklistsSnap = await getDocs(checklistsQuery);
           const checklistsList = checklistsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }) as CompletedChecklist);
           setChecklists(checklistsList);
           
-          const inventoryQuery = query(collection(db, "sites", siteId, "inventory"), orderBy("category"));
+          const inventoryQuery = query(collection(db, "obras", siteId, "inventory"), orderBy("category"));
           const inventorySnap = await getDocs(inventoryQuery);
           const inventoryList = inventorySnap.docs.map(doc => ({ id: doc.id, ...doc.data()}) as SiteInventoryItem);
           setInventory(inventoryList);

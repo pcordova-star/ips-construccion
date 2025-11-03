@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -12,15 +11,19 @@ service cloud.firestore {
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
-
+    
     function getUserOrg() {
-      // Asume que el usuario tiene un solo orgId por simplicidad.
       return request.auth.token.rolesPorOrg.keys()[0];
     }
     
     function isOrgMember(orgId) {
         return isSignedIn() && request.auth.token.rolesPorOrg.keys().hasAny([orgId]);
     }
+    
+    function isOrgAdmin(orgId) {
+        return isOrgMember(orgId) && request.auth.token.rolesPorOrg[orgId] == 'admin';
+    }
+
 
     // --- Reglas por Colección ---
 
@@ -36,18 +39,17 @@ service cloud.firestore {
         allow create, update, delete: if false; 
     }
 
-    // Sitios (Obras): Miembros de la org pueden leer. La creación se valida en el documento.
-    match /sites/{siteId} {
+    // Obras (Sitios): Miembros de la org pueden leer y crear.
+    match /obras/{obraId} {
       allow get, list: if isSignedIn() && isOrgMember(resource.data.orgId);
       allow create: if isSignedIn() && request.resource.data.orgId == getUserOrg();
       allow update: if isSignedIn() && isOrgMember(resource.data.orgId);
-      allow delete: if false; // Borrado lógico o vía CF
+      allow delete: if isSignedIn() && isOrgAdmin(resource.data.orgId); // Solo admins
     }
 
     // Subcolecciones de Obras (ej. tasks, communications, etc.)
-    // Permite leer y escribir si el usuario pertenece a la organización dueña de la obra.
-    match /sites/{siteId}/{subcollection}/{docId} {
-        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/sites/$(siteId)).data.orgId == getUserOrg();
+    match /obras/{obraId}/{subcollection}/{docId} {
+        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/obras/$(obraId)).data.orgId == getUserOrg();
     }
     
     // Colecciones a nivel raíz
@@ -67,8 +69,8 @@ service cloud.firestore {
     
     match /tasks/{docId} {
         // Para leer una tarea, el usuario debe ser miembro de la organización dueña de la obra.
-        allow read: if isSignedIn() && get(/databases/$(database)/documents/sites/$(resource.data.siteId)).data.orgId == getUserOrg();
-        allow write: if isSignedIn() && get(/databases/$(database)/documents/sites/$(resource.data.siteId)).data.orgId == getUserOrg();
+        allow read: if isSignedIn() && get(/databases/$(database)/documents/obras/$(resource.data.siteId)).data.orgId == getUserOrg();
+        allow write: if isSignedIn() && get(/databases/$(database)/documents/obras/$(resource.data.siteId)).data.orgId == getUserOrg();
     }
     
     match /equipos/{docId} {
@@ -80,9 +82,5 @@ service cloud.firestore {
       allow read, update, delete: if false;
     }
 
-    // Resto de las colecciones, acceso denegado por defecto.
-    match /{document=**} {
-      allow read, write: if false;
-    }
   }
 }

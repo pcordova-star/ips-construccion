@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview Main Cloud Functions file.
@@ -76,7 +75,7 @@ export const createSite = onCall({ region: "us-central1", invoker: "public" }, a
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     });
     
-    const ref = await admin.firestore().collection("sites").add(payload);
+    const ref = await admin.firestore().collection("obras").add(payload);
     
     return { id: ref.id };
 
@@ -85,6 +84,7 @@ export const createSite = onCall({ region: "us-central1", invoker: "public" }, a
         name: e?.name,
         code: e?.code,
         message: e?.message,
+        stack: e?.stack,
         details: e?.details,
         data: req?.data,
     });
