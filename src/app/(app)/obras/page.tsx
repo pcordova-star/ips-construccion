@@ -145,17 +145,15 @@ export default function ObrasPage() {
   }, [selectedSite, startDate, endDate]);
 
 
-  const fetchSites = React.useCallback(async (user: UserProfile) => {
+ const fetchSites = React.useCallback(async (user: UserProfile) => {
     if (!user.orgIds || user.orgIds.length === 0) {
-      // This case is handled by the useAuth hook, but as a safeguard:
       toast({ title: "Sin Organización", description: "Tu perfil de usuario no está asociado a ninguna organización.", variant: "destructive"});
       return;
     }
     
     try {
         const sitesCol = collection(db, "obras");
-        // **CORRECCIÓN CLAVE:** La consulta ahora filtra por el `orgId` del usuario para cumplir con las reglas de seguridad.
-        const q = query(sitesCol, where("orgId", "==", user.orgIds[0]), orderBy("name"));
+        const q = query(sitesCol, where("orgId", "in", user.orgIds), orderBy("name"));
         
         const siteSnapshot = await getDocs(q);
 
@@ -222,7 +220,6 @@ export default function ObrasPage() {
 
     try {
         if (selectedSite) {
-            // Logic for updating a site (not using the callable for updates yet)
             const siteData: any = {
                 name, description, clientName, clientEmail, address, city, amount, status,
                 solicitaAnticipo: solicitaAnticipoValue,

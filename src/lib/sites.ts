@@ -1,13 +1,19 @@
 
 'use client';
 
-import { getFunctions, httpsCallable, FunctionsError } from "firebase/functions";
-import { getAuth } from "firebase/auth";
+import { getFunctions, httpsCallable } from "firebase/functions";
+import { auth } from "@/lib/firebase";
 
-type SiteTipo = 'obra' | 'planta' | 'faena';
+// Asume que 'app' se inicializa en @/lib/firebase
+import { getApp } from "firebase/app";
+
+const app = getApp();
+const functions = getFunctions(app, "us-central1");
+
 type SiteStatus = "En Estudio" | "Presupuestada" | "Adjudicada";
+type SiteTipo = 'obra' | 'planta' | 'faena';
 
-interface CreateSiteInput {
+export interface CreateSiteInput {
   name: string;
   description: string;
   clientName: string;
@@ -24,13 +30,12 @@ interface CreateSiteInput {
 }
 
 export async function createSite(data: CreateSiteInput) {
-  const u = getAuth().currentUser;
-  if (!u) throw new Error("No autenticado");
-  
+  if (!auth.currentUser) {
+    throw new Error("Usuario no autenticado.");
+  }
   // Forzar la actualización del token para asegurar que los claims están actualizados
-  await u.getIdToken(true); 
+  await auth.currentUser.getIdToken(true);
 
-  const functions = getFunctions(undefined, "us-central1");
   const fn = httpsCallable(functions, "createSite");
 
   try {
@@ -42,16 +47,16 @@ export async function createSite(data: CreateSiteInput) {
 
     // Mapeo de códigos de error de HttpsError a mensajes amigables
     switch (err.code) {
-        case 'functions/unauthenticated':
+        case 'unauthenticated':
             userMessage = "Tu sesión ha caducado. Por favor, vuelve a iniciar sesión.";
             break;
-        case 'functions/failed-precondition':
-            userMessage = "Tu usuario no tiene una organización activa asociada. Revisa tu perfil.";
+        case 'failed-precondition':
+             userMessage = "Tu usuario no tiene una organización activa asociada. Revisa tu perfil.";
             break;
-        case 'functions/permission-denied':
+        case 'permission-denied':
             userMessage = "No tienes permisos suficientes para crear sitios en esta organización.";
             break;
-        case 'functions/invalid-argument':
+        case 'invalid-argument':
             userMessage = err.message || "Los datos enviados son inválidos. Revisa el formulario.";
             break;
         default:
