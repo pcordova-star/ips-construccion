@@ -10,5 +10,3 @@ iam:
   roles:
     - "roles/datastore.user"
     - "roles/run.invoker"
-
-
