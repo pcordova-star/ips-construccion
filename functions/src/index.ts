@@ -7,6 +7,8 @@
 import * as admin from 'firebase-admin';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
+// Inicializa la app de admin solo si no ha sido inicializada antes.
+// El runtime de Cloud Functions a menudo maneja esto automáticamente.
 if (!admin.apps.length) {
   admin.initializeApp();
 }
