@@ -2,11 +2,10 @@
 'use client';
 
 import { getFunctions, httpsCallable } from "firebase/functions";
-import { auth } from "@/lib/firebase";
-
-// Asume que 'app' se inicializa en @/lib/firebase
+import { auth, db } from "@/lib/firebase"; // Asegúrate que app se exporta o inicializa aquí
 import { getApp } from "firebase/app";
 
+// Esta es una forma segura de obtener la app de Firebase inicializada
 const app = getApp();
 const functions = getFunctions(app, "us-central1");
 
@@ -60,10 +59,16 @@ export async function createSite(data: CreateSiteInput) {
             userMessage = err.message || "Los datos enviados son inválidos. Revisa el formulario.";
             break;
         default:
-            userMessage = err.message || "Ocurrió un error desconocido en el servidor. Revisa los logs para más detalles.";
+            // Si el error es de CORS, el código será 'unavailable' o similar
+            if (err.code?.includes('unavailable') || err.message?.includes('CORS')) {
+                 userMessage = "Problema de conexión con el servidor. Revisa la configuración de CORS en tu Cloud Function.";
+            } else {
+                 userMessage = err.message || "Ocurrió un error desconocido en el servidor. Revisa los logs para más detalles.";
+            }
             break;
     }
     
+    // Lanzamos el error con un mensaje amigable que el frontend puede mostrar
     throw new Error(userMessage);
   }
 }

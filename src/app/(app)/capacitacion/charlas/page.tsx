@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -23,7 +24,7 @@ export default function CharlasPorObraPage() {
     React.useEffect(() => {
         const fetchSites = async () => {
             try {
-                const sitesCol = collection(db, "sites");
+                const sitesCol = collection(db, "obras"); // <-- CHANGED
                 const q = query(sitesCol, orderBy("name"));
                 const snapshot = await getDocs(q);
                 const sitesList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Site));

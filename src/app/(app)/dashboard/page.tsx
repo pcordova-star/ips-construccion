@@ -45,7 +45,7 @@ const tourSteps: TourStep[] = [
   {
     title: "Gestión de Sitios",
     description: (
-      <p>En la sección de <strong className="text-primary">Sitios</strong>, puedes crear y administrar todos tus proyectos, plantas o faenas. Es el punto de partida para todo lo demás.</p>
+      <p>En la sección de <strong className="text-primary">Obras</strong>, puedes crear y administrar todos tus proyectos, plantas o faenas. Es el punto de partida para todo lo demás.</p>
     ),
   },
   {
@@ -103,7 +103,7 @@ export default function DashboardPage() {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
 
-      const sitesQuery = query(collection(db, "sites"));
+      const sitesQuery = query(collection(db, "obras"));
       const tasksQuery = query(collection(db, "tasks"));
 
       const [sitesSnapshot, tasksSnapshot] = await Promise.all([getDocs(sitesQuery), getDocs(tasksQuery)]);
@@ -215,7 +215,7 @@ export default function DashboardPage() {
             <Link href="/obras" className="block">
                 <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
                     <Building2 className="h-8 w-8 mb-3 text-primary" />
-                    <div className="text-xl font-bold">Sitios</div>
+                    <div className="text-xl font-bold">Obras</div>
                     <p className="text-xs text-muted-foreground mt-1">
                     Gestión y seguimiento de proyectos.
                     </p>
@@ -409,7 +409,7 @@ export default function DashboardPage() {
       </div>
       <Card>
           <CardHeader>
-              <CardTitle>Cumplimiento de Plazo por Sitio</CardTitle>
+              <CardTitle>Cumplimiento de Plazo por Obra</CardTitle>
               <CardDescription>Comparación entre el avance real y el avance planificado para cada proyecto activo.</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-6 md:grid-cols-2">

@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -11,9 +12,11 @@ service cloud.firestore {
     // Función robusta para obtener los IDs de organización del usuario.
     // Devuelve los orgIds si el usuario y el documento existen, sino devuelve un array vacío.
     function userOrgIds() {
-      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds
-        : [];
+      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
+      if (exists(/databases/$(database)/documents/users/$(request.auth.uid))) {
+        return userDoc.data.orgIds;
+      }
+      return [];
     }
 
     // Verifica si un orgId dado está en la lista de orgs del usuario.
@@ -32,7 +35,6 @@ service cloud.firestore {
     // ORGS: Un usuario puede leer los detalles de una organización si pertenece a ella.
     match /orgs/{orgId} {
       allow get: if isOrgMember(orgId);
-      // Nadie puede listar, crear o modificar organizaciones directamente.
       allow list, create, update, delete: if false; 
     }
 
@@ -42,7 +44,7 @@ service cloud.firestore {
       allow get: if isOrgMember(resource.data.orgId);
       
       // Permite listar documentos si la consulta del cliente filtra por un 'orgId' 
-      // al que el usuario pertenece. Esto es compatible con la consulta `where("orgId", "in", user.orgIds)`.
+      // al que el usuario pertenece. La consulta del cliente DEBE usar un `where("orgId", "in", user.orgIds)`.
       allow list: if isSignedIn() && request.query.keys().hasAny(['orgId']) && request.query.orgId in userOrgIds();
       
       // Permite crear un documento si el 'orgId' del nuevo documento está en la lista de orgs del usuario.

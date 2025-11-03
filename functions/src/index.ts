@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview Main Cloud Functions file.
@@ -33,7 +34,7 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
 }
 
 // --- Cloud Function para crear Obras/Sitios ---
-export const createSite = onCall({ region: "us-central1", invoker: "public" }, async (req) => {
+export const createSite = onCall({ region: "us-central1", cors: true }, async (req) => {
   try {
     if (!req.auth?.uid) {
       throw new HttpsError("unauthenticated", "El usuario no está autenticado. Por favor, inicia sesión de nuevo.");

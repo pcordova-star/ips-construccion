@@ -19,7 +19,7 @@ export const planDailyTalks = onSchedule(
   },
   async () => {
     const db = admin.firestore();
-    const sites = await db.collection('sites').get();
+    const sites = await db.collection('obras').get(); // <-- CHANGED
     const today = new Date(); // en TZ del scheduler
     const iso = today.toISOString().slice(0,10);
 

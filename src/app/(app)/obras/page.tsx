@@ -147,15 +147,12 @@ export default function ObrasPage() {
 
  const fetchSites = React.useCallback(async (user: UserProfile) => {
     if (!user.orgIds || user.orgIds.length === 0) {
-      // No need to show a toast, just means no orgs to query for.
-      setSites([]); // Clear sites if no orgs
+      setSites([]); // Clear sites if user has no orgs
       return;
     }
     
     try {
         const sitesCol = collection(db, "obras");
-        // Firestore 'in' query supports up to 30 elements in the array.
-        // For this app, a user will likely not be in more than 30 orgs.
         const q = query(sitesCol, where("orgId", "in", user.orgIds), orderBy("name"));
         
         const siteSnapshot = await getDocs(q);

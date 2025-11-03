@@ -40,7 +40,7 @@ const fetchActivities = async (): Promise<Activity[]> => {
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
     const sevenDaysAgoTimestamp = Timestamp.fromDate(sevenDaysAgo);
 
-    const sitesSnapshot = await getDocs(query(collection(db, "sites"), orderBy("name")));
+    const sitesSnapshot = await getDocs(query(collection(db, "obras"), orderBy("name")));
     const sitesMap = new Map(sitesSnapshot.docs.map(doc => [doc.id, doc.data().name]));
 
     // Fetch new client requests

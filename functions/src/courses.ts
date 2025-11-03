@@ -6,125 +6,144 @@ import type { Curricula, UserDoc, Site, Course, Enrollment } from '../../src/typ
 if (!admin.apps.length) admin.initializeApp();
 const db = admin.firestore();
 
-export const assignCourses = onCall({ region: "us-central1" }, async (req) => {
-  if (!req.auth?.token) {
-    throw new HttpsError("unauthenticated", "No autenticado.");
-  }
+type Estado = 'pendiente'|'en_curso'|'aprobado'|'vencido';
 
-  const { userId, siteId } = req.data;
-  if (!userId || !siteId) {
-    throw new HttpsError("invalid-argument", "Se requieren userId y siteId.");
-  }
+function uniq<T>(arr:T[]) { return Array.from(new Set(arr)); }
 
-  const claims = req.auth.token as any;
-  const orgId = (claims.orgs?.[0] as string) || "";
-  if (!orgId) {
-    throw new HttpsError("permission-denied", "Usuario sin organización.");
-  }
+export const assignCourses = onCall(
+  { region: "us-central1" },
+  async (req) => {
+    const caller = req.auth?.token as any;
+    if (!caller) throw new HttpsError("unauthenticated","No autenticado");
+    const orgId = (caller.orgs?.[0] as string) || "";
+    if (!orgId) throw new HttpsError("permission-denied","Sin organización activa");
 
-  try {
-    // 1. Cargar contexto
-    const userDocSnap = await db.collection('users').doc(userId).get();
-    if (!userDocSnap.exists) throw new HttpsError("not-found", "Usuario no encontrado.");
-    const user = userDocSnap.data() as UserDoc;
+    const { userId, siteId } = (req.data ?? {}) as { userId: string; siteId: string; };
+    if (!userId || !siteId) throw new HttpsError("invalid-argument","userId y siteId son obligatorios");
 
-    const siteDocSnap = await db.collection('sites').doc(siteId).get();
-    if (!siteDocSnap.exists) throw new HttpsError("not-found", "Sitio no encontrado.");
-    const site = siteDocSnap.data() as Site;
+    const [userDoc, siteDoc] = await Promise.all([
+      db.collection('users').doc(userId).get(),
+      db.collection('obras').doc(siteId).get() // <-- CHANGED
+    ]);
 
-    // 2. Cargar Mallas y Cursos
-    const curriculaQuery = db.collection('curricula').where('orgId', '==', orgId).where('activo', '==', true);
-    const coursesQuery = db.collection('courses').where('orgId', '==', orgId);
-    
-    const [curriculaSnap, coursesSnap] = await Promise.all([curriculaQuery.get(), coursesQuery.get()]);
-    
-    const allCurricula = curriculaSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }) as Curricula);
-    const allCourses = coursesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }) as Course);
-    const coursesMap = new Map(allCourses.map(c => [c.id, c]));
+    if (!userDoc.exists) throw new HttpsError("not-found","Usuario no existe");
+    if (!siteDoc.exists) throw new HttpsError("not-found","Obra no existe");
 
-    // 3. Evaluar reglas y recolectar cursos requeridos
-    const requiredCourseIds = new Set<string>();
-    const userCargoId = user.cargoId;
-    const userProcesos = user.procesos || [];
-    const sitePeligros = site.peligrosCriticos || [];
+    const user = userDoc.data() as UserDoc;
+    const site = siteDoc.data() as Site;
+    if (user.orgIds && !user.orgIds.includes(orgId)) {
+      throw new HttpsError("permission-denied","Usuario no pertenece a la org");
+    }
 
-    for (const curricula of allCurricula) {
-      for (const rule of curricula.reglas) {
-        const cargoMatch = rule.cargos.length === 0 || (userCargoId && rule.cargos.includes(userCargoId));
-        const procesoMatch = rule.procesos.length === 0 || userProcesos.some(p => rule.procesos.includes(p));
-        const peligroMatch = rule.peligrosCriticos.length === 0 || sitePeligros.some(p => rule.peligrosCriticos.includes(p));
-        
-        if (cargoMatch && procesoMatch && peligroMatch) {
-          rule.cursosObligatorios.forEach(courseId => requiredCourseIds.add(courseId));
+    const cargoId = user.cargoId || null;
+    const procesos: string[] = Array.isArray(user.procesos) ? user.procesos : [];
+    const peligrosSite: string[] = Array.isArray(site.peligrosCriticos) ? site.peligrosCriticos : [];
+
+    // Carga mallas activas de la org
+    const mallasSnap = await db.collection('curricula')
+      .where('orgId','==',orgId).where('activo','==',true).get();
+
+    const cursosSet = new Set<string>();
+
+    for (const m of mallasSnap.docs) {
+      const malla = m.data() as Curricula;
+      const reglas = malla.reglas || [];
+      for (const r of reglas) {
+        const matchCargo = !r.cargos?.length || (cargoId && r.cargos.includes(cargoId));
+        const matchProceso = !r.procesos?.length || (r.procesos.some((p:string)=> procesos.includes(p)));
+        const matchPeligro = !r.peligrosCriticos?.length || (r.peligrosCriticos.some((p:string)=> peligrosSite.includes(p)));
+        if (matchCargo && matchProceso && matchPeligro) {
+          (r.cursosObligatorios||[]).forEach((c:string)=> cursosSet.add(c));
         }
       }
     }
-    
-    // 4. Crear/actualizar enrollments
-    const enrollmentsRef = db.collection('enrollments');
-    const userEnrollmentsQuery = enrollmentsRef.where('orgId', '==', orgId).where('userId', '==', userId);
-    const userEnrollmentsSnap = await userEnrollmentsQuery.get();
-    const existingEnrollments = userEnrollmentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }) as Enrollment);
-    const existingEnrollmentsMap = new Map(existingEnrollments.map(e => [e.courseId, e]));
 
+    // Cargar detalles de cursos (vigencia/prerequisitos/habilitante)
+    const cursoIds = Array.from(cursosSet);
+    if (!cursoIds.length) return { ok:true, assigned: [], updated: [], reason:'no_rules_match' };
+    
+    // Firestore 'in' query has a limit of 10 elements. We will handle batches if needed, but for now let's keep it simple.
+    const coursePromises = cursoIds.map(id => db.collection('courses').doc(id).get());
+    const courseSnapshots = await Promise.all(coursePromises);
+    const allCourses = courseSnapshots
+      .filter(d => d.exists)
+      .map(d=> ({ id:d.id, ...d.data() as any }));
+
+    // agregar prerequisitos transitivamente (simple: una pasada)
+    const prereqIds = uniq(allCourses.flatMap(c=> c.prerequisitos||[]));
+    for (const id of prereqIds) cursosSet.add(id);
+
+    // Releer final
+    const finalIds = Array.from(cursosSet);
+    const now = admin.firestore.Timestamp.now();
+
+    // Handle 'in' query limit by chunking
+    const existingEnrollmentsMap = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
+    const idChunks: string[][] = [];
+    for (let i = 0; i < finalIds.length; i += 10) {
+        idChunks.push(finalIds.slice(i, i + 10));
+    }
+    
+    for (const chunk of idChunks) {
+        if (chunk.length > 0) {
+            const enrQuery = await db.collection('enrollments')
+                .where('orgId', '==', orgId)
+                .where('userId', '==', userId)
+                .where('courseId', 'in', chunk)
+                .get();
+            enrQuery.docs.forEach(d => existingEnrollmentsMap.set(d.get('courseId'), d));
+        }
+    }
+
+    const assigned:string[] = [];
+    const updated:string[] = [];
     const batch = db.batch();
-    const changes = [];
 
-    for (const courseId of requiredCourseIds) {
-      const existing = existingEnrollmentsMap.get(courseId);
-      const course = coursesMap.get(courseId);
+    // función para calcular vencimiento
+    const getVenceAt = (aprobadoAt: admin.firestore.Timestamp | undefined, vigenciaDias?: number) => {
+      if (!aprobadoAt || !vigenciaDias) return undefined;
+      const ms = aprobadoAt.toMillis() + (vigenciaDias*24*60*60*1000);
+      return admin.firestore.Timestamp.fromMillis(ms);
+    };
 
-      if (!course) continue; // Skip if course doesn't exist
+    // Para cada curso requerido, crear/ajustar enrollment
+    const allRequiredCoursesSnap = await Promise.all(finalIds.map(id => db.collection('courses').doc(id).get()));
+    for (const courseDoc of allRequiredCoursesSnap) {
+      if (!courseDoc.exists) continue;
+      const course = courseDoc.data() as Course;
+      const cid = courseDoc.id;
+      const vig = course.vigenciaDias as number|undefined;
 
-      if (!existing) {
-        // Crear nuevo enrollment
-        const newEnrollmentRef = enrollmentsRef.doc();
-        const newEnrollment: Omit<Enrollment, 'id'> = {
-          orgId, userId, courseId,
-          estado: 'pendiente',
+      const ex = existingEnrollmentsMap.get(cid);
+      if (!ex) {
+        const newEnrollmentRef = db.collection('enrollments').doc();
+        batch.set(newEnrollmentRef, {
+          orgId, userId, courseId: cid,
+          estado: 'pendiente' as Estado,
           progreso: 0,
-          updatedAt: admin.firestore.FieldValue.serverTimestamp() as admin.firestore.Timestamp,
+          updatedAt: now,
           origen: 'malla'
-        };
-        batch.set(newEnrollmentRef, newEnrollment);
-        changes.push({ action: 'created', courseId, courseTitle: course.titulo });
+        });
+        assigned.push(cid);
+      } else {
+        const enrollmentData = ex.data() as Enrollment;
+        const est = enrollmentData.estado;
+        const aprobAt = enrollmentData.aprobadoAt;
+        const venceAt = getVenceAt(aprobAt, vig);
 
-      } else if (existing.estado === 'vencido') {
-        // Recertificación: Crear un nuevo enrollment pendiente
-        const newEnrollmentRef = enrollmentsRef.doc();
-        const newEnrollment: Omit<Enrollment, 'id'> = {
-           orgId, userId, courseId,
-           estado: 'pendiente',
-           progreso: 0,
-           updatedAt: admin.firestore.FieldValue.serverTimestamp() as admin.firestore.Timestamp,
-           origen: 'malla'
-        };
-        batch.set(newEnrollmentRef, newEnrollment);
-        changes.push({ action: 're-assigned', courseId, courseTitle: course.titulo });
-
-      } else if (existing.estado === 'aprobado' && course.vigenciaDias && existing.aprobadoAt) {
-        // Verificar si está por vencer o ya venció
-        const venceAt = new Date(existing.aprobadoAt.toMillis());
-        venceAt.setDate(venceAt.getDate() + course.vigenciaDias);
-
-        if (new Date() > venceAt) {
-          // Marcar como vencido
-          const enrollmentRef = enrollmentsRef.doc(existing.id);
-          batch.update(enrollmentRef, { estado: 'vencido', venceAt: admin.firestore.Timestamp.fromDate(venceAt) });
-          changes.push({ action: 'expired', courseId, courseTitle: course.titulo });
+        // si está aprobado pero vencido -> marcar vencido
+        if (est === 'aprobado' && venceAt && now.toMillis() > venceAt.toMillis()) {
+          batch.update(ex.ref, { estado:'vencido', venceAt, updatedAt: now });
+          updated.push(cid);
         }
       }
     }
-
+    
     await batch.commit();
 
-    return { success: true, message: "Asignación de cursos completada.", changes };
+    // Actualiza siteIdActual del usuario (opcional)
+    await userDoc.ref.set({ siteIdActual: siteId }, { merge: true });
 
-  } catch (error: any) {
-    console.error("assignCourses error:", { code: error?.code, message: error?.message, stack: error?.stack });
-    if (error instanceof HttpsError) {
-      throw error;
-    }
-    throw new HttpsError("internal", "Error interno al asignar cursos.", error.message);
+    return { ok:true, assigned, updated };
   }
-});
+);
