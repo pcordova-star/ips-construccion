@@ -38,8 +38,8 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
 export const createSite = onCall({ region: "us-central1" }, async (req) => {
   try {
     // 1. Validar autenticación
-    if (!req.auth?.token) {
-      throw new HttpsError("unauthenticated", "No autenticado. El usuario debe iniciar sesión.");
+    if (!req.auth) {
+      throw new HttpsError("unauthenticated", "El usuario no está autenticado. La solicitud fue rechazada.");
     }
 
     // 2. Obtener orgId desde claims
@@ -48,7 +48,7 @@ export const createSite = onCall({ region: "us-central1" }, async (req) => {
     const orgId = Object.keys(roles)[0] || "";
     
     if (!isNonEmptyString(orgId)) {
-      throw new HttpsError("failed-precondition", "Usuario sin organización activa en sus credenciales.");
+      throw new HttpsError("failed-precondition", "El usuario no tiene una organización activa en sus credenciales.");
     }
 
     // 3. Validar campos de entrada
@@ -90,11 +90,13 @@ export const createSite = onCall({ region: "us-central1" }, async (req) => {
 
   } catch (e: any) {
     // Logueo detallado del error en el servidor para depuración
-    console.error("Error en la función createSite:", {
-        errorCode: e.code,
-        errorMessage: e.message,
-        requestData: req.data,
-        userAuth: req.auth,
+    console.error("createSite> error REAL:", {
+        name: e?.name,
+        code: e?.code,
+        message: e?.message,
+        stack: e?.stack,
+        details: e?.details,
+        data: req?.data,
     });
     
     // Si ya es un HttpsError (lanzado por nosotros), lo relanzamos.
@@ -103,7 +105,7 @@ export const createSite = onCall({ region: "us-central1" }, async (req) => {
     }
     
     // Para cualquier otro error inesperado, lanzamos un error 'unknown'.
-    throw new HttpsError("unknown", "Ocurrió un error inesperado al crear el sitio. Revisa los logs para más detalles.");
+    throw new HttpsError("unknown", "Ocurrió un error inesperado al crear el sitio. Revisa los logs de 'createSite' en Firebase para más detalles.");
   }
 });
 
