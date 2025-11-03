@@ -63,15 +63,15 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await signInWithEmailAndPassword(auth, loginEmail, loginPassword);
-      router.push('/dashboard');
+      // Force a full page reload to ensure auth state is picked up by the layout
+      window.location.href = '/dashboard';
     } catch (error: any) {
       toast({
         title: "Error al iniciar sesión",
         description: getFirebaseErrorMessage(error.code),
         variant: "destructive",
       });
-    } finally {
-        setLoading(false);
+      setLoading(false);
     }
   };
 
@@ -105,20 +105,19 @@ export default function LoginPage() {
             createdAt: serverTimestamp(),
         });
         
-        // Send a welcome email (this is a callable function)
         try {
             await sendWelcomeEmail({ email: registerEmail, displayName: registerName, companyName: registerCompanyName });
         } catch (emailError: any) {
             console.warn("Could not send welcome email:", emailError.message);
-            // Non-blocking error, we can still proceed
         }
 
         toast({
             title: "¡Registro Exitoso!",
             description: "Tu cuenta ha sido creada. ¡Bienvenido!",
         });
-
-        router.push('/dashboard');
+        
+        // Force a full page reload to ensure auth state is picked up by the layout
+        window.location.href = '/dashboard';
 
     } catch (error: any) {
         console.error("Registration error:", error);
@@ -127,7 +126,6 @@ export default function LoginPage() {
             description: getFirebaseErrorMessage(error.code),
             variant: "destructive",
         });
-    } finally {
         setLoading(false);
     }
   }
