@@ -6,21 +6,19 @@
  */
 import * as admin from 'firebase-admin';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { onDocumentCreated } from "firebase-functions/v2/firestore";
-import * as nodemailer from "nodemailer";
-
 
 if (!admin.apps.length) {
   admin.initializeApp();
 }
 
-// Export claims function
+// Export functions from their specific files
 export { setUserOrgRole } from './claims';
 export { assignCourses } from './courses';
 export { recertCheck } from './scheduler';
 export { getDailyTalk } from './talks';
 export { planDailyTalks } from './dailyTalks';
 export { markAttendance } from './attendance';
+export { sendEmail, sendWelcomeEmail } from './email';
 
 
 type Tipo = "obra" | "planta" | "faena";
@@ -35,11 +33,11 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
   return out;
 }
 
-export const createSite = onCall({ region: "us-central1" }, async (req) => {
+export const createSite = onCall({ region: "us-central1", invoker: "public" }, async (req) => {
   try {
     // 1. Validar autenticación
-    if (!req.auth) {
-      throw new HttpsError("unauthenticated", "El usuario no está autenticado. La solicitud fue rechazada.");
+    if (!req.auth?.token) {
+      throw new HttpsError("unauthenticated", "No autenticado. El usuario debe iniciar sesión.");
     }
 
     // 2. Obtener orgId desde claims
@@ -107,61 +105,4 @@ export const createSite = onCall({ region: "us-central1" }, async (req) => {
     // Para cualquier otro error inesperado, lanzamos un error 'unknown'.
     throw new HttpsError("unknown", "Ocurrió un error inesperado al crear el sitio. Revisa los logs de 'createSite' en Firebase para más detalles.");
   }
-});
-
-
-// Nodemailer transporter setup (using a non-production example)
-const transporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-        user: 'ips.constructora.test@gmail.com',
-        pass: 'gzae pzhn ijmv rvfh'
-    }
-});
-
-
-// This function is triggered when a new document is created in the "mail" collection.
-export const sendEmail = onDocumentCreated("mail/{docId}", async (event) => {
-    const snapshot = event.data;
-    if (!snapshot) {
-        console.log("No data associated with the event");
-        return;
-    }
-    const mailData = snapshot.data();
-
-    const mailOptions = {
-        from: '"IPS Constructora" <ips.constructora.test@gmail.com>',
-        to: mailData.to,
-        subject: mailData.message.subject,
-        html: mailData.message.html,
-    };
-
-    try {
-        await transporter.sendMail(mailOptions);
-        console.log('Email sent successfully to:', mailData.to);
-        return snapshot.ref.delete();
-    } catch (error) {
-        console.error('Error sending email:', error);
-        return snapshot.ref.update({ status: 'error', error: (error as Error).message });
-    }
-});
-
-export const sendWelcomeEmail = onCall(async (req) => {
-    if (!req.data.email || !req.data.displayName) {
-        throw new HttpsError('invalid-argument', 'El email y el nombre son requeridos.');
-    }
-    const { email, displayName, companyName } = req.data;
-    try {
-        await admin.firestore().collection('mail').add({
-            to: [email],
-            message: {
-                subject: '¡Bienvenido a la Plataforma de Gestión IPS!',
-                html: `<h1>¡Bienvenido a bordo, ${displayName}!</h1><p>Tu cuenta para la empresa <strong>${companyName}</strong> ha sido creada exitosamente. Ahora tienes acceso a nuestras herramientas de gestión de proyectos.</p><p>Inicia sesión y explora todo lo que puedes hacer.</p>`,
-            },
-        });
-        return { success: true };
-    } catch (error: any) {
-        console.error('Error creating welcome email doc:', error);
-        throw new HttpsError('internal', `No se pudo programar el envío del correo de bienvenida: ${error.message}`);
-    }
 });

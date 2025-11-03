@@ -3,6 +3,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // --- Funciones de Utilidad ---
     function isSignedIn() {
       return request.auth != null;
     }
@@ -13,8 +14,6 @@ service cloud.firestore {
 
     function getUserOrg() {
       // Asume que el usuario tiene un solo orgId por simplicidad.
-      // El claim 'rolesPorOrg' es un mapa, ej: { "org_abc": "admin" }
-      // Extraemos la primera clave de ese mapa.
       return request.auth.token.rolesPorOrg.keys()[0];
     }
     
@@ -22,52 +21,66 @@ service cloud.firestore {
         return isSignedIn() && request.auth.token.rolesPorOrg.keys().hasAny([orgId]);
     }
 
+    // --- Reglas por Colección ---
+
+    // Usuarios: Solo el dueño puede ver/modificar su propio perfil.
     match /users/{userId} {
-      allow get, update, delete: if isOwner(userId);
-      allow create: if isSignedIn();
-      allow list: if false; 
+      allow read, update, delete: if isOwner(userId);
+      allow create: if isSignedIn(); // Cualquiera puede registrarse
     }
     
+    // Organizaciones: Miembros de la org pueden leerla. Nadie puede modificarla directamente.
     match /orgs/{orgId} {
         allow get: if isOrgMember(orgId);
-        allow create: if isSignedIn();
-        allow update, delete: if false; 
+        allow create, update, delete: if false; 
     }
 
+    // Sitios (Obras): Miembros de la org pueden leer/listar. La creación se valida en la CF.
     match /sites/{siteId} {
       allow get, list: if isSignedIn() && isOrgMember(resource.data.orgId);
-      allow create: if isSignedIn() && isOrgMember(request.resource.data.orgId);
+      // La creación (create) es manejada por una Cloud Function con el SDK de Admin.
+      // La regla del cliente es restrictiva, pero la CF la sobrepasa.
+      allow create: if isSignedIn() && request.resource.data.orgId == getUserOrg();
       allow update: if isSignedIn() && isOrgMember(resource.data.orgId);
-      allow delete: if false;
+      allow delete: if false; // Borrado lógico o vía CF
     }
 
-    // Reglas para subcolecciones de obras
+    // Subcolecciones de Obras (ej. tasks, communications)
     match /sites/{siteId}/{subcollection}/{docId} {
         allow read, write: if isSignedIn() && get(/databases/$(database)/documents/sites/$(siteId)).data.orgId == getUserOrg();
     }
+    
+    // Colecciones a nivel raíz
+    match /clientRequests/{docId} {
+        allow read: if isSignedIn();
+        allow create: if true; // Permitir que el portal de cliente escriba aquí
+    }
+    
+    match /clientEvaluations/{docId} {
+        allow read: if isSignedIn();
+        allow create: if true;
+    }
 
-    // Reglas para colecciones a nivel raíz que dependen de una obra o org
     match /budgets/{docId} {
         allow read, write: if isSignedIn() && isOrgMember(resource.data.orgId);
     }
+    
     match /tasks/{docId} {
-        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/sites/$(resource.data.siteId)).data.orgId == getUserOrg();
+        // Para leer una tarea, el usuario debe ser miembro de la organización dueña de la obra.
+        allow read: if isSignedIn() && get(/databases/$(database)/documents/sites/$(resource.data.siteId)).data.orgId == getUserOrg();
+        allow write: if isSignedIn() && get(/databases/$(database)/documents/sites/$(resource.data.siteId)).data.orgId == getUserOrg();
     }
-    match /clientRequests/{docId} {
-        allow read: if isSignedIn(); // Permitir lectura a todos los usuarios logueados (para administradores)
-    }
-    match /clientEvaluations/{docId} {
-        allow read: if isSignedIn();
-    }
+    
     match /equipos/{docId} {
         allow read: if isSignedIn() && isOrgMember(resource.data.orgId);
     }
      
     match /mail/{mailId} {
-      allow create: if true; // Cualquiera puede crear un correo (ej. desde el formulario de registro)
+      allow create: if true; // Cualquiera puede crear un correo
       allow read, update, delete: if false;
     }
 
+    // Resto de las colecciones, acceso denegado por defecto.
     match /{document=**} {
       allow read, write: if false;
     }
