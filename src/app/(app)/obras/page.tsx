@@ -177,10 +177,11 @@ export default function ObrasPage() {
 
         setSites(sitesList);
 
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error fetching sites:", error);
+        toast({ title: "Error al cargar sitios", description: `Error: ${error.message}`, variant: "destructive" });
     }
-}, [userProfile, authLoading]);
+}, [userProfile, authLoading, toast]);
 
   React.useEffect(() => {
     fetchSites();

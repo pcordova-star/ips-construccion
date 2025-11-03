@@ -7,6 +7,7 @@
 import * as admin from 'firebase-admin';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
+// Inicializa la app de admin solo si no ha sido inicializada antes.
 if (!admin.apps.length) {
   admin.initializeApp();
 }
@@ -21,8 +22,7 @@ export { markAttendance } from './attendance';
 export { sendEmail, sendWelcomeEmail } from './email';
 
 
-type Tipo = "obra" | "planta" | "faena";
-
+// --- Funciones Helper ---
 function isNonEmptyString(v: any): v is string {
   return typeof v === "string" && v.trim().length > 0;
 }
@@ -33,14 +33,13 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
   return out;
 }
 
-export const createSite = onCall({ region: "us-central1" }, async (req) => {
+// --- Cloud Function para crear Sitios ---
+export const createSite = onCall({ region: "us-central1", invoker: "public" }, async (req) => {
   try {
-    // 1. Validar autenticación
     if (!req.auth?.token) {
-      throw new HttpsError("unauthenticated", "No autenticado. El usuario debe iniciar sesión.");
+      throw new HttpsError("unauthenticated", "El usuario no está autenticado. Por favor, inicia sesión de nuevo.");
     }
 
-    // 2. Obtener orgId desde claims
     const claims = req.auth.token as any;
     const roles = (claims.rolesPorOrg as Record<string, string>) || {};
     const orgId = Object.keys(roles)[0] || "";
@@ -49,7 +48,6 @@ export const createSite = onCall({ region: "us-central1" }, async (req) => {
       throw new HttpsError("failed-precondition", "El usuario no tiene una organización activa en sus credenciales.");
     }
 
-    // 3. Validar campos de entrada
     const { 
       name, description, clientName, clientEmail, address, city, amount, 
       status, solicitaAnticipo, anticipoPorcentaje, latitude, longitude, tipo 
@@ -62,7 +60,6 @@ export const createSite = onCall({ region: "us-central1" }, async (req) => {
       throw new HttpsError("invalid-argument", "El campo 'tipo' debe ser 'obra', 'planta' o 'faena'.");
     }
 
-    // 4. Limpiar payload y guardar en Firestore
     const payload = stripUndefined({
       orgId,
       name: name.trim(),
@@ -82,12 +79,10 @@ export const createSite = onCall({ region: "us-central1" }, async (req) => {
     });
     
     const ref = await admin.firestore().collection("sites").add(payload);
-
-    // 5. Devolver { id: ref.id }
+    
     return { id: ref.id };
 
   } catch (e: any) {
-    // Logueo detallado del error en el servidor para depuración
     console.error("createSite> error REAL:", {
         name: e?.name,
         code: e?.code,
@@ -97,12 +92,12 @@ export const createSite = onCall({ region: "us-central1" }, async (req) => {
         data: req?.data,
     });
     
-    // Si ya es un HttpsError (lanzado por nosotros), lo relanzamos.
     if (e instanceof HttpsError) {
       throw e;
     }
     
-    // Para cualquier otro error inesperado, lanzamos un error 'unknown'.
     throw new HttpsError("unknown", "Ocurrió un error inesperado al crear el sitio. Revisa los logs de 'createSite' en Firebase para más detalles.");
   }
 });
+
+    

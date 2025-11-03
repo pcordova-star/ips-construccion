@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -35,17 +36,16 @@ service cloud.firestore {
         allow create, update, delete: if false; 
     }
 
-    // Sitios (Obras): Miembros de la org pueden leer/listar. La creación se valida en la CF.
+    // Sitios (Obras): Miembros de la org pueden leer. La creación se valida en el documento.
     match /sites/{siteId} {
       allow get, list: if isSignedIn() && isOrgMember(resource.data.orgId);
-      // La creación (create) es manejada por una Cloud Function con el SDK de Admin.
-      // La regla del cliente es restrictiva, pero la CF la sobrepasa.
       allow create: if isSignedIn() && request.resource.data.orgId == getUserOrg();
       allow update: if isSignedIn() && isOrgMember(resource.data.orgId);
       allow delete: if false; // Borrado lógico o vía CF
     }
 
-    // Subcolecciones de Obras (ej. tasks, communications)
+    // Subcolecciones de Obras (ej. tasks, communications, etc.)
+    // Permite leer y escribir si el usuario pertenece a la organización dueña de la obra.
     match /sites/{siteId}/{subcollection}/{docId} {
         allow read, write: if isSignedIn() && get(/databases/$(database)/documents/sites/$(siteId)).data.orgId == getUserOrg();
     }
