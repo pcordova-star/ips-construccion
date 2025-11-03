@@ -9,23 +9,16 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    // Función para obtener los IDs de organización desde el documento del usuario en Firestore
+    // Función para obtener los IDs de organización desde el documento del usuario en Firestore.
     // Es robusta ante la posible inexistencia del documento del usuario.
     function userOrgIds() {
-      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds
-        : [];
+      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
+      if (exists(/databases/$(database)/documents/users/$(request.auth.uid))) {
+        return userDoc.data.orgIds;
+      }
+      return [];
     }
 
-    // Función para verificar si un usuario es miembro de una organización específica
-    function isOrgMember(orgId) {
-      return isSignedIn() && orgId in userOrgIds();
-    }
-    
     // --- Reglas por Colección ---
 
     // Usuarios: Solo el dueño puede ver/modificar su propio perfil.
@@ -36,23 +29,25 @@ service cloud.firestore {
     
     // Organizaciones: Miembros de la org pueden leerla.
     match /orgs/{orgId} {
-        allow get: if isOrgMember(orgId);
+        allow get: if orgId in userOrgIds();
         allow list, create, update, delete: if false; 
     }
 
     // OBRAS: Reglas alineadas con las consultas del cliente.
     match /obras/{obraId} {
-      // Permite leer una obra específica o listar obras si el usuario pertenece a la organización del documento.
-      // Esto funciona con la consulta where("orgId", "in", userOrgIds) del cliente.
-      allow get, list: if isSignedIn() && resource.data.orgId in userOrgIds();
+      // Permite leer una obra específica si el usuario pertenece a la organización del documento.
+      allow get: if isSignedIn() && resource.data.orgId in userOrgIds();
       
+      // Permite listar obras si el cliente filtra por orgId. La consulta del cliente DEBE usar un "where('orgId', 'in', userOrgIds)".
+      allow list: if isSignedIn() && request.query.keys().hasAny(['orgId']) && request.query.orgId in userOrgIds();
+
       // Permite crear una obra si el orgId del nuevo documento está en la lista de organizaciones del usuario.
       allow create: if isSignedIn() && request.resource.data.orgId in userOrgIds();
       
       // Permite actualizar si el usuario pertenece a la organización de la obra.
       allow update: if isSignedIn() && resource.data.orgId in userOrgIds();
       
-      // La eliminación debe ser manejada preferiblemente por una Cloud Function.
+      // La eliminación debe ser manejada preferiblemente por una Cloud Function con privilegios de admin.
       allow delete: if false; 
     }
 
