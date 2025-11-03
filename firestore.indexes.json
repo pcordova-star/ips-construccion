@@ -2,6 +2,14 @@
 {
   "indexes": [
     {
+      "collectionGroup": "obras",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "orgId", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "name", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "sites",
       "queryScope": "COLLECTION",
       "fields": [
