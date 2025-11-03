@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { doc, setDoc, serverTimestamp, collection } from "firebase/firestore";
+import { doc, setDoc, serverTimestamp, collection, addDoc } from "firebase/firestore";
 import { sendWelcomeEmail } from "@/lib/auth";
 
 function getFirebaseErrorMessage(errorCode: string): string {
@@ -62,9 +62,9 @@ export default function LoginPage() {
     }
     setLoading(true);
     try {
+      // Simplemente inicia sesión. El layout se encargará de la redirección.
       await signInWithEmailAndPassword(auth, loginEmail, loginPassword);
-      // Use replace to avoid the user going back to the login page
-      router.replace('/dashboard');
+      // No es necesario redirigir aquí, el onAuthStateChanged y el AppLayout lo harán.
     } catch (error: any) {
       toast({
         title: "Error al iniciar sesión",
@@ -94,7 +94,6 @@ export default function LoginPage() {
             displayName: registerName,
             email: registerEmail,
             orgIds: [orgRef.id],
-            rolesPorOrg: { [orgRef.id]: 'admin' },
             createdAt: serverTimestamp(),
         });
         
@@ -116,7 +115,7 @@ export default function LoginPage() {
             description: "Tu cuenta ha sido creada. ¡Bienvenido!",
         });
         
-        router.replace('/dashboard');
+        // No es necesario redirigir aquí, el onAuthStateChanged y el AppLayout lo harán.
 
     } catch (error: any) {
         console.error("Registration error:", error);
