@@ -147,39 +147,28 @@ export default function ObrasPage() {
 
   const fetchSites = React.useCallback(async (user: UserProfile) => {
     if (!user.orgIds || user.orgIds.length === 0) {
-      toast({ title: "Error de Perfil", description: "No se encontró una organización para tu usuario.", variant: "destructive"});
+      // This case is handled by the useAuth hook, but as a safeguard:
+      toast({ title: "Sin Organización", description: "Tu perfil de usuario no está asociado a ninguna organización.", variant: "destructive"});
       return;
     }
     
     try {
         const sitesCol = collection(db, "obras");
-        // **CORRECCIÓN CLAVE:** La consulta ahora filtra por los orgIds del usuario, alineándose con las reglas de Firestore.
-        const q = query(sitesCol, where("orgId", "in", user.orgIds), orderBy("name"));
+        // **CORRECCIÓN CLAVE:** La consulta ahora filtra por el `orgId` del usuario para cumplir con las reglas de seguridad.
+        const q = query(sitesCol, where("orgId", "==", user.orgIds[0]), orderBy("name"));
         
-        const historyQuery = query(collectionGroup(db, 'dateHistory'), where("orgId", "in", user.orgIds));
+        const siteSnapshot = await getDocs(q);
 
-        const [siteSnapshot, historySnapshot] = await Promise.all([getDocs(q), getDocs(historyQuery)]);
-
-        const historyBySiteId = new Map<string, DateHistoryItem[]>();
-        historySnapshot.forEach(doc => {
-            const historyItem = { id: doc.id, ...doc.data() } as DateHistoryItem;
-            const siteId = doc.ref.parent.parent?.id;
-            if (siteId) {
-                if (!historyBySiteId.has(siteId)) {
-                    historyBySiteId.set(siteId, []);
-                }
-                historyBySiteId.get(siteId)!.push(historyItem);
-            }
-        });
-
-        const sitesList = siteSnapshot.docs.map(doc => {
+        const sitesListPromises = siteSnapshot.docs.map(async (doc) => {
             const siteData = { id: doc.id, ...doc.data() } as Site;
-            const history = historyBySiteId.get(doc.id) || [];
-            history.sort((a,b) => b.changeDate.toMillis() - a.changeDate.toMillis());
+            const historyQuery = query(collection(db, "obras", doc.id, 'dateHistory'), orderBy("changeDate", "desc"));
+            const historySnapshot = await getDocs(historyQuery);
+            const history = historySnapshot.docs.map(d => ({ id: d.id, ...d.data() }) as DateHistoryItem);
             siteData.dateHistory = history;
             return siteData;
         });
 
+        const sitesList = await Promise.all(sitesListPromises);
         setSites(sitesList);
 
     } catch (error: any) {

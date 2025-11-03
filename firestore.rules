@@ -8,12 +8,11 @@ service cloud.firestore {
       return request.auth != null;
     }
     
-    // Función para verificar si un usuario es dueño de su propio documento
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // Función para obtener los IDs de organización desde el documento del usuario
+    // Función para obtener los IDs de organización desde el documento del usuario en Firestore
     function getUserOrgIds() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
     }
@@ -39,17 +38,18 @@ service cloud.firestore {
 
     // Obras: Solo miembros de la organización pueden leer y escribir.
     match /obras/{obraId} {
-      // Un usuario puede leer (get) un documento de obra si pertenece a esa organización.
-      allow get: if isSignedIn() && isOrgMember(resource.data.orgId);
+      // Permite leer una obra si el usuario pertenece a la organización de esa obra.
+      allow get: if isSignedIn() && getUserOrgIds()[0] == resource.data.orgId;
       
-      // Un usuario puede listar (list) obras SOLO si filtra la consulta por su(s) organización(es).
-      allow list: if isSignedIn() && request.query.get("orgId") in getUserOrgIds();
+      // Permite listar obras SOLO si la consulta filtra por el orgId del usuario.
+      // Esta regla es la que resuelve el "Missing or insufficient permissions".
+      allow list: if isSignedIn() && request.query.where[0][2] == getUserOrgIds()[0];
 
-      // Un usuario puede crear una obra si el orgId del nuevo documento está en su lista de orgs.
-      allow create: if isSignedIn() && request.resource.data.orgId in getUserOrgIds();
+      // Permite crear una obra si el orgId del nuevo documento coincide con el del usuario.
+      allow create: if isSignedIn() && request.resource.data.orgId == getUserOrgIds()[0];
       
-      // Un usuario puede actualizar una obra si pertenece a esa organización.
-      allow update: if isSignedIn() && isOrgMember(resource.data.orgId);
+      // Permite actualizar si el usuario pertenece a la organización.
+      allow update: if isSignedIn() && getUserOrgIds()[0] == resource.data.orgId;
       
       // La eliminación debe ser manejada preferiblemente por una Cloud Function.
       allow delete: if false; 
@@ -58,7 +58,7 @@ service cloud.firestore {
     // Subcolecciones de Obras (presupuestos, tareas, etc.)
     match /obras/{obraId}/{subcollection}/{docId} {
         // Permite leer/escribir si el usuario tiene acceso a la obra padre.
-        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/obras/$(obraId)).data.orgId in getUserOrgIds();
+        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/obras/$(obraId)).data.orgId == getUserOrgIds()[0];
     }
     
     // Colecciones a nivel raíz
@@ -68,11 +68,11 @@ service cloud.firestore {
     }
 
     match /budgets/{docId} {
-        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/obras/$(resource.data.obraId)).data.orgId in getUserOrgIds();
+        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/obras/$(resource.data.obraId)).data.orgId == getUserOrgIds()[0];
     }
     
     match /tasks/{docId} {
-        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/obras/$(resource.data.siteId)).data.orgId in getUserOrgIds();
+        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/obras/$(resource.data.siteId)).data.orgId == getUserOrgIds()[0];
     }
     
     match /equipos/{docId} {
