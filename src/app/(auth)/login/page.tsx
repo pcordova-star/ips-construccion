@@ -71,8 +71,7 @@ export default function LoginPage() {
   const handleLogin = async (values: z.infer<typeof loginSchema>) => {
     try {
       await signInWithEmailAndPassword(auth, values.email, values.password);
-      // Force a full page reload to ensure auth state is synced
-      window.location.href = '/dashboard';
+      router.replace('/dashboard');
     } catch (error: any) {
       toast({
         title: "Error al iniciar sesión",
@@ -113,8 +112,7 @@ export default function LoginPage() {
             description: "Tu cuenta ha sido creada. ¡Bienvenido!",
         });
         
-        // Force a full page reload to ensure auth state is synced
-        window.location.href = '/dashboard';
+        router.replace('/dashboard');
 
     } catch (error: any) {
         console.error("Registration error:", error);
