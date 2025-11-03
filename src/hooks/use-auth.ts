@@ -1,70 +1,89 @@
 
 "use client";
 
-import { useEffect, useState, createContext, useContext } from 'react';
-import { onAuthStateChanged, User } from 'firebase/auth';
-import { auth, db } from '@/lib/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { useEffect, useState, useReducer } from "react";
+import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
+import { auth, db } from "@/lib/firebase";
+import { doc, getDoc } from "firebase/firestore";
 
-export interface UserProfile extends User {
-    orgIds?: string[];
-    rolesPorOrg?: Record<string, string>;
+export interface UserProfile extends FirebaseUser {
+  orgIds?: string[];
+  rolesPorOrg?: Record<string, string>;
+  // Asegúrate de que todos los campos del perfil de Firestore estén aquí como opcionales
+  displayName: string | null;
+  email: string | null;
+  // ... otros campos del perfil
 }
 
-interface AuthContextType {
-    user: UserProfile | null;
-    loading: boolean;
-    userProfile: UserProfile | null;
+interface AuthState {
+  user: UserProfile | null;
+  loading: boolean;
 }
 
-// You can use this context provider in your root layout if needed,
-// but the hook itself works standalone.
-const AuthContext = createContext<AuthContextType>({
+type AuthAction =
+  | { type: 'SET_USER'; payload: UserProfile | null }
+  | { type: 'SET_LOADING'; payload: boolean };
+
+const authReducer = (state: AuthState, action: AuthAction): AuthState => {
+  switch (action.type) {
+    case 'SET_USER':
+      return { ...state, user: action.payload };
+    case 'SET_LOADING':
+      return { ...state, loading: action.payload };
+    default:
+      return state;
+  }
+};
+
+export function useAuth(): AuthState {
+  const [state, dispatch] = useReducer(authReducer, {
     user: null,
     loading: true,
-    userProfile: null,
-});
+  });
 
-export function useAuth() {
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(true);
-  
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      // First, immediately set the user state based on Firebase Auth.
-      // This makes the initial `user` object available quickly.
       if (currentUser) {
-        // We have a user session from Firebase. Now, enrich it with profile data.
-        // Set loading to false *after* we know the auth state, not after fetching profile.
-        setUser(currentUser as UserProfile);
+        // Tenemos un usuario autenticado por Firebase.
+        // Ahora, enriquecemos su perfil SIN bloquear el flujo.
+        let userProfile: UserProfile = currentUser as UserProfile;
 
         try {
-          const userDocRef = doc(db, 'users', currentUser.uid);
+          const userDocRef = doc(db, "users", currentUser.uid);
           const userDoc = await getDoc(userDocRef);
           if (userDoc.exists()) {
-            // Enrich the user object with data from Firestore.
-            setUser(prevUser => ({ ...prevUser!, ...userDoc.data() } as UserProfile));
+            // Fusionamos el perfil de Firestore con el usuario de Firebase Auth
+            userProfile = {
+              ...userProfile,
+              ...userDoc.data(),
+            };
           }
-        } catch (error) {
-            console.error("Error fetching user profile from Firestore:", error);
-            // The user is still logged in, but we couldn't get their profile.
-            // The app will proceed with the basic user object.
+        } catch (profileError) {
+          console.error(
+            "Error fetching user profile from Firestore:",
+            profileError
+          );
+          // Si falla la obtención del perfil, continuamos con el usuario base.
+          // La aplicación no se romperá.
         }
-
+        
+        // 1. PRIMERO: Establecemos el usuario.
+        dispatch({ type: 'SET_USER', payload: userProfile });
+        // 2. SEGUNDO: Marcamos la carga como finalizada.
+        dispatch({ type: 'SET_LOADING', payload: false });
+        
       } else {
-        setUser(null);
+        // No hay usuario.
+        // 1. PRIMERO: Nos aseguramos de que el usuario sea nulo.
+        dispatch({ type: 'SET_USER', payload: null });
+        // 2. SEGUNDO: Marcamos la carga como finalizada.
+        dispatch({ type: 'SET_LOADING', payload: false });
       }
-      
-      // Critical: Set loading to false once the authentication state is known,
-      // regardless of whether the Firestore profile fetch is complete.
-      setLoading(false);
     });
-    
+
+    // Limpia la suscripción al desmontar el componente.
     return () => unsubscribe();
   }, []);
 
-  return { user, userProfile: user, loading };
+  return state;
 }
-
-export const useAuthContext = () => useContext(AuthContext);
-
