@@ -146,7 +146,13 @@ export default function ObrasPage() {
 
 
   const fetchSites = React.useCallback(async () => {
-    if (authLoading || !userProfile?.orgIds || userProfile.orgIds.length === 0) return;
+    if (authLoading || !userProfile?.orgIds || userProfile.orgIds.length === 0) {
+      if (!authLoading) {
+        // Only show error if auth has loaded and there are still no orgIds
+        toast({ title: "Error de Perfil", description: "No se encontró una organización para tu usuario.", variant: "destructive"});
+      }
+      return;
+    }
     try {
         const sitesCol = collection(db, "obras");
         const q = query(sitesCol, where("orgId", "in", userProfile.orgIds), orderBy("name"));

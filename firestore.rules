@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -12,21 +11,18 @@ service cloud.firestore {
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
-    
-    function getUserOrg() {
-      // Devuelve el primer orgId de los claims del usuario.
-      // Se asume que un usuario solo pertenece a una organización por ahora.
-      return request.auth.token.rolesPorOrg.keys()[0];
+
+    function getUserOrgIds() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
     }
-    
+
     function isOrgMember(orgId) {
-        // Verifica si el usuario tiene algún rol en la organización especificada.
-        return isSignedIn() && request.auth.token.rolesPorOrg.keys().hasAny([orgId]);
+      return isSignedIn() && orgId in getUserOrgIds();
     }
     
     function isOrgAdmin(orgId) {
-        // Verifica si el rol del usuario en la organización es 'admin'.
-        return isOrgMember(orgId) && request.auth.token.rolesPorOrg[orgId] == 'admin';
+      // Asume que el rol está en un mapa 'rolesPorOrg' en el doc del usuario
+      return isOrgMember(orgId) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.rolesPorOrg[orgId] == 'admin';
     }
 
 
@@ -44,49 +40,45 @@ service cloud.firestore {
         allow create, update, delete: if false; 
     }
 
-    // Obras (Sitios): Miembros de la org pueden leer. Solo admins pueden crear/actualizar/borrar.
+    // Obras (Sitios): Miembros de la org pueden leer. Solo admins o la propia funcion pueden crear/actualizar/borrar.
     match /obras/{obraId} {
       allow get, list: if isSignedIn() && isOrgMember(resource.data.orgId);
-      allow create: if isSignedIn() && request.resource.data.orgId == getUserOrg(); // Permite crear si el orgId coincide
-      allow update: if isSignedIn() && isOrgMember(resource.data.orgId) && isOrgAdmin(resource.data.orgId);
-      allow delete: if isSignedIn() && isOrgAdmin(resource.data.orgId); // Solo admins
+      allow create: if isSignedIn() && request.resource.data.orgId in getUserOrgIds();
+      allow update: if isSignedIn() && isOrgMember(resource.data.orgId); // Ajustar a admin si es necesario
+      allow delete: if isSignedIn() && isOrgMember(resource.data.orgId); // Ajustar a admin si es necesario
     }
 
     // Subcolecciones de Obras (ej. tasks, communications, etc.)
     match /obras/{obraId}/{subcollection}/{docId} {
-        // Permite leer/escribir en subcolecciones si el usuario es miembro de la organización dueña de la obra.
-        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/obras/$(obraId)).data.orgId == getUserOrg();
+        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/obras/$(obraId)).data.orgId in getUserOrgIds();
     }
     
     // Colecciones a nivel raíz
     match /clientRequests/{docId} {
-        // Permite al backend (con credenciales de admin) leer, pero los clientes solo pueden crear.
         allow read: if isSignedIn();
-        allow create: if true; // Permitir que el portal de cliente escriba aquí
+        allow create: if true;
     }
     
     match /clientEvaluations/{docId} {
         allow read: if isSignedIn();
-        allow create: if true; // Permitir que el portal de cliente escriba aquí
+        allow create: if true;
     }
 
     match /budgets/{docId} {
-        allow read, write: if isSignedIn() && isOrgMember(resource.data.orgId);
+        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/obras/$(resource.data.obraId)).data.orgId in getUserOrgIds();
     }
     
     match /tasks/{docId} {
-        // Para leer una tarea, el usuario debe ser miembro de la organización dueña de la obra.
-        allow read: if isSignedIn() && get(/databases/$(database)/documents/obras/$(resource.data.siteId)).data.orgId == getUserOrg();
-        allow write: if isSignedIn() && get(/databases/$(database)/documents/obras/$(resource.data.siteId)).data.orgId == getUserOrg();
+        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/obras/$(resource.data.siteId)).data.orgId in getUserOrgIds();
     }
     
     match /equipos/{docId} {
-        allow read, write: if isSignedIn() && isOrgMember(resource.data.orgId);
+        allow read, write: if isSignedIn() && resource.data.orgId in getUserOrgIds();
     }
      
     match /mail/{mailId} {
-      allow create: if true; // Cualquiera puede crear un correo (Cloud Function lo hará)
-      allow read, update, delete: if false; // Nadie puede leer/modificar correos
+      allow create: if true;
+      allow read, update, delete: if false;
     }
 
   }

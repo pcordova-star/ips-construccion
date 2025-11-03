@@ -35,16 +35,23 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
 // --- Cloud Function para crear Obras/Sitios ---
 export const createSite = onCall({ region: "us-central1", invoker: "public" }, async (req) => {
   try {
-    if (!req.auth) {
+    if (!req.auth?.uid) {
       throw new HttpsError("unauthenticated", "El usuario no está autenticado. Por favor, inicia sesión de nuevo.");
     }
+    const uid = req.auth.uid;
 
-    const claims = req.auth.token as any;
-    const roles = claims?.rolesPorOrg;
-    if (!roles || typeof roles !== 'object' || Object.keys(roles).length === 0) {
-        throw new HttpsError("failed-precondition", "El usuario no tiene una organización activa en sus credenciales.");
+    const userDocSnap = await admin.firestore().collection('users').doc(uid).get();
+    if (!userDocSnap.exists) {
+        throw new HttpsError("failed-precondition", "El registro del usuario no fue encontrado en la base de datos.");
     }
-    const orgId = Object.keys(roles)[0];
+
+    const userData = userDocSnap.data();
+    const orgIds = userData?.orgIds as string[];
+
+    if (!orgIds || orgIds.length === 0) {
+        throw new HttpsError("failed-precondition", "El usuario no tiene una organización activa asociada a su perfil.");
+    }
+    const orgId = orgIds[0]; // Usamos la primera organización por defecto.
     
     if (!isNonEmptyString(orgId)) {
       throw new HttpsError("failed-precondition", "El ID de la organización no es válido.");
@@ -63,7 +70,7 @@ export const createSite = onCall({ region: "us-central1", invoker: "public" }, a
     }
 
     const payload = stripUndefined({
-      orgId, // CRITICAL: Ensure orgId is included for security rules
+      orgId,
       name: name.trim(),
       description: (description || '').trim(),
       clientName: (clientName || '').trim(),
