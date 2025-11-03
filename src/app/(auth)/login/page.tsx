@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -31,17 +30,7 @@ import {
   setDoc,
   serverTimestamp,
 } from "firebase/firestore";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
+import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 import { sendWelcomeEmail } from "@/lib/auth";
 
@@ -62,57 +51,31 @@ function getFirebaseErrorMessage(errorCode: string): string {
   }
 }
 
-const loginSchema = z.object({
-  email: z.string().email("Por favor, ingresa un correo válido."),
-  password: z
-    .string()
-    .min(6, "La contraseña debe tener al menos 6 caracteres."),
-});
-
-const registerSchema = z.object({
-  name: z.string().min(2, "El nombre es requerido."),
-  companyName: z.string().min(2, "El nombre de la empresa es requerido."),
-  email: z.string().email("Por favor, ingresa un correo válido."),
-  password: z
-    .string()
-    .min(6, "La contraseña debe tener al menos 6 caracteres."),
-});
 
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
   const { user, loading: authLoading } = useAuth();
+  
+  const [email, setEmail] = React.useState('');
+  const [password, setPassword] = React.useState('');
+  const [name, setName] = React.useState('');
+  const [companyName, setCompanyName] = React.useState('');
+  
+  const [isProcessing, setIsProcessing] = React.useState(false);
 
-  const loginForm = useForm<z.infer<typeof loginSchema>>({
-    resolver: zodResolver(loginSchema),
-    defaultValues: { email: "", password: "" },
-  });
 
-  const registerForm = useForm<z.infer<typeof registerSchema>>({
-    resolver: zodResolver(registerSchema),
-    defaultValues: {
-      name: "",
-      companyName: "",
-      email: "",
-      password: "",
-    },
-  });
-
-  const { isSubmitting: isLoggingIn } = loginForm.formState;
-  const { isSubmitting: isRegistering } = registerForm.formState;
-  const isProcessing = isLoggingIn || isRegistering;
-
-  // Si ya hay sesión → fuera del login
   React.useEffect(() => {
     if (!authLoading && user) {
       router.replace("/dashboard");
     }
   }, [authLoading, user, router]);
 
-  const handleLogin = async (values: z.infer<typeof loginSchema>) => {
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsProcessing(true);
     try {
-      await signInWithEmailAndPassword(auth, values.email, values.password);
-      // Redirigir explícitamente al dashboard después de un login exitoso
+      await signInWithEmailAndPassword(auth, email, password);
       router.replace("/dashboard");
     } catch (error: any) {
       toast({
@@ -120,38 +83,42 @@ export default function LoginPage() {
         description: getFirebaseErrorMessage(error.code),
         variant: "destructive",
       });
+    } finally {
+        setIsProcessing(false);
     }
   };
 
-  const handleRegister = async (values: z.infer<typeof registerSchema>) => {
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsProcessing(true);
     try {
       const userCredential = await createUserWithEmailAndPassword(
         auth,
-        values.email,
-        values.password,
+        email,
+        password,
       );
       const user = userCredential.user;
 
       const orgRef = doc(collection(db, "orgs"));
 
       await setDoc(doc(db, "users", user.uid), {
-        displayName: values.name,
-        email: values.email,
+        displayName: name,
+        email: email,
         orgIds: [orgRef.id],
         createdAt: serverTimestamp(),
       });
 
       await setDoc(orgRef, {
-        name: values.companyName,
+        name: companyName,
         ownerId: user.uid,
         createdAt: serverTimestamp(),
       });
 
       try {
         await sendWelcomeEmail({
-          email: values.email,
-          displayName: values.name,
-          companyName: values.companyName,
+          email: email,
+          displayName: name,
+          companyName: companyName,
         });
       } catch (emailError: any) {
         console.warn("Could not send welcome email:", emailError.message);
@@ -161,7 +128,6 @@ export default function LoginPage() {
         title: "¡Registro Exitoso!",
         description: "Tu cuenta ha sido creada. ¡Bienvenido!",
       });
-      // Redirigir explícitamente al dashboard después de un registro exitoso
       router.replace("/dashboard");
     } catch (error: any) {
       console.error("Registration error:", error);
@@ -170,11 +136,12 @@ export default function LoginPage() {
         description: getFirebaseErrorMessage(error.code),
         variant: "destructive",
       });
+    } finally {
+        setIsProcessing(false);
     }
   };
 
-  // Mientras determinamos estado de auth, o si ya hay user, mostramos loader
-  if (authLoading || user) {
+  if (authLoading || (!authLoading && user)) {
     return (
       <div className="flex h-screen w-full items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin" />
@@ -198,58 +165,33 @@ export default function LoginPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Form {...loginForm}>
-              <form
-                onSubmit={loginForm.handleSubmit(handleLogin)}
-                className="space-y-4"
-              >
-                <FormField
-                  control={loginForm.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Correo Electrónico</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="email"
-                          placeholder="tu@email.com"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="login-email">Correo Electrónico</Label>
+                <Input
+                  id="login-email"
+                  type="email"
+                  placeholder="tu@email.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
                 />
-                <FormField
-                  control={loginForm.control}
-                  name="password"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Contraseña</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="password"
-                          placeholder="Tu contraseña"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="login-password">Contraseña</Label>
+                <Input
+                  id="login-password"
+                  type="password"
+                  placeholder="Tu contraseña"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
                 />
-                <Button
-                  type="submit"
-                  className="w-full"
-                  disabled={isProcessing}
-                >
-                  {isProcessing ? (
-                    <Loader2 className="animate-spin" />
-                  ) : (
-                    "Iniciar Sesión"
-                  )}
-                </Button>
-              </form>
-            </Form>
+              </div>
+              <Button type="submit" className="w-full" disabled={isProcessing}>
+                {isProcessing ? <Loader2 className="animate-spin" /> : "Iniciar Sesión"}
+              </Button>
+            </form>
           </CardContent>
         </TabsContent>
 
@@ -261,86 +203,27 @@ export default function LoginPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Form {...registerForm}>
-              <form
-                onSubmit={registerForm.handleSubmit(handleRegister)}
-                className="space-y-4"
-              >
-                <FormField
-                  control={registerForm.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Nombre Completo</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="Tu Nombre Apellido"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={registerForm.control}
-                  name="companyName"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Nombre de tu Empresa</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="Mi Constructora SpA"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={registerForm.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Correo Electrónico</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="email"
-                          placeholder="tu@email.com"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={registerForm.control}
-                  name="password"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Contraseña</FormLabel>
-                      <FormControl>
-                        <Input type="password" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <Button
-                  type="submit"
-                  className="w-full"
-                  disabled={isProcessing}
-                >
-                  {isProcessing ? (
-                    <Loader2 className="animate-spin" />
-                  ) : (
-                    "Crear Cuenta"
-                  )}
+            <form onSubmit={handleRegister} className="space-y-4">
+                <div className="space-y-2">
+                    <Label htmlFor="register-name">Nombre Completo</Label>
+                    <Input id="register-name" value={name} onChange={e => setName(e.target.value)} required placeholder="Tu Nombre Apellido"/>
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="register-company">Nombre de tu Empresa</Label>
+                    <Input id="register-company" value={companyName} onChange={e => setCompanyName(e.target.value)} required placeholder="Mi Constructora SpA"/>
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="register-email">Correo Electrónico</Label>
+                    <Input id="register-email" type="email" value={email} onChange={e => setEmail(e.target.value)} required placeholder="tu@email.com"/>
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="register-password">Contraseña</Label>
+                    <Input id="register-password" type="password" value={password} onChange={e => setPassword(e.target.value)} required/>
+                </div>
+                <Button type="submit" className="w-full" disabled={isProcessing}>
+                    {isProcessing ? <Loader2 className="animate-spin" /> : "Crear Cuenta"}
                 </Button>
-              </form>
-            </Form>
+            </form>
           </CardContent>
         </TabsContent>
       </Tabs>
