@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, useReducer } from "react";
+import { useEffect, useReducer } from "react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc } from "firebase/firestore";
@@ -9,10 +9,6 @@ import { doc, getDoc } from "firebase/firestore";
 export interface UserProfile extends FirebaseUser {
   orgIds?: string[];
   rolesPorOrg?: Record<string, string>;
-  // Asegúrate de que todos los campos del perfil de Firestore estén aquí como opcionales
-  displayName: string | null;
-  email: string | null;
-  // ... otros campos del perfil
 }
 
 interface AuthState {
@@ -21,15 +17,12 @@ interface AuthState {
 }
 
 type AuthAction =
-  | { type: 'SET_USER'; payload: UserProfile | null }
-  | { type: 'SET_LOADING'; payload: boolean };
+  | { type: 'SET_AUTH_STATE'; payload: { user: UserProfile | null, loading: boolean } };
 
 const authReducer = (state: AuthState, action: AuthAction): AuthState => {
   switch (action.type) {
-    case 'SET_USER':
-      return { ...state, user: action.payload };
-    case 'SET_LOADING':
-      return { ...state, loading: action.payload };
+    case 'SET_AUTH_STATE':
+      return { ...state, user: action.payload.user, loading: action.payload.loading };
     default:
       return state;
   }
@@ -44,40 +37,31 @@ export function useAuth(): AuthState {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
-        // Tenemos un usuario autenticado por Firebase.
-        // Ahora, enriquecemos su perfil SIN bloquear el flujo.
+        // Usuario autenticado en Firebase, ahora enriquecemos su perfil.
         let userProfile: UserProfile = currentUser as UserProfile;
 
         try {
           const userDocRef = doc(db, "users", currentUser.uid);
           const userDoc = await getDoc(userDocRef);
           if (userDoc.exists()) {
-            // Fusionamos el perfil de Firestore con el usuario de Firebase Auth
             userProfile = {
               ...userProfile,
-              ...userDoc.data(),
+              ...(userDoc.data() as Partial<UserProfile>),
             };
           }
         } catch (profileError) {
-          console.error(
-            "Error fetching user profile from Firestore:",
-            profileError
-          );
-          // Si falla la obtención del perfil, continuamos con el usuario base.
-          // La aplicación no se romperá.
+          console.error("Error fetching user profile from Firestore:", profileError);
+          // Si el perfil de Firestore falla, continuamos con el usuario base de Auth.
+          // La aplicación no se romperá, aunque algunas funcionalidades pueden ser limitadas.
+        } finally {
+            // PRIMERO: Establece el usuario (ya sea enriquecido o base).
+            // SEGUNDO: Solo después, marca la carga como finalizada.
+            dispatch({ type: 'SET_AUTH_STATE', payload: { user: userProfile, loading: false } });
         }
-        
-        // 1. PRIMERO: Establecemos el usuario.
-        dispatch({ type: 'SET_USER', payload: userProfile });
-        // 2. SEGUNDO: Marcamos la carga como finalizada.
-        dispatch({ type: 'SET_LOADING', payload: false });
-        
       } else {
-        // No hay usuario.
-        // 1. PRIMERO: Nos aseguramos de que el usuario sea nulo.
-        dispatch({ type: 'SET_USER', payload: null });
-        // 2. SEGUNDO: Marcamos la carga como finalizada.
-        dispatch({ type: 'SET_LOADING', payload: false });
+        // No hay sesión de usuario.
+        // Establece el usuario como nulo y finaliza la carga.
+        dispatch({ type: 'SET_AUTH_STATE', payload: { user: null, loading: false } });
       }
     });
 
