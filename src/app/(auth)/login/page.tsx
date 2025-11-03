@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -30,6 +29,7 @@ import {
   doc,
   setDoc,
   serverTimestamp,
+  addDoc,
 } from "firebase/firestore";
 import { Label } from "@/components/ui/label";
 import { sendWelcomeEmail } from "@/lib/auth";
@@ -109,15 +109,14 @@ export default function LoginPage() {
         createdAt: serverTimestamp(),
       });
 
-      try {
-        await sendWelcomeEmail({
-          email: email,
-          displayName: name,
-          companyName: companyName,
-        });
-      } catch (emailError: any) {
-        console.warn("Could not send welcome email:", emailError.message);
-      }
+      // Se crea un documento en la colección 'mail' para que una Cloud Function lo procese
+      await addDoc(collection(db, "mail"), {
+        to: [email],
+        message: {
+            subject: '¡Bienvenido a la Plataforma de Gestión IPS!',
+            html: `<h1>¡Bienvenido a bordo, ${name}!</h1><p>Tu cuenta para la empresa <strong>${companyName}</strong> ha sido creada exitosamente. Ahora tienes acceso a nuestras herramientas de gestión de proyectos.</p><p>Inicia sesión y explora todo lo que puedes hacer.</p>`,
+        },
+      });
 
       toast({
         title: "¡Registro Exitoso!",

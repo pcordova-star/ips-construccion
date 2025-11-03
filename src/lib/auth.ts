@@ -16,6 +16,8 @@ export async function sendWelcomeEmail({ email, displayName, companyName }: { em
     return res.data;
   } catch (error: any) {
     console.error("Error calling sendWelcomeEmail:", error);
-    throw new Error(error.message || "Error al enviar el correo de bienvenida.");
+    // No relanzamos el error para no bloquear el flujo de registro.
+    // El error ya se loguea en la consola.
+    return { success: false, error: error.message || "Error al intentar enviar el correo." };
   }
 }
