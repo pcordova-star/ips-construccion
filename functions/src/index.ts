@@ -48,7 +48,7 @@ export const createSite = onCall({ region: "us-central1" }, async (req) => {
     const orgId = Object.keys(roles)[0] || "";
     
     if (!isNonEmptyString(orgId)) {
-      throw new HttpsError("permission-denied", "Usuario sin organización activa en sus credenciales.");
+      throw new HttpsError("failed-precondition", "Usuario sin organización activa en sus credenciales.");
     }
 
     // 3. Validar campos de entrada
@@ -89,20 +89,21 @@ export const createSite = onCall({ region: "us-central1" }, async (req) => {
     return { id: ref.id };
 
   } catch (e: any) {
-    // Log completo y manejo con HttpsError
-    console.error("createSite> error:", { 
-        code: e?.code, 
-        message: e?.message, 
-        stack: e?.stack, 
-        details: e?.details,
-        data: req?.data
+    // Logueo detallado del error en el servidor para depuración
+    console.error("Error en la función createSite:", {
+        errorCode: e.code,
+        errorMessage: e.message,
+        requestData: req.data,
+        userAuth: req.auth,
     });
     
+    // Si ya es un HttpsError (lanzado por nosotros), lo relanzamos.
     if (e instanceof HttpsError) {
       throw e;
     }
     
-    throw new HttpsError("internal", "Error interno al crear el sitio", e?.message ?? e?.toString());
+    // Para cualquier otro error inesperado, lanzamos un error 'unknown'.
+    throw new HttpsError("unknown", "Ocurrió un error inesperado al crear el sitio. Revisa los logs para más detalles.");
   }
 });
 
