@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { doc, setDoc, serverTimestamp } from "firebase/firestore";
+import { doc, setDoc, serverTimestamp, collection } from "firebase/firestore";
 import { sendWelcomeEmail } from "@/lib/auth";
 
 function getFirebaseErrorMessage(errorCode: string): string {
@@ -86,8 +86,10 @@ export default function LoginPage() {
         const userCredential = await createUserWithEmailAndPassword(auth, registerEmail, registerPassword);
         const user = userCredential.user;
 
+        // Create a new organization document with an auto-generated ID
         const orgRef = doc(collection(db, "orgs"));
         
+        // Create the user document
         await setDoc(doc(db, "users", user.uid), {
             displayName: registerName,
             email: registerEmail,
@@ -96,13 +98,20 @@ export default function LoginPage() {
             createdAt: serverTimestamp(),
         });
         
+        // Create the organization document
         await setDoc(orgRef, {
             name: registerCompanyName,
             ownerId: user.uid,
             createdAt: serverTimestamp(),
         });
-
-        await sendWelcomeEmail({ email: registerEmail, displayName: registerName, companyName: registerCompanyName });
+        
+        // Send a welcome email (this is a callable function)
+        try {
+            await sendWelcomeEmail({ email: registerEmail, displayName: registerName, companyName: registerCompanyName });
+        } catch (emailError: any) {
+            console.warn("Could not send welcome email:", emailError.message);
+            // Non-blocking error, we can still proceed
+        }
 
         toast({
             title: "¡Registro Exitoso!",
