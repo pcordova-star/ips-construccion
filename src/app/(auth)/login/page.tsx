@@ -78,8 +78,10 @@ export default function LoginPage() {
   const handleLogin = async (values: z.infer<typeof loginSchema>) => {
     try {
       await signInWithEmailAndPassword(auth, values.email, values.password);
-      // **CRITICAL CHANGE:** Do NOT redirect here. Let the `useAuth` hook and the
-      // protected layout handle the redirection after the auth state has propagated.
+      // After a successful sign-in, onAuthStateChanged in useAuth will trigger.
+      // The protected layout will then handle showing the dashboard.
+      // We explicitly redirect to ensure navigation happens.
+      router.replace('/dashboard');
     } catch (error: any) {
       toast({
         title: "Error al iniciar sesión",
@@ -120,7 +122,7 @@ export default function LoginPage() {
             description: "Tu cuenta ha sido creada. ¡Bienvenido!",
         });
         
-        // **CRITICAL CHANGE:** Do NOT redirect here either.
+        router.replace('/dashboard');
     } catch (error: any) {
         console.error("Registration error:", error);
         toast({
@@ -131,7 +133,7 @@ export default function LoginPage() {
     }
   }
 
-  // Show a loader while auth state is being determined to prevent flashes of content.
+  // Show a loader while auth state is being determined OR if a user is found (which means a redirect is imminent)
   if (authLoading || user) {
     return (
        <div className="flex h-screen w-full items-center justify-center">
@@ -239,4 +241,3 @@ export default function LoginPage() {
     </Card>
   );
 }
-
