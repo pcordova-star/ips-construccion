@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview Main Cloud Functions file.
@@ -6,6 +7,7 @@
 import * as admin from 'firebase-admin';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
+// Inicializa la app de admin solo si no ha sido inicializada antes.
 if (!admin.apps.length) {
   admin.initializeApp();
 }
@@ -19,6 +21,7 @@ export { planDailyTalks } from './dailyTalks';
 export { markAttendance } from './attendance';
 export { sendEmail, sendWelcomeEmail } from './email';
 
+
 // --- Funciones Helper ---
 function isNonEmptyString(v: any): v is string {
   return typeof v === "string" && v.trim().length > 0;
@@ -30,19 +33,22 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
   return out;
 }
 
-// --- Cloud Function para crear Sitios ---
+// --- Cloud Function para crear Obras/Sitios ---
 export const createSite = onCall({ region: "us-central1", invoker: "public" }, async (req) => {
   try {
-    if (!req.auth?.token) {
+    if (!req.auth) {
       throw new HttpsError("unauthenticated", "El usuario no está autenticado. Por favor, inicia sesión de nuevo.");
     }
 
     const claims = req.auth.token as any;
-    const roles = (claims.rolesPorOrg as Record<string, string>) || {};
-    const orgId = Object.keys(roles)[0] || "";
+    const roles = claims?.rolesPorOrg;
+    if (!roles || typeof roles !== 'object' || Object.keys(roles).length === 0) {
+        throw new HttpsError("failed-precondition", "El usuario no tiene una organización activa en sus credenciales.");
+    }
+    const orgId = Object.keys(roles)[0];
     
     if (!isNonEmptyString(orgId)) {
-      throw new HttpsError("failed-precondition", "El usuario no tiene una organización activa en sus credenciales.");
+      throw new HttpsError("failed-precondition", "El ID de la organización no es válido.");
     }
 
     const { 
@@ -58,7 +64,7 @@ export const createSite = onCall({ region: "us-central1", invoker: "public" }, a
     }
 
     const payload = stripUndefined({
-      orgId,
+      orgId, // CRITICAL: Ensure orgId is included for security rules
       name: name.trim(),
       description: (description || '').trim(),
       clientName: (clientName || '').trim(),

@@ -241,7 +241,7 @@ export default function ObrasPage() {
             
             if (hasDateChanged) {
                 const historyEntry: Partial<DateHistoryItem> = { 
-                    user: userProfile.displayName || userProfile.email,
+                    user: userProfile.displayName || userProfile.email!,
                     reason,
                     orgId: userProfile.orgIds![0],
                 }; 
@@ -260,6 +260,7 @@ export default function ObrasPage() {
             
             batch.update(siteRef, siteData);
             await batch.commit();
+            toast({ title: "Éxito", description: "La obra ha sido actualizada."});
 
         } else {
             // Logic for creating a new site using the callable function
@@ -269,6 +270,7 @@ export default function ObrasPage() {
                 anticipoPorcentaje: anticipoPorcentaje,
                 latitude, longitude, tipo
             });
+             toast({ title: "Éxito", description: "La obra ha sido creada."});
         }
       await fetchSites();
       setIsFormDialogOpen(false);
