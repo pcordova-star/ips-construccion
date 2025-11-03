@@ -63,8 +63,8 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await signInWithEmailAndPassword(auth, loginEmail, loginPassword);
-      // Force a full page reload to ensure auth state is picked up by the layout
-      window.location.href = '/dashboard';
+      // Use replace to avoid the user going back to the login page
+      router.replace('/dashboard');
     } catch (error: any) {
       toast({
         title: "Error al iniciar sesión",
@@ -116,8 +116,7 @@ export default function LoginPage() {
             description: "Tu cuenta ha sido creada. ¡Bienvenido!",
         });
         
-        // Force a full page reload to ensure auth state is picked up by the layout
-        window.location.href = '/dashboard';
+        router.replace('/dashboard');
 
     } catch (error: any) {
         console.error("Registration error:", error);
