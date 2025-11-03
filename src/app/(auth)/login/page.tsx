@@ -17,6 +17,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { useAuth } from "@/hooks/use-auth";
 import { sendWelcomeEmail } from "@/lib/auth";
 
 function getFirebaseErrorMessage(errorCode: string): string {
@@ -48,10 +49,10 @@ const registerSchema = z.object({
   password: z.string().min(6, "La contraseña debe tener al menos 6 caracteres."),
 });
 
-
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const { user, loading: authLoading } = useAuth();
   
   const loginForm = useForm<z.infer<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
@@ -65,13 +66,20 @@ export default function LoginPage() {
 
   const { isSubmitting: isLoggingIn } = loginForm.formState;
   const { isSubmitting: isRegistering } = registerForm.formState;
-  const loading = isLoggingIn || isRegistering;
+  const isProcessing = isLoggingIn || isRegistering;
 
+  // This effect handles redirecting away from login if a user is already authenticated.
+  React.useEffect(() => {
+    if (!authLoading && user) {
+        router.replace('/dashboard');
+    }
+  }, [user, authLoading, router]);
 
   const handleLogin = async (values: z.infer<typeof loginSchema>) => {
     try {
       await signInWithEmailAndPassword(auth, values.email, values.password);
-      router.replace('/dashboard');
+      // **CRITICAL CHANGE:** Do NOT redirect here. Let the `useAuth` hook and the
+      // protected layout handle the redirection after the auth state has propagated.
     } catch (error: any) {
       toast({
         title: "Error al iniciar sesión",
@@ -112,8 +120,7 @@ export default function LoginPage() {
             description: "Tu cuenta ha sido creada. ¡Bienvenido!",
         });
         
-        router.replace('/dashboard');
-
+        // **CRITICAL CHANGE:** Do NOT redirect here either.
     } catch (error: any) {
         console.error("Registration error:", error);
         toast({
@@ -122,6 +129,15 @@ export default function LoginPage() {
             variant: "destructive",
         });
     }
+  }
+
+  // Show a loader while auth state is being determined to prevent flashes of content.
+  if (authLoading || user) {
+    return (
+       <div className="flex h-screen w-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    )
   }
 
   return (
@@ -167,8 +183,8 @@ export default function LoginPage() {
                                 </FormItem>
                             )}
                         />
-                        <Button type="submit" className="w-full" disabled={loading}>
-                            {isLoggingIn ? <Loader2 className="animate-spin" /> : "Iniciar Sesión"}
+                        <Button type="submit" className="w-full" disabled={isProcessing}>
+                            {isProcessing ? <Loader2 className="animate-spin" /> : "Iniciar Sesión"}
                         </Button>
                     </form>
                 </Form>
@@ -212,8 +228,8 @@ export default function LoginPage() {
                                 <FormItem><FormLabel>Contraseña</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
                             )}
                         />
-                        <Button type="submit" className="w-full" disabled={loading}>
-                            {isRegistering ? <Loader2 className="animate-spin" /> : "Crear Cuenta"}
+                        <Button type="submit" className="w-full" disabled={isProcessing}>
+                            {isProcessing ? <Loader2 className="animate-spin" /> : "Crear Cuenta"}
                         </Button>
                     </form>
                 </Form>
@@ -223,3 +239,4 @@ export default function LoginPage() {
     </Card>
   );
 }
+

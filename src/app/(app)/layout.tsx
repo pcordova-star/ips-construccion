@@ -11,14 +11,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const router = useRouter();
 
+  // This effect will run whenever loading or user state changes.
   React.useEffect(() => {
-    // Only redirect if loading is finished and there's no user.
-    if (!loading && !user) {
-      router.replace('/login');
+    // Only perform actions once the loading state is resolved.
+    if (!loading) {
+      if (!user) {
+        // If loading is finished and there's no user, redirect to login.
+        router.replace('/login');
+      }
+      // If there is a user, do nothing and let the component render its children.
     }
   }, [user, loading, router]);
   
   // While verifying the auth state, show a full-screen loader.
+  // This prevents any flash of content or premature redirection.
   if (loading) {
     return (
       <div className="flex h-screen w-full items-center justify-center">
@@ -28,12 +34,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // If there's a user, render the main app shell and its content.
+  // If loading is done and there is a user, render the main app shell and its content.
   if (user) {
     return <AppShell>{children}</AppShell>;
   }
   
-  // If no user and loading is done, the redirect has already been triggered.
-  // Return null to prevent any momentary rendering of unwanted content.
+  // If loading is done and there's no user, the redirect has been triggered.
+  // Return null (or another loader) to prevent rendering anything while redirecting.
   return null;
 }
