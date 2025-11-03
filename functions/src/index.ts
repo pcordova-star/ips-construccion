@@ -44,7 +44,9 @@ export const createSite = onCall({ region: "us-central1" }, async (req) => {
 
     // 2. Obtener orgId desde claims
     const claims = req.auth.token as any;
-    const orgId = (claims.orgs?.[0] as string) || "";
+    const roles = (claims.rolesPorOrg as Record<string, string>) || {};
+    const orgId = Object.keys(roles)[0] || "";
+    
     if (!isNonEmptyString(orgId)) {
       throw new HttpsError("permission-denied", "Usuario sin organización activa en sus credenciales.");
     }
