@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from 'react';
@@ -11,12 +10,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const router = useRouter();
 
+  console.log("[AppLayout] render → loading:", loading, "user:", user);
+
   // This effect will run whenever loading or user state changes.
   React.useEffect(() => {
+    console.log("[AppLayout] effect → loading:", loading, "user:", user);
     // Only perform actions once the loading state is resolved.
     if (!loading) {
       if (!user) {
         // If loading is finished and there's no user, redirect to login.
+        console.log("[AppLayout] Redirigiendo a /login desde AppLayout");
         router.replace('/login');
       }
       // If there is a user, do nothing and let the component render its children.
