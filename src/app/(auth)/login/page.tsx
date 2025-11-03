@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -32,7 +33,6 @@ import {
 } from "firebase/firestore";
 import { Label } from "@/components/ui/label";
 import { sendWelcomeEmail } from "@/lib/auth";
-import { useAuth } from "@/hooks/use-auth";
 
 function getFirebaseErrorMessage(errorCode: string): string {
   switch (errorCode) {
@@ -55,7 +55,6 @@ function getFirebaseErrorMessage(errorCode: string): string {
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const { user, loading: authLoading } = useAuth();
   
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
@@ -64,21 +63,12 @@ export default function LoginPage() {
   
   const [isProcessing, setIsProcessing] = React.useState(false);
 
-  React.useEffect(() => {
-    console.log("[Login] effect → authLoading:", authLoading, "user:", user);
-    if (!authLoading && user) {
-      console.log("[Login] Redirigiendo a /dashboard");
-      router.replace("/dashboard");
-    }
-  }, [authLoading, user, router]);
-
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsProcessing(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      // La redirección ahora es manejada por el useEffect de arriba
+      router.replace("/dashboard");
     } catch (error: any) {
       toast({
         title: "Error al iniciar sesión",
@@ -102,10 +92,14 @@ export default function LoginPage() {
 
       const orgRef = doc(collection(db, "orgs"));
 
+      // Añadir rolesPorOrg con el rol de admin
       await setDoc(doc(db, "users", user.uid), {
         displayName: name,
         email: email,
         orgIds: [orgRef.id],
+        rolesPorOrg: {
+          [orgRef.id]: 'admin'
+        },
         createdAt: serverTimestamp(),
       });
 
@@ -129,7 +123,7 @@ export default function LoginPage() {
         title: "¡Registro Exitoso!",
         description: "Tu cuenta ha sido creada. ¡Bienvenido!",
       });
-      // La redirección la maneja el useEffect
+      router.replace("/dashboard");
     } catch (error: any) {
       console.error("Registration error:", error);
       toast({
@@ -140,21 +134,6 @@ export default function LoginPage() {
       setIsProcessing(false);
     }
   };
-
-  // DEBUG VISUAL
-  console.log("[Login] render → authLoading:", authLoading, "user:", user);
-
-  if (authLoading || user) {
-    return (
-      <div className="flex h-screen w-full flex-col items-center justify-center gap-2">
-        <Loader2 className="h-8 w-8 animate-spin" />
-        <p className="text-sm text-muted-foreground">
-          authLoading: {String(authLoading)} – user:{" "}
-          {user ? (user.email ?? "con sesión") : "null"}
-        </p>
-      </div>
-    );
-  }
 
   return (
     <Card className="w-full max-w-md">
