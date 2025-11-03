@@ -18,6 +18,7 @@ import { Icons } from '@/components/icons';
 import { motion } from "framer-motion";
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
+import { ProgressChart } from "@/components/shared/progress-chart";
 
 type SiteCompliance = {
   id: string;
