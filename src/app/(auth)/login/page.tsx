@@ -32,6 +32,7 @@ import {
   serverTimestamp,
 } from "firebase/firestore";
 import { Label } from "@/components/ui/label";
+import { useAuth } from "@/hooks/use-auth";
 import { sendWelcomeEmail } from "@/lib/auth";
 
 function getFirebaseErrorMessage(errorCode: string): string {
@@ -54,7 +55,8 @@ function getFirebaseErrorMessage(errorCode: string): string {
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
-  
+  const { user, loading: authLoading } = useAuth();
+
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [name, setName] = React.useState('');
@@ -62,12 +64,18 @@ export default function LoginPage() {
   
   const [isProcessing, setIsProcessing] = React.useState(false);
 
+  React.useEffect(() => {
+    if (!authLoading && user) {
+      router.replace("/dashboard");
+    }
+  }, [authLoading, user, router]);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsProcessing(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      router.replace("/dashboard");
+      // La redirección ahora es manejada por el useEffect de arriba
     } catch (error: any) {
       toast({
         title: "Error al iniciar sesión",
@@ -119,7 +127,7 @@ export default function LoginPage() {
         title: "¡Registro Exitoso!",
         description: "Tu cuenta ha sido creada. ¡Bienvenido!",
       });
-      router.replace("/dashboard");
+       // La redirección ahora es manejada por el useEffect de arriba
     } catch (error: any) {
       console.error("Registration error:", error);
       toast({
@@ -131,6 +139,21 @@ export default function LoginPage() {
         setIsProcessing(false);
     }
   };
+
+  // DEBUG VISUAL
+  console.log("[Login] render → authLoading:", authLoading, "user:", user);
+
+  if (authLoading || user) {
+    return (
+      <div className="flex h-screen w-full flex-col items-center justify-center gap-2">
+        <Loader2 className="h-8 w-8 animate-spin" />
+        <p className="text-sm text-muted-foreground">
+          authLoading: {String(authLoading)} – user:{" "}
+          {user ? (user.email ?? "con sesión") : "null"}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <Card className="w-full max-w-md">
