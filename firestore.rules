@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -9,55 +8,65 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Función para obtener los IDs de organización desde el documento del usuario en Firestore.
-    // Es robusta ante la posible inexistencia del documento del usuario.
+    // Función para obtener los IDs de organización desde el documento del usuario.
+    // Es robusta: devuelve un array vacío si el usuario no está logueado o su doc no existe.
     function userOrgIds() {
-      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
-      if (exists(/databases/$(database)/documents/users/$(request.auth.uid))) {
-        return userDoc.data.orgIds;
+      if (!isSignedIn()) {
+        return [];
+      }
+      let userDocPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      if (exists(userDocPath)) {
+        return get(userDocPath).data.orgIds;
       }
       return [];
     }
 
     // --- Reglas por Colección ---
 
-    // Usuarios: Solo el dueño puede ver/modificar su propio perfil.
+    // USERS: Cada usuario puede gestionar su propio documento.
     match /users/{userId} {
       allow read, update, delete: if isSignedIn() && request.auth.uid == userId;
       allow create: if isSignedIn();
     }
     
-    // Organizaciones: Miembros de la org pueden leerla.
+    // ORGS: Un usuario puede leer los detalles de una organización si pertenece a ella.
     match /orgs/{orgId} {
-        allow get: if orgId in userOrgIds();
-        allow list, create, update, delete: if false; 
+      allow get: if isSignedIn() && orgId in userOrgIds();
+      // Nadie puede listar, crear o modificar organizaciones directamente. Se gestiona vía Cloud Functions.
+      allow list, create, update, delete: if false; 
     }
 
-    // OBRAS: Reglas alineadas con las consultas del cliente.
+    // OBRAS: El núcleo del problema y la solución.
     match /obras/{obraId} {
-      // Permite leer una obra específica si el usuario pertenece a la organización del documento.
-      allow get: if isSignedIn() && resource.data.orgId in userOrgIds();
-      
-      // Permite listar obras si el cliente filtra por orgId. La consulta del cliente DEBE usar un "where('orgId', 'in', userOrgIds)".
+      // PERMITE LEER (GET, LIST):
+      // Un usuario puede leer una lista de obras si su consulta filtra por un 'orgId'
+      // que está incluido en la lista de organizaciones del usuario.
+      // Esto funciona con la query `where("orgId", "in", user.orgIds)` del cliente.
       allow list: if isSignedIn() && request.query.keys().hasAny(['orgId']) && request.query.orgId in userOrgIds();
+      
+      // Permite leer un documento de obra individual si el usuario pertenece a esa organización.
+      allow get: if isSignedIn() && resource.data.orgId in userOrgIds();
 
-      // Permite crear una obra si el orgId del nuevo documento está en la lista de organizaciones del usuario.
+      // PERMITE ESCRIBIR (CREATE):
+      // Un usuario puede crear una obra si el 'orgId' del nuevo documento
+      // está en su lista de organizaciones permitidas.
       allow create: if isSignedIn() && request.resource.data.orgId in userOrgIds();
       
-      // Permite actualizar si el usuario pertenece a la organización de la obra.
+      // PERMITE ACTUALIZAR:
+      // Un usuario puede actualizar una obra si pertenece a la organización de esa obra.
       allow update: if isSignedIn() && resource.data.orgId in userOrgIds();
       
-      // La eliminación debe ser manejada preferiblemente por una Cloud Function con privilegios de admin.
+      // Nadie puede borrar obras directamente desde el cliente.
       allow delete: if false; 
     }
 
-    // Subcolecciones de Obras (presupuestos, tareas, etc.)
+    // SUBCOLECCIONES DE OBRAS (ej: historial de fechas, tareas, etc.)
+    // Esta regla genérica protege cualquier subcolección bajo una obra.
     match /obras/{obraId}/{subcollection}/{docId} {
-        // Permite leer/escribir si el usuario tiene acceso a la obra padre.
         allow read, write: if isSignedIn() && get(/databases/$(database)/documents/obras/$(obraId)).data.orgId in userOrgIds();
     }
     
-    // Colecciones a nivel raíz
+    // Otras colecciones...
     match /clientRequests/{docId} {
         allow read: if isSignedIn();
         allow create: if true;
@@ -75,6 +84,8 @@ service cloud.firestore {
         allow read, write: if isSignedIn() && resource.data.orgId in userOrgIds();
     }
      
+    // MAIL: Permite que cualquiera pueda crear un documento en la colección de correos.
+    // La Cloud Function que lo procesa se encargará del resto.
     match /mail/{mailId} {
       allow create: if true;
       allow read, update, delete: if false;
