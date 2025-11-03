@@ -27,6 +27,7 @@ export async function createSite(data: CreateSiteInput) {
   const u = getAuth().currentUser;
   if (!u) throw new Error("No autenticado");
   
+  // Forzar la actualización del token para asegurar que los claims están actualizados
   await u.getIdToken(true); 
 
   const functions = getFunctions(undefined, "us-central1");
@@ -38,6 +39,8 @@ export async function createSite(data: CreateSiteInput) {
   } catch (err: any) {
     console.error("Callable error (raw):", err);
     console.error("code:", err?.code, "message:", err?.message, "details:", err?.details);
-    throw new Error(`${err?.code ?? "error"}: ${err?.message ?? "Fallo creando el sitio"}`);
+    // Extraer y lanzar un mensaje de error más claro para el usuario
+    const errorMessage = err?.message || "Fallo creando el sitio. Verifica tus permisos e inténtalo de nuevo.";
+    throw new Error(errorMessage);
   }
 }

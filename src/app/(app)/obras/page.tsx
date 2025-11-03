@@ -134,7 +134,7 @@ export default function ObrasPage() {
   
   const router = useRouter();
   const { toast } = useToast();
-  const { userProfile, loading: authLoading } = useAuth();
+  const { user: userProfile, loading: authLoading } = useAuth();
 
 
   const hasDateChanged = React.useMemo(() => {
@@ -242,7 +242,7 @@ export default function ObrasPage() {
                 const historyEntry: Partial<DateHistoryItem> = { 
                     user: userProfile.displayName || userProfile.email,
                     reason,
-                    orgId: userProfile.orgIds[0],
+                    orgId: userProfile.orgIds![0],
                 }; 
                 if (startDate?.getTime() !== selectedSite.startDate?.toDate().getTime()) {
                     historyEntry.previousStartDate = selectedSite.startDate;
@@ -268,19 +268,6 @@ export default function ObrasPage() {
                 anticipoPorcentaje: anticipoPorcentaje,
                 latitude, longitude, tipo
             });
-            
-            // This part for MasterTask creation can also be moved to the cloud function if needed
-            if(startDate && endDate) {
-                 const masterTask = {
-                    siteId: 'TEMP_ID_TO_BE_REPLACED_BY_FUNCTION_RESULT', // This part needs adjustment if we get the ID back
-                    name: `Proyecto General: ${name}`,
-                    start: Timestamp.fromDate(startDate),
-                    end: Timestamp.fromDate(endDate),
-                    progress: 0,
-                    cost: 0,
-                };
-                // await addDoc(collection(db, "tasks"), masterTask); // This would need the new site ID
-            }
         }
       await fetchSites();
       setIsFormDialogOpen(false);
