@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from 'react';
@@ -16,12 +17,20 @@ export function useAuth() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
-        const userDocRef = doc(db, 'users', currentUser.uid);
-        const userDoc = await getDoc(userDocRef);
-        if (userDoc.exists()) {
-          setUser({ ...currentUser, ...userDoc.data() } as UserProfile);
-        } else {
-          setUser(currentUser as UserProfile); // Fallback for new users
+        try {
+          const userDocRef = doc(db, 'users', currentUser.uid);
+          const userDoc = await getDoc(userDocRef);
+          if (userDoc.exists()) {
+            setUser({ ...currentUser, ...userDoc.data() } as UserProfile);
+          } else {
+            // User exists in Auth, but not in Firestore yet.
+            // This can happen during registration.
+            setUser(currentUser as UserProfile);
+          }
+        } catch (error) {
+            console.error("Error fetching user profile:", error);
+            // Fallback to auth user only, so login is not blocked
+            setUser(currentUser as UserProfile);
         }
       } else {
         setUser(null);
@@ -32,5 +41,5 @@ export function useAuth() {
     return () => unsubscribe();
   }, []);
 
-  return { user, loading };
+  return { user, userProfile: user, loading };
 }
