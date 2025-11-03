@@ -64,7 +64,6 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await signInWithEmailAndPassword(auth, loginEmail, loginPassword);
-      // Let the AppLayout handle the redirection
       router.replace('/dashboard');
     } catch (error: any) {
       toast({
@@ -72,8 +71,7 @@ export default function LoginPage() {
         description: getFirebaseErrorMessage(error.code),
         variant: "destructive",
       });
-    } finally {
-        setLoading(false);
+      setLoading(false);
     }
   };
 
@@ -123,7 +121,6 @@ export default function LoginPage() {
             description: getFirebaseErrorMessage(error.code),
             variant: "destructive",
         });
-    } finally {
         setLoading(false);
     }
   }
