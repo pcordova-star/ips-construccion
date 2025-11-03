@@ -54,7 +54,6 @@ export async function createSite(data: CreateSiteInput) {
         case 'functions/invalid-argument':
             userMessage = err.message || "Los datos enviados son inválidos. Revisa el formulario.";
             break;
-        case 'functions/unknown':
         default:
             userMessage = err.message || "Ocurrió un error desconocido en el servidor. Revisa los logs para más detalles.";
             break;

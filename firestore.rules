@@ -45,7 +45,6 @@ service cloud.firestore {
     }
 
     // Obras (Sitios): Miembros de la org pueden leer. Solo admins pueden crear/actualizar/borrar.
-    // La creación se delega a una Cloud Function que usa el Admin SDK.
     match /obras/{obraId} {
       allow get, list: if isSignedIn() && isOrgMember(resource.data.orgId);
       allow create: if isSignedIn() && request.resource.data.orgId == getUserOrg(); // Permite crear si el orgId coincide
