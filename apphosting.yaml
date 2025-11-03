@@ -9,3 +9,5 @@ iam:
   serviceAccount: "firebase-app-hosting-managed-by-user"
   roles:
     - "roles/datastore.user"
+    - "roles/run.invoker"
+
