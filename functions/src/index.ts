@@ -83,7 +83,7 @@ export const createSite = onCall({ region: "us-central1" }, async (req) => {
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     });
     
-    const ref = await admin.firestore().collection("sites").add(payload);
+    const ref = await admin.firestore().collection("obras").add(payload);
 
     // 5. Devolver { id: ref.id }
     return { id: ref.id };
