@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -32,7 +33,6 @@ import {
   addDoc,
 } from "firebase/firestore";
 import { Label } from "@/components/ui/label";
-import { sendWelcomeEmail } from "@/lib/auth";
 
 function getFirebaseErrorMessage(errorCode: string): string {
   switch (errorCode) {
@@ -96,6 +96,7 @@ export default function LoginPage() {
       await setDoc(doc(db, "users", user.uid), {
         displayName: name,
         email: email,
+        companyName: companyName, // Campo añadido
         orgIds: [orgRef.id],
         rolesPorOrg: {
           [orgRef.id]: 'admin'
