@@ -6,20 +6,19 @@ import { useRouter } from "next/navigation";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { doc, setDoc, serverTimestamp, collection } from "firebase/firestore";
+import { collection, doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { sendWelcomeEmail } from "@/lib/auth";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+
 
 function getFirebaseErrorMessage(errorCode: string): string {
   switch (errorCode) {
@@ -38,32 +37,41 @@ function getFirebaseErrorMessage(errorCode: string): string {
   }
 }
 
+const loginSchema = z.object({
+  email: z.string().email("Por favor, ingresa un correo válido."),
+  password: z.string().min(6, "La contraseña debe tener al menos 6 caracteres."),
+});
+
+const registerSchema = z.object({
+  name: z.string().min(2, "El nombre es requerido."),
+  companyName: z.string().min(2, "El nombre de la empresa es requerido."),
+  email: z.string().email("Por favor, ingresa un correo válido."),
+  password: z.string().min(6, "La contraseña debe tener al menos 6 caracteres."),
+});
+
+
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const [loading, setLoading] = React.useState(false);
-
-  // State for Login
-  const [loginEmail, setLoginEmail] = React.useState("");
-  const [loginPassword, setLoginPassword] = React.useState("");
   
-  // State for Register
-  const [registerName, setRegisterName] = React.useState("");
-  const [registerCompanyName, setRegisterCompanyName] = React.useState("");
-  const [registerEmail, setRegisterEmail] = React.useState("");
-  const [registerPassword, setRegisterPassword] = React.useState("");
+  const loginForm = useForm<z.infer<typeof loginSchema>>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: "", password: "" },
+  });
+
+  const registerForm = useForm<z.infer<typeof registerSchema>>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: { name: "", companyName: "", email: "", password: "" },
+  });
+
+  const { isSubmitting: isLoggingIn } = loginForm.formState;
+  const { isSubmitting: isRegistering } = registerForm.formState;
+  const loading = isLoggingIn || isRegistering;
 
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!loginEmail || !loginPassword) {
-        toast({ title: "Error", description: "Por favor, completa todos los campos.", variant: "destructive" });
-        return;
-    }
-    setLoading(true);
+  const handleLogin = async (values: z.infer<typeof loginSchema>) => {
     try {
-      await signInWithEmailAndPassword(auth, loginEmail, loginPassword);
-      // Let the layout handle the redirection after auth state is confirmed
+      await signInWithEmailAndPassword(auth, values.email, values.password);
       router.replace('/dashboard');
     } catch (error: any) {
       toast({
@@ -71,38 +79,31 @@ export default function LoginPage() {
         description: getFirebaseErrorMessage(error.code),
         variant: "destructive",
       });
-      setLoading(false);
     }
   };
 
-  const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-     if (!registerEmail || !registerPassword || !registerName || !registerCompanyName) {
-        toast({ title: "Error", description: "Por favor, completa todos los campos de registro.", variant: "destructive" });
-        return;
-    }
-    setLoading(true);
+  const handleRegister = async (values: z.infer<typeof registerSchema>) => {
     try {
-        const userCredential = await createUserWithEmailAndPassword(auth, registerEmail, registerPassword);
+        const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
         const user = userCredential.user;
 
         const orgRef = doc(collection(db, "orgs"));
         
         await setDoc(doc(db, "users", user.uid), {
-            displayName: registerName,
-            email: registerEmail,
+            displayName: values.name,
+            email: values.email,
             orgIds: [orgRef.id],
             createdAt: serverTimestamp(),
         });
         
         await setDoc(orgRef, {
-            name: registerCompanyName,
+            name: values.companyName,
             ownerId: user.uid,
             createdAt: serverTimestamp(),
         });
         
         try {
-            await sendWelcomeEmail({ email: registerEmail, displayName: registerName, companyName: registerCompanyName });
+            await sendWelcomeEmail({ email: values.email, displayName: values.name, companyName: values.companyName });
         } catch (emailError: any) {
             console.warn("Could not send welcome email:", emailError.message);
         }
@@ -121,7 +122,6 @@ export default function LoginPage() {
             description: getFirebaseErrorMessage(error.code),
             variant: "destructive",
         });
-        setLoading(false);
     }
   }
 
@@ -140,19 +140,39 @@ export default function LoginPage() {
                 </CardDescription>
             </CardHeader>
             <CardContent>
-                <form onSubmit={handleLogin} className="space-y-4">
-                    <div className="space-y-2">
-                        <Label htmlFor="login-email">Correo Electrónico</Label>
-                        <Input id="login-email" type="email" placeholder="tu@email.com" value={loginEmail} onChange={e => setLoginEmail(e.target.value)} required />
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="login-password">Contraseña</Label>
-                        <Input id="login-password" type="password" value={loginPassword} onChange={e => setLoginPassword(e.target.value)} required />
-                    </div>
-                    <Button type="submit" className="w-full" disabled={loading}>
-                    {loading ? <Loader2 className="animate-spin" /> : "Iniciar Sesión"}
-                    </Button>
-                </form>
+                <Form {...loginForm}>
+                    <form onSubmit={loginForm.handleSubmit(handleLogin)} className="space-y-4">
+                        <FormField
+                            control={loginForm.control}
+                            name="email"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Correo Electrónico</FormLabel>
+                                    <FormControl>
+                                        <Input type="email" placeholder="tu@email.com" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={loginForm.control}
+                            name="password"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Contraseña</FormLabel>
+                                    <FormControl>
+                                        <Input type="password" placeholder="Tu contraseña" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <Button type="submit" className="w-full" disabled={loading}>
+                            {isLoggingIn ? <Loader2 className="animate-spin" /> : "Iniciar Sesión"}
+                        </Button>
+                    </form>
+                </Form>
             </CardContent>
         </TabsContent>
         <TabsContent value="register">
@@ -163,27 +183,41 @@ export default function LoginPage() {
                 </CardDescription>
             </CardHeader>
             <CardContent>
-                <form onSubmit={handleRegister} className="space-y-4">
-                     <div className="space-y-2">
-                        <Label htmlFor="register-name">Nombre Completo</Label>
-                        <Input id="register-name" placeholder="Tu Nombre Apellido" value={registerName} onChange={e => setRegisterName(e.target.value)} required />
-                    </div>
-                     <div className="space-y-2">
-                        <Label htmlFor="register-company">Nombre de tu Empresa</Label>
-                        <Input id="register-company" placeholder="Mi Constructora SpA" value={registerCompanyName} onChange={e => setRegisterCompanyName(e.target.value)} required />
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="register-email">Correo Electrónico</Label>
-                        <Input id="register-email" type="email" placeholder="tu@email.com" value={registerEmail} onChange={e => setRegisterEmail(e.target.value)} required />
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="register-password">Contraseña</Label>
-                        <Input id="register-password" type="password" value={registerPassword} onChange={e => setRegisterPassword(e.target.value)} required />
-                    </div>
-                    <Button type="submit" className="w-full" disabled={loading}>
-                        {loading ? <Loader2 className="animate-spin" /> : "Crear Cuenta"}
-                    </Button>
-                </form>
+                 <Form {...registerForm}>
+                    <form onSubmit={registerForm.handleSubmit(handleRegister)} className="space-y-4">
+                        <FormField
+                            control={registerForm.control}
+                            name="name"
+                            render={({ field }) => (
+                                <FormItem><FormLabel>Nombre Completo</FormLabel><FormControl><Input placeholder="Tu Nombre Apellido" {...field} /></FormControl><FormMessage /></FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={registerForm.control}
+                            name="companyName"
+                            render={({ field }) => (
+                                <FormItem><FormLabel>Nombre de tu Empresa</FormLabel><FormControl><Input placeholder="Mi Constructora SpA" {...field} /></FormControl><FormMessage /></FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={registerForm.control}
+                            name="email"
+                            render={({ field }) => (
+                                <FormItem><FormLabel>Correo Electrónico</FormLabel><FormControl><Input type="email" placeholder="tu@email.com" {...field} /></FormControl><FormMessage /></FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={registerForm.control}
+                            name="password"
+                            render={({ field }) => (
+                                <FormItem><FormLabel>Contraseña</FormLabel><FormControl><Input type="password" {...field} /></FormControl><FormMessage /></FormItem>
+                            )}
+                        />
+                        <Button type="submit" className="w-full" disabled={loading}>
+                            {isRegistering ? <Loader2 className="animate-spin" /> : "Crear Cuenta"}
+                        </Button>
+                    </form>
+                </Form>
             </CardContent>
         </TabsContent>
       </Tabs>
