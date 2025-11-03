@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -19,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { doc, setDoc, serverTimestamp, collection, addDoc } from "firebase/firestore";
+import { doc, setDoc, serverTimestamp, collection } from "firebase/firestore";
 import { sendWelcomeEmail } from "@/lib/auth";
 
 function getFirebaseErrorMessage(errorCode: string): string {
@@ -33,7 +32,7 @@ function getFirebaseErrorMessage(errorCode: string): string {
     case "auth/too-many-requests":
       return "Demasiados intentos. Por favor, inténtalo más tarde.";
     case "auth/email-already-in-use":
-        return "Este correo electrónico ya está en uso. Por favor, inicia sesión.";
+      return "Este correo electrónico ya está en uso. Por favor, inicia sesión.";
     default:
       return "Ocurrió un error inesperado. Por favor, inténtalo de nuevo.";
   }
@@ -64,6 +63,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await signInWithEmailAndPassword(auth, loginEmail, loginPassword);
+      // Let the layout handle the redirection after auth state is confirmed
       router.replace('/dashboard');
     } catch (error: any) {
       toast({
