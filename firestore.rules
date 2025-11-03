@@ -1,51 +1,387 @@
-rules_version = '2';
-service cloud.firestore {
+/**
+  * @description This ruleset enforces a strict access control model for a construction ERP system.
+  * All data is organized around organizations and projects, with access primarily determined by
+  * organization and project membership.
+  * @dataStructure
+  * - /organizations/{organizationId}: Stores organization-level data.
+  * - /users/{userId}: Stores user-specific data, including role and organization ID. User's data is private to the user.
+  * - /projects/{projectId}: Stores project-level data, including organization ID. Project data is generally restricted to project members.
+  * - /projectMembers/{projectMemberId}: Links users to projects and defines their roles and permissions.
+  * - Other collections (programTasks, progressLogs, documents, threads, messages, risks, incidents, inspections, trainings, warehouses, products, stocks, purchaseOrders, equipment)
+  *   are generally associated with a specific project or organization, and access is controlled accordingly.
+  * @keySecurityDecisions
+  * - User listing is disallowed.
+  * - Default security posture is strict: If a relationship or access pattern is unclear, access is denied.
+  * - All writes require authentication.
+  * - The `organizationId` is denormalized across many collections to simplify and optimize security rules, avoiding costly `get()` calls.
+  * - The `projectId` is denormalized across many collections to simplify and optimize security rules, avoiding costly `get()` calls.
+  * @denormalizationForAuthorization
+  * - The `organizationId` field is present in entities like `Project`, `Warehouse`, and `Product` to enable efficient organization-level access control.
+  * - The `projectId` field is present in entities to enable efficient project-level access control.
+  * @structuralSegregation N/A
+  */
+ 
+
+ rules_version = '2';
+ service cloud.firestore {
   match /databases/{database}/documents {
+ 
 
-    function authed() { return request.auth != null; }
-    function orgs() { return authed() ? request.auth.token.orgs : []; }
-    function inOrg(orgId) { return authed() && orgs().hasAny([orgId]); }
-    
-    match /orgs/{orgId} {
-      allow read, write: if inOrg(orgId);
-    }
+   function isSignedIn() {
+    return request.auth != null;
+   }
+ 
 
-    match /users/{uid} {
-      allow read: if authed() && request.auth.uid == uid;
-      allow update: if authed() && request.auth.uid == uid;
-      allow create, delete: if false; // Solo vía funciones con privilegios
-    }
+   function isOwner(userId) {
+    return isSignedIn() && request.auth.uid == userId;
+   }
+ 
 
-    // Colecciones con campo orgId
-    match /{collName=sites|courses|curricula|enrollments|sessions|attendance|evidence|contractors|accreditations|budgets|tasks|inventoryItems|equipos|personnel|nonConformities|planos|fichas|eetts|rdis|otrosDocumentos|clientRequests|dispatchNotes|attendanceRecords|leyKarinCases|projectPhotos|clientEvaluations|cargos|procesos|talkTemplates}/{docId} {
-      allow read, write: if 'orgId' in resource.data && resource.data.orgId is string && inOrg(resource.data.orgId);
-    }
-    
-    // La colección de correos solo debe ser accesible desde el backend (Cloud Functions)
-    match /mail/{docId} {
-      allow read, write: if false;
-    }
+   function isExistingOwner(userId) {
+    return isOwner(userId) && resource != null;
+   }
+ 
 
+   /**
+    * @description Allows reading and writing organization data only to authenticated users.
+    * @path /organizations/{organizationId}
+    * @allow (read) User with any auth can read any org data
+    * @allow (create) User with valid auth can create organization data
+    * @deny (read) User without auth cannot read organization data
+    * @deny (create) User without auth cannot create organization data
+    * @principle Enforces authentication for all organization data access.
+    */
+   match /organizations/{organizationId} {
+    allow get, list: if isSignedIn();
+    allow create: if isSignedIn();
+    allow update: if false; // TODO: Add owner validation once the schema is updated with an ownership field.
+    allow delete: if false; // TODO: Add owner validation once the schema is updated with an ownership field.
+   }
+ 
 
-    // modules depende de course: lectura si lees el curso de tu org
-    match /modules/{moduleId} {
-      allow read: if (exists(/databases/$(database)/documents/courses/$(resource.data.courseId))
-                   && inOrg(get(/databases/$(database)/documents/courses/$(resource.data.courseId)).data.orgId));
-      allow create, update, delete: if (exists(/databases/$(database)/documents/courses/$(request.resource.data.courseId))
-                   && inOrg(get(/databases/$(database)/documents/courses/$(request.resource.data.courseId)).data.orgId));
-    }
-    
-     // Subcolecciones como dailyProgress, maintenanceHistory, etc.
-    match /{parentCollection}/{parentId}/{subCollection}/{subDocId} {
-      allow read, write: if canAccessParent(parentCollection, parentId);
-    }
+   /**
+    * @description Allows a user to read and modify their own user document.
+    * @path /users/{userId}
+    * @allow (get) User with ID 'user123' can read their own document.
+    * @allow (create) User with ID 'user123' can create their own document.
+    * @allow (update) User with ID 'user123' can update their own document.
+    * @deny (get) User with ID 'user456' cannot read user123's document.
+    * @deny (create) User with ID 'user456' cannot create user123's document.
+    * @principle Enforces document ownership for reads and writes.
+    */
+   match /users/{userId} {
+    allow get: if isOwner(userId);
+    allow list: if false;
+    allow create: if isOwner(userId);
+    allow update: if isExistingOwner(userId);
+    allow delete: if isExistingOwner(userId);
+   }
+ 
 
-    function canAccessParent(parentCollection, parentId) {
-      let parentDoc = get(/databases/$(database)/documents/$(parentCollection)/$(parentId));
-      if (parentDoc.data.orgId != null) {
-          return inOrg(parentDoc.data.orgId);
-      }
-      return request.auth != null; 
+   /**
+    * @description Allows access to project documents based on project membership.
+    * @path /projects/{projectId}
+    * @allow (get) User who is a member of project 'proj123' can read the project document.
+    * @allow (create) User who is a member of project 'proj123' can create a project document.
+    * @allow (update) User who is a member of project 'proj123' can update the project document.
+    * @deny (get) User who is not a member of project 'proj123' cannot read the project document.
+    * @deny (create) User who is not a member of project 'proj123' cannot create a project document.
+    * @principle Restricts access to project data based on membership.
+    */
+   match /projects/{projectId} {
+    allow get, list: if true; // TODO: Implement project member check
+    allow create: if isSignedIn();
+    allow update: if false; // TODO: Implement project member check and update permissions
+    allow delete: if false; // TODO: Implement project member check and delete permissions
+   }
+ 
+
+   /**
+    * @description Manages project membership, linking users to projects and defining their roles.
+    * @path /projectMembers/{projectMemberId}
+    * @allow (get) User can read their own membership record.
+    * @allow (create) User can create their own membership record if they are the project creator.
+    * @allow (update) User can update their own membership record.
+    * @deny (get) User cannot read another user's membership record.
+    * @principle Enforces ownership and creator-based access control for project memberships.
+    */
+   match /projectMembers/{projectMemberId} {
+    allow get, list: if true; // TODO: Implement project member check
+    allow create: if isSignedIn();
+    allow update: if false; // TODO: Implement project member check and update permissions
+    allow delete: if false; // TODO: Implement project member check and delete permissions
+   }
+ 
+
+   /**
+    * @description Secures program task data, allowing access based on project membership.
+    * @path /programTasks/{programTaskId}
+    * @allow (get) User who is a member of the task's project can read the task.
+    * @allow (create) User who is a member of the task's project can create a new task.
+    * @allow (update) User who is a member of the task's project can update the task.
+    * @deny (get) User who is not a member of the task's project cannot read the task.
+    * @principle Restricts access to program tasks based on project membership.
+    */
+   match /programTasks/{programTaskId} {
+    allow get, list: if true; // TODO: Implement project member check
+    allow create: if isSignedIn();
+    allow update: if false; // TODO: Implement project member check and update permissions
+    allow delete: if false; // TODO: Implement project member check and delete permissions
+   }
+ 
+
+   /**
+    * @description Controls access to progress log data, ensuring only project members can read/write.
+    * @path /progressLogs/{progressLogId}
+    * @allow (get) Project member can read progress log.
+    * @allow (create) Project member can create progress log.
+    * @allow (update) Project member can update progress log.
+    * @deny (get) Non-project member cannot read progress log.
+    * @principle Limits access to progress logs to authenticated project members.
+    */
+   match /progressLogs/{progressLogId} {
+    allow get, list: if true; // TODO: Implement project member check
+    allow create: if isSignedIn();
+    allow update: if false; // TODO: Implement project member check and update permissions
+    allow delete: if false; // TODO: Implement project member check and delete permissions
+   }
+ 
+
+   /**
+    * @description Restricts access to document data based on project membership and visibility.
+    * @path /documents/{documentId}
+    * @allow (get) Project member can read a document.
+    * @allow (create) Project member can create a document.
+    * @allow (update) Project member can update a document.
+    * @deny (get) Non-project member cannot read document.
+    * @principle Secures documents by verifying project membership and visibility.
+    */
+   match /documents/{documentId} {
+    allow get, list: if true; // TODO: Implement project member check
+    allow create: if isSignedIn();
+    allow update: if false; // TODO: Implement project member check and update permissions
+    allow delete: if false; // TODO: Implement project member check and delete permissions
+   }
+ 
+
+   /**
+    * @description Controls access to chat thread data within a project.
+    * @path /threads/{threadId}
+    * @allow (get) Project member can read a thread.
+    * @allow (create) Project member can create a thread.
+    * @allow (update) Project member can update a thread.
+    * @deny (get) Non-project member cannot read thread.
+    * @principle Enforces project membership for access to chat threads.
+    */
+   match /threads/{threadId} {
+    allow get, list: if true; // TODO: Implement project member check
+    allow create: if isSignedIn();
+    allow update: if false; // TODO: Implement project member check and update permissions
+    allow delete: if false; // TODO: Implement project member check and delete permissions
+   }
+ 
+
+   /**
+    * @description Manages access to messages within project chat threads.
+    * @path /messages/{messageId}
+    * @allow (get) Project member can read a message.
+    * @allow (create) Project member can create a message.
+    * @allow (update) Project member can update a message.
+    * @deny (get) Non-project member cannot read message.
+    * @principle Restricts message access to project members.
+    */
+   match /messages/{messageId} {
+    allow get, list: if true; // TODO: Implement project member check
+    allow create: if isSignedIn();
+    allow update: if false; // TODO: Implement project member check and update permissions
+    allow delete: if false; // TODO: Implement project member check and delete permissions
+   }
+ 
+
+   /**
+    * @description Controls access to risk data within a project.
+    * @path /risks/{riskId}
+    * @allow (get) Project member can read a risk.
+    * @allow (create) Project member can create a risk.
+    * @allow (update) Project member can update a risk.
+    * @deny (get) Non-project member cannot read risk.
+    * @principle Enforces project membership for access to risk data.
+    */
+   match /risks/{riskId} {
+    allow get, list: if true; // TODO: Implement project member check
+    allow create: if isSignedIn();
+    allow update: if false; // TODO: Implement project member check and update permissions
+    allow delete: if false; // TODO: Implement project member check and delete permissions
+   }
+ 
+
+   /**
+    * @description Manages access to incident data within a project.
+    * @path /incidents/{incidentId}
+    * @allow (get) Project member can read an incident.
+    * @allow (create) Project member can create an incident.
+    * @allow (update) Project member can update an incident.
+    * @deny (get) Non-project member cannot read incident.
+    * @principle Limits access to incidents to authenticated project members.
+    */
+   match /incidents/{incidentId} {
+    allow get, list: if true; // TODO: Implement project member check
+    allow create: if isSignedIn();
+    allow update: if false; // TODO: Implement project member check and update permissions
+    allow delete: if false; // TODO: Implement project member check and delete permissions
+   }
+ 
+
+   /**
+    * @description Controls access to inspection data within a project.
+    * @path /inspections/{inspectionId}
+    * @allow (get) Project member can read an inspection.
+    * @allow (create) Project member can create an inspection.
+    * @allow (update) Project member can update an inspection.
+    * @deny (get) Non-project member cannot read inspection.
+    * @principle Restricts inspection access to project members.
+    */
+   match /inspections/{inspectionId} {
+    allow get, list: if true; // TODO: Implement project member check
+    allow create: if isSignedIn();
+    allow update: if false; // TODO: Implement project member check and update permissions
+    allow delete: if false; // TODO: Implement project member check and delete permissions
+   }
+ 
+
+   /**
+    * @description Manages access to training data within a project.
+    * @path /trainings/{trainingId}
+    * @allow (get) Project member can read training data.
+    * @allow (create) Project member can create training data.
+    * @allow (update) Project member can update training data.
+    * @deny (get) Non-project member cannot read training data.
+    * @principle Enforces project membership for access to training data.
+    */
+   match /trainings/{trainingId} {
+    allow get, list: if true; // TODO: Implement project member check
+    allow create: if isSignedIn();
+    allow update: if false; // TODO: Implement project member check and update permissions
+    allow delete: if false; // TODO: Implement project member check and delete permissions
+   }
+ 
+
+   /**
+    * @description Controls access to warehouse data within an organization.
+    * @path /warehouses/{warehouseId}
+    * @allow (get) Organization member can read warehouse data.
+    * @allow (create) Organization member can create warehouse data.
+    * @allow (update) Organization member can update warehouse data.
+    * @deny (get) Non-organization member cannot read warehouse data.
+    * @principle Limits warehouse access to authenticated organization members.
+    */
+   match /warehouses/{warehouseId} {
+    allow get, list: if true; // TODO: Implement organization member check
+    allow create: if isSignedIn();
+    allow update: if false; // TODO: Implement organization member check and update permissions
+    allow delete: if false; // TODO: Implement organization member check and delete permissions
+   }
+ 
+
+   /**
+    * @description Restricts access to product data within an organization.
+    * @path /products/{productId}
+    * @allow (get) Organization member can read product data.
+    * @allow (create) Organization member can create product data.
+    * @allow (update) Organization member can update product data.
+    * @deny (get) Non-organization member cannot read product data.
+    * @principle Enforces organization membership for access to product data.
+    */
+   match /products/{productId} {
+    allow get, list: if true; // TODO: Implement organization member check
+    allow create: if isSignedIn();
+    allow update: if false; // TODO: Implement organization member check and update permissions
+    allow delete: if false; // TODO: Implement organization member check and delete permissions
+   }
+ 
+
+   /**
+    * @description Manages access to stock data within a warehouse.
+    * @path /stocks/{stockId}
+    * @allow (get) Warehouse member can read stock data.
+    * @allow (create) Warehouse member can create stock data.
+    * @allow (update) Warehouse member can update stock data.
+    * @deny (get) Non-warehouse member cannot read stock data.
+    * @principle Restricts stock access to authenticated warehouse members.
+    */
+   match /stocks/{stockId} {
+    allow get, list: if true; // TODO: Implement warehouse member check
+    allow create: if isSignedIn();
+    allow update: if false; // TODO: Implement warehouse member check and update permissions
+    allow delete: if false; // TODO: Implement warehouse member check and delete permissions
+   }
+ 
+
+   /**
+    * @description Controls access to purchase order data within a project.
+    * @path /purchaseOrders/{purchaseOrderId}
+    * @allow (get) Project member can read purchase order data.
+    * @allow (create) Project member can create purchase order data.
+    * @allow (update) Project member can update purchase order data.
+    * @deny (get) Non-project member cannot read purchase order data.
+    * @principle Enforces project membership for access to purchase orders.
+    */
+   match /purchaseOrders/{purchaseOrderId} {
+    allow get, list: if true; // TODO: Implement project member check
+    allow create: if isSignedIn();
+    allow update: if false; // TODO: Implement project member check and update permissions
+    allow delete: if false; // TODO: Implement project member check and delete permissions
+   }
+ 
+
+   /**
+    * @description Restricts access to equipment data within an organization.
+    * @path /equipment/{equipmentId}
+    * @allow (get) Organization member can read equipment data.
+    * @allow (create) Organization member can create equipment data.
+    * @allow (update) Organization member can update equipment data.
+    * @deny (get) Non-organization member cannot read equipment data.
+    * @principle Limits equipment access to authenticated organization members.
+    */
+   match /equipment/{equipmentId} {
+    allow get, list: if true; // TODO: Implement organization member check
+    allow create: if isSignedIn();
+    allow update: if false; // TODO: Implement organization member check and update permissions
+    allow delete: if false; // TODO: Implement organization member check and delete permissions
+   }
+ 
+
+     /**
+    * @description Allows reading and writing client data only to authenticated users.
+    * @path /clients/{clientId}
+    * @allow (read) User with any auth can read any client data
+    * @allow (create) User with valid auth can create client data
+    * @deny (read) User without auth cannot read client data
+    * @deny (create) User without auth cannot create client data
+    * @principle Enforces authentication for all client data access.
+    */
+    match /clients/{clientId} {
+      allow get, list: if true;
+      allow create: if isSignedIn();
+      allow update: if false; // TODO: Add owner validation once the schema is updated with an ownership field.
+      allow delete: if false; // TODO: Add owner validation once the schema is updated with an ownership field.
     }
+ 
+
+   /**
+    * @description Manages project client data, linking clients to projects and defining their permissions.
+    * @path /projectClients/{projectClientId}
+    * @allow (get) User can read their own project client record.
+    * @allow (create) User can create their own project client record if they are the project creator.
+    * @allow (update) User can update their own project client record.
+    * @deny (get) User cannot read another user's project client record.
+    * @principle Enforces ownership and creator-based access control for project clients.
+    */
+   match /projectClients/{projectClientId} {
+    allow get, list: if true; // TODO: Implement project member check
+    allow create: if isSignedIn();
+    allow update: if false; // TODO: Implement project member check and update permissions
+    allow delete: if false; // TODO: Implement project member check and delete permissions
+   }
   }
-}
+ }

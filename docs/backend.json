@@ -1,0 +1,1223 @@
+{
+  "entities": {
+    "Organization": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Organization",
+      "type": "object",
+      "description": "Represents an organization (e.g., IPS) using the system.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the organization."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the organization (e.g., IPS)."
+        },
+        "settings": {
+          "type": "string",
+          "description": "Settings for the organization.",
+          "format": "json"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the system.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User's display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "User's email address.",
+          "format": "email"
+        },
+        "role": {
+          "type": "string",
+          "description": "User's role within the organization."
+        },
+        "organizationId": {
+          "type": "string",
+          "description": "Reference to Organization. (Relationship: Organization 1:N User)"
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "URL of the user's profile photo.",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "id",
+        "displayName",
+        "email",
+        "role",
+        "organizationId"
+      ]
+    },
+    "Project": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Project",
+      "type": "object",
+      "description": "Represents a construction project.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the project."
+        },
+        "organizationId": {
+          "type": "string",
+          "description": "Reference to Organization. (Relationship: Organization 1:N Project)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the project."
+        },
+        "code": {
+          "type": "string",
+          "description": "Project code."
+        },
+        "clientId": {
+          "type": "string",
+          "description": "Reference to Client. (Relationship: Client 1:N Project)"
+        },
+        "status": {
+          "type": "string",
+          "description": "Project status."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "Project start date.",
+          "format": "date-time"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "Project end date.",
+          "format": "date-time"
+        },
+        "address": {
+          "type": "string",
+          "description": "Project address."
+        },
+        "budget": {
+          "type": "number",
+          "description": "Project budget."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Project)"
+        }
+      },
+      "required": [
+        "id",
+        "organizationId",
+        "name",
+        "code",
+        "clientId",
+        "status",
+        "startDate",
+        "endDate",
+        "address",
+        "budget",
+        "createdBy"
+      ]
+    },
+    "ProjectMember": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ProjectMember",
+      "type": "object",
+      "description": "Represents a member of a project.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the project member."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N ProjectMember)"
+        },
+        "uid": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N ProjectMember)"
+        },
+        "role": {
+          "type": "string",
+          "description": "Role of the member in the project."
+        },
+        "permissions": {
+          "type": "array",
+          "description": "List of permissions for the member.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "uid",
+        "role",
+        "permissions"
+      ]
+    },
+    "ProgramTask": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ProgramTask",
+      "type": "object",
+      "description": "Represents a task in the project program (schedule).",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the program task."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N ProgramTask)"
+        },
+        "wbsCode": {
+          "type": "string",
+          "description": "Work Breakdown Structure code for the task."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the task."
+        },
+        "start": {
+          "type": "string",
+          "description": "Task start date.",
+          "format": "date-time"
+        },
+        "end": {
+          "type": "string",
+          "description": "Task end date.",
+          "format": "date-time"
+        },
+        "duration": {
+          "type": "number",
+          "description": "Task duration in days."
+        },
+        "dependencies": {
+          "type": "array",
+          "description": "List of task IDs that this task depends on.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "percentComplete": {
+          "type": "number",
+          "description": "Percentage of task completion."
+        },
+        "assignedTo": {
+          "type": "array",
+          "description": "List of user IDs assigned to the task.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "critical": {
+          "type": "boolean",
+          "description": "Indicates if the task is on the critical path."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Date and time when the task was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "wbsCode",
+        "name",
+        "start",
+        "end",
+        "duration",
+        "percentComplete",
+        "critical",
+        "createdAt"
+      ]
+    },
+    "ProgressLog": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ProgressLog",
+      "type": "object",
+      "description": "Represents a progress update for a task.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the progress log."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N ProgressLog)"
+        },
+        "taskId": {
+          "type": "string",
+          "description": "Reference to ProgramTask. (Relationship: ProgramTask 1:N ProgressLog)"
+        },
+        "date": {
+          "type": "string",
+          "description": "Date of the progress update.",
+          "format": "date-time"
+        },
+        "percentComplete": {
+          "type": "number",
+          "description": "Percentage of task completion at the time of the update."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Notes about the progress update."
+        },
+        "photos": {
+          "type": "array",
+          "description": "List of references to photos in Storage.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N ProgressLog)"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "taskId",
+        "date",
+        "percentComplete",
+        "notes",
+        "createdBy"
+      ]
+    },
+    "Document": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Document",
+      "type": "object",
+      "description": "Represents a document associated with a project.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the document."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N Document)"
+        },
+        "type": {
+          "type": "string",
+          "description": "Type of document (e.g., Plan, Specification)."
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the document."
+        },
+        "version": {
+          "type": "string",
+          "description": "Version of the document."
+        },
+        "status": {
+          "type": "string",
+          "description": "Status of the document (e.g., Current, Obsolete)."
+        },
+        "storagePath": {
+          "type": "string",
+          "description": "Path to the document in Storage."
+        },
+        "checksum": {
+          "type": "string",
+          "description": "Checksum of the document for integrity verification."
+        },
+        "uploadedBy": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Document)"
+        },
+        "approvedBy": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Document)"
+        },
+        "approvedAt": {
+          "type": "string",
+          "description": "Date and time when the document was approved.",
+          "format": "date-time"
+        },
+        "changeLog": {
+          "type": "array",
+          "description": "List of changes made to the document.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "visibleToClient": {
+          "type": "boolean",
+          "description": "Indicates if the document is visible to the client."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Date and time when the document was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "type",
+        "title",
+        "version",
+        "status",
+        "storagePath",
+        "checksum",
+        "uploadedBy",
+        "visibleToClient",
+        "createdAt"
+      ]
+    },
+    "Message": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Message",
+      "type": "object",
+      "description": "Represents a message in a project chat.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the message."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N Message)"
+        },
+        "threadId": {
+          "type": "string",
+          "description": "Reference to Thread. (Relationship: Thread 1:N Message)"
+        },
+        "text": {
+          "type": "string",
+          "description": "Text content of the message."
+        },
+        "attachments": {
+          "type": "array",
+          "description": "List of references to attachments in Storage.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Message)"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Date and time when the message was created.",
+          "format": "date-time"
+        },
+        "mentions": {
+          "type": "array",
+          "description": "List of user IDs mentioned in the message.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "threadId",
+        "text",
+        "createdBy",
+        "createdAt"
+      ]
+    },
+    "Thread": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Thread",
+      "type": "object",
+      "description": "Represents a chat thread for a project or document.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the thread."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N Thread)"
+        },
+        "type": {
+          "type": "string",
+          "description": "Type of thread (e.g., project, document)."
+        },
+        "refId": {
+          "type": "string",
+          "description": "Reference to the project or document the thread is associated with."
+        },
+        "participants": {
+          "type": "array",
+          "description": "List of user IDs participating in the thread.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "type",
+        "refId",
+        "participants"
+      ]
+    },
+    "Risk": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Risk",
+      "type": "object",
+      "description": "Represents a risk or issue identified in a project.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the risk."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N Risk)"
+        },
+        "type": {
+          "type": "string",
+          "description": "Type of risk (e.g., IPER, Non-Conformance)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the risk."
+        },
+        "severity": {
+          "type": "string",
+          "description": "Severity of the risk (e.g., High, Medium, Low)."
+        },
+        "probability": {
+          "type": "string",
+          "description": "Probability of the risk occurring (e.g., High, Medium, Low)."
+        },
+        "owner": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Risk)"
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "Date by which the risk should be addressed.",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "description": "Status of the risk (e.g., Open, Closed)."
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "type",
+        "description",
+        "severity",
+        "probability",
+        "owner",
+        "dueDate",
+        "status"
+      ]
+    },
+    "Incident": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Incident",
+      "type": "object",
+      "description": "Represents an incident or accident that occurred on a project.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the incident."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N Incident)"
+        },
+        "date": {
+          "type": "string",
+          "description": "Date of the incident.",
+          "format": "date-time"
+        },
+        "location": {
+          "type": "string",
+          "description": "Location of the incident."
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the incident."
+        },
+        "injured": {
+          "type": "array",
+          "description": "List of users injured in the incident.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rootCause": {
+          "type": "string",
+          "description": "Root cause of the incident."
+        },
+        "actions": {
+          "type": "array",
+          "description": "List of corrective actions taken after the incident.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "type": "string",
+          "description": "Status of the incident (e.g., Open, Closed)."
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "date",
+        "location",
+        "description",
+        "rootCause",
+        "status"
+      ]
+    },
+    "Inspection": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Inspection",
+      "type": "object",
+      "description": "Represents an inspection conducted on a project.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the inspection."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N Inspection)"
+        },
+        "checklistId": {
+          "type": "string",
+          "description": "Reference to Checklist. (Relationship: Checklist 1:N Inspection)"
+        },
+        "date": {
+          "type": "string",
+          "description": "Date of the inspection.",
+          "format": "date-time"
+        },
+        "findings": {
+          "type": "array",
+          "description": "List of findings from the inspection.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "photos": {
+          "type": "array",
+          "description": "List of references to photos in Storage.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "type": "string",
+          "description": "Status of the inspection (e.g., Open, Closed)."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Inspection)"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "checklistId",
+        "date",
+        "findings",
+        "status",
+        "createdBy"
+      ]
+    },
+    "Training": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Training",
+      "type": "object",
+      "description": "Represents a training course or session.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the training."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N Training)"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the training."
+        },
+        "requiredForRoles": {
+          "type": "array",
+          "description": "List of roles for which the training is required.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "schedule": {
+          "type": "string",
+          "description": "Schedule of the training.",
+          "format": "date-time"
+        },
+        "instructor": {
+          "type": "string",
+          "description": "Name of the training instructor."
+        },
+        "attendees": {
+          "type": "array",
+          "description": "List of user IDs attending the training.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "title",
+        "schedule",
+        "instructor"
+      ]
+    },
+    "Warehouse": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Warehouse",
+      "type": "object",
+      "description": "Represents a warehouse or storage location.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the warehouse."
+        },
+        "organizationId": {
+          "type": "string",
+          "description": "Reference to Organization. (Relationship: Organization 1:N Warehouse)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the warehouse."
+        },
+        "location": {
+          "type": "string",
+          "description": "Location of the warehouse."
+        }
+      },
+      "required": [
+        "id",
+        "organizationId",
+        "name",
+        "location"
+      ]
+    },
+    "Product": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Product",
+      "type": "object",
+      "description": "Represents a product or material used in projects.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the product."
+        },
+        "organizationId": {
+          "type": "string",
+          "description": "Reference to Organization. (Relationship: Organization 1:N Product)"
+        },
+        "sku": {
+          "type": "string",
+          "description": "Stock Keeping Unit (SKU) for the product."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the product."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unit of measurement for the product."
+        },
+        "stdCost": {
+          "type": "number",
+          "description": "Standard cost of the product."
+        },
+        "supplierId": {
+          "type": "string",
+          "description": "Reference to Supplier. (Relationship: Supplier 1:N Product)"
+        }
+      },
+      "required": [
+        "id",
+        "organizationId",
+        "sku",
+        "name",
+        "unit",
+        "stdCost"
+      ]
+    },
+    "Stock": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Stock",
+      "type": "object",
+      "description": "Represents the stock level of a product in a warehouse.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the stock record."
+        },
+        "warehouseId": {
+          "type": "string",
+          "description": "Reference to Warehouse. (Relationship: Warehouse 1:N Stock)"
+        },
+        "productId": {
+          "type": "string",
+          "description": "Reference to Product. (Relationship: Product 1:N Stock)"
+        },
+        "qty": {
+          "type": "number",
+          "description": "Quantity of the product in stock."
+        },
+        "minQty": {
+          "type": "number",
+          "description": "Minimum quantity of the product that should be in stock."
+        }
+      },
+      "required": [
+        "id",
+        "warehouseId",
+        "productId",
+        "qty",
+        "minQty"
+      ]
+    },
+    "PurchaseOrder": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "PurchaseOrder",
+      "type": "object",
+      "description": "Represents a purchase order for products.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the purchase order."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N PurchaseOrder)"
+        },
+        "supplierId": {
+          "type": "string",
+          "description": "Reference to Supplier. (Relationship: Supplier 1:N PurchaseOrder)"
+        },
+        "items": {
+          "type": "array",
+          "description": "List of items in the purchase order.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "type": "string",
+          "description": "Status of the purchase order."
+        },
+        "receipts": {
+          "type": "array",
+          "description": "List of receipts associated with the purchase order.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "supplierId",
+        "items",
+        "status"
+      ]
+    },
+    "Equipment": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Equipment",
+      "type": "object",
+      "description": "Represents a piece of equipment or tool.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the equipment."
+        },
+        "organizationId": {
+          "type": "string",
+          "description": "Reference to Organization. (Relationship: Organization 1:N Equipment)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the equipment."
+        },
+        "serial": {
+          "type": "string",
+          "description": "Serial number of the equipment."
+        },
+        "model": {
+          "type": "string",
+          "description": "Model of the equipment."
+        },
+        "maintenancePlan": {
+          "type": "string",
+          "description": "Maintenance plan for the equipment."
+        },
+        "status": {
+          "type": "string",
+          "description": "Status of the equipment."
+        }
+      }
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "organizations/{organizationId}",
+        "definition": {
+          "entityName": "Organization",
+          "schema": {
+            "$ref": "#/backend/entities/Organization"
+          },
+          "description": "Stores organization data.  Organization ID is used for access control throughout the database.",
+          "params": [
+            {
+              "name": "organizationId",
+              "description": "The unique identifier of the organization."
+            }
+          ]
+        }
+      },
+      {
+        "path": "users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user data, including their role and organization ID.  User ID is used for authentication and authorization.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "projects/{projectId}",
+        "definition": {
+          "entityName": "Project",
+          "schema": {
+            "$ref": "#/backend/entities/Project"
+          },
+          "description": "Stores project data, including organization ID and client ID.  Organization ID is denormalized for authorization independence.",
+          "params": [
+            {
+              "name": "projectId",
+              "description": "The unique identifier of the project."
+            }
+          ]
+        }
+      },
+      {
+        "path": "projectMembers/{projectMemberId}",
+        "definition": {
+          "entityName": "ProjectMember",
+          "schema": {
+            "$ref": "#/backend/entities/ProjectMember"
+          },
+          "description": "Stores project membership data, linking users to projects and defining their roles and permissions. Project ID and user ID are used for access control. Can be denormalized into other project-related entities to improve QAPs.",
+          "params": [
+            {
+              "name": "projectMemberId",
+              "description": "The unique identifier of the project member."
+            }
+          ]
+        }
+      },
+      {
+        "path": "programTasks/{programTaskId}",
+        "definition": {
+          "entityName": "ProgramTask",
+          "schema": {
+            "$ref": "#/backend/entities/ProgramTask"
+          },
+          "description": "Stores program task data, including project ID.  Project ID is used for access control.",
+          "params": [
+            {
+              "name": "programTaskId",
+              "description": "The unique identifier of the program task."
+            }
+          ]
+        }
+      },
+      {
+        "path": "progressLogs/{progressLogId}",
+        "definition": {
+          "entityName": "ProgressLog",
+          "schema": {
+            "$ref": "#/backend/entities/ProgressLog"
+          },
+          "description": "Stores progress log data, including project ID. Project ID is used for access control.",
+          "params": [
+            {
+              "name": "progressLogId",
+              "description": "The unique identifier of the progress log."
+            }
+          ]
+        }
+      },
+      {
+        "path": "documents/{documentId}",
+        "definition": {
+          "entityName": "Document",
+          "schema": {
+            "$ref": "#/backend/entities/Document"
+          },
+          "description": "Stores document data, including project ID and visibility to client.  Project ID is used for access control.  `visibleToClient` allows rules to securely filter documents for clients.",
+          "params": [
+            {
+              "name": "documentId",
+              "description": "The unique identifier of the document."
+            }
+          ]
+        }
+      },
+      {
+        "path": "threads/{threadId}",
+        "definition": {
+          "entityName": "Thread",
+          "schema": {
+            "$ref": "#/backend/entities/Thread"
+          },
+          "description": "Stores thread data, including project ID and participants.  Project ID is used for access control.",
+          "params": [
+            {
+              "name": "threadId",
+              "description": "The unique identifier of the thread."
+            }
+          ]
+        }
+      },
+      {
+        "path": "messages/{messageId}",
+        "definition": {
+          "entityName": "Message",
+          "schema": {
+            "$ref": "#/backend/entities/Message"
+          },
+          "description": "Stores message data, including project ID and thread ID.  Project ID is used for access control.",
+          "params": [
+            {
+              "name": "messageId",
+              "description": "The unique identifier of the message."
+            }
+          ]
+        }
+      },
+      {
+        "path": "risks/{riskId}",
+        "definition": {
+          "entityName": "Risk",
+          "schema": {
+            "$ref": "#/backend/entities/Risk"
+          },
+          "description": "Stores risk data, including project ID. Project ID is used for access control.",
+          "params": [
+            {
+              "name": "riskId",
+              "description": "The unique identifier of the risk."
+            }
+          ]
+        }
+      },
+      {
+        "path": "incidents/{incidentId}",
+        "definition": {
+          "entityName": "Incident",
+          "schema": {
+            "$ref": "#/backend/entities/Incident"
+          },
+          "description": "Stores incident data, including project ID.  Project ID is used for access control.",
+          "params": [
+            {
+              "name": "incidentId",
+              "description": "The unique identifier of the incident."
+            }
+          ]
+        }
+      },
+      {
+        "path": "inspections/{inspectionId}",
+        "definition": {
+          "entityName": "Inspection",
+          "schema": {
+            "$ref": "#/backend/entities/Inspection"
+          },
+          "description": "Stores inspection data, including project ID. Project ID is used for access control.",
+          "params": [
+            {
+              "name": "inspectionId",
+              "description": "The unique identifier of the inspection."
+            }
+          ]
+        }
+      },
+      {
+        "path": "trainings/{trainingId}",
+        "definition": {
+          "entityName": "Training",
+          "schema": {
+            "$ref": "#/backend/entities/Training"
+          },
+          "description": "Stores training data, including project ID. Project ID is used for access control.",
+          "params": [
+            {
+              "name": "trainingId",
+              "description": "The unique identifier of the training."
+            }
+          ]
+        }
+      },
+      {
+        "path": "warehouses/{warehouseId}",
+        "definition": {
+          "entityName": "Warehouse",
+          "schema": {
+            "$ref": "#/backend/entities/Warehouse"
+          },
+          "description": "Stores warehouse data, including organization ID. Organization ID is used for access control.",
+          "params": [
+            {
+              "name": "warehouseId",
+              "description": "The unique identifier of the warehouse."
+            }
+          ]
+        }
+      },
+      {
+        "path": "products/{productId}",
+        "definition": {
+          "entityName": "Product",
+          "schema": {
+            "$ref": "#/backend/entities/Product"
+          },
+          "description": "Stores product data, including organization ID. Organization ID is used for access control.",
+          "params": [
+            {
+              "name": "productId",
+              "description": "The unique identifier of the product."
+            }
+          ]
+        }
+      },
+      {
+        "path": "stocks/{stockId}",
+        "definition": {
+          "entityName": "Stock",
+          "schema": {
+            "$ref": "#/backend/entities/Stock"
+          },
+          "description": "Stores stock data, linking warehouses and products. Warehouse ID and product ID are used for access control.",
+          "params": [
+            {
+              "name": "stockId",
+              "description": "The unique identifier of the stock record."
+            }
+          ]
+        }
+      },
+      {
+        "path": "purchaseOrders/{purchaseOrderId}",
+        "definition": {
+          "entityName": "PurchaseOrder",
+          "schema": {
+            "$ref": "#/backend/entities/PurchaseOrder"
+          },
+          "description": "Stores purchase order data, including project ID. Project ID is used for access control.",
+          "params": [
+            {
+              "name": "purchaseOrderId",
+              "description": "The unique identifier of the purchase order."
+            }
+          ]
+        }
+      },
+      {
+        "path": "equipment/{equipmentId}",
+        "definition": {
+          "entityName": "Equipment",
+          "schema": {
+            "$ref": "#/backend/entities/Equipment"
+          },
+          "description": "Stores equipment data, including organization ID. Organization ID is used for access control.",
+          "params": [
+            {
+              "name": "equipmentId",
+              "description": "The unique identifier of the equipment."
+            }
+          ]
+        }
+      },
+      {
+        "path": "clients/{clientId}",
+        "definition": {
+          "entityName": "Client",
+          "schema": {
+            "$ref": "#/backend/entities/Client"
+          },
+          "description": "Stores client data.  Organization ID is used for access control.",
+          "params": [
+            {
+              "name": "clientId",
+              "description": "The unique identifier of the client."
+            }
+          ]
+        }
+      },
+      {
+        "path": "projectClients/{projectClientId}",
+        "definition": {
+          "entityName": "ProjectMember",
+          "schema": {
+            "$ref": "#/backend/entities/ProjectMember"
+          },
+          "description": "Stores project client data, linking clients to projects and defining their permissions. Project ID and client ID are used for access control.",
+          "params": [
+            {
+              "name": "projectClientId",
+              "description": "The unique identifier of the project client."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to support a construction ERP system (Constructo IPS) with a focus on access control, scalability, and debuggability, adhering to the core design principles and strategy mandates. It leverages denormalization, structural segregation, and standardized access modeling to ensure secure and efficient operations.\n\n**Authorization Independence (CRITICAL):**  To avoid hierarchical authorization dependencies, key authorization data is denormalized. For instance, the `organizationId` is included in every entity that belongs to an organization (e.g., Projects, Warehouses, Products, Equipment). This eliminates the need for `get()` calls in security rules to check the parent organization, allowing atomic operations (transactions/batches) and easier debugging.  For Project-related entities, `projectId` serves a similar role, enabling project-level access controls without needing to fetch parent project data.\n\nFor collaborative data like project membership, the `projectMembers` collection is used, and its data can be denormalized into other project-related entities if needed to avoid `get()` calls. However, the current structure assumes that listing `projectMembers` is acceptable and doesn't require denormalization into, for example, `programTasks`.\n\n**Clarity of Intent (Debuggability):** The structure makes authorization intent explicit through clear naming conventions and structural segregation.  For example, user-owned data resides under `/users/{userId}`, and project-related data under `/projects/{projectId}`.  The use of membership maps (if needed) and dedicated collections for global roles further enhances clarity.\n\n**DBAC (No Custom Claims):** Roles are stored in the database in the `users` collection (`role` field). Security rules rely solely on `request.auth.uid` and data in the database, avoiding custom claims which can be difficult to manage and debug.\n\n**QAPs (Rules are not Filters):**  The structure supports secure `list` operations by segregating data based on access requirements.  For example, project documents that are visible to clients have a `visibleToClient` field, allowing rules to filter based on this field without compromising security.  Authorization Independence ensures list operations do not require fetching related data to authorize access. Segregation can be applied if there were different types of projects (e.g. 'public' projects) which would require more complex rules.  Membership Maps can also be applied to support QAPs when a user has an explicit permission or role to access the data.\n\n**Invariants:** The structure supports the integrity of ownership, timestamps, and denormalized data.  For example, the `createdBy` field in entities like `ProgressLog` and `Document` ensures that ownership is tracked.  Timestamps like `createdAt` and `approvedAt` provide auditing information.  Denormalized data (e.g., `organizationId` in `Project`) ensures consistency and avoids the need for complex transactions to update related data.\n"
+  }
+}
