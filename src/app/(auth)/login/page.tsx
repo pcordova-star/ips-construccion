@@ -63,8 +63,6 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await signInWithEmailAndPassword(auth, loginEmail, loginPassword);
-      // Redirección directa y simple. El layout se encargará de mostrar el loader
-      // mientras se establece la sesión en el lado del cliente.
       router.replace('/dashboard');
     } catch (error: any) {
       toast({
@@ -87,10 +85,8 @@ export default function LoginPage() {
         const userCredential = await createUserWithEmailAndPassword(auth, registerEmail, registerPassword);
         const user = userCredential.user;
 
-        // Create a new organization document with an auto-generated ID
         const orgRef = doc(collection(db, "orgs"));
         
-        // Create the user document
         await setDoc(doc(db, "users", user.uid), {
             displayName: registerName,
             email: registerEmail,
@@ -98,7 +94,6 @@ export default function LoginPage() {
             createdAt: serverTimestamp(),
         });
         
-        // Create the organization document
         await setDoc(orgRef, {
             name: registerCompanyName,
             ownerId: user.uid,
