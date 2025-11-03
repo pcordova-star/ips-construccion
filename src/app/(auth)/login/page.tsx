@@ -62,9 +62,10 @@ export default function LoginPage() {
     }
     setLoading(true);
     try {
-      // Simplemente inicia sesión. El layout se encargará de la redirección.
       await signInWithEmailAndPassword(auth, loginEmail, loginPassword);
-      // No es necesario redirigir aquí, el onAuthStateChanged y el AppLayout lo harán.
+      // Redirección directa y simple. El layout se encargará de mostrar el loader
+      // mientras se establece la sesión en el lado del cliente.
+      router.replace('/dashboard');
     } catch (error: any) {
       toast({
         title: "Error al iniciar sesión",
@@ -115,7 +116,7 @@ export default function LoginPage() {
             description: "Tu cuenta ha sido creada. ¡Bienvenido!",
         });
         
-        // No es necesario redirigir aquí, el onAuthStateChanged y el AppLayout lo harán.
+        router.replace('/dashboard');
 
     } catch (error: any) {
         console.error("Registration error:", error);
