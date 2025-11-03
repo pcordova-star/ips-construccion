@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from 'react';
@@ -19,7 +20,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }, [user, loading, router]);
   
   // Muestra el loader mientras se verifica el estado de autenticación.
-  // Esto es crucial para evitar la condición de carrera.
   if (loading) {
     return (
       <div className="flex h-screen w-full items-center justify-center">
@@ -30,12 +30,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   // Si hay un usuario, renderiza la aplicación.
-  // La redirección ya se manejó en el useEffect.
   if (user) {
     return <AppShell>{children}</AppShell>;
   }
   
-  // Si no hay usuario y la carga ha terminado, la redirección se activará, 
-  // pero mientras tanto podemos mostrar null o un loader para evitar flashes de contenido.
+  // Si no hay usuario y la carga ha terminado, la redirección ya se habrá activado.
+  // Devolvemos null para evitar cualquier renderizado momentáneo de contenido no deseado.
   return null;
 }

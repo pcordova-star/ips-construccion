@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -63,6 +64,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await signInWithEmailAndPassword(auth, loginEmail, loginPassword);
+      // Let the AppLayout handle the redirection
       router.replace('/dashboard');
     } catch (error: any) {
       toast({
@@ -70,7 +72,8 @@ export default function LoginPage() {
         description: getFirebaseErrorMessage(error.code),
         variant: "destructive",
       });
-      setLoading(false);
+    } finally {
+        setLoading(false);
     }
   };
 
@@ -120,6 +123,7 @@ export default function LoginPage() {
             description: getFirebaseErrorMessage(error.code),
             variant: "destructive",
         });
+    } finally {
         setLoading(false);
     }
   }
