@@ -8,24 +8,21 @@ service cloud.firestore {
       return request.auth != null;
     }
     
+    // Función para verificar si un usuario es dueño de su propio documento
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    // Función para obtener los IDs de organización desde el documento del usuario
     function getUserOrgIds() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
     }
 
+    // Función para verificar si un usuario es miembro de una organización específica
     function isOrgMember(orgId) {
       return isSignedIn() && orgId in getUserOrgIds();
     }
     
-    function isOrgAdmin(orgId) {
-      // Asume que el rol está en un mapa 'rolesPorOrg' en el doc del usuario
-      return isOrgMember(orgId) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.rolesPorOrg[orgId] == 'admin';
-    }
-
-
     // --- Reglas por Colección ---
 
     // Usuarios: Solo el dueño puede ver/modificar su propio perfil.
@@ -34,32 +31,38 @@ service cloud.firestore {
       allow create: if isSignedIn(); // Cualquiera puede registrarse
     }
     
-    // Organizaciones: Miembros de la org pueden leerla. Nadie puede modificarla directamente.
+    // Organizaciones: Miembros de la org pueden leerla.
     match /orgs/{orgId} {
         allow get: if isOrgMember(orgId);
-        allow create, update, delete: if false; 
+        allow list, create, update, delete: if false; 
     }
 
-    // Obras (Sitios): Miembros de la org pueden leer. Solo admins o la propia funcion pueden crear/actualizar/borrar.
+    // Obras: Solo miembros de la organización pueden leer y escribir.
     match /obras/{obraId} {
-      allow get, list: if isSignedIn() && isOrgMember(resource.data.orgId);
+      // Un usuario puede leer (get) un documento de obra si pertenece a esa organización.
+      allow get: if isSignedIn() && isOrgMember(resource.data.orgId);
+      
+      // Un usuario puede listar (list) obras SOLO si filtra la consulta por su(s) organización(es).
+      allow list: if isSignedIn() && request.query.get("orgId") in getUserOrgIds();
+
+      // Un usuario puede crear una obra si el orgId del nuevo documento está en su lista de orgs.
       allow create: if isSignedIn() && request.resource.data.orgId in getUserOrgIds();
-      allow update: if isSignedIn() && isOrgMember(resource.data.orgId); // Ajustar a admin si es necesario
-      allow delete: if isSignedIn() && isOrgMember(resource.data.orgId); // Ajustar a admin si es necesario
+      
+      // Un usuario puede actualizar una obra si pertenece a esa organización.
+      allow update: if isSignedIn() && isOrgMember(resource.data.orgId);
+      
+      // La eliminación debe ser manejada preferiblemente por una Cloud Function.
+      allow delete: if false; 
     }
 
-    // Subcolecciones de Obras (ej. tasks, communications, etc.)
+    // Subcolecciones de Obras (presupuestos, tareas, etc.)
     match /obras/{obraId}/{subcollection}/{docId} {
+        // Permite leer/escribir si el usuario tiene acceso a la obra padre.
         allow read, write: if isSignedIn() && get(/databases/$(database)/documents/obras/$(obraId)).data.orgId in getUserOrgIds();
     }
     
     // Colecciones a nivel raíz
     match /clientRequests/{docId} {
-        allow read: if isSignedIn();
-        allow create: if true;
-    }
-    
-    match /clientEvaluations/{docId} {
         allow read: if isSignedIn();
         allow create: if true;
     }
