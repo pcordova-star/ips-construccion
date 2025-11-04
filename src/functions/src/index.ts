@@ -127,7 +127,6 @@ export const uploadFile = functions
         code: err?.code,
       });
 
-      // Si ya es un HttpsError, lo re-lanzamos tal cual
       if (err instanceof functions.https.HttpsError) {
         throw err;
       }

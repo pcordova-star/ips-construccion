@@ -92,12 +92,13 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
         reader.onload = async (e) => {
             try {
                 const result = e.target?.result as string; // Esto es el dataURL completo
+                const fileBase64 = result;
                 
                 const uploadFileCallable = httpsCallable(functions, "uploadFile");
                 
                 await uploadFileCallable({
                     siteId,
-                    fileBase64: result, // Enviamos el dataURL completo
+                    fileBase64: fileBase64,
                     fileName: file.name,
                     contentType: file.type,
                     description,
