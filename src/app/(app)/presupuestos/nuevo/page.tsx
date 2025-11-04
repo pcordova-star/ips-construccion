@@ -146,8 +146,10 @@ export default function NuevoPresupuestoPage() {
   const [masterPrices, setMasterPrices] = React.useState<MasterPriceItem[]>([]);
 
   React.useEffect(() => {
-    if (authLoading || !userProfile?.orgIds?.[0]) {
-      if (!authLoading) setLoading(false);
+    if (authLoading) return;
+    if (!userProfile?.orgIds?.[0]) {
+      setLoading(false);
+      toast({title: "Error", description: "No se pudo identificar tu organización.", variant: "destructive"});
       return;
     }
     
@@ -156,17 +158,16 @@ export default function NuevoPresupuestoPage() {
     const fetchInitialData = async () => {
         setLoading(true);
         try {
-            // Siempre cargar obras y precios maestros
             const obrasCol = collection(db, "obras");
             const qObras = query(obrasCol, where("orgId", "==", orgId), orderBy("name"));
             const obrasSnapshot = await getDocs(qObras);
             const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as Obra);
             setObras(obrasList);
 
+            // Fetch master prices
+            const prices = new Map<string, { unit: string, unitPrice: number, date: Timestamp }>();
             const presupuestosQuery = query(collection(db, "presupuestos"), where("orgId", "==", orgId));
             const presupuestosSnapshot = await getDocs(presupuestosQuery);
-
-            const prices = new Map<string, { unit: string, unitPrice: number, date: Timestamp }>();
 
             for (const budgetDoc of presupuestosSnapshot.docs) {
                 const itemsColRef = collection(budgetDoc.ref, "items");
@@ -184,13 +185,12 @@ export default function NuevoPresupuestoPage() {
                     }
                 });
             }
-
             const masterPriceList = Array.from(prices.entries()).map(([key, value]) => {
                 const [name] = key.split('#');
                 return { value: name, label: name.charAt(0).toUpperCase() + name.slice(1), unit: value.unit, unitPrice: value.unitPrice };
             });
             setMasterPrices(masterPriceList);
-            
+
 
             const obraIdFromUrl = searchParams.get('obraId');
             
