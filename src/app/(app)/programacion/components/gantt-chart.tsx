@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -60,6 +59,7 @@ import {
   limit,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { useCollection, useMemoFirebase } from "@/firebase";
 
 import { Task, getTaskStatus, statusConfig, DailyProgress } from "../lib/types";
 import { GanttBudgetCards } from "./gantt-budget-cards";
@@ -110,7 +110,6 @@ type BudgetItem = {
 };
 
 export function GanttChart({ obra, tasks, photos, setTasks }: GanttChartProps) {
-  const [tasksState, setTasksState] = React.useState<Task[]>([]);
   const [isTaskDialogOpen, setIsTaskDialogOpen] = React.useState(false);
   const [isProgressDialogOpen, setIsProgressDialogOpen] = React.useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = React.useState(false);
@@ -130,6 +129,59 @@ export function GanttChart({ obra, tasks, photos, setTasks }: GanttChartProps) {
   
   const timelineRef = React.useRef<HTMLDivElement>(null);
   const printRef = React.useRef<HTMLDivElement>(null);
+
+  const tasksQuery = useMemoFirebase(() => {
+    if (!obra?.id) return null;
+    return query(collection(db, "tasks"), where("siteId", "==", obra.id));
+  }, [obra?.id]);
+
+  const { data: tasksData, isLoading: tasksLoading, error: tasksError } = useCollection<Omit<Task, 'status' | 'progress'>>(tasksQuery);
+
+  const tasksState = React.useMemo(() => {
+    if (!tasksData) return [];
+    
+    const processedTasks = tasksData.map(taskData => {
+        const { status, progress } = getTaskStatus(taskData);
+        return {
+            ...taskData,
+            progress,
+            status,
+        } as Task;
+    });
+
+    return processedTasks.sort((a, b) => {
+        if (a.itemNumber && b.itemNumber) {
+            const aParts = a.itemNumber.split('.').map(Number);
+            const bParts = b.itemNumber.split('.').map(Number);
+            for (let i = 0; i < Math.max(aParts.length, bParts.length); i++) {
+                if ((aParts[i] || 0) !== (bParts[i] || 0)) {
+                    return (aParts[i] || 0) - (bParts[i] || 0);
+                }
+            }
+        }
+        return a.start.toMillis() - b.start.toMillis();
+    });
+  }, [tasksData]);
+
+  React.useEffect(() => {
+    setTasks(tasksState);
+  }, [tasksState, setTasks]);
+
+  React.useEffect(() => {
+    if (obra?.id) {
+        const budgetsQuery = query(
+            collection(db, "presupuestos"),
+            where("obraId", "==", obra.id),
+            where("status", "in", ["Aprobado", "Presentado"])
+        );
+        getDocs(budgetsQuery).then(budgetsSnapshot => {
+            const budgetsList = budgetsSnapshot.docs.map(doc => ({id: doc.id, ...doc.data()})) as ApprovedBudget[];
+            setApprovedBudgets(budgetsList);
+        });
+    } else {
+      setApprovedBudgets([]);
+    }
+  }, [obra]);
 
 
   const filteredTasks = React.useMemo(() => {
@@ -161,86 +213,6 @@ export function GanttChart({ obra, tasks, photos, setTasks }: GanttChartProps) {
     const count = additionalTasks.length;
     return { totalCost, count };
   }, [tasksState]);
-
-
-  React.useEffect(() => {
-    if (obra?.id) {
-      const tasksCol = collection(db, "tasks");
-      const q = query(tasksCol, where("siteId", "==", obra.id));
-      
-      const unsubscribe = onSnapshot(q, async (querySnapshot) => {
-        const tasksListPromises = querySnapshot.docs.map(
-            async (doc: QueryDocumentSnapshot<DocumentData>) => {
-                const data = doc.data();
-                
-                const progressHistoryQuery = query(
-                    collection(db, "tasks", doc.id, "dailyProgress"),
-                    orderBy("date", "desc")
-                );
-
-                const progressHistorySnapshot = await getDocs(progressHistoryQuery);
-                const dailyProgress = progressHistorySnapshot.docs.map(
-                    (progressDoc) => ({ id: progressDoc.id, ...progressDoc.data() } as DailyProgress)
-                );
-
-                const taskData = {
-                    id: doc.id,
-                    siteId: data.siteId,
-                    name: data.name,
-                    itemNumber: data.itemNumber,
-                    start: data.start as Timestamp,
-                    end: data.end as Timestamp,
-                    cost: data.cost,
-                    quantity: data.quantity || 0,
-                    unit: data.unit || '',
-                    isAdditional: data.isAdditional || false,
-                    dailyProgress: dailyProgress,
-                } as Omit<Task, 'status' | 'progress'>;
-                
-                const { status, progress } = getTaskStatus(taskData);
-                
-                return {
-                    ...taskData,
-                    progress: progress,
-                    status: status,
-                } as Task;
-            }
-        );
-
-        const tasksList = await Promise.all(tasksListPromises);
-        const sortedTasks = tasksList.sort((a, b) => {
-             if (a.itemNumber && b.itemNumber) {
-                const aParts = a.itemNumber.split('.').map(Number);
-                const bParts = b.itemNumber.split('.').map(Number);
-                for (let i = 0; i < Math.max(aParts.length, bParts.length); i++) {
-                    if ((aParts[i] || 0) !== (bParts[i] || 0)) {
-                        return (aParts[i] || 0) - (bParts[i] || 0);
-                    }
-                }
-            }
-            return a.start.toMillis() - b.start.toMillis();
-        });
-        setTasksState(sortedTasks);
-        setTasks(sortedTasks); // Update parent component
-
-        const budgetsQuery = query(
-            collection(db, "presupuestos"),
-            where("obraId", "==", obra.id),
-            where("status", "in", ["Aprobado", "Presentado"])
-        );
-        const budgetsSnapshot = await getDocs(budgetsQuery);
-        const budgetsList = budgetsSnapshot.docs.map(doc => ({id: doc.id, ...doc.data()})) as ApprovedBudget[];
-        setApprovedBudgets(budgetsList);
-
-      });
-
-      return () => unsubscribe();
-    } else {
-      setTasksState([]);
-      setTasks([]);
-      setApprovedBudgets([]);
-    }
-  }, [obra, setTasks]);
 
 
   const openTaskDialog = (task: Task | null = null) => {
@@ -480,7 +452,7 @@ export function GanttChart({ obra, tasks, photos, setTasks }: GanttChartProps) {
                      <Card>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <CardTitle className="text-sm font-medium">N° de Partidas Adicionales</CardTitle>
-                            <FilePlus className="h-4 w-4 text-muted-foreground" />
+                            <FilePlus className="mr-2 h-4 w-4" />
                         </CardHeader>
                         <CardContent>
                             <div className="text-2xl font-bold">
