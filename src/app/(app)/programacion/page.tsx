@@ -70,7 +70,6 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
     const [description, setDescription] = React.useState("");
     const [photoDate, setPhotoDate] = React.useState<Date | undefined>(new Date());
     const { toast } = useToast();
-    const { user } = useAuth();
 
     const handlePhotoUpload = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -80,23 +79,18 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
             return;
         }
 
-        if (!user) {
-            toast({ title: "Error", description: "Debes estar autenticado para subir archivos.", variant: "destructive" });
-            return;
-        }
-
         setIsUploading(true);
         const reader = new FileReader();
 
         reader.onload = async (e) => {
             try {
-                const fileBase64 = e.target?.result as string; 
+                const result = e.target?.result as string; // "data:image/jpeg;base64,AAAAAA..."
                 
                 const uploadFileCallable = httpsCallable(functions, "uploadFile");
                 
                 await uploadFileCallable({
                     siteId,
-                    fileBase64, // Enviar el dataURL completo, el backend lo limpiará
+                    fileBase64: result, // Enviar el dataURL completo
                     fileName: file.name,
                     contentType: file.type,
                     description,

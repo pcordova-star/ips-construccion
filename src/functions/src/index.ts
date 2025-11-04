@@ -36,57 +36,106 @@ export const uploadFile = functions
   .region("us-central1")
   .https.onCall(async (data, context) => {
     try {
-        if (!context.auth) {
-            throw new functions.https.HttpsError("unauthenticated", "El usuario debe estar autenticado para subir archivos.");
-        }
+      console.log(
+        "uploadFile data recibido:",
+        JSON.stringify(data).substring(0, 200) + "..."
+      );
 
-        const { siteId, fileBase64, fileName, contentType, description, photoDate } = data || {};
+      const {
+        siteId,
+        fileBase64,
+        fileName,
+        contentType,
+        description,
+        photoDate,
+      } = data || {};
 
-        if (!siteId || !fileBase64 || typeof fileBase64 !== "string" || !fileName || !contentType) {
-            console.error("Datos inválidos recibidos:", { siteId, fileBase64Len: fileBase64?.length, fileName, contentType });
-            throw new functions.https.HttpsError("invalid-argument", "Faltan datos esenciales: siteId, fileBase64, fileName o contentType.");
-        }
-
-        const base64Clean = fileBase64.includes(",") ? fileBase64.split(",")[1] : fileBase64;
-        const buffer = Buffer.from(base64Clean, "base64");
-        const bucket = admin.storage().bucket();
-        const filePath = `projectPhotos/${siteId}/${Date.now()}-${fileName}`;
-        const file = bucket.file(filePath);
-
-        await file.save(buffer, { contentType, resumable: false });
-        await file.makePublic();
-        const fileUrl = file.publicUrl();
-
-        let photoDateValue: FirebaseFirestore.Timestamp | FirebaseFirestore.FieldValue = admin.firestore.FieldValue.serverTimestamp();
-        if (photoDate) {
-            const d = new Date(photoDate);
-            if (!isNaN(d.getTime())) {
-                photoDateValue = admin.firestore.Timestamp.fromDate(d);
-            }
-        }
-
-        await admin.firestore().collection("projectPhotos").add({
-            siteId,
-            fileUrl,
-            storagePath: filePath,
-            fileName,
-            description: description || "",
-            photoDate: photoDateValue,
-            createdBy: context.auth.uid,
-            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      // Validación básica
+      if (
+        !siteId ||
+        !fileBase64 ||
+        typeof fileBase64 !== "string" ||
+        !fileName ||
+        !contentType
+      ) {
+        console.error("Datos inválidos:", {
+          siteId,
+          fileBase64Len: (fileBase64 as string | undefined)?.length,
+          fileName,
+          contentType,
         });
 
-        return { success: true, url: fileUrl };
+        throw new functions.https.HttpsError(
+          "invalid-argument",
+          "Faltan siteId, fileBase64, fileName o contentType"
+        );
+      }
 
-    } catch (err: any) {
-        console.error("Error en uploadFile:", { message: err?.message, code: err?.code, stack: err?.stack });
-        if (err instanceof functions.https.HttpsError) {
-            throw err;
+      const base64Clean = fileBase64.includes(",")
+        ? fileBase64.split(",")[1]
+        : fileBase64;
+
+      const buffer = Buffer.from(base64Clean, "base64");
+
+      const bucket = admin.storage().bucket();
+      const path = `projectPhotos/${siteId}/${Date.now()}-${fileName}`;
+      const file = bucket.file(path);
+
+      await file.save(buffer, {
+        contentType,
+        resumable: false,
+      });
+
+      await file.makePublic();
+      const url = file.publicUrl();
+
+      let photoDateValue:
+        | FirebaseFirestore.Timestamp
+        | FirebaseFirestore.FieldValue;
+
+      if (photoDate) {
+        const d = new Date(photoDate);
+        if (isNaN(d.getTime())) {
+          console.warn("photoDate inválida, se usará serverTimestamp:", photoDate);
+          photoDateValue = admin.firestore.FieldValue.serverTimestamp();
+        } else {
+          photoDateValue = admin.firestore.Timestamp.fromDate(d);
         }
-        throw new functions.https.HttpsError("internal", err.message || "Error interno al subir el archivo.");
+      } else {
+        photoDateValue = admin.firestore.FieldValue.serverTimestamp();
+      }
+
+      await admin.firestore().collection("projectPhotos").add({
+        siteId,
+        fileUrl: url,
+        storagePath: path,
+        fileName,
+        description: description || "",
+        photoDate: photoDateValue,
+        createdBy: context.auth?.uid || null,
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+
+      console.log("Foto subida OK:", { path, url });
+
+      return { success: true, url, path };
+    } catch (err: any) {
+      console.error("Error en uploadFile:", {
+        message: err?.message,
+        stack: err?.stack,
+        code: err?.code,
+      });
+
+      if (err instanceof functions.https.HttpsError) {
+        throw err;
+      }
+
+      throw new functions.https.HttpsError(
+        "internal",
+        err?.message || "Error interno en uploadFile"
+      );
     }
   });
-
 
 export const createSite = functions.region("us-central1").https.onCall(async (data, context) => {
   try {
