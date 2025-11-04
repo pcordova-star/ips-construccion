@@ -63,6 +63,15 @@ type ProjectPhoto = {
     createdAt: Timestamp;
 }
 
+function fileToBase64(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = error => reject(error);
+    });
+}
+
 function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: string, siteName: string, onUploadComplete: () => void }) {
     const [isOpen, setIsOpen] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
@@ -75,56 +84,38 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
     const handlePhotoUpload = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
 
-        if (!user) {
-            toast({ title: "Error", description: "Debes estar autenticado para subir fotos.", variant: "destructive" });
-            return;
-        }
-        if (!file) {
-            toast({ title: "Error", description: "Por favor, selecciona una foto.", variant: "destructive" });
-            return;
-        }
-        if (!photoDate) {
-            toast({ title: "Error", description: "Por favor, selecciona la fecha de la foto.", variant: "destructive" });
+        if (!user || !file || !photoDate) {
+            toast({ title: "Error", description: "Faltan datos para subir la foto.", variant: "destructive" });
             return;
         }
 
         setIsUploading(true);
         
         try {
-            const reader = new FileReader();
-            reader.readAsDataURL(file);
-            reader.onload = async () => {
-                const fileBase64 = reader.result as string;
+            const fileBase64 = await fileToBase64(file);
+            const functions = getFunctions();
+            const uploadProjectPhoto = httpsCallable(functions, 'uploadProjectPhoto');
+            
+            await uploadProjectPhoto({
+                siteId: siteId,
+                fileName: file.name,
+                fileBase64: fileBase64,
+                description: description,
+                photoDate: photoDate.toISOString(),
+            });
 
-                const functions = getFunctions();
-                const uploadProjectPhoto = httpsCallable(functions, 'uploadProjectPhoto');
-                
-                await uploadProjectPhoto({
-                    siteId: siteId,
-                    fileName: file.name,
-                    fileBase64: fileBase64,
-                    description: description,
-                    photoDate: photoDate.toISOString(),
-                });
-
-                toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
-                
-                setTimeout(() => {
-                    setIsOpen(false);
-                    onUploadComplete();
-                    setFile(null);
-                    setDescription("");
-                    setPhotoDate(new Date());
-                    setIsUploading(false);
-                }, 500);
-            };
-            reader.onerror = (error) => {
-                throw new Error("Error convirtiendo el archivo a base64.");
-            };
+            toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
+            
+            setIsOpen(false);
+            onUploadComplete();
+            setFile(null);
+            setDescription("");
+            setPhotoDate(new Date());
 
         } catch (error: any) {
             console.error("Upload error:", error);
             toast({ title: "Error de Subida", description: error.message || `No se pudo subir la foto.`, variant: "destructive"});
+        } finally {
             setIsUploading(false);
         }
     };

@@ -5,8 +5,9 @@
  * This file exports all the Cloud Functions for the project.
  */
 import * as admin from 'firebase-admin';
-import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
+import * as functions from 'firebase-functions';
 import { getStorage } from 'firebase-admin/storage';
+import { HttpsError } from 'firebase-functions/v2/https';
 
 
 // Inicializa la app de admin solo si no ha sido inicializada antes.
@@ -35,30 +36,32 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
   return out;
 }
 
-export const uploadProjectPhoto = onCall({ region: 'us-central1' }, async (req) => {
-    if (!req.auth?.uid) {
-        throw new HttpsError("unauthenticated", "El usuario no está autenticado.");
+// Rewritten with v1 syntax for onCall to ensure CORS compatibility
+export const uploadProjectPhoto = functions.region('us-central1').https.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "El usuario no está autenticado.");
     }
-    const { siteId, fileName, fileBase64 } = req.data;
+
+    const { siteId, fileName, fileBase64 } = data;
     if (!siteId || !fileName || !fileBase64) {
-        throw new HttpsError("invalid-argument", "Faltan datos para subir la foto (siteId, fileName, fileBase64).");
+        throw new functions.https.HttpsError("invalid-argument", "Faltan datos para subir la foto (siteId, fileName, fileBase64).");
     }
 
     try {
         const bucket = getStorage().bucket();
-        
         const base64EncodedString = fileBase64.split(',')[1];
         if (!base64EncodedString) {
-            throw new HttpsError("invalid-argument", "El formato de los datos base64 es inválido.");
+            throw new functions.https.HttpsError("invalid-argument", "El formato de los datos base64 es inválido.");
         }
         
         const buffer = Buffer.from(base64EncodedString, 'base64');
+        const contentType = fileBase64.split(';')[0].split(':')[1] || 'application/octet-stream';
         const filePath = `projectPhotos/${siteId}/${Date.now()}-${fileName}`;
         const file = bucket.file(filePath);
 
         await file.save(buffer, {
             metadata: { 
-                contentType: fileBase64.split(';')[0].split(':')[1] || 'application/octet-stream',
+                contentType,
                 cacheControl: 'public, max-age=31536000',
             },
         });
@@ -67,13 +70,13 @@ export const uploadProjectPhoto = onCall({ region: 'us-central1' }, async (req) 
         const fileUrl = file.publicUrl();
 
         await admin.firestore().collection("projectPhotos").add({
-            siteId,
-            fileUrl,
+            siteId: siteId,
+            fileUrl: fileUrl,
             storagePath: filePath,
-            fileName,
-            description: req.data.description || "",
-            photoDate: admin.firestore.Timestamp.fromDate(new Date(req.data.photoDate)),
-            createdBy: req.auth.uid,
+            fileName: fileName,
+            description: data.description || "",
+            photoDate: admin.firestore.Timestamp.fromDate(new Date(data.photoDate)),
+            createdBy: context.auth.uid,
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
         });
         
@@ -81,45 +84,45 @@ export const uploadProjectPhoto = onCall({ region: 'us-central1' }, async (req) 
 
     } catch (error: any) {
         console.error("Error uploading photo via Cloud Function:", error);
-        throw new HttpsError("internal", "No se pudo subir la foto.", error.message);
+        throw new functions.https.HttpsError("internal", "No se pudo subir la foto.", error.message);
     }
 });
 
 
-export const createSite = onCall({ region: "us-central1", cors: true }, async (req) => {
+export const createSite = functions.region("us-central1").https.onCall(async (data, context) => {
   try {
-    if (!req.auth?.uid) {
-      throw new HttpsError("unauthenticated", "El usuario no está autenticado. Por favor, inicia sesión de nuevo.");
+    if (!context.auth?.uid) {
+      throw new functions.https.HttpsError("unauthenticated", "El usuario no está autenticado. Por favor, inicia sesión de nuevo.");
     }
-    const uid = req.auth.uid;
+    const uid = context.auth.uid;
 
     const userDocSnap = await admin.firestore().collection('users').doc(uid).get();
     if (!userDocSnap.exists) {
-        throw new HttpsError("failed-precondition", "El registro del usuario no fue encontrado en la base de datos.");
+        throw new functions.https.HttpsError("failed-precondition", "El registro del usuario no fue encontrado en la base de datos.");
     }
 
     const userData = userDocSnap.data();
     const orgIds = userData?.orgIds as string[];
 
     if (!orgIds || orgIds.length === 0) {
-        throw new HttpsError("failed-precondition", "El usuario no tiene una organización activa asociada a su perfil.");
+        throw new functions.https.HttpsError("failed-precondition", "El usuario no tiene una organización activa asociada a su perfil.");
     }
     const orgId = orgIds[0]; // Usamos la primera organización por defecto.
     
     if (!isNonEmptyString(orgId)) {
-      throw new HttpsError("failed-precondition", "El ID de la organización no es válido.");
+      throw new functions.https.HttpsError("failed-precondition", "El ID de la organización no es válido.");
     }
 
     const { 
       name, description, clientName, clientEmail, address, city, amount, 
       status, solicitaAnticipo, anticipoPorcentaje, latitude, longitude, tipo 
-    } = (req.data ?? {}) as { [key: string]: any };
+    } = data ?? {};
 
     if (!isNonEmptyString(name)) {
-      throw new HttpsError("invalid-argument", "El campo 'name' es obligatorio.");
+      throw new functions.https.HttpsError("invalid-argument", "El campo 'name' es obligatorio.");
     }
     if (!["obra", "planta", "faena"].includes(tipo as any)) {
-      throw new HttpsError("invalid-argument", "El campo 'tipo' debe ser 'obra', 'planta' o 'faena'.");
+      throw new functions.https.HttpsError("invalid-argument", "El campo 'tipo' debe ser 'obra', 'planta' o 'faena'.");
     }
 
     const payload = stripUndefined({
@@ -151,13 +154,13 @@ export const createSite = onCall({ region: "us-central1", cors: true }, async (r
         message: e?.message,
         stack: e?.stack,
         details: e?.details,
-        data: req?.data,
+        data: data,
     });
     
-    if (e instanceof HttpsError) {
+    if (e instanceof functions.https.HttpsError) {
       throw e;
     }
     
-    throw new HttpsError("unknown", "Ocurrió un error inesperado al crear el sitio. Revisa los logs de 'createSite' en Firebase para más detalles.");
+    throw new functions.https.HttpsError("unknown", "Ocurrió un error inesperado al crear el sitio. Revisa los logs de 'createSite' en Firebase para más detalles.");
   }
 });
