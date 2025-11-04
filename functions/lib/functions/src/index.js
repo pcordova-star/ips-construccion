@@ -8,8 +8,6 @@ exports.createSite = exports.uploadFile = exports.sendWelcomeEmail = exports.mar
  */
 const functions = require("firebase-functions");
 const admin = require("firebase-admin");
-const cors = require("cors");
-const corsHandler = cors({ origin: true });
 // Inicializa la app de admin solo si no ha sido inicializada antes.
 if (!admin.apps.length) {
     admin.initializeApp();
@@ -112,31 +110,19 @@ exports.uploadFile = functions
     }
 });
 exports.createSite = functions.region("us-central1").https.onCall(async (data, context) => {
-    var _a;
+    var _a, _b, _c;
     try {
         if (!((_a = context.auth) === null || _a === void 0 ? void 0 : _a.uid)) {
-            throw new functions.https.HttpsError("unauthenticated", "El usuario no está autenticado. Por favor, inicia sesión de nuevo.");
+            throw new functions.https.HttpsError("unauthenticated", "El usuario no está autenticado.");
         }
-        const uid = context.auth.uid;
-        const userDocSnap = await admin.firestore().collection('users').doc(uid).get();
-        if (!userDocSnap.exists) {
-            throw new functions.https.HttpsError("failed-precondition", "El registro del usuario no fue encontrado en la base de datos.");
+        const userDocSnap = await admin.firestore().collection('users').doc(context.auth.uid).get();
+        if (!userDocSnap.exists || !((_c = (_b = userDocSnap.data()) === null || _b === void 0 ? void 0 : _b.orgIds) === null || _c === void 0 ? void 0 : _c[0])) {
+            throw new functions.https.HttpsError("failed-precondition", "El usuario no tiene una organización asignada.");
         }
-        const userData = userDocSnap.data();
-        const orgIds = userData === null || userData === void 0 ? void 0 : userData.orgIds;
-        if (!orgIds || orgIds.length === 0) {
-            throw new functions.https.HttpsError("failed-precondition", "El usuario no tiene una organización activa asociada a su perfil.");
-        }
-        const orgId = orgIds[0]; // Usamos la primera organización por defecto.
-        if (!isNonEmptyString(orgId)) {
-            throw new functions.https.HttpsError("failed-precondition", "El ID de la organización no es válido.");
-        }
+        const orgId = userDocSnap.data().orgIds[0];
         const { name, description, clientName, clientEmail, address, city, amount, status, solicitaAnticipo, anticipoPorcentaje, latitude, longitude, tipo } = data !== null && data !== void 0 ? data : {};
-        if (!isNonEmptyString(name)) {
-            throw new functions.https.HttpsError("invalid-argument", "El campo 'name' es obligatorio.");
-        }
-        if (!["obra", "planta", "faena"].includes(tipo)) {
-            throw new functions.https.HttpsError("invalid-argument", "El campo 'tipo' debe ser 'obra', 'planta' o 'faena'.");
+        if (!isNonEmptyString(name) || !["obra", "planta", "faena"].includes(tipo)) {
+            throw new functions.https.HttpsError("invalid-argument", "El nombre y el tipo de sitio son obligatorios.");
         }
         const payload = stripUndefined({
             orgId,
@@ -150,27 +136,18 @@ exports.createSite = functions.region("us-central1").https.onCall(async (data, c
             status: status || "En Estudio",
             solicitaAnticipo: !!solicitaAnticipo,
             anticipoPorcentaje: Number(anticipoPorcentaje) || 0,
-            latitude,
-            longitude,
-            tipo,
+            latitude, longitude, tipo,
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
+            createdBy: context.auth.uid,
         });
         const ref = await admin.firestore().collection("obras").add(payload);
         return { id: ref.id };
     }
     catch (e) {
-        console.error("createSite> error REAL:", {
-            name: e === null || e === void 0 ? void 0 : e.name,
-            code: e === null || e === void 0 ? void 0 : e.code,
-            message: e === null || e === void 0 ? void 0 : e.message,
-            stack: e === null || e === void 0 ? void 0 : e.stack,
-            details: e === null || e === void 0 ? void 0 : e.details,
-            data: data,
-        });
-        if (e instanceof functions.https.HttpsError) {
+        console.error("Error en createSite:", { message: e === null || e === void 0 ? void 0 : e.message, code: e === null || e === void 0 ? void 0 : e.code });
+        if (e instanceof functions.https.HttpsError)
             throw e;
-        }
-        throw new functions.https.HttpsError("unknown", "Ocurrió un error inesperado al crear el sitio. Revisa los logs de 'createSite' en Firebase para más detalles.");
+        throw new functions.https.HttpsError("unknown", "Ocurrió un error inesperado al crear el sitio.");
     }
 });
 //# sourceMappingURL=index.js.map
