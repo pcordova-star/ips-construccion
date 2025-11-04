@@ -42,21 +42,19 @@ export const uploadFile = functions
         );
       }
       
-      console.log("uploadFile data:", data);
-
-      const { siteId, fileBase64, fileName, contentType, description, photoDate } = data || {};
+      const { siteId, fileBase64, fileName, contentType, description, photoDate } = data;
 
       if (!siteId || !fileBase64 || !fileName || !contentType || !photoDate) {
-        console.error("Datos inválidos:", { siteId, fileBase64Len: fileBase64?.length, fileName, contentType, photoDate });
+        console.error("Invalid data provided:", { siteId, fileName, contentType, photoDate });
         throw new functions.https.HttpsError(
           "invalid-argument",
-          "Faltan siteId, fileBase64, fileName, contentType o photoDate"
+          "Invalid file data provided."
         );
       }
 
       const buffer = Buffer.from(fileBase64, "base64");
 
-      const bucket = admin.storage().bucket(); // usa tu bucket por defecto
+      const bucket = admin.storage().bucket();
       const path = `projectPhotos/${siteId}/${Date.now()}-${fileName}`;
       const file = bucket.file(path);
 
@@ -79,15 +77,16 @@ export const uploadFile = functions
           createdAt: admin.firestore.FieldValue.serverTimestamp(),
       });
 
-      console.log("Foto subida correctamente:", { path, url });
-
       return { success: true, url, path };
     } catch (err: any) {
-      console.error("Error en uploadFile:", err);
-      // Esto evita el INTERNAL genérico y te da un mensaje claro en el frontend
+      console.error("Error en uploadFile:", {
+          message: err.message,
+          code: err.code,
+          details: err.details
+      });
       throw new functions.https.HttpsError(
-        "internal",
-        err?.message || "Error interno en uploadFile"
+        err.code || "internal",
+        err.message || "Error interno en uploadFile"
       );
     }
   });
