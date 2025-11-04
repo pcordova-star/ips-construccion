@@ -23,4 +23,4 @@ const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 // Get references to the services
 export const db = getFirestore(app);
 export const auth = getAuth(app);
-export const storage = getStorage(app, firebaseConfig.storageBucket);
+export const storage = getStorage(app);
