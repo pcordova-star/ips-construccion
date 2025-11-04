@@ -11,9 +11,11 @@ service cloud.firestore {
 
     function isOrgMember(orgId) {
       let userDoc = get(path("/users/" + request.auth.uid));
+      // La forma correcta de acceder a los datos es a través de userDoc.data
+      // Y para verificar la pertenencia a una lista, se usa 'in'.
       return isSignedIn() 
         && exists(path("/users/" + request.auth.uid))
-        && userDoc.data.orgIds.hasAny([orgId]);
+        && orgId in userDoc.data.orgIds;
     }
 
     // --- Reglas para Colecciones ---
