@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview Main Cloud Functions file.
@@ -6,6 +5,8 @@
  */
 import * as admin from 'firebase-admin';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { getStorage } from 'firebase-admin/storage';
+
 
 // Inicializa la app de admin solo si no ha sido inicializada antes.
 if (!admin.apps.length) {
@@ -32,6 +33,59 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
   for (const [k, v] of Object.entries(obj)) if (v !== undefined) out[k] = v;
   return out;
 }
+
+export const uploadProjectPhoto = onCall({ cors: true, region: 'us-central1' }, async (req) => {
+    if (!req.auth?.uid) {
+        throw new HttpsError("unauthenticated", "El usuario no está autenticado.");
+    }
+    const { siteId, fileName, fileBase64, description, photoDate } = req.data;
+    if (!siteId || !fileName || !fileBase64) {
+        throw new HttpsError("invalid-argument", "Faltan datos para subir la foto (siteId, fileName, fileBase64).");
+    }
+
+    try {
+        const bucket = getStorage().bucket();
+        
+        const base64EncodedString = fileBase64.split(',')[1];
+        if (!base64EncodedString) {
+            throw new HttpsError("invalid-argument", "El formato de los datos base64 es inválido.");
+        }
+        
+        const buffer = Buffer.from(base64EncodedString, 'base64');
+        const filePath = `projectPhotos/${siteId}/${Date.now()}-${fileName}`;
+        const file = bucket.file(filePath);
+
+        await file.save(buffer, {
+            metadata: { 
+                contentType: fileBase64.split(';')[0].split(':')[1] || 'application/octet-stream',
+                cacheControl: 'public, max-age=31536000',
+            },
+        });
+        
+        // Make the file public to get a simple URL
+        await file.makePublic();
+
+        const fileUrl = file.publicUrl();
+
+        await admin.firestore().collection("projectPhotos").add({
+            siteId,
+            fileUrl,
+            storagePath: filePath,
+            fileName,
+            description: description || "",
+            photoDate: admin.firestore.Timestamp.fromDate(new Date(photoDate)),
+            createdBy: req.auth.uid,
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+        
+        return { success: true, url: fileUrl };
+
+    } catch (error: any) {
+        console.error("Error uploading photo via Cloud Function:", error);
+        throw new HttpsError("internal", "No se pudo subir la foto.", error.message);
+    }
+});
+
 
 export const createSite = onCall({ region: "us-central1", cors: true }, async (req) => {
   try {

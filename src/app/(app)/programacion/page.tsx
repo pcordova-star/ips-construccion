@@ -31,7 +31,7 @@ export type Site = {
   amount: number;
   startDate?: Timestamp;
   endDate?: Timestamp;
-}
+};
 
 export type Task = {
   id: string;
