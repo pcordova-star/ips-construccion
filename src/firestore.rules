@@ -11,7 +11,11 @@ service cloud.firestore {
 
     function isOrgMember(orgId) {
       let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
-      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && orgId in userDoc.data.orgIds;
+      // Corrected from `orgId in userDoc.data.orgIds` which is for maps.
+      // `hasAny` is the correct operator for checking presence in a list (array).
+      return isSignedIn() 
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userDoc.data.orgIds.hasAny([orgId]);
     }
 
     // --- Reglas para Colecciones ---
