@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -27,7 +26,6 @@ import { es } from "date-fns/locale";
 import { useAuth } from "@/hooks/use-auth";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
-import { getStorage, ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 
 
 export type Site = {
@@ -68,7 +66,7 @@ type ProjectPhoto = {
 function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: string, siteName: string, onUploadComplete: () => void }) {
     const [isOpen, setIsOpen] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
-    const [uploadProgress, setUploadProgress] = React.useState(0);
+    const [uploadProgress, setUploadProgress] = React.useState(0); // This will not be used with Cloud Functions
     const [photoDate, setPhotoDate] = React.useState<Date | undefined>(new Date());
     const [file, setFile] = React.useState<File | null>(null);
     const [description, setDescription] = React.useState("");
@@ -84,48 +82,43 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
         }
 
         setIsUploading(true);
-        setUploadProgress(0);
         
-        const storage = getStorage();
-        const filePath = `projectPhotos/${siteId}/${Date.now()}-${file.name}`;
-        const storageRef = ref(storage, filePath);
-        const uploadTask = uploadBytesResumable(storageRef, file);
-
-        uploadTask.on(
-            "state_changed",
-            (snapshot) => {
-                const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-                setUploadProgress(progress);
-            },
-            (error) => {
-                console.error("Upload error:", error);
-                toast({ title: "Error de Subida", description: `No se pudo subir el archivo: ${error.message}`, variant: "destructive"});
-                setIsUploading(false);
-            },
-            async () => {
-                const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+        try {
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            reader.onload = async () => {
+                const fileBase64 = reader.result as string;
                 
-                await addDoc(collection(db, "projectPhotos"), {
+                const functions = getFunctions();
+                const uploadProjectPhoto = httpsCallable(functions, 'uploadProjectPhoto');
+                
+                await uploadProjectPhoto({
                     siteId,
-                    fileUrl: downloadURL,
-                    storagePath: filePath,
                     fileName: file.name,
+                    fileBase64,
                     description,
-                    photoDate: Timestamp.fromDate(photoDate),
-                    createdBy: user.uid,
-                    createdAt: serverTimestamp(),
+                    photoDate: photoDate.toISOString(),
                 });
 
                 toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
-                setIsUploading(false);
-                setIsOpen(false);
                 onUploadComplete();
+                setIsOpen(false);
                 // Reset form state
                 setFile(null);
                 setDescription("");
                 setPhotoDate(new Date());
-            }
-        );
+            };
+
+            reader.onerror = (error) => {
+                throw new Error("No se pudo leer el archivo.");
+            };
+
+        } catch (error: any) {
+            console.error("Upload error:", error);
+            toast({ title: "Error de Subida", description: `No se pudo subir el archivo: ${error.message}`, variant: "destructive"});
+        } finally {
+            setIsUploading(false);
+        }
     };
 
     return (

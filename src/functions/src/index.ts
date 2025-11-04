@@ -35,19 +35,19 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
 
 export const uploadProjectPhoto = functions.region("us-central1").https.onCall(async (data, context) => {
     if (!context.auth) {
-      throw new functions.https.HttpsError(
-        "unauthenticated",
-        "Debes iniciar sesión para subir fotos."
-      );
+        throw new functions.https.HttpsError(
+            "unauthenticated",
+            "Debes iniciar sesión para subir fotos."
+        );
     }
 
-    const { siteId, fileName, fileBase64 } = data || {};
+    const { siteId, fileName, fileBase64, description, photoDate } = data || {};
 
-    if (!siteId || !fileName || !fileBase64 ) {
-      throw new functions.https.HttpsError(
-        "invalid-argument",
-        "Faltan datos: siteId, fileName, o fileBase64."
-      );
+    if (!siteId || !fileName || !fileBase64 || !photoDate) {
+        throw new functions.https.HttpsError(
+            "invalid-argument",
+            "Faltan datos: siteId, fileName, fileBase64 o photoDate."
+        );
     }
     
     const contentType = fileBase64.match(/data:(.*);base64/)?.[1] || 'application/octet-stream';
@@ -62,12 +62,12 @@ export const uploadProjectPhoto = functions.region("us-central1").https.onCall(a
     const file = bucket.file(filePath);
 
     await file.save(buffer, {
-      resumable: false,
-      metadata: { contentType },
+        resumable: false,
+        metadata: { contentType },
     });
     
+    // Make the file publicly readable to get a simple URL
     await file.makePublic();
-    
     const fileUrl = file.publicUrl();
 
     await admin.firestore().collection("projectPhotos").add({
@@ -75,13 +75,13 @@ export const uploadProjectPhoto = functions.region("us-central1").https.onCall(a
         fileUrl,
         storagePath: filePath,
         fileName,
-        description: data.description || "",
-        photoDate: admin.firestore.Timestamp.fromDate(new Date(data.photoDate)),
+        description: description || "",
+        photoDate: admin.firestore.Timestamp.fromDate(new Date(photoDate)),
         createdBy: context.auth.uid,
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
     });
 
-    return { success: true, url: fileUrl, path: filePath };
+    return { success: true, url: fileUrl };
 });
 
 

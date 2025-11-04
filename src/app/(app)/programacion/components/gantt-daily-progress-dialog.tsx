@@ -61,6 +61,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { assertId } from "@/lib/firestore-utils";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
+import { updateDocumentNonBlocking, addDocumentNonBlocking } from "@/firebase";
 
 interface GanttDailyProgressDialogProps {
   isOpen: boolean;
@@ -69,70 +70,16 @@ interface GanttDailyProgressDialogProps {
   onSave: () => void;
 }
 
-
-const updateProgressInTransaction = async (transaction: any, taskRef: any, progressDate: Date, partialProgress: number, notes: string, editingProgress: DailyProgress | null) => {
+const updateTaskProgress = async (taskRef: any) => {
     const progressColRef = collection(taskRef, "dailyProgress");
-
-    if (editingProgress) {
-        const docToUpdateRef = doc(progressColRef, editingProgress.id);
-        transaction.update(docToUpdateRef, {
-            date: Timestamp.fromDate(progressDate),
-            partialProgress,
-            notes,
-        });
-    } else {
-        const newDocRef = doc(progressColRef);
-        transaction.set(newDocRef, {
-            date: Timestamp.fromDate(progressDate),
-            partialProgress,
-            notes,
-            progress: 0, // Placeholder, will be updated below
-        });
-    }
-
     const progressQuery = query(progressColRef, orderBy("date", "asc"));
     const progressSnapshot = await getDocs(progressQuery);
-    
-    let accumulatedProgress = 0;
     const allProgressEntries = progressSnapshot.docs.map(d => ({id: d.id, ...d.data()}) as DailyProgress);
 
-    // This logic needs to be careful with the yet-uncommitted transaction
-    // A better approach is to recalculate from scratch based on what will exist
-    const tempEntries = [...allProgressEntries];
-    if (editingProgress) {
-      const index = tempEntries.findIndex(p => p.id === editingProgress.id);
-      if(index > -1) tempEntries[index] = {...tempEntries[index], date: Timestamp.fromDate(progressDate), partialProgress, notes};
-    } else {
-      tempEntries.push({ id: 'temp', date: Timestamp.fromDate(progressDate), partialProgress, notes, progress: 0 });
-    }
-    tempEntries.sort((a,b) => a.date.toMillis() - b.date.toMillis());
-
-    for (const entry of tempEntries) {
-        accumulatedProgress += entry.partialProgress || 0;
-        const finalProgress = Math.min(100, accumulatedProgress);
-        const entryRef = doc(progressColRef, entry.id);
-        
-        // Check if the doc reference is valid before updating
-        if(entry.id !== 'temp') {
-            transaction.update(entryRef, { progress: finalProgress });
-        }
-    }
-    
-    const latestProgress = Math.min(100, accumulatedProgress);
-    transaction.update(taskRef, { progress: latestProgress });
-};
-
-const recalculateProgressAfterDelete = async (batch: WriteBatch, taskRef: any, deletedId: string) => {
-    const progressColRef = collection(taskRef, "dailyProgress");
-    const progressQuery = query(progressColRef, orderBy("date", "asc"));
-    const progressSnapshot = await getDocs(progressQuery);
-
-    const remainingEntries = progressSnapshot.docs
-        .map(d => ({ id: d.id, ...d.data() }) as DailyProgress)
-        .filter(p => p.id !== deletedId);
-
     let accumulatedProgress = 0;
-    for (const entry of remainingEntries) {
+    const batch = writeBatch(db);
+
+    for (const entry of allProgressEntries) {
         accumulatedProgress += entry.partialProgress || 0;
         const finalProgress = Math.min(100, accumulatedProgress);
         if (entry.progress !== finalProgress) {
@@ -140,9 +87,11 @@ const recalculateProgressAfterDelete = async (batch: WriteBatch, taskRef: any, d
             batch.update(entryRef, { progress: finalProgress });
         }
     }
+    
+    const latestProgress = Math.min(100, accumulatedProgress);
+    batch.update(taskRef, { progress: latestProgress });
 
-    const latestProgress = remainingEntries.length > 0 ? accumulatedProgress : 0;
-    batch.update(taskRef, { progress: Math.min(100, latestProgress) });
+    await batch.commit();
 }
 
 
@@ -228,24 +177,39 @@ export function GanttDailyProgressDialog({
     try {
       const currentTaskId = assertId(taskId, "Task ID");
       const taskRef = doc(db, "tasks", currentTaskId);
+      const progressColRef = collection(taskRef, "dailyProgress");
+
+      if (editingProgress) {
+        const docToUpdateRef = doc(progressColRef, editingProgress.id);
+        updateDocumentNonBlocking(docToUpdateRef, {
+          date: Timestamp.fromDate(progressDate),
+          partialProgress,
+          notes,
+        });
+      } else {
+        addDocumentNonBlocking(progressColRef, {
+          date: Timestamp.fromDate(progressDate),
+          partialProgress,
+          notes,
+          progress: 0, // Will be recalculated
+        });
+      }
       
-      await updateProgressInTransaction(writeBatch(db), taskRef, progressDate, partialProgress, notes, editingProgress);
+      // Delay recalculation to allow write to propagate
+      setTimeout(async () => {
+          try {
+              await updateTaskProgress(taskRef);
+              toast({ title: "Éxito", description: "Avance guardado y progreso recalculado." });
+              onSave();
+          } catch(recalcError: any) {
+              toast({ title: "Error de Recálculo", description: `El avance se guardó pero falló el recálculo: ${recalcError.message}`, variant: "destructive" });
+          }
+      }, 1000);
 
-      await runTransaction(db, async (transaction) => {
-        await updateProgressInTransaction(transaction, taskRef, progressDate, partialProgress, notes, editingProgress);
-      });
-
-      toast({ title: "Éxito", description: "Avance guardado correctamente." });
       handleCancelEdit();
-      onSave();
 
     } catch (error: any) {
       console.error("Error saving daily progress:", error);
-      errorEmitter.emit('permission-error', new FirestorePermissionError({
-          operation: 'write',
-          path: `tasks/${taskId}/dailyProgress`,
-          requestResourceData: { partialProgress: currentPartialProgress, notes }
-      }));
       toast({ title: "Error", description: `Hubo un error al guardar el avance: ${error.message}`, variant: "destructive" });
     } finally {
       setIsSaving(false);
@@ -256,20 +220,21 @@ export function GanttDailyProgressDialog({
     if (!deletingProgressId || !task) return;
     
     try {
-        const batch = writeBatch(db);
+        const taskRef = doc(db, "tasks", task.id);
         const docToDeleteRef = doc(db, "tasks", task.id, "dailyProgress", deletingProgressId);
-        batch.delete(docToDeleteRef);
         
-        await recalculateProgressAfterDelete(batch, doc(db, "tasks", task.id), deletingProgressId);
+        deleteDocumentNonBlocking(docToDeleteRef);
         
-        await batch.commit();
-
-        toast({ title: "Éxito", description: "El registro de avance ha sido eliminado."});
+        setTimeout(async () => {
+             try {
+                await updateTaskProgress(taskRef);
+                toast({ title: "Éxito", description: "Registro eliminado y progreso recalculado."});
+            } catch(recalcError: any) {
+                toast({ title: "Error de Recálculo", description: `El registro se eliminó pero falló el recálculo: ${recalcError.message}`, variant: "destructive" });
+            }
+        }, 1000);
+        
     } catch (error: any) {
-        errorEmitter.emit('permission-error', new FirestorePermissionError({
-            operation: 'delete',
-            path: `tasks/${task.id}/dailyProgress/${deletingProgressId}`
-        }));
         toast({ title: "Error", description: "No se pudo eliminar el registro.", variant: "destructive" });
     }
 
