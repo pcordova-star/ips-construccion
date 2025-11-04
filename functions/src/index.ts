@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview Main Cloud Functions file for the project.
@@ -8,7 +9,7 @@ import * as admin from 'firebase-admin';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { Timestamp } from 'firebase-admin/firestore';
-import type { Curricula, UserDoc, Site, Course, Enrollment } from '../types/capacitacion';
+import type { Curricula, UserDoc, Site, Course, Enrollment } from './types/capacitacion';
 
 
 // Initialize Firebase Admin SDK
@@ -308,7 +309,7 @@ export const recertCheck = onSchedule("every day 03:30", async () => {
 });
 
 
-// --- V1 Functions ---
+// --- V1 Functions (for compatibility) ---
 
 export const createSite = functions.region("us-central1").https.onCall(async (data, context) => {
   try {
