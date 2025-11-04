@@ -35,10 +35,21 @@ export const uploadFile = functions
   .region("us-central1")
   .https.onCall(async (data, context) => {
     try {
-      console.log("uploadFile data recibido:", JSON.stringify(data).substring(0, 100) + "..."); // Log a snippet to avoid huge logs
+      console.log(
+        "uploadFile data recibido:",
+        JSON.stringify(data).substring(0, 200) + "..."
+      );
 
-      const { siteId, fileBase64, fileName, contentType, description, photoDate } = data || {};
+      const {
+        siteId,
+        fileBase64,
+        fileName,
+        contentType,
+        description,
+        photoDate,
+      } = data || {};
 
+      // Validación básica
       if (
         !siteId ||
         !fileBase64 ||
@@ -48,7 +59,7 @@ export const uploadFile = functions
       ) {
         console.error("Datos inválidos:", {
           siteId,
-          fileBase64Len: fileBase64?.length,
+          fileBase64Len: (fileBase64 as string | undefined)?.length,
           fileName,
           contentType,
         });
@@ -59,7 +70,12 @@ export const uploadFile = functions
         );
       }
 
-      const buffer = Buffer.from(fileBase64, "base64");
+      // ⚠️ Si viene con prefijo dataURL, lo limpiamos:
+      const base64Clean = fileBase64.includes(",")
+        ? fileBase64.split(",")[1]
+        : fileBase64;
+
+      const buffer = Buffer.from(base64Clean, "base64");
 
       const bucket = admin.storage().bucket();
       const path = `projectPhotos/${siteId}/${Date.now()}-${fileName}`;
@@ -73,23 +89,49 @@ export const uploadFile = functions
       await file.makePublic();
       const url = file.publicUrl();
 
+      // Manejo robusto de photoDate
+      let photoDateValue:
+        | FirebaseFirestore.Timestamp
+        | FirebaseFirestore.FieldValue;
+
+      if (photoDate) {
+        const d = new Date(photoDate);
+        if (isNaN(d.getTime())) {
+          console.warn("photoDate inválida, se usará serverTimestamp:", photoDate);
+          photoDateValue = admin.firestore.FieldValue.serverTimestamp();
+        } else {
+          photoDateValue = admin.firestore.Timestamp.fromDate(d);
+        }
+      } else {
+        photoDateValue = admin.firestore.FieldValue.serverTimestamp();
+      }
+
       await admin.firestore().collection("projectPhotos").add({
-          siteId,
-          fileUrl: url,
-          storagePath: path,
-          fileName,
-          description: description || "",
-          photoDate: admin.firestore.Timestamp.fromDate(new Date(photoDate)),
-          createdBy: context.auth?.uid,
-          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        siteId,
+        fileUrl: url,
+        storagePath: path,
+        fileName,
+        description: description || "",
+        photoDate: photoDateValue,
+        createdBy: context.auth?.uid || null,
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
       });
-      
+
       console.log("Foto subida OK:", { path, url });
 
       return { success: true, url, path };
-
     } catch (err: any) {
-      console.error("Error en uploadFile:", err);
+      console.error("Error en uploadFile:", {
+        message: err?.message,
+        stack: err?.stack,
+        code: err?.code,
+      });
+
+      // Si ya es un HttpsError, lo re-lanzamos tal cual
+      if (err instanceof functions.https.HttpsError) {
+        throw err;
+      }
+
       throw new functions.https.HttpsError(
         "internal",
         err?.message || "Error interno en uploadFile"
