@@ -6,8 +6,6 @@
  */
 import * as admin from 'firebase-admin';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { getStorage } from 'firebase-admin/storage';
-
 
 // Inicializa la app de admin solo si no ha sido inicializada antes.
 if (!admin.apps.length) {
@@ -111,46 +109,4 @@ export const createSite = onCall({ region: "us-central1", cors: true }, async (r
   }
 });
 
-
-export const uploadFileFromClient = onCall({ region: "us-central1", cors: true }, async (req) => {
-    if (!req.auth?.uid) {
-        throw new HttpsError("unauthenticated", "Usuario no autenticado.");
-    }
     
-    const { base64, fileName, siteId } = req.data;
-
-    if (!base64 || !fileName || !siteId) {
-        throw new HttpsError("invalid-argument", "Faltan parámetros: base64, fileName o siteId.");
-    }
-
-    try {
-        const bucket = getStorage().bucket();
-        const filePath = `projectPhotos/${siteId}/${Date.now()}_${fileName}`;
-        
-        // Extract content type and data from base64 string
-        const matches = base64.match(/^data:(.+);base64,(.+)$/);
-        if (!matches || matches.length !== 3) {
-            throw new HttpsError("invalid-argument", "El formato del string base64 no es válido.");
-        }
-        
-        const contentType = matches[1];
-        const data = Buffer.from(matches[2], 'base64');
-        
-        const file = bucket.file(filePath);
-
-        await file.save(data, {
-            metadata: {
-                contentType: contentType,
-            },
-            public: true, // Make file publicly readable
-        });
-
-        const fileUrl = file.publicUrl();
-
-        return { success: true, fileUrl };
-
-    } catch (error: any) {
-        console.error("Error uploading file:", error);
-        throw new HttpsError("internal", "Error interno al subir el archivo.", error.message);
-    }
-});

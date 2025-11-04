@@ -7,7 +7,7 @@ import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs, where, onSnapshot, doc } from "firebase/firestore";
 import { db, storage } from "@/lib/firebase";
-import { getStorage, ref, uploadBytesResumable, getDownloadURL, UploadTask } from "firebase/storage";
+import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { Button } from "@/components/ui/button";
 import { FileText, Camera, Loader2, Upload } from "lucide-react";
 import Link from "next/link";
@@ -59,44 +59,43 @@ type ProjectPhoto = {
     createdAt: Timestamp;
 }
 
-
 async function uploadProgressPhoto(
-  siteId: string,
-  file: File,
-  date: Date,
-  description: string,
-  onProgress: (pct: number) => void
-): Promise<string> {
-  const safeName = file.name.replace(/\s+/g, "_");
-  const storageRef = ref(storage, `projectPhotos/${siteId}/${Date.now()}-${safeName}`);
-
-  const uploadTask = uploadBytesResumable(storageRef, file);
-
-  const downloadUrl = await new Promise<string>((resolve, reject) => {
-    uploadTask.on(
-      "state_changed",
-      (snapshot) => {
-        const pct = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-        onProgress(pct);
-      },
-      (error) => reject(error),
-      async () => {
-        const url = await getDownloadURL(uploadTask.snapshot.ref);
-        resolve(url);
-      }
-    );
-  });
-
-  await addDoc(collection(db, "projectPhotos"), {
-    siteId,
-    fileName: file.name,
-    fileUrl: downloadUrl,
-    description: description,
-    photoDate: Timestamp.fromDate(date),
-    createdAt: serverTimestamp(),
-  });
-
-  return downloadUrl;
+    siteId: string,
+    file: File,
+    date: Date,
+    description: string,
+    userId: string,
+    onProgress: (pct: number) => void
+  ): Promise<void> {
+    const filePath = `projectPhotos/${siteId}/${Date.now()}-${file.name.replace(/\s+/g, "_")}`;
+    const fileRef = ref(storage, filePath);
+  
+    const uploadTask = uploadBytesResumable(fileRef, file, { contentType: file.type });
+  
+    await new Promise<void>((resolve, reject) => {
+      uploadTask.on(
+        "state_changed",
+        (snapshot) => {
+            const pct = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+            onProgress(pct);
+        },
+        (error) => reject(error),
+        () => resolve()
+      );
+    });
+  
+    const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+  
+    await addDoc(collection(db, "projectPhotos"), {
+      siteId,
+      fileUrl: downloadURL,
+      storagePath: filePath,
+      fileName: file.name,
+      description: description ?? "",
+      photoDate: date,
+      createdBy: userId,
+      createdAt: serverTimestamp(),
+    });
 }
 
 
@@ -135,6 +134,7 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
               file,
               photoDate,
               description,
+              user.uid,
               (pct) => setUploadProgress(pct)
             );
 
@@ -330,3 +330,5 @@ export default function ProgramacionPage() {
     </div>
   );
 }
+
+    
