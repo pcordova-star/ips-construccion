@@ -9,7 +9,6 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Función robusta para obtener los IDs de organización del usuario desde su documento.
     function userOrgIds() {
       let userDocPath = /databases/$(database)/documents/users/$(request.auth.uid);
       if (exists(userDocPath)) {
@@ -18,7 +17,6 @@ service cloud.firestore {
       return [];
     }
 
-    // Verifica si un orgId dado está en la lista de orgs del usuario.
     function isOrgMember(orgId) {
       return isSignedIn() && orgId in userOrgIds();
     }
@@ -39,11 +37,11 @@ service cloud.firestore {
 
     // OBRAS: Reglas para la colección principal de obras.
     match /obras/{obraId} {
-      // Permite leer un documento individual si el usuario pertenece a la organización del documento.
-      allow get: if isOrgMember(resource.data.orgId);
+      // ✅ REGLA CORREGIDA: Permite leer un documento si el usuario pertenece a la organización del documento.
+      allow get: if get(/databases/$(database)/documents/obras/$(obraId)).data.orgId in userOrgIds();
       
       // Permite listar documentos si la consulta del cliente filtra por 'orgId' usando 'in'.
-      allow list: if isSignedIn() && request.query.keys().hasAny(['orgId']) && request.query.orgId in userOrgIds();
+      allow list: if request.query.keys().hasAny(['where']) && request.query.where[0][1] == 'in' && request.query.where[0][2] == userOrgIds();
       
       // Permite crear un documento si el 'orgId' del nuevo documento está en la lista de orgs del usuario.
       allow create: if isSignedIn() && request.resource.data.orgId in userOrgIds();
