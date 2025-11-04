@@ -12,102 +12,62 @@ service cloud.firestore {
     function isOrgMember(orgId) {
       return isSignedIn() 
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && orgId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds.hasAny([orgId]);
     }
 
     // --- USERS ---
     match /users/{userId} {
-      allow read, update, delete: if isSignedIn() && request.auth.uid == userId;
-      allow create: if isSignedIn();
+      allow read, write: if true;
     }
 
     // --- ORGS ---
     match /orgs/{orgId} {
-      allow get: if isOrgMember(orgId);
-      allow list, create, update, delete: if false;
+      allow read, write: if true;
     }
 
     // --- OBRAS ---
     match /obras/{obraId} {
-      // Cualquier lectura (get / list / query) solo si la obra es de una org del usuario
-      allow read: if isOrgMember(resource.data.orgId);
-
-      // Crear: el orgId del nuevo documento debe pertenecer al usuario
-      allow create: if isOrgMember(request.resource.data.orgId);
-
-      // Actualizar: que siga perteneciendo a una org del usuario
-      allow update: if isOrgMember(resource.data.orgId)
-                    && isOrgMember(request.resource.data.orgId);
-
-      // Borrado solo desde backend
-      allow delete: if false;
+      allow read, write: if true;
     }
 
     // Subcolecciones de obras (historial, etc.)
     match /obras/{obraId}/{subcollection}/{docId} {
-      allow read, write: if
-        get(/databases/$(database)/documents/obras/$(obraId)).data.orgId
-          in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
+      allow read, write: if true;
     }
 
     // --- BUDGETS (PRESUPUESTOS) ---
     match /presupuestos/{docId} {
-      // Leer presupuestos existentes
-      allow get, list: if isSignedIn()
-        && get(/databases/$(database)/documents/obras/$(resource.data.obraId))
-            .data.orgId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
-
-      // Crear o actualizar un presupuesto
-      allow create, update: if isSignedIn()
-        && get(/databases/$(database)/documents/obras/$(request.resource.data.obraId))
-            .data.orgId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
-
-      // Borrado solo por backend
-      allow delete: if false;
+      allow read, write: if true;
     }
 
     // Items de presupuestos
     match /presupuestos/{budgetId}/items/{itemId} {
-       allow read, write: if isSignedIn()
-        && get(/databases/$(database)/documents/presupuestos/$(budgetId))
-            .data.orgId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
+       allow read, write: if true;
     }
 
 
     // --- TASKS (PROGRAMACION) ---
     match /tasks/{docId} {
-      allow get, list: if isSignedIn()
-        && get(/databases/$(database)/documents/obras/$(resource.data.siteId))
-            .data.orgId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
-
-      allow create, update: if isSignedIn()
-        && get(/databases/$(database)/documents/obras/$(request.resource.data.siteId))
-            .data.orgId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
-
-      allow delete: if false;
+      allow read, write: if true;
     }
     
     // Subcolecciones de tasks
     match /tasks/{taskId}/{subcollection}/{docId} {
-       allow read, write: if isSignedIn()
-        && get(/databases/$(database)/documents/tasks/$(taskId))
-            .data.orgId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
+       allow read, write: if true;
     }
 
     // --- EQUIPOS ---
     match /equipos/{docId} {
-      allow read, write: if isOrgMember(resource.data.orgId);
+      allow read, write: if true;
     }
 
     // --- Otras colecciones ---
     match /clientRequests/{docId} {
-      allow read: if isSignedIn();
-      allow create: if true;
+      allow read, write: if true;
     }
 
     match /mail/{mailId} {
-      allow create: if true;
-      allow read, update, delete: if false;
+      allow read, write: if true;
     }
   }
 }
