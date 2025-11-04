@@ -1,5 +1,4 @@
 
-
 'use server';
 /**
  * @fileOverview Main Cloud Functions file.
@@ -85,3 +84,5 @@ export const uploadFile = onCall({ region: "us-central1", memory: "1GiB" }, asyn
         throw new HttpsError("internal", "No se pudo subir el archivo.", error.message);
     }
 });
+
+    

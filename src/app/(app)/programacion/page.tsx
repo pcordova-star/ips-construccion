@@ -1,15 +1,14 @@
 
-
 "use client";
 
 import * as React from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs, where, onSnapshot } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
-import { FileText, Camera, Loader2, FileDown } from "lucide-react";
+import { FileText, Camera, Loader2, FileDown, Upload } from "lucide-react";
 import Link from "next/link";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -66,7 +65,7 @@ const uploadFile = httpsCallable(functions, 'uploadFile');
 function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: string, siteName: string, onUploadComplete: () => void }) {
     const [isOpen, setIsOpen] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
-    const [uploadProgress, setUploadProgress] = React.useState(0); // Simulación
+    const [uploadProgress, setUploadProgress] = React.useState(0);
     const [photoDate, setPhotoDate] = React.useState<Date | undefined>(new Date());
     const [file, setFile] = React.useState<File | null>(null);
     const [description, setDescription] = React.useState("");
@@ -89,24 +88,19 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
         }
 
         setIsUploading(true);
-        setUploadProgress(0); // Iniciar progreso simulado
+        setUploadProgress(0);
 
         try {
-            // Convertir archivo a Data URL (base64)
             const reader = new FileReader();
             reader.readAsDataURL(file);
             reader.onload = async () => {
                 const fileDataUrl = reader.result as string;
 
-                // Simular progreso de subida
-                let progress = 0;
-                const interval = setInterval(() => {
-                    progress += 10;
-                    setUploadProgress(Math.min(progress, 90));
-                    if (progress >= 90) clearInterval(interval);
+                // Simulación de progreso, ya que la llamada a la función es atómica
+                const progressInterval = setInterval(() => {
+                    setUploadProgress((prev) => Math.min(prev + 10, 90));
                 }, 200);
 
-                // Llamar a la Cloud Function
                 await uploadFile({
                     fileDataUrl,
                     fileName: file.name,
@@ -115,22 +109,21 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
                     photoDateStr: photoDate.toISOString(),
                 });
 
-                clearInterval(interval);
+                clearInterval(progressInterval);
                 setUploadProgress(100);
 
                 toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
                 setIsOpen(false);
-                onUploadComplete(); // Llama al callback para refrescar
+                onUploadComplete();
                 
                 // Reset form
                 setFile(null);
                 setDescription("");
                 setPhotoDate(new Date());
-
             };
             reader.onerror = (error) => {
-                throw new Error("No se pudo leer el archivo.");
-            }
+                throw new Error("No se pudo leer el archivo para convertirlo a base64.");
+            };
 
         } catch (error: any) {
             console.error("Error subiendo foto:", error);
@@ -182,7 +175,7 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
                             Cancelar
                         </Button>
                         <Button type="submit" disabled={isUploading || !file}>
-                            {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Camera className="mr-2 h-4 w-4"/>}
+                            {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Upload className="mr-2 h-4 w-4"/>}
                             Subir Foto
                         </Button>
                     </DialogFooter>
@@ -316,3 +309,5 @@ export default function ProgramacionPage() {
     </div>
   );
 }
+
+    
