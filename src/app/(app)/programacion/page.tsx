@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -8,9 +9,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs, where, onSnapshot, doc } from "firebase/firestore";
 import { db, auth, functions } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
-import { FileText, Camera, Loader2, Upload, FileDown } from "lucide-react";
+import { FileText, Camera, Loader2, Upload, FileDown, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -171,7 +174,9 @@ export default function ProgramacionPage() {
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [photos, setPhotos] = React.useState<ProjectPhoto[]>([]);
   const [selectedSiteId, setSelectedSiteId] = React.useState<string | null>(null);
+  const [deletingPhoto, setDeletingPhoto] = React.useState<ProjectPhoto | null>(null);
   const searchParams = useSearchParams();
+  const { toast } = useToast();
 
   const fetchSites = React.useCallback(async () => {
     const sitesCol = collection(db, "obras");
@@ -232,8 +237,30 @@ export default function ProgramacionPage() {
     return sites.find(o => o.id === selectedSiteId) || null;
   }, [selectedSiteId, sites]);
 
+  const handleDeletePhoto = async () => {
+    if (!deletingPhoto) return;
+    try {
+      const deletePhotoCallable = httpsCallable(functions, "deletePhoto");
+      await deletePhotoCallable({
+        photoId: deletingPhoto.id,
+        storagePath: deletingPhoto.storagePath,
+      });
+      toast({ title: "Éxito", description: "La foto ha sido eliminada." });
+      setDeletingPhoto(null);
+      fetchPhotos(); // Re-fetch photos
+    } catch (error: any) {
+      console.error("Error deleting photo:", error);
+      toast({
+        title: "Error",
+        description: error.message || "No se pudo eliminar la foto.",
+        variant: "destructive",
+      });
+    }
+  };
+
 
   return (
+    <>
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6 print:hidden">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div className="flex-1">
@@ -284,14 +311,24 @@ export default function ProgramacionPage() {
             </CardHeader>
             <CardContent className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
                 {photos.map(photo => (
-                    <a key={photo.id} href={photo.fileUrl} target="_blank" rel="noopener noreferrer" className="group space-y-2">
-                        <div className="aspect-square relative rounded-lg overflow-hidden border">
-                            <Image src={photo.fileUrl} alt={photo.description || 'Foto de la obra'} fill style={{objectFit:"cover"}} className="group-hover:scale-105 transition-transform" />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
-                            <FileDown className="absolute top-2 right-2 h-5 w-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
-                        </div>
+                    <div key={photo.id} className="group space-y-2 relative">
+                        <a href={photo.fileUrl} target="_blank" rel="noopener noreferrer" >
+                            <div className="aspect-square relative rounded-lg overflow-hidden border">
+                                <Image src={photo.fileUrl} alt={photo.description || 'Foto de la obra'} fill style={{objectFit:"cover"}} className="group-hover:scale-105 transition-transform" />
+                                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
+                                <FileDown className="absolute top-2 right-2 h-5 w-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                            </div>
+                        </a>
+                         <Button
+                            variant="destructive"
+                            size="icon"
+                            className="absolute top-2 left-2 h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
+                            onClick={() => setDeletingPhoto(photo)}
+                        >
+                            <Trash2 className="h-4 w-4" />
+                        </Button>
                         <p className="text-xs text-muted-foreground" title={photo.description}>{photo.photoDate ? format(photo.photoDate.toDate(), 'PPP', {locale: es}) : 'Fecha no disponible'}</p>
-                    </a>
+                    </div>
                 ))}
                 {photos.length === 0 && <p className="col-span-full text-center text-muted-foreground p-8">Aún no hay fotos de avance para esta obra.</p>}
             </CardContent>
@@ -299,5 +336,20 @@ export default function ProgramacionPage() {
       )}
 
     </div>
+    <AlertDialog open={!!deletingPhoto} onOpenChange={(open) => !open && setDeletingPhoto(null)}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>¿Eliminar esta foto?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    Esta acción no se puede deshacer. La foto será eliminada permanentemente del registro de la obra.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setDeletingPhoto(null)}>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDeletePhoto}>Eliminar</AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }
