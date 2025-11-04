@@ -30,9 +30,14 @@ export function useAuth(): AuthState {
           
           let userProfile: UserProfile = currentUser;
           if (userDoc.exists()) {
+            const data = userDoc.data();
+            // Fallback robusto: si existe orgId (singular), úsalo para crear orgIds (plural)
+            if (data.orgId && !data.orgIds) {
+                data.orgIds = [data.orgId];
+            }
             userProfile = {
               ...userProfile,
-              ...(userDoc.data() as Partial<UserProfile>),
+              ...(data as Partial<UserProfile>),
             };
           }
           setUser(userProfile);

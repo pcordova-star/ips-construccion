@@ -47,7 +47,8 @@ export const createSite = onCall({ region: "us-central1", cors: true }, async (r
     }
 
     const userData = userDocSnap.data();
-    const orgIds = userData?.orgIds as string[];
+    // Correctamente esperando `orgIds`
+    const orgIds = userData?.orgIds as string[]; 
 
     if (!orgIds || orgIds.length === 0) {
         throw new HttpsError("failed-precondition", "El usuario no tiene una organización activa asociada a su perfil.");

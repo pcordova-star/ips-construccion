@@ -33,6 +33,7 @@ import {
   addDoc,
 } from "firebase/firestore";
 import { Label } from "@/components/ui/label";
+import { sendWelcomeEmail } from "@/lib/auth";
 
 function getFirebaseErrorMessage(errorCode: string): string {
   switch (errorCode) {
@@ -97,7 +98,7 @@ export default function LoginPage() {
         displayName: name,
         email: email,
         companyName: companyName, // Campo añadido
-        orgIds: [orgRef.id],
+        orgIds: [orgRef.id], // Estandarizado a `orgIds`
         rolesPorOrg: {
           [orgRef.id]: 'admin'
         },
@@ -110,14 +111,9 @@ export default function LoginPage() {
         createdAt: serverTimestamp(),
       });
 
-      // Se crea un documento en la colección 'mail' para que una Cloud Function lo procese
-      await addDoc(collection(db, "mail"), {
-        to: [email],
-        message: {
-            subject: '¡Bienvenido a la Plataforma de Gestión IPS!',
-            html: `<h1>¡Bienvenido a bordo, ${name}!</h1><p>Tu cuenta para la empresa <strong>${companyName}</strong> ha sido creada exitosamente. Ahora tienes acceso a nuestras herramientas de gestión de proyectos.</p><p>Inicia sesión y explora todo lo que puedes hacer.</p>`,
-        },
-      });
+      // Llama a la función para enviar el correo de bienvenida
+      await sendWelcomeEmail({ email, displayName: name, companyName });
+
 
       toast({
         title: "¡Registro Exitoso!",
