@@ -23,11 +23,11 @@ export const assignCourses = onCall(
 
     const [userDoc, siteDoc] = await Promise.all([
       db.collection('users').doc(userId).get(),
-      db.collection('sites').doc(siteId).get()
+      db.collection('obras').doc(siteId).get() // <-- CHANGED
     ]);
 
     if (!userDoc.exists) throw new HttpsError("not-found","Usuario no existe");
-    if (!siteDoc.exists) throw new HttpsError("not-found","Site no existe");
+    if (!siteDoc.exists) throw new HttpsError("not-found","Obra no existe");
 
     const user = userDoc.data() as UserDoc;
     const site = siteDoc.data() as Site;

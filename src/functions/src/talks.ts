@@ -43,7 +43,7 @@ export const getDailyTalk = onCall({ region: "us-central1" }, async (req) => {
   const orgId = (claims.orgs?.[0] as string) || "";
 
   // 1. Obtener datos del sitio
-  const siteDoc = await db.collection('sites').doc(siteId).get();
+  const siteDoc = await db.collection('obras').doc(siteId).get();
   if (!siteDoc.exists) {
     throw new HttpsError("not-found", "Sitio no encontrado.");
   }

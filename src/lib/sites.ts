@@ -2,7 +2,7 @@
 'use client';
 
 import { getFunctions, httpsCallable } from "firebase/functions";
-import { auth, db } from "@/lib/firebase"; // Asegúrate que app se exporta o inicializa aquí
+import { auth } from "@/lib/firebase";
 import { getApp } from "firebase/app";
 
 // Esta es una forma segura de obtener la app de Firebase inicializada

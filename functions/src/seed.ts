@@ -14,7 +14,7 @@ export const seedDemo = async () => {
   }, { merge: true });
   console.log('Created org: PCG Demo');
 
-  const siteRef = await db.collection('sites').add({
+  const siteRef = await db.collection('obras').add({
     orgId, name:'Faena Mina Norte', address:'—', tipo:'faena',
     peligrosCriticos:['caída','energía','atrapamiento']
   });

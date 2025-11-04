@@ -33,19 +33,29 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
   return out;
 }
 
-// --- Cloud Function para crear Sitios ---
-export const createSite = onCall({ region: "us-central1", invoker: "public" }, async (req) => {
+// --- Cloud Function para crear Obras/Sitios ---
+export const createSite = onCall({ region: "us-central1", cors: true }, async (req) => {
   try {
-    if (!req.auth?.token) {
+    if (!req.auth?.uid) {
       throw new HttpsError("unauthenticated", "El usuario no está autenticado. Por favor, inicia sesión de nuevo.");
     }
+    const uid = req.auth.uid;
 
-    const claims = req.auth.token as any;
-    const roles = (claims.rolesPorOrg as Record<string, string>) || {};
-    const orgId = Object.keys(roles)[0] || "";
+    const userDocSnap = await admin.firestore().collection('users').doc(uid).get();
+    if (!userDocSnap.exists) {
+        throw new HttpsError("failed-precondition", "El registro del usuario no fue encontrado en la base de datos.");
+    }
+
+    const userData = userDocSnap.data();
+    const orgIds = userData?.orgIds as string[];
+
+    if (!orgIds || orgIds.length === 0) {
+        throw new HttpsError("failed-precondition", "El usuario no tiene una organización activa asociada a su perfil.");
+    }
+    const orgId = orgIds[0]; // Usamos la primera organización por defecto.
     
     if (!isNonEmptyString(orgId)) {
-      throw new HttpsError("failed-precondition", "El usuario no tiene una organización activa en sus credenciales.");
+      throw new HttpsError("failed-precondition", "El ID de la organización no es válido.");
     }
 
     const { 
@@ -78,7 +88,7 @@ export const createSite = onCall({ region: "us-central1", invoker: "public" }, a
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     });
     
-    const ref = await admin.firestore().collection("sites").add(payload);
+    const ref = await admin.firestore().collection("obras").add(payload);
     
     return { id: ref.id };
 
@@ -99,5 +109,3 @@ export const createSite = onCall({ region: "us-central1", invoker: "public" }, a
     throw new HttpsError("unknown", "Ocurrió un error inesperado al crear el sitio. Revisa los logs de 'createSite' en Firebase para más detalles.");
   }
 });
-
-    
