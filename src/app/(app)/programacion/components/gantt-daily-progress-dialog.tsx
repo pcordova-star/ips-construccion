@@ -33,7 +33,8 @@ import {
   orderBy,
   writeBatch,
   getDoc,
-  serverTimestamp
+  serverTimestamp,
+  addDoc
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
@@ -55,7 +56,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { assertId, safeDoc } from "@/lib/firestore-utils";
+import { assertId } from "@/lib/firestore-utils";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
 import { deleteDocumentNonBlocking } from "@/firebase";
@@ -153,58 +154,46 @@ export function GanttDailyProgressDialog({
 
       await runTransaction(db, async (transaction) => {
         const progressColRef = collection(taskRef, "dailyProgress");
-        const progressQuery = query(progressColRef, orderBy("date", "asc"));
         
         const taskDoc = await transaction.get(taskRef);
         if (!taskDoc.exists()) throw new Error("La tarea ya no existe.");
 
-        const progressSnapshot = await getDocs(progressQuery); // Fetch inside transaction is ok for reads before writes
-        const currentProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
+        const currentProgressEntries = task?.dailyProgress || [];
         
         let newEntries = [...currentProgressEntries];
         if (editingProgress) {
           const index = newEntries.findIndex(p => p.id === editingProgress.id);
           if (index > -1) {
             newEntries[index] = { ...newEntries[index], date: Timestamp.fromDate(progressDate), partialProgress: partialProgress, notes: notes };
+            const docToUpdateRef = doc(progressColRef, editingProgress.id);
+            transaction.update(docToUpdateRef, { date: Timestamp.fromDate(progressDate), partialProgress, notes });
           }
         } else {
-          newEntries.push({
-            id: `new-${Date.now()}`,
-            date: Timestamp.fromDate(progressDate),
-            partialProgress: partialProgress,
-            progress: 0, // Placeholder
-            notes: notes
-          });
+            const newDocRef = doc(progressColRef);
+            const newEntryData = {
+                date: Timestamp.fromDate(progressDate),
+                partialProgress,
+                progress: 0,
+                notes,
+            };
+            transaction.set(newDocRef, newEntryData);
+            newEntries.push({ id: newDocRef.id, ...newEntryData });
         }
         
         newEntries.sort((a, b) => a.date.toMillis() - b.date.toMillis());
         
         let accumulatedProgress = 0;
-        const finalEntries = newEntries.map(entry => {
+        newEntries.forEach(entry => {
           accumulatedProgress += entry.partialProgress || 0;
-          return { ...entry, progress: Math.min(100, accumulatedProgress) };
+          entry.progress = Math.min(100, accumulatedProgress);
+          
+          if (!entry.id.startsWith('new-')) {
+            const entryRef = doc(progressColRef, entry.id);
+            transaction.update(entryRef, { progress: entry.progress });
+          }
         });
 
-        // Write all changes in a single transaction
-        const batch = writeBatch(db);
-        finalEntries.forEach(entry => {
-            const docRef = entry.id.startsWith('new-')
-                ? doc(collection(db, "tasks", currentTaskId, "dailyProgress"))
-                : doc(db, "tasks", currentTaskId, "dailyProgress", entry.id);
-            const { id, ...dataToSave } = entry;
-            batch.set(docRef, dataToSave);
-        });
-
-        const newIds = new Set(finalEntries.map(e => e.id));
-        currentProgressEntries.forEach(oldEntry => {
-            if (!newIds.has(oldEntry.id)) {
-                batch.delete(doc(db, "tasks", currentTaskId, "dailyProgress", oldEntry.id));
-            }
-        });
-
-        await batch.commit();
-
-        const latestProgress = finalEntries.length > 0 ? finalEntries[finalEntries.length - 1].progress : 0;
+        const latestProgress = newEntries.length > 0 ? newEntries[newEntries.length - 1].progress : 0;
         transaction.update(taskRef, { progress: latestProgress });
       });
 
@@ -214,6 +203,11 @@ export function GanttDailyProgressDialog({
 
     } catch (error: any) {
       console.error("Error saving daily progress:", error);
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+          operation: 'write',
+          path: `tasks/${taskId}/dailyProgress`,
+          requestResourceData: { partialProgress: currentPartialProgress, notes }
+      }));
       toast({ title: "Error", description: `Hubo un error al guardar el avance: ${error.message}`, variant: "destructive" });
     } finally {
       setIsSaving(false);
@@ -223,19 +217,37 @@ export function GanttDailyProgressDialog({
    const confirmDeleteProgress = async () => {
     if (!deletingProgressId || !task) return;
     
-    const docRef = doc(db, "tasks", task.id, "dailyProgress", deletingProgressId);
-    
-    deleteDocumentNonBlocking(docRef);
+    try {
+        const docRef = doc(db, "tasks", task.id, "dailyProgress", deletingProgressId);
+        await deleteDoc(docRef);
+        
+        const remainingProgress = task.dailyProgress?.filter(p => p.id !== deletingProgressId) || [];
+        remainingProgress.sort((a,b) => a.date.toMillis() - b.date.toMillis());
+        
+        const batch = writeBatch(db);
+        let accumulatedProgress = 0;
+        remainingProgress.forEach(entry => {
+            accumulatedProgress += entry.partialProgress || 0;
+            const updatedProgress = Math.min(100, accumulatedProgress);
+            if (entry.progress !== updatedProgress) {
+                 const entryRef = doc(db, "tasks", task.id, "dailyProgress", entry.id);
+                 batch.update(entryRef, { progress: updatedProgress });
+            }
+        });
 
-    toast({ title: "Éxito", description: "El registro de avance ha sido eliminado. El progreso total se recalculará en breve."});
-    
-    setTask(prevTask => {
-        if (!prevTask) return null;
-        return {
-            ...prevTask,
-            dailyProgress: prevTask.dailyProgress?.filter(p => p.id !== deletingProgressId)
-        };
-    });
+        const latestProgress = remainingProgress.length > 0 ? accumulatedProgress : 0;
+        batch.update(doc(db, "tasks", task.id), { progress: Math.min(100, latestProgress) });
+        
+        await batch.commit();
+
+        toast({ title: "Éxito", description: "El registro de avance ha sido eliminado."});
+    } catch (error: any) {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+            operation: 'delete',
+            path: `tasks/${task.id}/dailyProgress/${deletingProgressId}`
+        }));
+        toast({ title: "Error", description: "No se pudo eliminar el registro.", variant: "destructive" });
+    }
 
     setDeletingProgressId(null);
   };

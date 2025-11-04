@@ -77,7 +77,7 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
         event.preventDefault();
 
         if (!user || !file || !photoDate) {
-            toast({ title: "Error", description: "Faltan datos para subir la foto.", variant: "destructive" });
+            toast({ title: "Error", description: "Faltan datos para subir la foto (usuario, archivo o fecha).", variant: "destructive" });
             return;
         }
 
@@ -98,11 +98,7 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
                 },
                 (error) => {
                     console.error("Upload error:", error);
-                    errorEmitter.emit('permission-error', new FirestorePermissionError({
-                        path: filePath,
-                        operation: 'create',
-                    }));
-                    toast({ title: "Error de Subida", description: `No se pudo subir la foto: ${error.message}`, variant: "destructive"});
+                     toast({ title: "Error de Subida", description: `No se pudo subir la foto: ${error.message}`, variant: "destructive"});
                     setIsUploading(false);
                 },
                 async () => {
@@ -123,6 +119,7 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
                     setIsUploading(false);
                     setIsOpen(false);
                     onUploadComplete();
+                    // Reset form state
                     setFile(null);
                     setDescription("");
                     setPhotoDate(new Date());
