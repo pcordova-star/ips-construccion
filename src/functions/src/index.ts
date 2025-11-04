@@ -8,6 +8,7 @@ import * as admin from 'firebase-admin';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { getStorage } from 'firebase-admin/storage';
 
+
 // Inicializa la app de admin solo si no ha sido inicializada antes.
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -34,7 +35,7 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
   return out;
 }
 
-export const createSite = onCall({ region: "us-central1" }, async (req) => {
+export const createSite = onCall({ region: "us-central1", cors: true }, async (req) => {
   try {
     if (!req.auth?.uid) {
       throw new HttpsError("unauthenticated", "El usuario no está autenticado. Por favor, inicia sesión de nuevo.");
