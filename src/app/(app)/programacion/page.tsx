@@ -6,7 +6,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs, where, onSnapshot, doc } from "firebase/firestore";
-import { getFunctions, httpsCallable } from "firebase/functions";
+import { getStorage, ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { db, auth } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { FileText, Camera, Loader2, Upload } from "lucide-react";
@@ -63,18 +63,10 @@ type ProjectPhoto = {
     createdAt: Timestamp;
 }
 
-function fileToBase64(file: File): Promise<string> {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        reader.onload = () => resolve((reader.result as string).split(',')[1]); // Return only the base64 part
-        reader.onerror = error => reject(error);
-    });
-}
-
 function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: string, siteName: string, onUploadComplete: () => void }) {
     const [isOpen, setIsOpen] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
+    const [uploadProgress, setUploadProgress] = React.useState(0);
     const [photoDate, setPhotoDate] = React.useState<Date | undefined>(new Date());
     const [file, setFile] = React.useState<File | null>(null);
     const [description, setDescription] = React.useState("");
@@ -90,34 +82,53 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
         }
 
         setIsUploading(true);
+        setUploadProgress(0);
         
         try {
-            const fileBase64 = await fileToBase64(file);
-            const functions = getFunctions();
-            const uploadProjectPhoto = httpsCallable(functions, 'uploadProjectPhoto');
-            
-            await uploadProjectPhoto({
-                siteId: siteId,
-                fileName: file.name,
-                fileBase64: fileBase64,
-                contentType: file.type,
-                description: description,
-                photoDate: photoDate.toISOString(),
-            });
+            const storage = getStorage();
+            const filePath = `projectPhotos/${siteId}/${Date.now()}-${file.name}`;
+            const storageRef = ref(storage, filePath);
+            const uploadTask = uploadBytesResumable(storageRef, file);
 
-            toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
-            
-            setIsOpen(false);
-            onUploadComplete();
-            setFile(null);
-            setDescription("");
-            setPhotoDate(new Date());
+            uploadTask.on(
+                "state_changed",
+                (snapshot) => {
+                    const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                    setUploadProgress(progress);
+                },
+                (error) => {
+                    console.error("Upload error:", error);
+                    toast({ title: "Error de Subida", description: `No se pudo subir la foto: ${error.message}`, variant: "destructive"});
+                    setIsUploading(false);
+                },
+                async () => {
+                    const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+                    
+                    await addDoc(collection(db, "projectPhotos"), {
+                        siteId: siteId,
+                        fileUrl: downloadURL,
+                        storagePath: filePath,
+                        fileName: file.name,
+                        description: description,
+                        photoDate: Timestamp.fromDate(photoDate),
+                        createdBy: user.uid,
+                        createdAt: serverTimestamp(),
+                    });
+
+                    toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
+                    setIsUploading(false);
+                    setIsOpen(false);
+                    onUploadComplete();
+                    setFile(null);
+                    setDescription("");
+                    setPhotoDate(new Date());
+                }
+            );
 
         } catch (error: any) {
             console.error("Upload error:", error);
             const errorMessage = error.message || "No se pudo subir la foto.";
             toast({ title: "Error de Subida", description: `Error: ${errorMessage}`, variant: "destructive"});
-        } finally {
             setIsUploading(false);
         }
     };
@@ -145,8 +156,8 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
                         </div>
                         {isUploading && (
                             <div className="space-y-2">
-                                <p className="text-sm text-muted-foreground text-center">Procesando en el servidor...</p>
-                                <Loader2 className="mx-auto h-6 w-6 animate-spin"/>
+                                <Progress value={uploadProgress} />
+                                <p className="text-sm text-muted-foreground text-center">Subiendo... {Math.round(uploadProgress)}%</p>
                             </div>
                         )}
                         <div className="space-y-2">
@@ -309,3 +320,5 @@ export default function ProgramacionPage() {
     </div>
   );
 }
+
+    

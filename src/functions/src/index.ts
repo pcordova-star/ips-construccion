@@ -8,6 +8,7 @@ import * as admin from 'firebase-admin';
 import * as functions from 'firebase-functions';
 import { getStorage } from 'firebase-admin/storage';
 
+
 // Inicializa la app de admin solo si no ha sido inicializada antes.
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -33,56 +34,6 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
   for (const [k, v] of Object.entries(obj)) if (v !== undefined) out[k] = v;
   return out;
 }
-
-export const uploadProjectPhoto = functions.region('us-central1').https.onCall(async (data, context) => {
-    if (!context.auth) {
-        throw new functions.https.HttpsError("unauthenticated", "Debes iniciar sesión para subir fotos.");
-    }
-
-    const { siteId, fileName, fileBase64, description, photoDate } = data || {};
-
-    if (!siteId || !fileName || !fileBase64 || !photoDate) {
-        throw new functions.https.HttpsError("invalid-argument", "Faltan datos: siteId, fileName, fileBase64 o photoDate.");
-    }
-    
-    try {
-        const buffer = Buffer.from(fileBase64, "base64");
-        const bucket = admin.storage().bucket();
-        const filePath = `projectPhotos/${siteId}/${Date.now()}-${fileName}`;
-        const file = bucket.file(filePath);
-
-        // Determine content type from base64 string if available, otherwise default
-        const contentType = data.contentType || 'application/octet-stream';
-
-        await file.save(buffer, {
-            resumable: false,
-            metadata: { 
-                contentType,
-                cacheControl: 'public, max-age=31536000',
-             },
-        });
-        
-        await file.makePublic();
-        const fileUrl = file.publicUrl();
-
-        await admin.firestore().collection("projectPhotos").add({
-            siteId: siteId,
-            fileUrl: fileUrl,
-            storagePath: filePath,
-            fileName: fileName,
-            description: description || "",
-            photoDate: admin.firestore.Timestamp.fromDate(new Date(photoDate)),
-            createdBy: context.auth.uid,
-            createdAt: admin.firestore.FieldValue.serverTimestamp(),
-        });
-        
-        return { success: true, url: fileUrl };
-
-    } catch (error: any) {
-        console.error("Error uploading photo via Cloud Function:", error);
-        throw new functions.https.HttpsError("internal", "No se pudo subir la foto.", error.message);
-    }
-});
 
 
 export const createSite = functions.region("us-central1").https.onCall(async (data, context) => {
@@ -160,3 +111,5 @@ export const createSite = functions.region("us-central1").https.onCall(async (da
     throw new functions.https.HttpsError("unknown", "Ocurrió un error inesperado al crear el sitio. Revisa los logs de 'createSite' en Firebase para más detalles.");
   }
 });
+
+    
