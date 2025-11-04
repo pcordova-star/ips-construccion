@@ -1,5 +1,4 @@
 
-
 'use server';
 /**
  * @fileOverview Main Cloud Functions file for the project.
@@ -395,14 +394,14 @@ export const uploadFile = onCall({ region: "us-central1" }, async (req) => {
       );
     }
   });
-  
+
 export const deletePhoto = onCall({ region: "us-central1" }, async (req) => {
     if (!req.auth?.uid) {
         throw new HttpsError("unauthenticated", "El usuario no está autenticado.");
     }
 
     const { photoId } = req.data;
-    if (!photoId) {
+    if (!photoId || typeof photoId !== 'string') {
         throw new HttpsError("invalid-argument", "Se requiere el ID de la foto (photoId).");
     }
 
@@ -420,7 +419,6 @@ export const deletePhoto = onCall({ region: "us-central1" }, async (req) => {
             try {
                 await storage.bucket().file(storagePath).delete();
             } catch (storageError: any) {
-                // Log the storage error but don't block deleting the Firestore entry if the file is already gone.
                 if (storageError.code !== 404) { // 404 means Not Found
                     console.error(`Error al eliminar el archivo de Storage (${storagePath}), pero se procederá a eliminar el registro de Firestore.`, storageError);
                 }
@@ -439,7 +437,6 @@ export const deletePhoto = onCall({ region: "us-central1" }, async (req) => {
         throw new HttpsError("internal", "Ocurrió un error inesperado al eliminar la foto.");
     }
 });
-
 
 
 // --- Scheduled Functions (V2) ---
