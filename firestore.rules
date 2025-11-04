@@ -1,25 +1,123 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-  
-    function isAuthed() {
+
+    // --- Utilidades ---
+    function isSignedIn() {
       return request.auth != null;
     }
 
-    // Regla para la colección de usuarios
-    match /users/{userId} {
-      // Un usuario puede leer y actualizar su propio perfil.
-      // La creación está abierta para el registro.
-      allow read, update: if isAuthed() && request.auth.uid == userId;
-      allow create: if true; 
+    // Devuelve los orgIds del usuario autenticado o [] si no hay doc de usuario
+    function userOrgIds() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds
+        : [];
     }
 
-    // Regla global para todas las demás colecciones.
-    // Permite a cualquier usuario autenticado leer y escribir en cualquier otro lugar.
-    // Esto es permisivo para facilitar el desarrollo. En producción, se deben añadir reglas más estrictas.
-    match /{path=**}/documents/{document} {
-       allow read, write: if isAuthed();
+    function isOrgMember(orgId) {
+      return isSignedIn() && orgId in userOrgIds();
     }
+
+    // --- USERS ---
+    match /users/{userId} {
+      allow read, update, delete: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn();
+    }
+
+    // --- ORGS ---
+    match /orgs/{orgId} {
+      allow get: if isOrgMember(orgId);
+      allow list, create, update, delete: if false;
+    }
+
+    // --- OBRAS ---
+    match /obras/{obraId} {
+      // Cualquier lectura (get / list / query) solo si la obra es de una org del usuario
+      allow read: if isSignedIn() && isOrgMember(resource.data.orgId);
+
+      // Crear: el orgId del nuevo documento debe pertenecer al usuario
+      allow create: if isSignedIn() && isOrgMember(request.resource.data.orgId);
+
+      // Actualizar: que siga perteneciendo a una org del usuario
+      allow update: if isSignedIn() && isOrgMember(resource.data.orgId)
+                    && isOrgMember(request.resource.data.orgId);
+
+      // Borrado solo desde backend
+      allow delete: if false;
+    }
+
+    // Subcolecciones de obras (historial, etc.)
+    match /obras/{obraId}/{subcollection}/{docId} {
+      allow read, write: if isSignedIn() &&
+        get(/databases/$(database)/documents/obras/$(obraId)).data.orgId
+          in userOrgIds();
+    }
+
+    // --- BUDGETS (PRESUPUESTOS) ---
+    match /presupuestos/{docId} {
+      // Leer presupuestos existentes
+      allow get, list: if isSignedIn()
+        && get(/databases/$(database)/documents/obras/$(resource.data.obraId))
+            .data.orgId in userOrgIds();
+
+      // Crear / actualizar presupuesto
+      allow create, update: if isSignedIn()
+        && get(/databases/$(database)/documents/obras/$(request.resource.data.obraId))
+            .data.orgId in userOrgIds();
+
+      // Borrado solo por backend
+      allow delete: if false;
+    }
+    
+    // Items de presupuestos
+    match /presupuestos/{budgetId}/items/{itemId} {
+       allow read, write: if isSignedIn()
+        && get(/databases/$(database)/documents/presupuestos/$(budgetId))
+            .data.orgId in userOrgIds();
+    }
+
+
+    // --- TASKS (PROGRAMACION) ---
+    match /tasks/{docId} {
+      allow get, list: if isSignedIn()
+        && get(/databases/$(database)/documents/obras/$(resource.data.siteId))
+            .data.orgId in userOrgIds();
+
+      allow create, update: if isSignedIn()
+        && get(/databases/$(database)/documents/obras/$(request.resource.data.siteId))
+            .data.orgId in userOrgIds();
+
+      allow delete: if false;
+    }
+    
+    // Subcolecciones de tasks
+    match /tasks/{taskId}/{subcollection}/{docId} {
+       allow read, write: if isSignedIn()
+        && get(/databases/$(database)/documents/tasks/$(taskId))
+            .data.orgId in userOrgIds();
+    }
+
+    // --- EQUIPOS ---
+    match /equipos/{docId} {
+      allow read, write: if isSignedIn() && isOrgMember(resource.data.orgId);
+    }
+
+    // --- Otras colecciones ---
+    match /clientRequests/{docId} {
+      allow read: if isSignedIn();
+      allow create: if true;
+    }
+
+    match /mail/{mailId} {
+      allow create: if true;
+      allow read, update, delete: if false;
+    }
+    
+    // Regla general para el resto, si es necesario.
+    // match /{path=**}/documents/{document} {
+    //   allow read, write: if isSignedIn();
+    // }
   }
 }

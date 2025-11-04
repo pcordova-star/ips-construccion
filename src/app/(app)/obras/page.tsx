@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -144,15 +143,21 @@ export default function ObrasPage() {
   }, [selectedSite, startDate, endDate]);
 
 
- const fetchSites = React.useCallback(async (user: UserProfile) => {
-    if (!user.orgIds || user.orgIds.length === 0) {
-      setSites([]);
+ const fetchSites = React.useCallback(async () => {
+    if (authLoading) return;
+
+    if (!userProfile || !userProfile.orgIds || userProfile.orgIds.length === 0) {
+      toast({
+        title: "Error",
+        description: "No se pudo identificar tu organización para cargar las obras.",
+        variant: "destructive",
+      });
       return;
     }
     
     try {
-        const sitesCol = collection(db, "obras");
-        const q = query(sitesCol, where("orgId", "in", user.orgIds), orderBy("name"));
+        const obrasCol = collection(db, "obras");
+        const q = query(obrasCol, where("orgId", "in", userProfile.orgIds), orderBy("name"));
         
         const siteSnapshot = await getDocs(q);
 
@@ -170,15 +175,13 @@ export default function ObrasPage() {
 
     } catch (error: any) {
         console.error("Error fetching sites:", error);
-        toast({ title: "Error al cargar sitios", description: `Error: ${error.message}`, variant: "destructive" });
+        toast({ title: "Error al cargar sitios", description: error.message || "No se pudieron cargar las obras.", variant: "destructive" });
     }
-}, [toast]);
+}, [authLoading, userProfile, toast]);
 
   React.useEffect(() => {
-    if (userProfile && !authLoading) {
-      fetchSites(userProfile);
-    }
-  }, [userProfile, authLoading, fetchSites]);
+    fetchSites();
+  }, [fetchSites]);
 
   const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -217,9 +220,11 @@ export default function ObrasPage() {
     }
 
     try {
+        const orgId = userProfile.orgIds[0];
+        
         if (selectedSite) { // Editing existing site
             const siteData: any = {
-                name, description, clientName, clientEmail, address, city, amount, status,
+                orgId, name, description, clientName, clientEmail, address, city, amount, status,
                 solicitaAnticipo: solicitaAnticipoValue,
                 anticipoPorcentaje: solicitaAnticipoValue ? anticipoPorcentaje : 0,
                 latitude, longitude, tipo,
@@ -254,8 +259,6 @@ export default function ObrasPage() {
             toast({ title: "Éxito", description: "La obra ha sido actualizada."});
 
         } else { // Creating new site
-          const orgId = userProfile.orgIds[0];
-
           const siteData: any = {
             orgId,
             name,
@@ -282,7 +285,7 @@ export default function ObrasPage() {
 
           toast({ title: "Éxito", description: "La obra ha sido creada." });
       }
-      await fetchSites(userProfile);
+      await fetchSites();
       setIsFormDialogOpen(false);
       setSelectedSite(null);
     } catch (e: any) {
@@ -292,10 +295,10 @@ export default function ObrasPage() {
   };
   
   const handleDeleteSite = async () => {
-    if (!selectedSite || !userProfile) return;
+    if (!selectedSite) return;
     try {
         await deleteDoc(doc(db, "obras", selectedSite.id));
-        await fetchSites(userProfile);
+        await fetchSites();
         setIsDeleteDialogOpen(false);
         setSelectedSite(null);
     } catch (error) {
@@ -370,7 +373,7 @@ export default function ObrasPage() {
         const historyRef = doc(db, "obras", currentSiteForHistory.id, "dateHistory", selectedHistoryItem.id);
         await updateDoc(historyRef, { reason: historyReason });
         toast({ title: "Éxito", description: "El motivo del cambio ha sido actualizado." });
-        await fetchSites(userProfile);
+        await fetchSites();
         setIsEditHistoryDialogOpen(false);
         setIsHistoryDialogOpen(false);
     } catch (error) {
@@ -385,12 +388,12 @@ export default function ObrasPage() {
   };
 
   const handleDeleteHistory = async () => {
-    if (!currentSiteForHistory || !selectedHistoryItem || !userProfile) return;
+    if (!currentSiteForHistory || !selectedHistoryItem) return;
     try {
         const historyRef = doc(db, "obras", currentSiteForHistory.id, "dateHistory", selectedHistoryItem.id);
         await deleteDoc(historyRef);
         toast({ title: "Éxito", description: "El registro de historial ha sido eliminado." });
-        await fetchSites(userProfile);
+        await fetchSites();
         setIsDeleteHistoryDialogOpen(false);
         setIsHistoryDialogOpen(false);
     } catch (error) {
