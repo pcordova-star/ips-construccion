@@ -152,7 +152,9 @@ export default function ObrasPage() {
     
     try {
         const sitesCol = collection(db, "obras");
-        const q = query(sitesCol, where("orgId", "in", user.orgIds), orderBy("name"));
+        // FIX: Replaced 'in' operator with '==' as Firestore doesn't allow 'in' with 'orderBy' on different fields.
+        // This assumes a user primarily operates within one organization at a time.
+        const q = query(sitesCol, where("orgId", "==", user.orgIds[0]), orderBy("name"));
         
         const siteSnapshot = await getDocs(q);
 
