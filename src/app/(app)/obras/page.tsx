@@ -113,6 +113,7 @@ const statusVariant: { [key in SiteStatus]: { variant: "secondary" | "outline" |
 
 export default function ObrasPage() {
   const [sites, setSites] = React.useState<Site[]>([]);
+  const [loading, setLoading] = React.useState(true);
   const [isFormDialogOpen, setIsFormDialogOpen] = React.useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [selectedSite, setSelectedSite] = React.useState<Site | null>(null);
@@ -145,19 +146,23 @@ export default function ObrasPage() {
 
  const fetchSites = React.useCallback(async () => {
     if (authLoading) return;
+    setLoading(true);
 
-    if (!userProfile || !userProfile.orgIds || userProfile.orgIds.length === 0) {
-      toast({
-        title: "Error",
-        description: "No se pudo identificar tu organización para cargar las obras.",
-        variant: "destructive",
-      });
+    if (!userProfile?.orgIds?.[0]) {
+      if(!authLoading) {
+        toast({
+            title: "Error",
+            description: "No se pudo identificar tu organización para cargar las obras.",
+            variant: "destructive",
+        });
+      }
+      setLoading(false);
       return;
     }
     
     try {
         const obrasCol = collection(db, "obras");
-        const q = query(obrasCol, where("orgId", "in", userProfile.orgIds), orderBy("name"));
+        const q = query(obrasCol, where("orgId", "==", userProfile.orgIds[0]), orderBy("name"));
         
         const siteSnapshot = await getDocs(q);
 
@@ -176,6 +181,8 @@ export default function ObrasPage() {
     } catch (error: any) {
         console.error("Error fetching sites:", error);
         toast({ title: "Error al cargar sitios", description: error.message || "No se pudieron cargar las obras.", variant: "destructive" });
+    } finally {
+        setLoading(false);
     }
 }, [authLoading, userProfile, toast]);
 
@@ -402,6 +409,9 @@ export default function ObrasPage() {
     }
   };
 
+  if (loading) {
+    return <div className="flex h-screen w-full items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>
+  }
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">

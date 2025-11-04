@@ -4,11 +4,12 @@
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, Unsubscribe } from "firebase/firestore";
 
 export interface UserProfile extends FirebaseUser {
   orgIds?: string[];
   rolesPorOrg?: Record<string, string>;
+  companyName?: string;
 }
 
 interface AuthState {
@@ -21,41 +22,61 @@ export function useAuth(): AuthState {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      if (currentUser) {
-        // Usuario autenticado, enriquecer perfil
-        try {
-          const userDocRef = doc(db, "users", currentUser.uid);
-          const userDoc = await getDoc(userDocRef);
-          
+    let userDocUnsubscribe: Unsubscribe | null = null;
+
+    const authUnsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      // Si se desloguea, limpiar todo.
+      if (!currentUser) {
+        if (userDocUnsubscribe) userDocUnsubscribe();
+        setUser(null);
+        setLoading(false);
+        return;
+      }
+      
+      // Si el usuario ya está seteado y es el mismo, no hacer nada.
+      if(user && user.uid === currentUser.uid) {
+          setLoading(false);
+          return;
+      }
+
+      // Usuario se ha logueado. Escuchar cambios en su documento de perfil.
+      try {
+        const userDocRef = doc(db, "users", currentUser.uid);
+        
+        userDocUnsubscribe = onSnapshot(userDocRef, (userDoc) => {
           let userProfile: UserProfile = currentUser;
+          
           if (userDoc.exists()) {
             const data = userDoc.data();
-            // Fallback robusto: si existe orgId (singular), úsalo para crear orgIds (plural)
-            if (data.orgId && !data.orgIds) {
-                data.orgIds = [data.orgId];
-            }
             userProfile = {
-              ...userProfile,
-              ...(data as Partial<UserProfile>),
+              ...currentUser,
+              ...data,
             };
+            
+            // Fallback robusto para asegurar orgIds
+            if (data.orgId && !data.orgIds) {
+                userProfile.orgIds = [data.orgId];
+            }
           }
+          
           setUser(userProfile);
-        } catch (error) {
-          console.error("Error fetching user profile:", error);
-          setUser(currentUser); // Fallback al usuario de auth
-        } finally {
           setLoading(false);
-        }
-      } else {
-        // No hay usuario
-        setUser(null);
+        });
+
+      } catch (error) {
+        console.error("Error subscribing to user profile:", error);
+        setUser(currentUser); // Fallback al usuario de auth
         setLoading(false);
       }
     });
 
-    return () => unsubscribe();
-  }, []);
+    return () => {
+      authUnsubscribe();
+      if (userDocUnsubscribe) {
+        userDocUnsubscribe();
+      }
+    };
+  }, [user]);
 
   return { user, loading };
 }

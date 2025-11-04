@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import Link from "next/link";
@@ -257,7 +256,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <DropdownMenuContent align="end">
                     <DropdownMenuLabel>{user?.displayName || user?.email}</DropdownMenuLabel>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem>Configuración</DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                        <Link href="/admin/perfil">
+                            <Settings className="mr-2 h-4 w-4" />
+                            Configuración
+                        </Link>
+                    </DropdownMenuItem>
                     <DropdownMenuItem>Soporte</DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={handleLogout}>
