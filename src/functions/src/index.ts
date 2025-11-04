@@ -1,4 +1,5 @@
 
+
 'use server';
 /**
  * @fileOverview Main Cloud Functions file for the project.
@@ -498,9 +499,17 @@ export const recertCheck = onSchedule({
     .where('estado','==','aprobado')
     .where('venceAt','<=', now)
     .get();
-  for (const d of snap.docs) {
-    await d.ref.update({ estado:'vencido', updatedAt: now });
+
+  if (snap.empty) {
+    return; // No work to do
   }
+
+  const batch = db.batch();
+  snap.docs.forEach(doc => {
+    batch.update(doc.ref, { estado: 'vencido', updatedAt: now });
+  });
+  
+  await batch.commit();
 });
 
     
