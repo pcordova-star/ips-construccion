@@ -79,6 +79,12 @@ import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { ref, uploadString, getDownloadURL } from "firebase/storage";
 import { assignCurriculum } from "@/lib/capacitacion";
+import {
+  addDocumentNonBlocking,
+  updateDocumentNonBlocking,
+  deleteDocumentNonBlocking,
+} from "@/firebase/non-blocking-updates";
+import { useAuth } from "@/hooks/use-auth";
 
 
 type PersonStatus = "Activo" | "Inactivo";
@@ -126,6 +132,7 @@ export default function PersonalPage() {
 
   const { toast } = useToast();
   const router = useRouter();
+  const { user } = useAuth();
 
   const fetchAllData = React.useCallback(async () => {
     try {
@@ -183,36 +190,36 @@ export default function PersonalPage() {
         return;
     }
     
-    try {
-        const personData = {
-          name,
-          rut: rut || '',
-          company: company || '',
-          position: position || '',
-          contact: contact || '',
-        };
-        
-        if (selectedPerson) {
-             const personRef = doc(db, "personnel", selectedPerson.id);
-             await updateDoc(personRef, personData);
-             toast({ title: "Éxito", description: `Los datos de ${name} han sido actualizados.`});
-        } else {
-            await addDoc(collection(db, "personnel"), { ...personData, status: "Activo" });
-            toast({ title: "Éxito", description: `Se ha registrado a ${name} en el sistema.`});
-        }
-
-        await fetchAllData();
-        setIsFormDialogOpen(false);
-        setSelectedPerson(null);
-    } catch (e) {
-        console.error("Error saving person: ", e);
-        toast({ title: "Error", description: "No se pudo guardar la información.", variant: "destructive"});
+    const personData: any = {
+      name,
+      rut: rut || '',
+      company: company || '',
+      position: position || '',
+      contact: contact || '',
+    };
+    
+    if (user?.orgIds?.[0]) {
+        personData.orgId = user.orgIds[0];
     }
+    
+    if (selectedPerson) {
+        const personRef = doc(db, "personnel", selectedPerson.id);
+        updateDocumentNonBlocking(personRef, personData);
+        toast({ title: "Éxito", description: `Los datos de ${name} han sido actualizados.`});
+    } else {
+        personData.status = "Activo";
+        addDocumentNonBlocking(collection(db, "personnel"), personData);
+        toast({ title: "Éxito", description: `Se ha registrado a ${name} en el sistema.`});
+    }
+
+    await fetchAllData();
+    setIsFormDialogOpen(false);
+    setSelectedPerson(null);
   };
 
   const handleAssignObra = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!selectedPerson) return;
+    if (!selectedPerson || !user) return;
     
     const formData = new FormData(event.currentTarget);
     const obraId = formData.get("obraId") as string;
@@ -220,12 +227,11 @@ export default function PersonalPage() {
     
     try {
         const personRef = doc(db, "personnel", selectedPerson.id);
-        await updateDoc(personRef, {
+        updateDocumentNonBlocking(personRef, {
             obraId: finalObraId
         });
         toast({ title: "Asignación Exitosa", description: `${selectedPerson.name} ha sido asignado. Aplicando malla curricular...`});
         
-        // Call curriculum assignment logic
         if(finalObraId) {
             const result = await assignCurriculum({ userId: selectedPerson.id, siteId: finalObraId });
             toast({ 
@@ -244,16 +250,11 @@ export default function PersonalPage() {
   };
 
   const togglePersonStatus = async (person: Person) => {
-    try {
-        const personRef = doc(db, "personnel", person.id);
-        const newStatus = person.status === "Activo" ? "Inactivo" : "Activo";
-        await updateDoc(personRef, { status: newStatus });
-        toast({ title: "Estado Actualizado", description: `El estado de ${person.name} ahora es ${newStatus}.`});
-        await fetchAllData();
-    } catch (e) {
-        console.error("Error updating person status: ", e);
-        toast({ title: "Error", description: "No se pudo actualizar el estado de la persona.", variant: "destructive"});
-    }
+    const personRef = doc(db, "personnel", person.id);
+    const newStatus = person.status === "Activo" ? "Inactivo" : "Activo";
+    updateDocumentNonBlocking(personRef, { status: newStatus });
+    toast({ title: "Estado Actualizado", description: `El estado de ${person.name} ahora es ${newStatus}.`});
+    await fetchAllData();
   };
 
   const openDocsDialog = async (person: Person) => {
@@ -316,16 +317,11 @@ export default function PersonalPage() {
 
   const handleDeletePerson = async () => {
       if (!deletingPerson) return;
-      try {
-          await deleteDoc(doc(db, "personnel", deletingPerson.id));
-          toast({ title: "Éxito", description: `${deletingPerson.name} ha sido eliminado.`});
-          await fetchAllData();
-      } catch (error) {
-          toast({ title: "Error", description: "No se pudo eliminar al trabajador.", variant: "destructive"});
-      } finally {
-          setIsDeleteDialogOpen(false);
-          setDeletingPerson(null);
-      }
+      deleteDocumentNonBlocking(doc(db, "personnel", deletingPerson.id));
+      toast({ title: "Éxito", description: `${deletingPerson.name} ha sido eliminado.`});
+      await fetchAllData();
+      setIsDeleteDialogOpen(false);
+      setDeletingPerson(null);
   }
 
   const handleGenerateContract = (personId: string) => {
@@ -637,3 +633,5 @@ export default function PersonalPage() {
     </>
   );
 }
+
+    

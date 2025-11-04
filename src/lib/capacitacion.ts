@@ -9,7 +9,8 @@ export async function assignCurriculum({ userId, siteId }:{userId:string; siteId
   if (!u) throw new Error("No autenticado");
 
   await u.getIdToken(true);
-  const fn = httpsCallable(getFunctions(undefined,"us-central1"), "assignCourses");
+  const functions = getFunctions(undefined,"us-central1");
+  const fn = httpsCallable(functions, "assignCourses");
   
   try {
     const res:any = await fn({ userId, siteId });
@@ -19,3 +20,5 @@ export async function assignCurriculum({ userId, siteId }:{userId:string; siteId
     throw new Error(error.message || "Error al asignar la malla curricular.");
   }
 }
+
+    
