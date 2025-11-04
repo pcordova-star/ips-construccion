@@ -10,18 +10,18 @@ service cloud.firestore {
 
     // --- Reglas por Colección ---
 
-    // La colección 'users' contiene información de perfil.
+    // Regla específica para la colección 'users'.
+    // Un usuario solo puede leer y actualizar su propio documento.
     match /users/{userId} {
-      // Un usuario solo puede leer y actualizar su propio documento.
       allow read, update: if isAuthed() && request.auth.uid == userId;
-      // La creación de usuarios se maneja a través del registro de Firebase Auth y Cloud Functions.
       allow create: if isAuthed();
     }
     
-    // REGLA TEMPORAL PARA DESARROLLO
-    // Permite a cualquier usuario autenticado leer y escribir en todas las demás colecciones.
+    // REGLA TEMPORAL ABIERTA PARA DESARROLLO
+    // Permite a cualquier usuario autenticado leer y escribir en todas las demás colecciones
+    // que no sean 'users'.
     match /{path=**} {
-      allow read, write: if path[0] != 'users' && isAuthed();
+      allow read, write: if isAuthed() && path[0] != 'users';
     }
   }
 }
