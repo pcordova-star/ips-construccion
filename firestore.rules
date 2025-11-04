@@ -9,15 +9,10 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Devuelve los orgIds del usuario autenticado o [] si no hay doc de usuario
-    function userOrgIds() {
-      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds
-        : [];
-    }
-
     function isOrgMember(orgId) {
-      return isSignedIn() && orgId in userOrgIds();
+      return isSignedIn() 
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && orgId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
     }
 
     // --- USERS ---
@@ -52,7 +47,7 @@ service cloud.firestore {
     match /obras/{obraId}/{subcollection}/{docId} {
       allow read, write: if
         get(/databases/$(database)/documents/obras/$(obraId)).data.orgId
-          in userOrgIds();
+          in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
     }
 
     // --- BUDGETS (PRESUPUESTOS) ---
@@ -60,12 +55,12 @@ service cloud.firestore {
       // Leer presupuestos existentes
       allow get, list: if isSignedIn()
         && get(/databases/$(database)/documents/obras/$(resource.data.obraId))
-            .data.orgId in userOrgIds();
+            .data.orgId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
 
       // Crear o actualizar un presupuesto
       allow create, update: if isSignedIn()
         && get(/databases/$(database)/documents/obras/$(request.resource.data.obraId))
-            .data.orgId in userOrgIds();
+            .data.orgId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
 
       // Borrado solo por backend
       allow delete: if false;
@@ -75,7 +70,7 @@ service cloud.firestore {
     match /presupuestos/{budgetId}/items/{itemId} {
        allow read, write: if isSignedIn()
         && get(/databases/$(database)/documents/presupuestos/$(budgetId))
-            .data.orgId in userOrgIds();
+            .data.orgId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
     }
 
 
@@ -83,11 +78,11 @@ service cloud.firestore {
     match /tasks/{docId} {
       allow get, list: if isSignedIn()
         && get(/databases/$(database)/documents/obras/$(resource.data.siteId))
-            .data.orgId in userOrgIds();
+            .data.orgId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
 
       allow create, update: if isSignedIn()
         && get(/databases/$(database)/documents/obras/$(request.resource.data.siteId))
-            .data.orgId in userOrgIds();
+            .data.orgId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
 
       allow delete: if false;
     }
@@ -96,7 +91,7 @@ service cloud.firestore {
     match /tasks/{taskId}/{subcollection}/{docId} {
        allow read, write: if isSignedIn()
         && get(/databases/$(database)/documents/tasks/$(taskId))
-            .data.orgId in userOrgIds();
+            .data.orgId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
     }
 
     // --- EQUIPOS ---
