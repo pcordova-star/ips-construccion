@@ -231,23 +231,6 @@ export default function ProgramacionPage() {
   const selectedSite = React.useMemo(() => {
     return sites.find(o => o.id === selectedSiteId) || null;
   }, [selectedSiteId, sites]);
-  
-  const totalProgress = React.useMemo(() => {
-    if (tasks.length === 0) return 0;
-    const totalCost = tasks.reduce((sum, task) => sum + task.cost, 0);
-    if (totalCost === 0) return 0;
-    
-    // If all tasks are at 100%, project is 100% complete
-    if (tasks.every(t => t.progress >= 100)) {
-        return 100;
-    }
-    
-    const weightedProgress = tasks.reduce((sum, task) => {
-        return sum + (task.cost * (task.progress / 100));
-    }, 0);
-    
-    return (weightedProgress / totalCost) * 100;
-  }, [tasks]);
 
 
   return (
@@ -290,7 +273,7 @@ export default function ProgramacionPage() {
         </div>
       </div>
       <div className="mt-8">
-        <GanttChart obra={selectedSite} tasks={tasks} setTasks={setTasks} photos={photos} totalProgress={totalProgress}/>
+        <GanttChart obra={selectedSite} tasks={tasks} setTasks={setTasks} photos={photos}/>
       </div>
       
        {selectedSite && (

@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -87,7 +88,6 @@ interface GanttChartProps {
   tasks: Task[];
   photos: ProjectPhoto[];
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
-  totalProgress: number;
 }
 
 type TaskFilter = "all" | "additional";
@@ -109,7 +109,7 @@ type BudgetItem = {
   itemNumber: string;
 };
 
-export function GanttChart({ obra, tasks, photos, setTasks, totalProgress }: GanttChartProps) {
+export function GanttChart({ obra, tasks, photos, setTasks }: GanttChartProps) {
   const [tasksState, setTasksState] = React.useState<Task[]>([]);
   const [isTaskDialogOpen, setIsTaskDialogOpen] = React.useState(false);
   const [isProgressDialogOpen, setIsProgressDialogOpen] = React.useState(false);
@@ -138,6 +138,22 @@ export function GanttChart({ obra, tasks, photos, setTasks, totalProgress }: Gan
     }
     return tasksState;
   }, [tasksState, filter]);
+  
+  const totalProgress = React.useMemo(() => {
+    if (tasks.length === 0) return 0;
+    const totalCost = tasks.reduce((sum, task) => sum + task.cost, 0);
+    if (totalCost === 0) return 0;
+    
+    if (tasks.every(t => t.progress >= 100)) {
+        return 100;
+    }
+    
+    const weightedProgress = tasks.reduce((sum, task) => {
+        return sum + (task.cost * (task.progress / 100));
+    }, 0);
+    
+    return (weightedProgress / totalCost) * 100;
+  }, [tasks]);
 
   const additionalWorksSummary = React.useMemo(() => {
     const additionalTasks = tasksState.filter(task => task.isAdditional);
