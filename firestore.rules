@@ -10,7 +10,9 @@ service cloud.firestore {
     }
 
     function isOrgMember(orgId) {
-      return isSignedIn() 
+      // Se corrige la función para evitar un error de acceso nulo.
+      // Primero se debe comprobar la existencia del documento antes de intentar leer sus datos.
+      return isSignedIn()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds.hasAny([orgId]);
     }
