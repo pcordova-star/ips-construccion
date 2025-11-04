@@ -236,7 +236,7 @@ export default function DashboardPage() {
         <motion.div variants={itemVariants}>
           <Link href="/programacion" className="block">
             <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
-              <ClipboardList className="h-8 w-8 text-primary" />
+              <GanttChartSquare className="h-8 w-8 text-primary" />
               <div className="text-xl font-bold">Programación</div>
               <p className="text-xs text-muted-foreground mt-1">
                 Planificación y seguimiento de obras.
@@ -347,7 +347,7 @@ export default function DashboardPage() {
           <Link href="/legal" className="block">
             <Card className="h-full bg-muted hover:bg-muted/50 transition-colors flex flex-col justify-center items-center p-6 text-center">
               <Landmark className="h-8 w-8 mb-3 text-primary" />
-              <div className="text-xl font-bold">Documentación Legal</div>
+              <div className="text-xl font-bold">Doc. Legal</div>
               <p className="text-xs text-muted-foreground mt-1">
                 Gestión de contratos y documentos legales.
               </p>
