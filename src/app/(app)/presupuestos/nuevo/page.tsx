@@ -152,9 +152,7 @@ export default function NuevoPresupuestoPage() {
 
   React.useEffect(() => {
     if (authLoading || !userProfile?.orgIds?.[0]) {
-      // Si no hay perfil de usuario o no está cargado, no hacemos nada.
-      // El layout se encargará de redirigir si no hay sesión.
-      setLoading(!authLoading); // Si ya no está cargando el auth, podemos dejar de cargar la pág.
+      setLoading(!authLoading);
       return;
     }
     
@@ -170,29 +168,30 @@ export default function NuevoPresupuestoPage() {
             const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Obra[];
             setObras(obrasList);
 
-            // Cargar maestro de precios de la organización
-            const itemsQuery = query(collectionGroup(db, 'presupuestos'), where("orgId", "==", orgId));
-            const budgetItemsSnapshot = await getDocs(itemsQuery);
+            // Cargar maestro de precios
+            const presupuestosQuery = query(collection(db, "presupuestos"), where("orgId", "==", orgId));
+            const presupuestosSnapshot = await getDocs(presupuestosQuery);
+
             const prices = new Map<string, { unit: string, unitPrice: number, date: Timestamp }>();
-            
-            for (const budgetDoc of budgetItemsSnapshot.docs) {
+
+            for (const budgetDoc of presupuestosSnapshot.docs) {
                 const itemsColRef = collection(budgetDoc.ref, "items");
                 const itemsSnap = await getDocs(itemsColRef);
                 const budgetData = budgetDoc.data();
 
                 itemsSnap.forEach(itemDoc => {
-                     const item = itemDoc.data() as {name: string, unit: string, unitPrice: number};
-                     if (item.name && item.unitPrice > 0 && budgetData && budgetData.createdAt) {
-                         const key = `${item.name.toLowerCase()}#${item.unit.toLowerCase()}`;
-                         const existing = prices.get(key);
-                         if (!existing || budgetData.createdAt.toMillis() > existing.date.toMillis()) {
-                             prices.set(key, { 
-                                 unit: item.unit, 
-                                 unitPrice: item.unitPrice, 
-                                 date: budgetData.createdAt 
-                             });
-                         }
-                     }
+                    const item = itemDoc.data() as {name: string, unit: string, unitPrice: number};
+                    if (item.name && item.unitPrice > 0 && budgetData.createdAt) {
+                        const key = `${item.name.toLowerCase()}#${item.unit.toLowerCase()}`;
+                        const existing = prices.get(key);
+                        if (!existing || budgetData.createdAt.toMillis() > existing.date.toMillis()) {
+                            prices.set(key, { 
+                                unit: item.unit, 
+                                unitPrice: item.unitPrice, 
+                                date: budgetData.createdAt 
+                            });
+                        }
+                    }
                 });
             }
 
@@ -265,7 +264,6 @@ export default function NuevoPresupuestoPage() {
     };
     
     fetchInitialData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userProfile, authLoading, searchParams, toast, router]);
   
   const handleAddItem = (isParent = false, parentId: string | null = null) => {
@@ -718,7 +716,7 @@ export default function NuevoPresupuestoPage() {
                         ))}
                         </SelectContent>
                     </Select>
-                </div>
+                 </div>
                  <div className="space-y-2">
                     <Label>Estado</Label>
                      <Select onValueChange={(value) => setStatus(value as any)} value={status}>
