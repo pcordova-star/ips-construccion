@@ -3,10 +3,25 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Regla global abierta para desarrollo: permite leer/escribir si el usuario está autenticado.
-    // Esto evita cualquier bloqueo de permisos mientras se construye la aplicación.
+
+    // --- Funciones de Utilidad ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOrgMember(orgId) {
+      return isSignedIn() 
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds.hasAny([orgId]);
+    }
+
+    // --- Reglas para Colecciones ---
+
+    // La siguiente regla hace que todas las colecciones sean accesibles
+    // para cualquier usuario autenticado, lo cual es útil para desarrollo.
+    // Esto se puede hacer más restrictivo en el futuro.
     match /{document=**} {
-      allow read, write: if request.auth != null;
+      allow read, write: if isSignedIn();
     }
   }
 }

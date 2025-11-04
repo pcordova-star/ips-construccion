@@ -50,10 +50,15 @@ export const uploadFile = functions.region("us-central1").https.onCall(async (da
         );
     }
     
-    const contentType = fileBase64.match(/data:(.*);base64/)?.[1] || 'application/octet-stream';
+    const contentTypeMatch = fileBase64.match(/data:(.*);base64/);
+    if (!contentTypeMatch || !contentTypeMatch[1]) {
+        throw new functions.https.HttpsError("invalid-argument", "El formato de base64 no es válido (falta el tipo MIME).");
+    }
+    const contentType = contentTypeMatch[1];
+    
     const base64Pure = fileBase64.split(',')[1];
     if (!base64Pure) {
-        throw new functions.https.HttpsError("invalid-argument", "El formato de base64 no es válido.");
+        throw new functions.https.HttpsError("invalid-argument", "El formato de base64 no es válido (no se encontró data).");
     }
     
     const buffer = Buffer.from(base64Pure, "base64");
@@ -61,27 +66,34 @@ export const uploadFile = functions.region("us-central1").https.onCall(async (da
     const filePath = `projectPhotos/${siteId}/${Date.now()}-${fileName}`;
     const file = bucket.file(filePath);
 
-    await file.save(buffer, {
-        resumable: false,
-        metadata: { contentType },
-    });
-    
-    // Make the file publicly readable to get a simple URL
-    await file.makePublic();
-    const fileUrl = file.publicUrl();
+    try {
+        await file.save(buffer, {
+            resumable: false,
+            metadata: { contentType },
+        });
+        
+        await file.makePublic();
+        const fileUrl = file.publicUrl();
 
-    await admin.firestore().collection("projectPhotos").add({
-        siteId,
-        fileUrl,
-        storagePath: filePath,
-        fileName,
-        description: description || "",
-        photoDate: admin.firestore.Timestamp.fromDate(new Date(photoDate)),
-        createdBy: context.auth.uid,
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
-    });
+        await admin.firestore().collection("projectPhotos").add({
+            siteId,
+            fileUrl,
+            storagePath: filePath,
+            fileName,
+            description: description || "",
+            photoDate: admin.firestore.Timestamp.fromDate(new Date(photoDate)),
+            createdBy: context.auth.uid,
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
 
-    return { success: true, url: fileUrl };
+        return { success: true, url: fileUrl };
+    } catch (error: any) {
+        console.error("Error durante la subida o guardado en Firestore:", error);
+        throw new functions.https.HttpsError(
+            "internal",
+            `Error en el servidor al procesar el archivo: ${error.message}`
+        );
+    }
 });
 
 

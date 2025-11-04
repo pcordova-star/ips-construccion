@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -25,6 +26,7 @@ import { es } from "date-fns/locale";
 import { useAuth } from "@/hooks/use-auth";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
+import { getFunctions, httpsCallable } from 'firebase/functions';
 
 
 export type Site = {
@@ -69,6 +71,7 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
     const [description, setDescription] = React.useState("");
     const [photoDate, setPhotoDate] = React.useState<Date | undefined>(new Date());
     const { toast } = useToast();
+    const { user } = useAuth(); // Usar el hook de autenticación
 
     const handlePhotoUpload = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -77,68 +80,59 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
             toast({ title: "Error", description: "Faltan datos para subir la foto.", variant: "destructive" });
             return;
         }
+        
+        if (!user) {
+            toast({ title: "Error", description: "Debes estar autenticado para subir archivos.", variant: "destructive" });
+            return;
+        }
 
         setIsUploading(true);
 
         try {
-            const user = auth.currentUser;
-            if (!user) {
-              throw new Error("Usuario no autenticado.");
-            }
-
-            const idToken = await user.getIdToken();
+            const functions = getFunctions();
+            const uploadFile = httpsCallable(functions, 'uploadFile');
             
             const reader = new FileReader();
             reader.readAsDataURL(file);
 
             reader.onload = async () => {
-                const base64Data = (reader.result as string).split(',')[1];
+                const base64Data = (reader.result as string);
                 
-                const functionUrl = "https://us-central1-constructo-ips.cloudfunctions.net/uploadFile";
-                
-                const response = await fetch(functionUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${idToken}`,
-                    },
-                    body: JSON.stringify({
-                        data: {
-                            siteId,
-                            fileName: file.name,
-                            fileBase64: base64Data,
-                            contentType: file.type,
-                            description,
-                            photoDate: photoDate.toISOString(),
-                        }
-                    })
-                });
+                try {
+                    const result: any = await uploadFile({
+                        siteId,
+                        fileName: file.name,
+                        fileBase64: base64Data,
+                        description,
+                        photoDate: photoDate.toISOString(),
+                    });
 
-                if (!response.ok) {
-                    const errorData = await response.json();
-                    throw new Error(errorData.error || 'Error en la respuesta del servidor.');
-                }
-                
-                const result = await response.json();
-
-                if (result.data.success) {
-                    toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
-                    onUploadComplete();
-                    setIsOpen(false);
-                    setFile(null);
-                    setDescription("");
-                    setPhotoDate(new Date());
-                } else {
-                    throw new Error("La función de subida reportó un error.");
+                    if (result.data.success) {
+                        toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
+                        onUploadComplete();
+                        setIsOpen(false);
+                        setFile(null);
+                        setDescription("");
+                        setPhotoDate(new Date());
+                    } else {
+                        throw new Error(result.data.error || "La función de subida reportó un error no especificado.");
+                    }
+                } catch (error: any) {
+                     console.error("Cloud Function call error:", error);
+                     toast({ title: "Error de Subida", description: error.message || "No se pudo comunicar con el servidor para subir el archivo.", variant: "destructive" });
+                } finally {
+                    setIsUploading(false);
                 }
             };
             
-            reader.onerror = () => { throw new Error("No se pudo leer el archivo."); };
+            reader.onerror = () => { 
+                setIsUploading(false);
+                throw new Error("No se pudo leer el archivo."); 
+            };
 
         } catch (error: any) {
-            console.error("Upload error:", error);
-            toast({ title: "Error de Subida", description: `No se pudo subir el archivo: ${error.message}`, variant: "destructive"});
-        } finally {
+            console.error("Upload setup error:", error);
+            toast({ title: "Error de Configuración", description: `No se pudo preparar la subida: ${error.message}`, variant: "destructive"});
             setIsUploading(false);
         }
     };
