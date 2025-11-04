@@ -57,7 +57,6 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { assertId, safeDoc } from "@/lib/firestore-utils";
-import { deleteDocumentNonBlocking } from "@/firebase";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
 
@@ -250,10 +249,19 @@ export function GanttDailyProgressDialog({
    const confirmDeleteProgress = async () => {
     if (!deletingProgressId || !task) return;
     
-    deleteDocumentNonBlocking(doc(db, "tasks", task.id, "dailyProgress", deletingProgressId));
-    toast({ title: "Éxito", description: "El registro de avance ha sido eliminado."});
-    
-    setDeletingProgressId(null);
+    try {
+        await deleteDoc(doc(db, "tasks", task.id, "dailyProgress", deletingProgressId));
+        toast({ title: "Éxito", description: "El registro de avance ha sido eliminado."});
+    } catch(error: any) {
+        console.error("Error deleting progress:", error);
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+            operation: 'delete',
+            path: `tasks/${task.id}/dailyProgress/${deletingProgressId}`
+        }));
+        toast({ title: "Error", description: "No se pudo eliminar el registro.", variant: "destructive"});
+    } finally {
+        setDeletingProgressId(null);
+    }
   };
   
   const handleEditClick = (progress: DailyProgress) => {
