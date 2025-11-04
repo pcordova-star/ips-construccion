@@ -2,24 +2,56 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    function authed() { return request.auth != null; }
-    function orgs() { return authed() ? request.auth.token.orgs : []; }
-    function canAccess(orgId) { return authed() && orgs().hasAny([orgId]); }
 
-    // Convención: evidence/{orgId}/{sessionId}/{filename}
-    match /evidence/{orgId}/{sessionId}/{file=**} {
-      allow read, write: if canAccess(orgId);
+    // --- Utilidades compartidas ---
+    function isSignedIn() {
+      return request.auth != null;
     }
 
-    // Certificados PDF (opc.)
-    match /certificados/{orgId}/{userId}/{file=**} {
-      allow read, write: if canAccess(orgId) && (request.auth.uid == userId || isAdmin(orgId));
+    // orgIds del usuario desde Firestore
+    function userOrgIds() {
+      return isSignedIn()
+        && exists(/databases/(default)/documents/users/$(request.auth.uid))
+        ? get(/databases/(default)/documents/users/$(request.auth.uid)).data.orgIds
+        : [];
     }
 
-    // Default catch-all for other paths, you might want to lock this down further
-    // For now, keeping the authenticated-user-can-write rule for other paths like projectPhotos, etc.
-    match /{allPaths=**} {
-      allow read, write: if request.auth != null;
+    // ¿El usuario puede acceder a esta obra/sitio?
+    function canAccessSite(siteId) {
+      return isSignedIn()
+        && exists(/databases/(default)/documents/obras/$(siteId))
+        && get(/databases/(default)/documents/obras/$(siteId)).data.orgId in userOrgIds();
+    }
+
+    // === FOTOS DE AVANCE ===
+    // Ruta en Storage: projectPhotos/{siteId}/{fileName}
+    match /projectPhotos/{siteId}/{fileName} {
+      allow read, write: if canAccessSite(siteId);
+    }
+    
+    // === DOCUMENTOS DE ESTADOS DE PAGO ===
+    match /paymentStatusDocuments/{siteId}/{paymentId}/{fileName} {
+        allow read, write: if canAccessSite(siteId);
+    }
+    
+     // === DOCUMENTOS LEGALES (Contratos, etc) ===
+    match /legalDocuments/{fileName} {
+        allow read, write: if isSignedIn();
+    }
+    
+    // === DOCUMENTOS EPP ===
+     match /eppDocuments/{fileName} {
+        allow read, write: if isSignedIn();
+    }
+    
+    // === CERTIFICADOS DE CAPACITACIÓN ===
+    match /training_acknowledgements/{trainingId}/{ackId}.pdf {
+      allow read, write: if isSignedIn();
+    }
+
+    // Todo lo demás bloqueado
+    match /{path=**} {
+      allow read, write: if false;
     }
   }
 }
