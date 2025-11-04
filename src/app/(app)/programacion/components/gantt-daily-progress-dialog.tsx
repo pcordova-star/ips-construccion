@@ -34,7 +34,9 @@ import {
   writeBatch,
   getDoc,
   serverTimestamp,
-  addDoc
+  addDoc,
+  deleteDoc,
+  WriteBatch
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
@@ -59,13 +61,88 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { assertId } from "@/lib/firestore-utils";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
-import { deleteDocumentNonBlocking } from "@/firebase";
 
 interface GanttDailyProgressDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   taskId: string | null;
   onSave: () => void;
+}
+
+
+const updateProgressInTransaction = async (transaction: any, taskRef: any, progressDate: Date, partialProgress: number, notes: string, editingProgress: DailyProgress | null) => {
+    const progressColRef = collection(taskRef, "dailyProgress");
+
+    if (editingProgress) {
+        const docToUpdateRef = doc(progressColRef, editingProgress.id);
+        transaction.update(docToUpdateRef, {
+            date: Timestamp.fromDate(progressDate),
+            partialProgress,
+            notes,
+        });
+    } else {
+        const newDocRef = doc(progressColRef);
+        transaction.set(newDocRef, {
+            date: Timestamp.fromDate(progressDate),
+            partialProgress,
+            notes,
+            progress: 0, // Placeholder, will be updated below
+        });
+    }
+
+    const progressQuery = query(progressColRef, orderBy("date", "asc"));
+    const progressSnapshot = await getDocs(progressQuery);
+    
+    let accumulatedProgress = 0;
+    const allProgressEntries = progressSnapshot.docs.map(d => ({id: d.id, ...d.data()}) as DailyProgress);
+
+    // This logic needs to be careful with the yet-uncommitted transaction
+    // A better approach is to recalculate from scratch based on what will exist
+    const tempEntries = [...allProgressEntries];
+    if (editingProgress) {
+      const index = tempEntries.findIndex(p => p.id === editingProgress.id);
+      if(index > -1) tempEntries[index] = {...tempEntries[index], date: Timestamp.fromDate(progressDate), partialProgress, notes};
+    } else {
+      tempEntries.push({ id: 'temp', date: Timestamp.fromDate(progressDate), partialProgress, notes, progress: 0 });
+    }
+    tempEntries.sort((a,b) => a.date.toMillis() - b.date.toMillis());
+
+    for (const entry of tempEntries) {
+        accumulatedProgress += entry.partialProgress || 0;
+        const finalProgress = Math.min(100, accumulatedProgress);
+        const entryRef = doc(progressColRef, entry.id);
+        
+        // Check if the doc reference is valid before updating
+        if(entry.id !== 'temp') {
+            transaction.update(entryRef, { progress: finalProgress });
+        }
+    }
+    
+    const latestProgress = Math.min(100, accumulatedProgress);
+    transaction.update(taskRef, { progress: latestProgress });
+};
+
+const recalculateProgressAfterDelete = async (batch: WriteBatch, taskRef: any, deletedId: string) => {
+    const progressColRef = collection(taskRef, "dailyProgress");
+    const progressQuery = query(progressColRef, orderBy("date", "asc"));
+    const progressSnapshot = await getDocs(progressQuery);
+
+    const remainingEntries = progressSnapshot.docs
+        .map(d => ({ id: d.id, ...d.data() }) as DailyProgress)
+        .filter(p => p.id !== deletedId);
+
+    let accumulatedProgress = 0;
+    for (const entry of remainingEntries) {
+        accumulatedProgress += entry.partialProgress || 0;
+        const finalProgress = Math.min(100, accumulatedProgress);
+        if (entry.progress !== finalProgress) {
+            const entryRef = doc(progressColRef, entry.id);
+            batch.update(entryRef, { progress: finalProgress });
+        }
+    }
+
+    const latestProgress = remainingEntries.length > 0 ? accumulatedProgress : 0;
+    batch.update(taskRef, { progress: Math.min(100, latestProgress) });
 }
 
 
@@ -151,50 +228,11 @@ export function GanttDailyProgressDialog({
     try {
       const currentTaskId = assertId(taskId, "Task ID");
       const taskRef = doc(db, "tasks", currentTaskId);
+      
+      await updateProgressInTransaction(writeBatch(db), taskRef, progressDate, partialProgress, notes, editingProgress);
 
       await runTransaction(db, async (transaction) => {
-        const progressColRef = collection(taskRef, "dailyProgress");
-        
-        const taskDoc = await transaction.get(taskRef);
-        if (!taskDoc.exists()) throw new Error("La tarea ya no existe.");
-
-        const currentProgressEntries = task?.dailyProgress || [];
-        
-        let newEntries = [...currentProgressEntries];
-        if (editingProgress) {
-          const index = newEntries.findIndex(p => p.id === editingProgress.id);
-          if (index > -1) {
-            newEntries[index] = { ...newEntries[index], date: Timestamp.fromDate(progressDate), partialProgress: partialProgress, notes: notes };
-            const docToUpdateRef = doc(progressColRef, editingProgress.id);
-            transaction.update(docToUpdateRef, { date: Timestamp.fromDate(progressDate), partialProgress, notes });
-          }
-        } else {
-            const newDocRef = doc(progressColRef);
-            const newEntryData = {
-                date: Timestamp.fromDate(progressDate),
-                partialProgress,
-                progress: 0,
-                notes,
-            };
-            transaction.set(newDocRef, newEntryData);
-            newEntries.push({ id: newDocRef.id, ...newEntryData });
-        }
-        
-        newEntries.sort((a, b) => a.date.toMillis() - b.date.toMillis());
-        
-        let accumulatedProgress = 0;
-        newEntries.forEach(entry => {
-          accumulatedProgress += entry.partialProgress || 0;
-          entry.progress = Math.min(100, accumulatedProgress);
-          
-          if (!entry.id.startsWith('new-')) {
-            const entryRef = doc(progressColRef, entry.id);
-            transaction.update(entryRef, { progress: entry.progress });
-          }
-        });
-
-        const latestProgress = newEntries.length > 0 ? newEntries[newEntries.length - 1].progress : 0;
-        transaction.update(taskRef, { progress: latestProgress });
+        await updateProgressInTransaction(transaction, taskRef, progressDate, partialProgress, notes, editingProgress);
       });
 
       toast({ title: "Éxito", description: "Avance guardado correctamente." });
@@ -218,25 +256,11 @@ export function GanttDailyProgressDialog({
     if (!deletingProgressId || !task) return;
     
     try {
-        const docRef = doc(db, "tasks", task.id, "dailyProgress", deletingProgressId);
-        await deleteDoc(docRef);
-        
-        const remainingProgress = task.dailyProgress?.filter(p => p.id !== deletingProgressId) || [];
-        remainingProgress.sort((a,b) => a.date.toMillis() - b.date.toMillis());
-        
         const batch = writeBatch(db);
-        let accumulatedProgress = 0;
-        remainingProgress.forEach(entry => {
-            accumulatedProgress += entry.partialProgress || 0;
-            const updatedProgress = Math.min(100, accumulatedProgress);
-            if (entry.progress !== updatedProgress) {
-                 const entryRef = doc(db, "tasks", task.id, "dailyProgress", entry.id);
-                 batch.update(entryRef, { progress: updatedProgress });
-            }
-        });
-
-        const latestProgress = remainingProgress.length > 0 ? accumulatedProgress : 0;
-        batch.update(doc(db, "tasks", task.id), { progress: Math.min(100, latestProgress) });
+        const docToDeleteRef = doc(db, "tasks", task.id, "dailyProgress", deletingProgressId);
+        batch.delete(docToDeleteRef);
+        
+        await recalculateProgressAfterDelete(batch, doc(db, "tasks", task.id), deletingProgressId);
         
         await batch.commit();
 

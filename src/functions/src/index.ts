@@ -34,6 +34,58 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
   return out;
 }
 
+export const uploadProjectPhoto = functions.region("us-central1").https.onCall(async (data, context) => {
+    if (!context.auth) {
+      throw new functions.https.HttpsError(
+        "unauthenticated",
+        "Debes iniciar sesión para subir fotos."
+      );
+    }
+
+    const { siteId, fileName, fileBase64 } = data || {};
+
+    if (!siteId || !fileName || !fileBase64 ) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "Faltan datos: siteId, fileName, o fileBase64."
+      );
+    }
+    
+    const contentType = fileBase64.match(/data:(.*);base64/)?.[1] || 'application/octet-stream';
+    const base64Data = fileBase64.split(',')[1];
+     if (!base64Data) {
+        throw new functions.https.HttpsError("invalid-argument", "El formato de base64 no es válido.");
+    }
+
+    const buffer = Buffer.from(base64Data, "base64");
+
+    const bucket = admin.storage().bucket();
+    const filePath = `projectPhotos/${siteId}/${Date.now()}-${fileName}`;
+    const file = bucket.file(filePath);
+
+    await file.save(buffer, {
+      resumable: false,
+      metadata: { contentType },
+    });
+    
+    await file.makePublic();
+    
+    const fileUrl = file.publicUrl();
+
+    await admin.firestore().collection("projectPhotos").add({
+        siteId,
+        fileUrl,
+        storagePath: filePath,
+        fileName,
+        description: data.description || "",
+        photoDate: admin.firestore.Timestamp.fromDate(new Date(data.photoDate)),
+        createdBy: context.auth.uid,
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+
+    return { success: true, url: fileUrl, path: filePath };
+});
+
 
 export const createSite = functions.region("us-central1").https.onCall(async (data, context) => {
   try {
