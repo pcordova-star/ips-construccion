@@ -26,15 +26,11 @@ import {
   collection,
   query,
   Timestamp,
-  addDoc,
-  updateDoc,
   doc,
   runTransaction,
-  deleteDoc,
-  getDoc,
-  orderBy,
-  onSnapshot,
   getDocs,
+  onSnapshot,
+  orderBy,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
@@ -59,7 +55,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { assertId, safeDoc } from "@/lib/firestore-utils";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
-
+import { deleteDocumentNonBlocking } from "@/firebase";
 
 interface GanttDailyProgressDialogProps {
   isOpen: boolean;
@@ -167,7 +163,8 @@ export function GanttDailyProgressDialog({
             const progressColRef = collection(taskRef, "dailyProgress");
             const progressQuery = query(progressColRef, orderBy("date", "asc"));
             
-            const progressSnapshot = await getDocs(progressQuery);
+            // We need to fetch inside the transaction to get the most recent state
+            const progressSnapshot = await getDocs(progressQuery, { source: 'server' });
             const currentProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
             
             const newEntryData = {
@@ -184,6 +181,7 @@ export function GanttDailyProgressDialog({
                     updatedEntries = [...currentProgressEntries];
                     updatedEntries[existingEntryIndex] = { ...updatedEntries[existingEntryIndex], ...newEntryData };
                 } else {
+                    // This case is unlikely if UI is correct, but handles if the item was deleted in another session
                     updatedEntries = [...currentProgressEntries, { ...newEntryData, id: `new-${Date.now()}`, progress: 0 }];
                 }
             } else {
@@ -205,11 +203,13 @@ export function GanttDailyProgressDialog({
                 if (accumulatedProgress > 100) accumulatedProgress = 100;
                 return { ...entry, progress: accumulatedProgress };
             });
+            
+            const existingIdsOnServer = new Set(currentProgressEntries.map(e => e.id));
 
             finalEntriesToSave.forEach(entry => {
                 const { id, ...dataToSave } = entry;
                 let docRef;
-                if (id.startsWith('new-')) {
+                if (id.startsWith('new-') || !existingIdsOnServer.has(id)) {
                      docRef = doc(collection(db, "tasks", currentTaskId, "dailyProgress"));
                 } else {
                      docRef = doc(db, "tasks", currentTaskId, "dailyProgress", id);
@@ -217,7 +217,7 @@ export function GanttDailyProgressDialog({
                 transaction.set(docRef, dataToSave);
             });
             
-            const newIds = new Set(finalEntriesToSave.map(e => e.id).filter(id => !id.startsWith('new-')));
+            const newIds = new Set(finalEntriesToSave.map(e => e.id));
             currentProgressEntries.forEach(oldEntry => {
                 if (!newIds.has(oldEntry.id)) {
                     const docToDeleteRef = doc(db, "tasks", currentTaskId, "dailyProgress", oldEntry.id);
@@ -249,19 +249,22 @@ export function GanttDailyProgressDialog({
    const confirmDeleteProgress = async () => {
     if (!deletingProgressId || !task) return;
     
-    try {
-        await deleteDoc(doc(db, "tasks", task.id, "dailyProgress", deletingProgressId));
-        toast({ title: "Éxito", description: "El registro de avance ha sido eliminado."});
-    } catch(error: any) {
-        console.error("Error deleting progress:", error);
-        errorEmitter.emit('permission-error', new FirestorePermissionError({
-            operation: 'delete',
-            path: `tasks/${task.id}/dailyProgress/${deletingProgressId}`
-        }));
-        toast({ title: "Error", description: "No se pudo eliminar el registro.", variant: "destructive"});
-    } finally {
-        setDeletingProgressId(null);
-    }
+    const docRef = doc(db, "tasks", task.id, "dailyProgress", deletingProgressId);
+    
+    deleteDocumentNonBlocking(docRef);
+
+    toast({ title: "Éxito", description: "El registro de avance ha sido eliminado. El progreso total se recalculará en breve."});
+    
+    // Optimistic UI update
+    setTask(prevTask => {
+        if (!prevTask) return null;
+        return {
+            ...prevTask,
+            dailyProgress: prevTask.dailyProgress?.filter(p => p.id !== deletingProgressId)
+        };
+    });
+
+    setDeletingProgressId(null);
   };
   
   const handleEditClick = (progress: DailyProgress) => {

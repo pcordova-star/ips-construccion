@@ -1,8 +1,12 @@
-[
+{[
   {
-    "origin": ["*"],
-    "method": ["GET", "HEAD", "PUT", "POST", "DELETE", "OPTIONS"],
-    "responseHeader": ["*"],
+    "origin": [
+      "https://6000-firebase-studio-1755963756833.cluster-hlmk2l2htragyudeyf6f3tzsi6.cloudworkstations.dev",
+      "http://localhost:3000",
+      "https://constructo-ips.web.app"
+    ],
+    "method": ["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS"],
+    "responseHeader": ["Content-Type", "Authorization", "x-goog-meta-*"],
     "maxAgeSeconds": 3600
   }
 ]
