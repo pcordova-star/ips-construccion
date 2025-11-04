@@ -7,7 +7,6 @@
 import * as admin from 'firebase-admin';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
-
 // Inicializa la app de admin solo si no ha sido inicializada antes.
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -21,7 +20,6 @@ export { getDailyTalk } from './talks';
 export { planDailyTalks } from './dailyTalks';
 export { markAttendance } from './attendance';
 export { sendEmail, sendWelcomeEmail } from './email';
-
 
 // --- Funciones Helper ---
 function isNonEmptyString(v: any): v is string {
@@ -109,3 +107,61 @@ export const createSite = onCall({ region: "us-central1", cors: true }, async (r
     throw new HttpsError("unknown", "Ocurrió un error inesperado al crear el sitio. Revisa los logs de 'createSite' en Firebase para más detalles.");
   }
 });
+
+
+export const uploadProjectPhoto = onCall({ region: "us-central1", cors: true }, async (req) => {
+  if (!req.auth?.uid) {
+    throw new HttpsError("unauthenticated", "El usuario no está autenticado.");
+  }
+
+  const { siteId, fileBase64, fileName, description, photoDateISO } = req.data;
+  if (!siteId || !fileBase64 || !fileName || !photoDateISO) {
+    throw new HttpsError("invalid-argument", "Faltan parámetros requeridos para subir la foto.");
+  }
+
+  try {
+    const bucket = admin.storage().bucket();
+    const filePath = `projectPhotos/${siteId}/${Date.now()}-${fileName}`;
+    const file = bucket.file(filePath);
+
+    // Extraer el tipo de contenido y los datos base64
+    const matches = fileBase64.match(/^data:(.+);base64,(.+)$/);
+    if (!matches || matches.length !== 3) {
+      throw new HttpsError("invalid-argument", "El formato del archivo base64 es inválido.");
+    }
+    const contentType = matches[1];
+    const buffer = Buffer.from(matches[2], 'base64');
+
+    // Subir el archivo
+    await file.save(buffer, {
+      metadata: { contentType },
+      public: true, // Hacer el archivo públicamente legible
+    });
+
+    // Obtener la URL pública
+    const publicUrl = file.publicUrl();
+
+    // Guardar la referencia en Firestore
+    await admin.firestore().collection("projectPhotos").add({
+      siteId,
+      fileUrl: publicUrl,
+      storagePath: filePath,
+      fileName,
+      description,
+      photoDate: admin.firestore.Timestamp.fromDate(new Date(photoDateISO)),
+      createdBy: req.auth.uid,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+
+    return { success: true, url: publicUrl };
+
+  } catch (error: any) {
+    console.error("Error en uploadProjectPhoto:", error);
+    if (error instanceof HttpsError) {
+      throw error;
+    }
+    throw new HttpsError("internal", "No se pudo subir la foto al servidor.", error.message);
+  }
+});
+
+    

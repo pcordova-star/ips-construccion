@@ -6,8 +6,8 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs, where, onSnapshot, doc } from "firebase/firestore";
-import { db, storage } from "@/lib/firebase";
-import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+import { db } from "@/lib/firebase";
+import { getFunctions, httpsCallable } from "firebase/functions";
 import { Button } from "@/components/ui/button";
 import { FileText, Camera, Loader2, Upload } from "lucide-react";
 import Link from "next/link";
@@ -59,50 +59,21 @@ type ProjectPhoto = {
     createdAt: Timestamp;
 }
 
-async function uploadProgressPhoto(
-    siteId: string,
-    file: File,
-    date: Date,
-    description: string,
-    userId: string,
-    onProgress: (pct: number) => void
-  ): Promise<void> {
-    const filePath = `projectPhotos/${siteId}/${Date.now()}-${file.name.replace(/\s+/g, "_")}`;
-    const fileRef = ref(storage, filePath);
-  
-    const uploadTask = uploadBytesResumable(fileRef, file, { contentType: file.type });
-  
-    await new Promise<void>((resolve, reject) => {
-      uploadTask.on(
-        "state_changed",
-        (snapshot) => {
-            const pct = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-            onProgress(pct);
-        },
-        (error) => reject(error),
-        () => resolve()
-      );
-    });
-  
-    const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-  
-    await addDoc(collection(db, "projectPhotos"), {
-      siteId,
-      fileUrl: downloadURL,
-      storagePath: filePath,
-      fileName: file.name,
-      description: description ?? "",
-      photoDate: date,
-      createdBy: userId,
-      createdAt: serverTimestamp(),
-    });
-}
+
+const fileToBase64 = (file: File): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = (error) => reject(error);
+  });
+};
 
 
 function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: string, siteName: string, onUploadComplete: () => void }) {
     const [isOpen, setIsOpen] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
-    const [uploadProgress, setUploadProgress] = React.useState(0);
+    const [uploadProgress, setUploadProgress] = React.useState(0); // Simulado
     const [photoDate, setPhotoDate] = React.useState<Date | undefined>(new Date());
     const [file, setFile] = React.useState<File | null>(null);
     const [description, setDescription] = React.useState("");
@@ -126,32 +97,40 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
         }
 
         setIsUploading(true);
-        setUploadProgress(0);
+        setUploadProgress(50); // Simulate progress for better UX
         
         try {
-            await uploadProgressPhoto(
-              siteId,
-              file,
-              photoDate,
-              description,
-              user.uid,
-              (pct) => setUploadProgress(pct)
-            );
-
-            toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
-            setIsOpen(false);
-            onUploadComplete();
+            const fileBase64 = await fileToBase64(file);
             
-            // Reset form state
-            setFile(null);
-            setDescription("");
-            setPhotoDate(new Date());
+            const functions = getFunctions();
+            const uploadFunction = httpsCallable(functions, 'uploadProjectPhoto');
+            
+            await uploadFunction({
+                siteId: siteId,
+                fileBase64: fileBase64,
+                fileName: file.name,
+                description: description,
+                photoDateISO: photoDate.toISOString(),
+            });
+
+            setUploadProgress(100);
+            toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
+            
+            // Reset form and close dialog
+            setTimeout(() => {
+                setIsOpen(false);
+                onUploadComplete();
+                setFile(null);
+                setDescription("");
+                setPhotoDate(new Date());
+            }, 500);
 
         } catch (error: any) {
             console.error("Upload error:", error);
-            toast({ title: "Error de Subida", description: error.message || `No se pudo subir la foto.`, variant: "destructive"});
+            toast({ title: "Error de Subida", description: error.details?.message || error.message || `No se pudo subir la foto.`, variant: "destructive"});
         } finally {
             setIsUploading(false);
+            setUploadProgress(0);
         }
     };
 
@@ -179,7 +158,7 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
                         {isUploading && (
                             <div className="space-y-2">
                                 <Progress value={uploadProgress} />
-                                <p className="text-sm text-muted-foreground text-center">Subiendo... {Math.round(uploadProgress)}%</p>
+                                <p className="text-sm text-muted-foreground text-center">Subiendo...</p>
                             </div>
                         )}
                         <div className="space-y-2">
