@@ -9,9 +9,6 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { Timestamp } from 'firebase-admin/firestore';
 import type { Curricula, UserDoc, Site, Course, Enrollment } from './types/capacitacion';
-import * as cors from 'cors';
-
-const corsMiddleware = cors({ origin: true });
 
 // Initialize Firebase Admin SDK
 if (!admin.apps.length) {
@@ -45,7 +42,7 @@ function pickDeterministicIndex(total: number, seed: string): number {
 
 // --- Callable Functions (V2) ---
 
-export const assignCourses = onCall({ region: "us-central1" }, async (req) => {
+export const assignCourses = onCall({ region: "us-central1", cors: true }, async (req) => {
     const caller = req.auth?.token as any;
     if (!caller) throw new HttpsError("unauthenticated","No autenticado");
     const orgId = (caller.orgs?.[0] as string) || "";
@@ -510,4 +507,3 @@ export const recertCheck = onSchedule({
   
   await batch.commit();
 });
-

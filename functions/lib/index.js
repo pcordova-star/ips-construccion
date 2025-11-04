@@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.recertCheck = exports.planDailyTalks = exports.uploadFile = exports.createSite = exports.sendWelcomeEmail = exports.markAttendance = exports.assignCourses = void 0;
+exports.recertCheck = exports.planDailyTalks = exports.deletePhoto = exports.uploadFile = exports.createSite = exports.sendWelcomeEmail = exports.markAttendance = exports.assignCourses = void 0;
 /**
  * @fileOverview Main Cloud Functions file for the project.
  * All Cloud Functions are defined and exported from this file.
@@ -43,6 +43,8 @@ const admin = __importStar(require("firebase-admin"));
 const https_1 = require("firebase-functions/v2/https");
 const scheduler_1 = require("firebase-functions/v2/scheduler");
 const firestore_1 = require("firebase-admin/firestore");
+const cors = __importStar(require("cors"));
+const corsMiddleware = cors({ origin: true });
 // Initialize Firebase Admin SDK
 if (!admin.apps.length) {
     admin.initializeApp();
@@ -183,7 +185,7 @@ exports.assignCourses = (0, https_1.onCall)({ region: "us-central1" }, async (re
     await userDoc.ref.set({ siteIdActual: siteId }, { merge: true });
     return { ok: true, assigned, updated };
 });
-exports.markAttendance = (0, https_1.onCall)({ region: 'us-central1' }, async (req) => {
+exports.markAttendance = (0, https_1.onCall)({ region: 'us-central1', cors: true }, async (req) => {
     var _a, _b, _c, _d;
     try {
         if (!((_a = req.auth) === null || _a === void 0 ? void 0 : _a.token))
@@ -239,7 +241,7 @@ exports.markAttendance = (0, https_1.onCall)({ region: 'us-central1' }, async (r
         throw new https_1.HttpsError('internal', 'Error interno en asistencia', (_d = e === null || e === void 0 ? void 0 : e.message) !== null && _d !== void 0 ? _d : String(e));
     }
 });
-exports.sendWelcomeEmail = (0, https_1.onCall)({ region: "us-central1" }, async (req) => {
+exports.sendWelcomeEmail = (0, https_1.onCall)({ region: "us-central1", cors: true }, async (req) => {
     if (!req.data.email || !req.data.displayName) {
         throw new https_1.HttpsError('invalid-argument', 'El email y el nombre son requeridos.');
     }
@@ -259,7 +261,7 @@ exports.sendWelcomeEmail = (0, https_1.onCall)({ region: "us-central1" }, async 
         throw new https_1.HttpsError('internal', `No se pudo programar el envío del correo de bienvenida: ${error.message}`);
     }
 });
-exports.createSite = (0, https_1.onCall)({ region: "us-central1" }, async (req) => {
+exports.createSite = (0, https_1.onCall)({ region: "us-central1", cors: true }, async (req) => {
     var _a, _b, _c, _d;
     try {
         if (!((_a = req.auth) === null || _a === void 0 ? void 0 : _a.uid)) {
@@ -300,7 +302,7 @@ exports.createSite = (0, https_1.onCall)({ region: "us-central1" }, async (req) 
         throw new https_1.HttpsError("unknown", "Ocurrió un error inesperado al crear el sitio.");
     }
 });
-exports.uploadFile = (0, https_1.onCall)({ region: "us-central1" }, async (req) => {
+exports.uploadFile = (0, https_1.onCall)({ region: "us-central1", cors: true }, async (req) => {
     var _a;
     try {
         console.log("uploadFile data recibido:", JSON.stringify(req.data).substring(0, 200) + "...");
@@ -370,6 +372,43 @@ exports.uploadFile = (0, https_1.onCall)({ region: "us-central1" }, async (req) 
         throw new https_1.HttpsError("internal", (err === null || err === void 0 ? void 0 : err.message) || "Error interno en uploadFile");
     }
 });
+exports.deletePhoto = (0, https_1.onCall)({ region: "us-central1", cors: true }, async (req) => {
+    var _a;
+    if (!((_a = req.auth) === null || _a === void 0 ? void 0 : _a.uid)) {
+        throw new https_1.HttpsError("unauthenticated", "El usuario no está autenticado.");
+    }
+    const { photoId } = req.data;
+    if (!photoId || typeof photoId !== 'string') {
+        throw new https_1.HttpsError("invalid-argument", "Se requiere el ID de la foto (photoId).");
+    }
+    const photoRef = db.collection("projectPhotos").doc(photoId);
+    try {
+        const photoDoc = await photoRef.get();
+        if (!photoDoc.exists) {
+            throw new https_1.HttpsError("not-found", "El registro de la foto no existe en la base de datos.");
+        }
+        const { storagePath } = photoDoc.data();
+        if (storagePath) {
+            try {
+                await storage.bucket().file(storagePath).delete();
+            }
+            catch (storageError) {
+                if (storageError.code !== 404) { // 404 means Not Found
+                    console.error(`Error al eliminar el archivo de Storage (${storagePath}), pero se procederá a eliminar el registro de Firestore.`, storageError);
+                }
+            }
+        }
+        await photoRef.delete();
+        return { success: true, message: "Foto eliminada correctamente." };
+    }
+    catch (error) {
+        console.error("Error eliminando la foto:", error);
+        if (error instanceof https_1.HttpsError) {
+            throw error;
+        }
+        throw new https_1.HttpsError("internal", "Ocurrió un error inesperado al eliminar la foto.");
+    }
+});
 // --- Scheduled Functions (V2) ---
 exports.planDailyTalks = (0, scheduler_1.onSchedule)({
     schedule: '0 6 * * *',
@@ -422,8 +461,13 @@ exports.recertCheck = (0, scheduler_1.onSchedule)({
         .where('estado', '==', 'aprobado')
         .where('venceAt', '<=', now)
         .get();
-    for (const d of snap.docs) {
-        await d.ref.update({ estado: 'vencido', updatedAt: now });
+    if (snap.empty) {
+        return; // No work to do
     }
+    const batch = db.batch();
+    snap.docs.forEach(doc => {
+        batch.update(doc.ref, { estado: 'vencido', updatedAt: now });
+    });
+    await batch.commit();
 });
 //# sourceMappingURL=index.js.map
