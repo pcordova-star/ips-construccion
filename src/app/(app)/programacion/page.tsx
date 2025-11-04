@@ -97,7 +97,7 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
         
         try {
             const base64String = await fileToBase64(file);
-            const functions = getFunctions();
+            const functions = getFunctions(undefined, "us-central1");
             const uploadFileFromClient = httpsCallable(functions, 'uploadFileFromClient');
             
             const result: any = await uploadFileFromClient({
