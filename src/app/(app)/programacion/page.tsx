@@ -98,6 +98,10 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
                 },
                 (error) => {
                     console.error("Upload error:", error);
+                    errorEmitter.emit('permission-error', new FirestorePermissionError({
+                        path: filePath,
+                        operation: 'create',
+                    }));
                     toast({ title: "Error de Subida", description: `No se pudo subir la foto: ${error.message}`, variant: "destructive"});
                     setIsUploading(false);
                 },

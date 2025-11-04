@@ -58,6 +58,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { assertId, safeDoc } from "@/lib/firestore-utils";
 import { deleteDocumentNonBlocking } from "@/firebase";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
 
 
 interface GanttDailyProgressDialogProps {
@@ -127,8 +129,12 @@ export function GanttDailyProgressDialog({
         }
         setLoading(false);
     }, (err) => {
-        console.error("Error fetching task:", err);
-        setError("Error al cargar la tarea.");
+        const contextualError = new FirestorePermissionError({
+            operation: 'get',
+            path: taskRef.path,
+        });
+        setError(contextualError.message);
+        errorEmitter.emit('permission-error', contextualError);
         setLoading(false);
     });
     
@@ -230,6 +236,11 @@ export function GanttDailyProgressDialog({
 
     } catch (error: any) {
         console.error("Error saving daily progress:", error);
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+            operation: 'write',
+            path: `tasks/${taskId}/dailyProgress`,
+            requestResourceData: { date: progressDate, partialProgress: Number(currentPartialProgress) }
+        }));
         toast({ title: "Error", description: `Hubo un error al guardar el avance: ${error.message}`, variant: "destructive" });
     } finally {
         setIsSaving(false);
