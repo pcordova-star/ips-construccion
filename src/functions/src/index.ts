@@ -33,7 +33,7 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
   return out;
 }
 
-export const uploadProjectPhoto = functions.region("us-central1").https.onCall(async (data, context) => {
+export const uploadFile = functions.region("us-central1").https.onCall(async (data, context) => {
     if (!context.auth) {
         throw new functions.https.HttpsError(
             "unauthenticated",

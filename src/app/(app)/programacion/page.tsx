@@ -66,7 +66,7 @@ type ProjectPhoto = {
 function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: string, siteName: string, onUploadComplete: () => void }) {
     const [isOpen, setIsOpen] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
-    const [uploadProgress, setUploadProgress] = React.useState(0); // This will not be used with Cloud Functions
+    const [uploadProgress, setUploadProgress] = React.useState(0);
     const [photoDate, setPhotoDate] = React.useState<Date | undefined>(new Date());
     const [file, setFile] = React.useState<File | null>(null);
     const [description, setDescription] = React.useState("");
@@ -87,15 +87,16 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
             const reader = new FileReader();
             reader.readAsDataURL(file);
             reader.onload = async () => {
-                const fileBase64 = reader.result as string;
+                const fileBase64 = (reader.result as string).split(',')[1];
                 
                 const functions = getFunctions();
-                const uploadProjectPhoto = httpsCallable(functions, 'uploadProjectPhoto');
+                const uploadFile = httpsCallable(functions, 'uploadFile');
                 
-                await uploadProjectPhoto({
+                await uploadFile({
                     siteId,
                     fileName: file.name,
                     fileBase64,
+                    contentType: file.type,
                     description,
                     photoDate: photoDate.toISOString(),
                 });
