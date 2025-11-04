@@ -208,8 +208,8 @@ export function GanttChart({ obra, tasks, photos, setTasks, totalProgress }: Gan
         setTasks(sortedTasks); // Update parent component
 
         const budgetsQuery = query(
-            collection(db, "budgets"),
-            where("siteId", "==", obra.id),
+            collection(db, "presupuestos"),
+            where("obraId", "==", obra.id),
             where("status", "in", ["Aprobado", "Presentado"])
         );
         const budgetsSnapshot = await getDocs(budgetsQuery);
@@ -313,7 +313,7 @@ export function GanttChart({ obra, tasks, photos, setTasks, totalProgress }: Gan
     }
 
     try {
-        const itemsQuery = query(collection(db, "budgets", selectedBudgetId, "items"));
+        const itemsQuery = query(collection(db, "presupuestos", selectedBudgetId, "items"));
         const itemsSnapshot = await getDocs(itemsQuery);
         const budgetItems = itemsSnapshot.docs.map(d => d.data() as BudgetItem).filter(item => !item.isParent);
 
