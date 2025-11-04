@@ -16,13 +16,11 @@ if (!admin.apps.length) {
 }
 
 // Export functions from their specific files
-export { setUserOrgRole } from './claims';
 export { assignCourses } from './courses';
 export { recertCheck } from './scheduler';
-export { getDailyTalk } from './talks';
 export { planDailyTalks } from './dailyTalks';
 export { markAttendance } from './attendance';
-export { sendEmail, sendWelcomeEmail } from './email';
+export { sendWelcomeEmail } from './email';
 
 // --- Funciones Helper ---
 function isNonEmptyString(v: any): v is string {
@@ -35,68 +33,112 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
   return out;
 }
 
-export const uploadFile = functions.region("us-central1").https.onRequest((req, res) => {
-    corsHandler(req, res, async () => {
-        if (req.method !== 'POST') {
-            res.status(405).send('Method Not Allowed');
-            return;
+export const uploadFile = functions
+  .region("us-central1")
+  .https.onCall(async (data, context) => {
+    try {
+      console.log(
+        "uploadFile data recibido:",
+        JSON.stringify(data).substring(0, 200) + "..."
+      );
+
+      const {
+        siteId,
+        fileBase64,
+        fileName,
+        contentType,
+        description,
+        photoDate,
+      } = data || {};
+
+      // Validación básica
+      if (
+        !siteId ||
+        !fileBase64 ||
+        typeof fileBase64 !== "string" ||
+        !fileName ||
+        !contentType
+      ) {
+        console.error("Datos inválidos:", {
+          siteId,
+          fileBase64Len: (fileBase64 as string | undefined)?.length,
+          fileName,
+          contentType,
+        });
+
+        throw new functions.https.HttpsError(
+          "invalid-argument",
+          "Faltan siteId, fileBase64, fileName o contentType"
+        );
+      }
+
+      // ⚠️ Si viene con prefijo dataURL, lo limpiamos:
+      const base64Clean = fileBase64.includes(",")
+        ? fileBase64.split(",")[1]
+        : fileBase64;
+
+      const buffer = Buffer.from(base64Clean, "base64");
+
+      const bucket = admin.storage().bucket();
+      const path = `projectPhotos/${siteId}/${Date.now()}-${fileName}`;
+      const file = bucket.file(path);
+
+      await file.save(buffer, {
+        contentType,
+        resumable: false,
+      });
+
+      await file.makePublic();
+      const url = file.publicUrl();
+
+      // Manejo robusto de photoDate
+      let photoDateValue:
+        | FirebaseFirestore.Timestamp
+        | FirebaseFirestore.FieldValue;
+
+      if (photoDate) {
+        const d = new Date(photoDate);
+        if (isNaN(d.getTime())) {
+          console.warn("photoDate inválida, se usará serverTimestamp:", photoDate);
+          photoDateValue = admin.firestore.FieldValue.serverTimestamp();
+        } else {
+          photoDateValue = admin.firestore.Timestamp.fromDate(d);
         }
+      } else {
+        photoDateValue = admin.firestore.FieldValue.serverTimestamp();
+      }
 
-        // El token de autenticación vendrá en el header 'Authorization'
-        const idToken = req.headers.authorization?.split('Bearer ')[1];
-        if (!idToken) {
-            res.status(403).send('Unauthorized');
-            return;
-        }
+      await admin.firestore().collection("projectPhotos").add({
+        siteId,
+        fileUrl: url,
+        storagePath: path,
+        fileName,
+        description: description || "",
+        photoDate: photoDateValue,
+        createdBy: context.auth?.uid || null,
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
 
-        let decodedToken;
-        try {
-            decodedToken = await admin.auth().verifyIdToken(idToken);
-        } catch (error) {
-            res.status(403).send('Unauthorized: Invalid Token');
-            return;
-        }
-        
-        const { siteId, fileName, fileBase64, contentType, description, photoDate } = req.body.data || {};
+      console.log("Foto subida OK:", { path, url });
 
-        if (!siteId || !fileName || !fileBase64 || !contentType || !photoDate) {
-            res.status(400).send({ error: 'Faltan datos: siteId, fileName, contentType, fileBase64 o photoDate.' });
-            return;
-        }
+      return { success: true, url, path };
+    } catch (err: any) {
+      console.error("Error en uploadFile:", {
+        message: err?.message,
+        stack: err?.stack,
+        code: err?.code,
+      });
 
-        try {
-            const buffer = Buffer.from(fileBase64, "base64");
-            const bucket = admin.storage().bucket();
-            const filePath = `projectPhotos/${siteId}/${Date.now()}-${fileName}`;
-            const file = bucket.file(filePath);
+      if (err instanceof functions.https.HttpsError) {
+        throw err;
+      }
 
-            await file.save(buffer, {
-                resumable: false,
-                metadata: { contentType },
-            });
-            
-            await file.makePublic();
-            const fileUrl = file.publicUrl();
-
-            await admin.firestore().collection("projectPhotos").add({
-                siteId,
-                fileUrl,
-                storagePath: filePath,
-                fileName,
-                description: description || "",
-                photoDate: admin.firestore.Timestamp.fromDate(new Date(photoDate)),
-                createdBy: decodedToken.uid,
-                createdAt: admin.firestore.FieldValue.serverTimestamp(),
-            });
-
-            res.status(200).send({ data: { success: true, url: fileUrl } });
-
-        } catch (error: any) {
-            console.error("Error en uploadFile:", error);
-            res.status(500).send({ error: 'Error interno del servidor.' });
-        }
-    });
-});
+      throw new functions.https.HttpsError(
+        "internal",
+        err?.message || "Error interno en uploadFile"
+      );
+    }
+  });
 
 
 export const createSite = functions.region("us-central1").https.onCall(async (data, context) => {
