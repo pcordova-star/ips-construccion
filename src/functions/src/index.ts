@@ -35,20 +35,27 @@ export const uploadFile = functions
   .region("us-central1")
   .https.onCall(async (data, context) => {
     try {
-      if (!context.auth) {
-        throw new functions.https.HttpsError(
-            "unauthenticated",
-            "Debes iniciar sesión para subir fotos."
-        );
-      }
-      
-      const { siteId, fileBase64, fileName, contentType, description, photoDate } = data;
+      console.log("uploadFile data recibido:", JSON.stringify(data).substring(0, 100) + "..."); // Log a snippet to avoid huge logs
 
-      if (!siteId || !fileBase64 || !fileName || !contentType || !photoDate) {
-        console.error("Invalid data provided:", { siteId, fileName, contentType, photoDate });
+      const { siteId, fileBase64, fileName, contentType, description, photoDate } = data || {};
+
+      if (
+        !siteId ||
+        !fileBase64 ||
+        typeof fileBase64 !== "string" ||
+        !fileName ||
+        !contentType
+      ) {
+        console.error("Datos inválidos:", {
+          siteId,
+          fileBase64Len: fileBase64?.length,
+          fileName,
+          contentType,
+        });
+
         throw new functions.https.HttpsError(
           "invalid-argument",
-          "Invalid file data provided."
+          "Faltan siteId, fileBase64, fileName o contentType"
         );
       }
 
@@ -73,20 +80,19 @@ export const uploadFile = functions
           fileName,
           description: description || "",
           photoDate: admin.firestore.Timestamp.fromDate(new Date(photoDate)),
-          createdBy: context.auth.uid,
+          createdBy: context.auth?.uid,
           createdAt: admin.firestore.FieldValue.serverTimestamp(),
       });
+      
+      console.log("Foto subida OK:", { path, url });
 
       return { success: true, url, path };
+
     } catch (err: any) {
-      console.error("Error en uploadFile:", {
-          message: err.message,
-          code: err.code,
-          details: err.details
-      });
+      console.error("Error en uploadFile:", err);
       throw new functions.https.HttpsError(
-        err.code || "internal",
-        err.message || "Error interno en uploadFile"
+        "internal",
+        err?.message || "Error interno en uploadFile"
       );
     }
   });

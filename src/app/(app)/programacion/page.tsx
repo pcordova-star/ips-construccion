@@ -76,19 +76,19 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
     const handlePhotoUpload = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
 
-        if (!file || !photoDate) {
+        if (!file || !photoDate || !siteId) {
             toast({ title: "Error", description: "Faltan datos para subir la foto.", variant: "destructive" });
             return;
         }
-        
+
         if (!user) {
             toast({ title: "Error", description: "Debes estar autenticado para subir archivos.", variant: "destructive" });
             return;
         }
 
         setIsUploading(true);
-
         const reader = new FileReader();
+
         reader.onload = async (e) => {
             try {
                 const result = e.target?.result as string;
@@ -119,7 +119,7 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
                 setIsUploading(false);
             }
         };
-
+        
         reader.onerror = () => {
             setIsUploading(false);
             toast({ title: "Error de lectura", description: "No se pudo leer el archivo seleccionado.", variant: "destructive"});
