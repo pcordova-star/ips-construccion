@@ -47,11 +47,6 @@ const nextConfig: NextConfig = {
       bodySizeLimit: '10mb', // Aumenta el límite de tamaño del cuerpo a 10MB
     },
   },
-  allowedDevOrigins: [
-      "https://6000-firebase-studio-1755963756833.cluster-hlmk2l2htragyudeyf6f3tzsi6.cloudworkstations.dev",
-      "https://studio.web.app",
-      "https://studioprod.web.app"
-  ]
 };
 
 export default nextConfig;
