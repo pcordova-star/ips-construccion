@@ -67,7 +67,7 @@ function fileToBase64(file: File): Promise<string> {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.readAsDataURL(file);
-        reader.onload = () => resolve(reader.result as string);
+        reader.onload = () => resolve((reader.result as string).split(',')[1]); // Return only the base64 part
         reader.onerror = error => reject(error);
     });
 }
@@ -100,6 +100,7 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
                 siteId: siteId,
                 fileName: file.name,
                 fileBase64: fileBase64,
+                contentType: file.type,
                 description: description,
                 photoDate: photoDate.toISOString(),
             });
@@ -114,7 +115,8 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
 
         } catch (error: any) {
             console.error("Upload error:", error);
-            toast({ title: "Error de Subida", description: error.message || `No se pudo subir la foto.`, variant: "destructive"});
+            const errorMessage = error.message || "No se pudo subir la foto.";
+            toast({ title: "Error de Subida", description: `Error: ${errorMessage}`, variant: "destructive"});
         } finally {
             setIsUploading(false);
         }

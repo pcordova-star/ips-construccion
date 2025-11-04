@@ -7,8 +7,6 @@
 import * as admin from 'firebase-admin';
 import * as functions from 'firebase-functions';
 import { getStorage } from 'firebase-admin/storage';
-import { HttpsError } from 'firebase-functions/v2/https';
-
 
 // Inicializa la app de admin solo si no ha sido inicializada antes.
 if (!admin.apps.length) {
@@ -36,34 +34,32 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
   return out;
 }
 
-// Rewritten with v1 syntax for onCall to ensure CORS compatibility
 export const uploadProjectPhoto = functions.region('us-central1').https.onCall(async (data, context) => {
     if (!context.auth) {
-        throw new functions.https.HttpsError("unauthenticated", "El usuario no está autenticado.");
+        throw new functions.https.HttpsError("unauthenticated", "Debes iniciar sesión para subir fotos.");
     }
 
-    const { siteId, fileName, fileBase64 } = data;
-    if (!siteId || !fileName || !fileBase64) {
-        throw new functions.https.HttpsError("invalid-argument", "Faltan datos para subir la foto (siteId, fileName, fileBase64).");
-    }
+    const { siteId, fileName, fileBase64, description, photoDate } = data || {};
 
+    if (!siteId || !fileName || !fileBase64 || !photoDate) {
+        throw new functions.https.HttpsError("invalid-argument", "Faltan datos: siteId, fileName, fileBase64 o photoDate.");
+    }
+    
     try {
-        const bucket = getStorage().bucket();
-        const base64EncodedString = fileBase64.split(',')[1];
-        if (!base64EncodedString) {
-            throw new functions.https.HttpsError("invalid-argument", "El formato de los datos base64 es inválido.");
-        }
-        
-        const buffer = Buffer.from(base64EncodedString, 'base64');
-        const contentType = fileBase64.split(';')[0].split(':')[1] || 'application/octet-stream';
+        const buffer = Buffer.from(fileBase64, "base64");
+        const bucket = admin.storage().bucket();
         const filePath = `projectPhotos/${siteId}/${Date.now()}-${fileName}`;
         const file = bucket.file(filePath);
 
+        // Determine content type from base64 string if available, otherwise default
+        const contentType = data.contentType || 'application/octet-stream';
+
         await file.save(buffer, {
+            resumable: false,
             metadata: { 
                 contentType,
                 cacheControl: 'public, max-age=31536000',
-            },
+             },
         });
         
         await file.makePublic();
@@ -74,8 +70,8 @@ export const uploadProjectPhoto = functions.region('us-central1').https.onCall(a
             fileUrl: fileUrl,
             storagePath: filePath,
             fileName: fileName,
-            description: data.description || "",
-            photoDate: admin.firestore.Timestamp.fromDate(new Date(data.photoDate)),
+            description: description || "",
+            photoDate: admin.firestore.Timestamp.fromDate(new Date(photoDate)),
             createdBy: context.auth.uid,
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
         });
