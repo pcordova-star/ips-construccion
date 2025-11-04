@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview Main Cloud Functions file.
@@ -21,7 +20,6 @@ export { planDailyTalks } from './dailyTalks';
 export { markAttendance } from './attendance';
 export { sendEmail, sendWelcomeEmail } from './email';
 
-
 // --- Funciones Helper ---
 function isNonEmptyString(v: any): v is string {
   return typeof v === "string" && v.trim().length > 0;
@@ -33,68 +31,66 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
   return out;
 }
 
-export const uploadFile = functions.region("us-central1").https.onCall(async (data, context) => {
-    if (!context.auth) {
+export const uploadFile = functions
+  .region("us-central1")
+  .https.onCall(async (data, context) => {
+    try {
+      if (!context.auth) {
         throw new functions.https.HttpsError(
             "unauthenticated",
             "Debes iniciar sesión para subir fotos."
         );
-    }
+      }
+      
+      console.log("uploadFile data:", data);
 
-    const { siteId, fileName, fileBase64, description, photoDate } = data || {};
+      const { siteId, fileBase64, fileName, contentType, description, photoDate } = data || {};
 
-    if (!siteId || !fileName || !fileBase64 || !photoDate) {
+      if (!siteId || !fileBase64 || !fileName || !contentType || !photoDate) {
+        console.error("Datos inválidos:", { siteId, fileBase64Len: fileBase64?.length, fileName, contentType, photoDate });
         throw new functions.https.HttpsError(
-            "invalid-argument",
-            "Faltan datos: siteId, fileName, fileBase64 o photoDate."
+          "invalid-argument",
+          "Faltan siteId, fileBase64, fileName, contentType o photoDate"
         );
-    }
-    
-    const contentTypeMatch = fileBase64.match(/data:(.*);base64/);
-    if (!contentTypeMatch || !contentTypeMatch[1]) {
-        throw new functions.https.HttpsError("invalid-argument", "El formato de base64 no es válido (falta el tipo MIME).");
-    }
-    const contentType = contentTypeMatch[1];
-    
-    const base64Pure = fileBase64.split(',')[1];
-    if (!base64Pure) {
-        throw new functions.https.HttpsError("invalid-argument", "El formato de base64 no es válido (no se encontró data).");
-    }
-    
-    const buffer = Buffer.from(base64Pure, "base64");
-    const bucket = admin.storage().bucket();
-    const filePath = `projectPhotos/${siteId}/${Date.now()}-${fileName}`;
-    const file = bucket.file(filePath);
+      }
 
-    try {
-        await file.save(buffer, {
-            resumable: false,
-            metadata: { contentType },
-        });
-        
-        await file.makePublic();
-        const fileUrl = file.publicUrl();
+      const buffer = Buffer.from(fileBase64, "base64");
 
-        await admin.firestore().collection("projectPhotos").add({
-            siteId,
-            fileUrl,
-            storagePath: filePath,
-            fileName,
-            description: description || "",
-            photoDate: admin.firestore.Timestamp.fromDate(new Date(photoDate)),
-            createdBy: context.auth.uid,
-            createdAt: admin.firestore.FieldValue.serverTimestamp(),
-        });
+      const bucket = admin.storage().bucket(); // usa tu bucket por defecto
+      const path = `projectPhotos/${siteId}/${Date.now()}-${fileName}`;
+      const file = bucket.file(path);
 
-        return { success: true, url: fileUrl };
-    } catch (error: any) {
-        console.error("Error durante la subida o guardado en Firestore:", error);
-        throw new functions.https.HttpsError(
-            "internal",
-            `Error en el servidor al procesar el archivo: ${error.message}`
-        );
+      await file.save(buffer, {
+        contentType,
+        resumable: false,
+      });
+
+      await file.makePublic();
+      const url = file.publicUrl();
+
+      await admin.firestore().collection("projectPhotos").add({
+          siteId,
+          fileUrl: url,
+          storagePath: path,
+          fileName,
+          description: description || "",
+          photoDate: admin.firestore.Timestamp.fromDate(new Date(photoDate)),
+          createdBy: context.auth.uid,
+          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+
+      console.log("Foto subida correctamente:", { path, url });
+
+      return { success: true, url, path };
+    } catch (err: any) {
+      console.error("Error en uploadFile:", err);
+      // Esto evita el INTERNAL genérico y te da un mensaje claro en el frontend
+      throw new functions.https.HttpsError(
+        "internal",
+        err?.message || "Error interno en uploadFile"
+      );
     }
-});
+  });
 
 
 export const createSite = functions.region("us-central1").https.onCall(async (data, context) => {

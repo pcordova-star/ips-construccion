@@ -7,7 +7,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs, where, onSnapshot, doc } from "firebase/firestore";
-import { db, auth } from "@/lib/firebase";
+import { db, auth, functions } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { FileText, Camera, Loader2, Upload } from "lucide-react";
 import Link from "next/link";
@@ -26,7 +26,7 @@ import { es } from "date-fns/locale";
 import { useAuth } from "@/hooks/use-auth";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { httpsCallable } from 'firebase/functions';
 
 
 export type Site = {
@@ -71,7 +71,7 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
     const [description, setDescription] = React.useState("");
     const [photoDate, setPhotoDate] = React.useState<Date | undefined>(new Date());
     const { toast } = useToast();
-    const { user } = useAuth(); // Usar el hook de autenticación
+    const { user } = useAuth();
 
     const handlePhotoUpload = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -88,53 +88,44 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
 
         setIsUploading(true);
 
-        try {
-            const functions = getFunctions();
-            const uploadFile = httpsCallable(functions, 'uploadFile');
-            
-            const reader = new FileReader();
-            reader.readAsDataURL(file);
-
-            reader.onload = async () => {
-                const base64Data = (reader.result as string);
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+            try {
+                const result = e.target?.result as string;
+                const fileBase64 = result.split(",")[1];
                 
-                try {
-                    const result: any = await uploadFile({
-                        siteId,
-                        fileName: file.name,
-                        fileBase64: base64Data,
-                        description,
-                        photoDate: photoDate.toISOString(),
-                    });
+                const uploadFileCallable = httpsCallable(functions, "uploadFile");
+                
+                await uploadFileCallable({
+                    siteId,
+                    fileBase64,
+                    fileName: file.name,
+                    contentType: file.type,
+                    description,
+                    photoDate: photoDate.toISOString(),
+                });
 
-                    if (result.data.success) {
-                        toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
-                        onUploadComplete();
-                        setIsOpen(false);
-                        setFile(null);
-                        setDescription("");
-                        setPhotoDate(new Date());
-                    } else {
-                        throw new Error(result.data.error || "La función de subida reportó un error no especificado.");
-                    }
-                } catch (error: any) {
-                     console.error("Cloud Function call error:", error);
-                     toast({ title: "Error de Subida", description: error.message || "No se pudo comunicar con el servidor para subir el archivo.", variant: "destructive" });
-                } finally {
-                    setIsUploading(false);
-                }
-            };
-            
-            reader.onerror = () => { 
+                toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
+                onUploadComplete();
+                setIsOpen(false);
+                setFile(null);
+                setDescription("");
+                setPhotoDate(new Date());
+
+            } catch (err: any) {
+                console.error("Cloud Function call error:", err);
+                toast({ title: "Error de Subida", description: err.message || "No se pudo comunicar con el servidor para subir el archivo.", variant: "destructive" });
+            } finally {
                 setIsUploading(false);
-                throw new Error("No se pudo leer el archivo."); 
-            };
+            }
+        };
 
-        } catch (error: any) {
-            console.error("Upload setup error:", error);
-            toast({ title: "Error de Configuración", description: `No se pudo preparar la subida: ${error.message}`, variant: "destructive"});
+        reader.onerror = () => {
             setIsUploading(false);
-        }
+            toast({ title: "Error de lectura", description: "No se pudo leer el archivo seleccionado.", variant: "destructive"});
+        };
+        
+        reader.readAsDataURL(file);
     };
 
 
