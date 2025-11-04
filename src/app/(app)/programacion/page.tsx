@@ -6,7 +6,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs, where, onSnapshot, doc } from "firebase/firestore";
-import { getStorage, ref, uploadBytesResumable, getDownloadURL, UploadTask } from "firebase/storage";
+import { getFunctions, httpsCallable } from "firebase/functions";
 import { db, auth } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { FileText, Camera, Loader2, Upload } from "lucide-react";
@@ -60,10 +60,18 @@ type ProjectPhoto = {
     createdAt: Timestamp;
 }
 
+function fileToBase64(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = error => reject(error);
+    });
+}
+
 function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: string, siteName: string, onUploadComplete: () => void }) {
     const [isOpen, setIsOpen] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
-    const [uploadProgress, setUploadProgress] = React.useState(0);
     const [photoDate, setPhotoDate] = React.useState<Date | undefined>(new Date());
     const [file, setFile] = React.useState<File | null>(null);
     const [description, setDescription] = React.useState("");
@@ -87,38 +95,19 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
         }
 
         setIsUploading(true);
-        setUploadProgress(0);
         
         try {
-            const storage = getStorage();
-            const filePath = `projectPhotos/${siteId}/${Date.now()}-${file.name}`;
-            const storageRef = ref(storage, filePath);
-            const uploadTask = uploadBytesResumable(storageRef, file, { contentType: file.type });
+            const fileBase64 = await fileToBase64(file);
 
-            const downloadURL = await new Promise<string>((resolve, reject) => {
-                uploadTask.on(
-                    "state_changed",
-                    (snapshot) => {
-                        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-                        setUploadProgress(progress);
-                    },
-                    (error) => reject(error),
-                    async () => {
-                        const url = await getDownloadURL(uploadTask.snapshot.ref);
-                        resolve(url);
-                    }
-                );
-            });
-
-            await addDoc(collection(db, "projectPhotos"), {
+            const functions = getFunctions();
+            const uploadProjectPhoto = httpsCallable(functions, 'uploadProjectPhoto');
+            
+            await uploadProjectPhoto({
                 siteId: siteId,
-                fileUrl: downloadURL,
-                storagePath: filePath,
                 fileName: file.name,
+                fileBase64: fileBase64,
                 description: description,
-                photoDate: Timestamp.fromDate(photoDate),
-                createdBy: user.uid,
-                createdAt: serverTimestamp(),
+                photoDate: photoDate.toISOString(),
             });
 
             toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
@@ -162,8 +151,8 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
                         </div>
                         {isUploading && (
                             <div className="space-y-2">
-                                <Progress value={uploadProgress} className="h-2" />
-                                <p className="text-sm text-muted-foreground text-center">Subiendo... {Math.round(uploadProgress)}%</p>
+                                <p className="text-sm text-muted-foreground text-center">Procesando en el servidor...</p>
+                                <Loader2 className="mx-auto h-6 w-6 animate-spin"/>
                             </div>
                         )}
                         <div className="space-y-2">
