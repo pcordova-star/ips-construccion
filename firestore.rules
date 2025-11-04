@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -10,17 +9,13 @@ service cloud.firestore {
     }
 
     function userOrgIds() {
-      let userDocPath = /databases/$(database)/documents/users/$(request.auth.uid);
-      if (exists(userDocPath)) {
-        return get(userDocPath).data.orgIds;
-      }
-      return [];
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
     }
 
     function isOrgMember(orgId) {
       return isSignedIn() && orgId in userOrgIds();
     }
-
+    
     // --- Reglas por Colección ---
 
     // USERS: Cada usuario puede gestionar su propio documento.
@@ -37,11 +32,11 @@ service cloud.firestore {
 
     // OBRAS: Reglas para la colección principal de obras.
     match /obras/{obraId} {
-      // ✅ REGLA CORREGIDA: Permite leer un documento si el usuario pertenece a la organización del documento.
+      // Permite leer un documento si el usuario pertenece a la organización del documento.
       allow get: if get(/databases/$(database)/documents/obras/$(obraId)).data.orgId in userOrgIds();
       
       // Permite listar documentos si la consulta del cliente filtra por 'orgId' usando 'in'.
-      allow list: if request.query.keys().hasAny(['where']) && request.query.where[0][1] == 'in' && request.query.where[0][2] == userOrgIds();
+      allow list: if request.query.keys().hasAny(['where']) && request.query.where[0][0] == 'orgId' && request.query.where[0][1] == 'in' && request.query.where[0][2] == userOrgIds();
       
       // Permite crear un documento si el 'orgId' del nuevo documento está en la lista de orgs del usuario.
       allow create: if isSignedIn() && request.resource.data.orgId in userOrgIds();
