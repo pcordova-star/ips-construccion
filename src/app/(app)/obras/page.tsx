@@ -43,7 +43,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PlusCircle, MoreVertical, Edit, Trash2, FileClock, Banknote, GanttChartSquare, Loader2 } from "lucide-react";
-import { collection, getDocs, query, updateDoc, deleteDoc, doc, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy, serverTimestamp, writeBatch, where, limit, collectionGroup } from "firebase/firestore";
+import { collection, getDocs, query, updateDoc, deleteDoc, doc, Timestamp, DocumentData, QueryDocumentSnapshot, orderBy, serverTimestamp, writeBatch, where, limit, collectionGroup, addDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import {
   DropdownMenu,
@@ -65,7 +65,6 @@ import { useToast } from "@/hooks/use-toast";
 import { formatCurrency, parseCurrency } from "@/lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth, type UserProfile } from "@/hooks/use-auth";
-import { createSite } from "@/lib/sites";
 
 type SiteStatus = "En Estudio" | "Presupuestada" | "Adjudicada";
 
@@ -256,15 +255,53 @@ export default function ObrasPage() {
             toast({ title: "Éxito", description: "La obra ha sido actualizada."});
 
         } else {
-            // Logic for creating a new site using the callable function
-            await createSite({
-                name, description, clientName, clientEmail, address, city, amount, status,
-                solicitaAnticipo: solicitaAnticipoValue,
-                anticipoPorcentaje: anticipoPorcentaje,
-                latitude, longitude, tipo
+          // 🔹 Crear la obra directamente en Firestore, sin Cloud Function
+          const orgIds = userProfile.orgIds || [];
+
+          if (orgIds.length === 0) {
+            toast({
+              title: "Error de Perfil",
+              description: "Tu usuario no tiene ninguna organización asignada.",
+              variant: "destructive",
             });
-             toast({ title: "Éxito", description: "La obra ha sido creada."});
-        }
+            return;
+          }
+
+          const orgId = orgIds[0]; // si más adelante quiero, elegiré la org
+
+          const siteData: any = {
+            orgId,
+            name,
+            description,
+            clientName,
+            clientEmail,
+            address,
+            city,
+            amount,
+            status,
+            solicitaAnticipo: solicitaAnticipoValue,
+            anticipoPorcentaje: solicitaAnticipoValue ? anticipoPorcentaje : 0,
+            latitude: latitude ?? null,
+            longitude: longitude ?? null,
+            tipo,
+            createdAt: serverTimestamp(),
+            createdBy: userProfile.uid,
+          };
+
+          if (startDate) {
+            siteData.startDate = Timestamp.fromDate(startDate);
+          }
+          if (endDate) {
+            siteData.endDate = Timestamp.fromDate(endDate);
+          }
+
+          await addDoc(collection(db, "obras"), siteData);
+
+          toast({
+            title: "Éxito",
+            description: "La obra ha sido creada.",
+          });
+      }
       await fetchSites(userProfile);
       setIsFormDialogOpen(false);
       setSelectedSite(null);
