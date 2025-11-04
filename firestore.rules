@@ -2,79 +2,10 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // --- Funciones de Utilidad ---
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function userOrgIds() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
-    }
-
-    function isOrgMember(orgId) {
-      return isSignedIn() && orgId in userOrgIds();
-    }
-    
-    // --- Reglas por Colección ---
-
-    // USERS: Cada usuario puede gestionar su propio documento.
-    match /users/{userId} {
-      allow read, update, delete: if isSignedIn() && request.auth.uid == userId;
-      allow create: if isSignedIn();
-    }
-    
-    // ORGS: Un usuario puede leer los detalles de una organización si pertenece a ella.
-    match /orgs/{orgId} {
-      allow get: if isOrgMember(orgId);
-      allow list, create, update, delete: if false; 
-    }
-
-    // OBRAS: Reglas para la colección principal de obras.
-    match /obras/{obraId} {
-      // Permite leer un documento si el usuario pertenece a la organización del documento.
-      allow get: if get(/databases/$(database)/documents/obras/$(obraId)).data.orgId in userOrgIds();
-      
-      // Permite listar documentos si la consulta del cliente filtra por 'orgId' usando 'in'.
-      allow list: if request.query.keys().hasAny(['where']) && request.query.where[0][0] == 'orgId' && request.query.where[0][1] == 'in' && request.query.where[0][2] == userOrgIds();
-      
-      // Permite crear un documento si el 'orgId' del nuevo documento está en la lista de orgs del usuario.
-      allow create: if isSignedIn() && request.resource.data.orgId in userOrgIds();
-      
-      // Permite actualizar un documento si el usuario pertenece a la organización de ese documento.
-      allow update: if isOrgMember(resource.data.orgId);
-      
-      // No se permite borrar obras directamente desde el cliente.
-      allow delete: if false;
-    }
-
-    // SUBCOLECCIONES DE OBRAS (ej: historial, tareas, etc.)
-    match /obras/{obraId}/{subcollection}/{docId} {
-        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/obras/$(obraId)).data.orgId in userOrgIds();
-    }
-    
-    // Otras colecciones...
-    match /clientRequests/{docId} {
-        allow read: if isSignedIn();
-        allow create: if true;
-    }
-
-    match /budgets/{docId} {
-        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/obras/$(resource.data.obraId)).data.orgId in userOrgIds();
-    }
-    
-    match /tasks/{docId} {
-        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/obras/$(resource.data.siteId)).data.orgId in userOrgIds();
-    }
-    
-    match /equipos/{docId} {
-        allow read, write: if isSignedIn() && resource.data.orgId in userOrgIds();
-    }
-     
-    // MAIL: Permite que cualquiera pueda crear un documento en la colección de correos.
-    match /mail/{mailId} {
-      allow create: if true;
-      allow read, update, delete: if false;
+    // Regla global: permite leer y escribir en cualquier documento
+    // a cualquier usuario que haya iniciado sesión.
+    match /{document=**} {
+      allow read, write: if request.auth != null;
     }
   }
 }
