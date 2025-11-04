@@ -6,9 +6,6 @@
  */
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
-import * as cors from 'cors';
-
-const corsHandler = cors({ origin: true });
 
 // Inicializa la app de admin solo si no ha sido inicializada antes.
 if (!admin.apps.length) {
@@ -144,37 +141,19 @@ export const uploadFile = functions
 export const createSite = functions.region("us-central1").https.onCall(async (data, context) => {
   try {
     if (!context.auth?.uid) {
-      throw new functions.https.HttpsError("unauthenticated", "El usuario no está autenticado. Por favor, inicia sesión de nuevo.");
+      throw new functions.https.HttpsError("unauthenticated", "El usuario no está autenticado.");
     }
-    const uid = context.auth.uid;
-
-    const userDocSnap = await admin.firestore().collection('users').doc(uid).get();
-    if (!userDocSnap.exists) {
-        throw new functions.https.HttpsError("failed-precondition", "El registro del usuario no fue encontrado en la base de datos.");
-    }
-
-    const userData = userDocSnap.data();
-    const orgIds = userData?.orgIds as string[];
-
-    if (!orgIds || orgIds.length === 0) {
-        throw new functions.https.HttpsError("failed-precondition", "El usuario no tiene una organización activa asociada a su perfil.");
-    }
-    const orgId = orgIds[0]; // Usamos la primera organización por defecto.
     
-    if (!isNonEmptyString(orgId)) {
-      throw new functions.https.HttpsError("failed-precondition", "El ID de la organización no es válido.");
+    const userDocSnap = await admin.firestore().collection('users').doc(context.auth.uid).get();
+    if (!userDocSnap.exists || !userDocSnap.data()?.orgIds?.[0]) {
+        throw new functions.https.HttpsError("failed-precondition", "El usuario no tiene una organización asignada.");
     }
+    const orgId = userDocSnap.data()!.orgIds[0];
+    
+    const { name, description, clientName, clientEmail, address, city, amount, status, solicitaAnticipo, anticipoPorcentaje, latitude, longitude, tipo } = data ?? {};
 
-    const { 
-      name, description, clientName, clientEmail, address, city, amount, 
-      status, solicitaAnticipo, anticipoPorcentaje, latitude, longitude, tipo 
-    } = data ?? {};
-
-    if (!isNonEmptyString(name)) {
-      throw new functions.https.HttpsError("invalid-argument", "El campo 'name' es obligatorio.");
-    }
-    if (!["obra", "planta", "faena"].includes(tipo as any)) {
-      throw new functions.https.HttpsError("invalid-argument", "El campo 'tipo' debe ser 'obra', 'planta' o 'faena'.");
+    if (!isNonEmptyString(name) || !["obra", "planta", "faena"].includes(tipo as any)) {
+      throw new functions.https.HttpsError("invalid-argument", "El nombre y el tipo de sitio son obligatorios.");
     }
 
     const payload = stripUndefined({
@@ -189,30 +168,17 @@ export const createSite = functions.region("us-central1").https.onCall(async (da
       status: status || "En Estudio",
       solicitaAnticipo: !!solicitaAnticipo,
       anticipoPorcentaje: Number(anticipoPorcentaje) || 0,
-      latitude,
-      longitude,
-      tipo,
+      latitude, longitude, tipo,
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdBy: context.auth.uid,
     });
     
     const ref = await admin.firestore().collection("obras").add(payload);
-    
     return { id: ref.id };
 
   } catch (e: any) {
-    console.error("createSite> error REAL:", {
-        name: e?.name,
-        code: e?.code,
-        message: e?.message,
-        stack: e?.stack,
-        details: e?.details,
-        data: data,
-    });
-    
-    if (e instanceof functions.https.HttpsError) {
-      throw e;
-    }
-    
-    throw new functions.https.HttpsError("unknown", "Ocurrió un error inesperado al crear el sitio. Revisa los logs de 'createSite' en Firebase para más detalles.");
+    console.error("Error en createSite:", { message: e?.message, code: e?.code });
+    if (e instanceof functions.https.HttpsError) throw e;
+    throw new functions.https.HttpsError("unknown", "Ocurrió un error inesperado al crear el sitio.");
   }
 });

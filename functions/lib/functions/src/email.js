@@ -1,46 +1,12 @@
 "use strict";
 "use server";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.sendWelcomeEmail = exports.sendEmail = void 0;
+exports.sendWelcomeEmail = void 0;
 const admin = require("firebase-admin");
 const https_1 = require("firebase-functions/v2/https");
-const firestore_1 = require("firebase-functions/v2/firestore");
-const nodemailer = require("nodemailer");
 if (!admin.apps.length) {
     admin.initializeApp();
 }
-// Nodemailer transporter setup (using a non-production example)
-const transporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-        user: 'ips.constructora.test@gmail.com',
-        pass: 'gzae pzhn ijmv rvfh'
-    }
-});
-// This function is triggered when a new document is created in the "mail" collection.
-exports.sendEmail = (0, firestore_1.onDocumentCreated)("mail/{docId}", async (event) => {
-    const snapshot = event.data;
-    if (!snapshot) {
-        console.log("No data associated with the event");
-        return;
-    }
-    const mailData = snapshot.data();
-    const mailOptions = {
-        from: '"IPS Constructora" <ips.constructora.test@gmail.com>',
-        to: mailData.to,
-        subject: mailData.message.subject,
-        html: mailData.message.html,
-    };
-    try {
-        await transporter.sendMail(mailOptions);
-        console.log('Email sent successfully to:', mailData.to);
-        return snapshot.ref.delete();
-    }
-    catch (error) {
-        console.error('Error sending email:', error);
-        return snapshot.ref.update({ status: 'error', error: error.message });
-    }
-});
 exports.sendWelcomeEmail = (0, https_1.onCall)(async (req) => {
     if (!req.data.email || !req.data.displayName) {
         throw new https_1.HttpsError('invalid-argument', 'El email y el nombre son requeridos.');
