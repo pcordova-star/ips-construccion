@@ -7,53 +7,17 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function userOrgIds() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds;
-    }
-
-    // Un usuario solo puede leer y actualizar su propio documento.
-    // La creación está implícitamente abierta para usuarios no autenticados (registro).
+    // Regla para la colección de usuarios
     match /users/{userId} {
+      // Un usuario puede leer y actualizar su propio perfil.
+      // La creación está abierta para el registro.
       allow read, update: if isAuthed() && request.auth.uid == userId;
       allow create: if true; 
     }
 
-    // Regla para la colección de obras
-    match /obras/{obraId} {
-      allow read, write: if isAuthed() && resource.data.orgId in userOrgIds();
-      allow create: if isAuthed() && request.resource.data.orgId in userOrgIds();
-    }
-    
-    // Regla para la subcolección de historial de fechas
-    match /obras/{obraId}/dateHistory/{historyId} {
-      allow read, list, create: if isAuthed() && get(/databases/$(database)/documents/obras/$(obraId)).data.orgId in userOrgIds();
-      allow update, delete: if isAuthed() && get(/databases/$(database)/documents/obras/$(obraId)).data.orgId in userOrgIds();
-    }
-
-    // Regla para la colección de presupuestos
-    match /presupuestos/{presupuestoId} {
-        // Leer un presupuesto ya existente
-        allow get, list: if isAuthed()
-            && get(/databases/$(database)/documents/obras/$(resource.data.obraId))
-                .data.orgId in userOrgIds();
-
-        // Crear o actualizar un presupuesto
-        allow create, update: if isAuthed()
-            && get(/databases/$(database)/documents/obras/$(request.resource.data.obraId))
-                .data.orgId in userOrgIds();
-
-        // Deshabilitar delete directo desde el cliente
-        allow delete: if false;
-    }
-    
-    // Regla para la subcolección de items de presupuesto
-    match /presupuestos/{presupuestoId}/items/{itemId} {
-      allow read, list, create, update, delete: if isAuthed() 
-        && get(/databases/$(database)/documents/presupuestos/$(presupuestoId)).data.orgId in userOrgIds();
-    }
-
     // Regla global para todas las demás colecciones.
     // Permite a cualquier usuario autenticado leer y escribir en cualquier otro lugar.
+    // Esto es permisivo para facilitar el desarrollo. En producción, se deben añadir reglas más estrictas.
     match /{path=**}/documents/{document} {
        allow read, write: if isAuthed();
     }

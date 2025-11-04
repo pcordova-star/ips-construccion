@@ -152,7 +152,7 @@ export default function ObrasPage() {
     
     try {
         const sitesCol = collection(db, "obras");
-        const q = query(sitesCol, where("orgId", "==", user.orgIds[0]), orderBy("name"));
+        const q = query(sitesCol, where("orgId", "in", user.orgIds), orderBy("name"));
         
         const siteSnapshot = await getDocs(q);
 
