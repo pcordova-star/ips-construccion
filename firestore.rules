@@ -10,11 +10,10 @@ service cloud.firestore {
     }
 
     function isOrgMember(orgId) {
-      // En la v2, el path para get() no debe incluir el prefijo de la base de datos.
       let userDoc = get(path("/users/" + request.auth.uid));
       return isSignedIn() 
         && exists(path("/users/" + request.auth.uid))
-        && orgId in userDoc.data.orgIds;
+        && userDoc.data.orgIds.hasAny([orgId]);
     }
 
     // --- Reglas para Colecciones ---
