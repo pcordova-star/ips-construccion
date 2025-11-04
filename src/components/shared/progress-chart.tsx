@@ -87,7 +87,7 @@ export function ProgressChart({ plannedStart, plannedEnd, tasks, totalProgress }
                 <Tooltip
                     labelFormatter={(label) => format(new Date(label), "PPP", { locale: es })}
                     formatter={(value: number | null, name: string) => {
-                        if (value === null) return null;
+                        if (value === null || value === undefined) return null;
                         const formattedValue = `${value.toFixed(2)}%`;
                         const label = name === "projected" ? "Programado" : "Real";
                         return [formattedValue, label];
