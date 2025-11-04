@@ -4,71 +4,26 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --- Utilidades ---
+    // --- Funciones de Utilidad ---
     function isSignedIn() {
       return request.auth != null;
     }
 
     function isOrgMember(orgId) {
-      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
+      // En la v2, el path para get() no debe incluir el prefijo de la base de datos.
+      let userDoc = get(path("/users/" + request.auth.uid));
       return isSignedIn() 
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && exists(path("/users/" + request.auth.uid))
         && orgId in userDoc.data.orgIds;
     }
 
-    // --- USERS ---
-    match /users/{userId} {
-      allow read, write: if true;
-    }
+    // --- Reglas para Colecciones ---
 
-    // --- ORGS ---
-    match /orgs/{orgId} {
-      allow read, write: if true;
-    }
-
-    // --- OBRAS ---
-    match /obras/{obraId} {
-      allow read, write: if true;
-    }
-
-    // Subcolecciones de obras (historial, etc.)
-    match /obras/{obraId}/{subcollection}/{docId} {
-      allow read, write: if true;
-    }
-
-    // --- BUDGETS (PRESUPUESTOS) ---
-    match /presupuestos/{docId} {
-      allow read, write: if true;
-    }
-
-    // Items de presupuestos
-    match /presupuestos/{budgetId}/items/{itemId} {
-       allow read, write: if true;
-    }
-
-
-    // --- TASKS (PROGRAMACION) ---
-    match /tasks/{docId} {
-      allow read, write: if true;
-    }
-    
-    // Subcolecciones de tasks
-    match /tasks/{taskId}/{subcollection}/{docId} {
-       allow read, write: if true;
-    }
-
-    // --- EQUIPOS ---
-    match /equipos/{docId} {
-      allow read, write: if true;
-    }
-
-    // --- Otras colecciones ---
-    match /clientRequests/{docId} {
-      allow read, write: if true;
-    }
-
-    match /mail/{mailId} {
-      allow read, write: if true;
+    // La siguiente regla hace que todas las colecciones sean accesibles
+    // para cualquier usuario autenticado, lo cual es útil para desarrollo.
+    // Esto se puede hacer más restrictivo en el futuro.
+    match /{document=**} {
+      allow read, write: if isSignedIn();
     }
   }
 }
