@@ -6,8 +6,6 @@
  */
 import * as admin from 'firebase-admin';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { getStorage } from "firebase-admin/storage";
-
 
 // Inicializa la app de admin solo si no ha sido inicializada antes.
 if (!admin.apps.length) {
@@ -108,62 +106,5 @@ export const createSite = onCall({ region: "us-central1", cors: true }, async (r
     }
     
     throw new HttpsError("unknown", "Ocurrió un error inesperado al crear el sitio. Revisa los logs de 'createSite' en Firebase para más detalles.");
-  }
-});
-
-
-export const uploadProjectPhoto = onCall({ region: "us-central1", cors: true }, async (req) => {
-  if (!req.auth?.uid) {
-    throw new HttpsError("unauthenticated", "El usuario no está autenticado.");
-  }
-
-  const { siteId, fileBase64, fileName, description, photoDateISO } = req.data;
-  if (!siteId || !fileBase64 || !fileName || !photoDateISO) {
-    throw new HttpsError("invalid-argument", "Faltan parámetros requeridos para subir la foto.");
-  }
-
-  try {
-    const bucket = getStorage().bucket();
-    const filePath = `projectPhotos/${siteId}/${Date.now()}-${fileName}`;
-    const file = bucket.file(filePath);
-
-    // Correctly extract the base64 data from the data URI
-    const matches = fileBase64.match(/^data:(.+);base64,(.+)$/);
-    if (!matches || matches.length !== 3) {
-      throw new HttpsError("invalid-argument", "El formato del archivo base64 es inválido.");
-    }
-    const contentType = matches[1];
-    const base64Data = matches[2]; // This is the pure base64 data
-    const buffer = Buffer.from(base64Data, 'base64');
-
-    // Upload the file
-    await file.save(buffer, {
-      metadata: { contentType },
-      public: true, // Make the file publicly readable
-    });
-
-    // Get the public URL
-    const publicUrl = file.publicUrl();
-
-    // Save the reference to Firestore
-    await admin.firestore().collection("projectPhotos").add({
-      siteId,
-      fileUrl: publicUrl,
-      storagePath: filePath,
-      fileName,
-      description,
-      photoDate: admin.firestore.Timestamp.fromDate(new Date(photoDateISO)),
-      createdBy: req.auth.uid,
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
-    });
-
-    return { success: true, url: publicUrl };
-
-  } catch (error: any) {
-    console.error("Error en uploadProjectPhoto:", error);
-    if (error instanceof HttpsError) {
-      throw error;
-    }
-    throw new HttpsError("internal", "No se pudo subir la foto al servidor.", error.message);
   }
 });
