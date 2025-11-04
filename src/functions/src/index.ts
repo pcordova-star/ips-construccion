@@ -4,9 +4,8 @@
  * @fileOverview Main Cloud Functions file.
  * This file exports all the Cloud Functions for the project.
  */
-import * as admin from 'firebase-admin';
 import * as functions from 'firebase-functions';
-
+import * as admin from 'firebase-admin';
 
 // Inicializa la app de admin solo si no ha sido inicializada antes.
 if (!admin.apps.length) {
@@ -52,13 +51,12 @@ export const uploadProjectPhoto = functions.region("us-central1").https.onCall(a
     }
     
     const contentType = fileBase64.match(/data:(.*);base64/)?.[1] || 'application/octet-stream';
-    const base64Data = fileBase64.split(',')[1];
-     if (!base64Data) {
+    const base64Pure = fileBase64.split(',')[1];
+    if (!base64Pure) {
         throw new functions.https.HttpsError("invalid-argument", "El formato de base64 no es válido.");
     }
-
-    const buffer = Buffer.from(base64Data, "base64");
-
+    
+    const buffer = Buffer.from(base64Pure, "base64");
     const bucket = admin.storage().bucket();
     const filePath = `projectPhotos/${siteId}/${Date.now()}-${fileName}`;
     const file = bucket.file(filePath);

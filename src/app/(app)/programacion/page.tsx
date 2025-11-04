@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -26,6 +27,7 @@ import { es } from "date-fns/locale";
 import { useAuth } from "@/hooks/use-auth";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
+import { getStorage, ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 
 
 export type Site = {
@@ -66,6 +68,7 @@ type ProjectPhoto = {
 function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: string, siteName: string, onUploadComplete: () => void }) {
     const [isOpen, setIsOpen] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
+    const [uploadProgress, setUploadProgress] = React.useState(0);
     const [photoDate, setPhotoDate] = React.useState<Date | undefined>(new Date());
     const [file, setFile] = React.useState<File | null>(null);
     const [description, setDescription] = React.useState("");
@@ -81,46 +84,48 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
         }
 
         setIsUploading(true);
+        setUploadProgress(0);
         
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        reader.onload = async () => {
-            const fileBase64 = reader.result as string;
-            
-            try {
-                const functions = getFunctions(undefined, 'us-central1');
-                const uploadProjectPhoto = httpsCallable(functions, 'uploadProjectPhoto');
+        const storage = getStorage();
+        const filePath = `projectPhotos/${siteId}/${Date.now()}-${file.name}`;
+        const storageRef = ref(storage, filePath);
+        const uploadTask = uploadBytesResumable(storageRef, file);
+
+        uploadTask.on(
+            "state_changed",
+            (snapshot) => {
+                const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                setUploadProgress(progress);
+            },
+            (error) => {
+                console.error("Upload error:", error);
+                toast({ title: "Error de Subida", description: `No se pudo subir el archivo: ${error.message}`, variant: "destructive"});
+                setIsUploading(false);
+            },
+            async () => {
+                const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
                 
-                await uploadProjectPhoto({
+                await addDoc(collection(db, "projectPhotos"), {
                     siteId,
+                    fileUrl: downloadURL,
+                    storagePath: filePath,
                     fileName: file.name,
-                    fileBase64,
                     description,
-                    photoDate: photoDate.toISOString(),
+                    photoDate: Timestamp.fromDate(photoDate),
+                    createdBy: user.uid,
+                    createdAt: serverTimestamp(),
                 });
 
                 toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
+                setIsUploading(false);
                 setIsOpen(false);
                 onUploadComplete();
                 // Reset form state
                 setFile(null);
                 setDescription("");
                 setPhotoDate(new Date());
-
-            } catch (error: any) {
-                console.error("Upload error:", error);
-                const errorMessage = error.message || "No se pudo subir la foto.";
-                toast({ title: "Error de Subida", description: `Error: ${errorMessage}`, variant: "destructive"});
-            } finally {
-                setIsUploading(false);
             }
-        };
-
-        reader.onerror = (error) => {
-            console.error("FileReader error:", error);
-            toast({ title: "Error de Lectura", description: "No se pudo leer el archivo local.", variant: "destructive"});
-            setIsUploading(false);
-        }
+        );
     };
 
     return (
@@ -146,8 +151,8 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
                         </div>
                         {isUploading && (
                             <div className="space-y-2">
-                                <p className="text-sm text-muted-foreground text-center">Subiendo, por favor espera...</p>
-                                <Loader2 className="mx-auto h-6 w-6 animate-spin" />
+                                <Progress value={uploadProgress} />
+                                <p className="text-sm text-muted-foreground text-center">Subiendo... {Math.round(uploadProgress)}%</p>
                             </div>
                         )}
                         <div className="space-y-2">
