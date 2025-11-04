@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview Main Cloud Functions file.
@@ -111,5 +110,3 @@ export const createSite = functions.region("us-central1").https.onCall(async (da
     throw new functions.https.HttpsError("unknown", "Ocurrió un error inesperado al crear el sitio. Revisa los logs de 'createSite' en Firebase para más detalles.");
   }
 });
-
-    
