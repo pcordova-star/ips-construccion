@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -91,14 +90,13 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
 
         reader.onload = async (e) => {
             try {
-                const result = e.target?.result as string; // Esto es el dataURL completo
-                const fileBase64 = result;
+                const fileBase64 = e.target?.result as string; 
                 
                 const uploadFileCallable = httpsCallable(functions, "uploadFile");
                 
                 await uploadFileCallable({
                     siteId,
-                    fileBase64: fileBase64,
+                    fileBase64, // Enviar el dataURL completo, el backend lo limpiará
                     fileName: file.name,
                     contentType: file.type,
                     description,
@@ -127,7 +125,6 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
         
         reader.readAsDataURL(file);
     };
-
 
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
