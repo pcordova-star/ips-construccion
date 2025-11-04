@@ -4,7 +4,6 @@
  * @fileOverview Main Cloud Functions file for the project.
  * All Cloud Functions are defined and exported from this file.
  */
-import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
