@@ -6,6 +6,8 @@
  */
 import * as admin from 'firebase-admin';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { getStorage } from "firebase-admin/storage";
+
 
 // Inicializa la app de admin solo si no ha sido inicializada antes.
 if (!admin.apps.length) {
@@ -20,6 +22,7 @@ export { getDailyTalk } from './talks';
 export { planDailyTalks } from './dailyTalks';
 export { markAttendance } from './attendance';
 export { sendEmail, sendWelcomeEmail } from './email';
+
 
 // --- Funciones Helper ---
 function isNonEmptyString(v: any): v is string {
@@ -120,28 +123,29 @@ export const uploadProjectPhoto = onCall({ region: "us-central1", cors: true }, 
   }
 
   try {
-    const bucket = admin.storage().bucket();
+    const bucket = getStorage().bucket();
     const filePath = `projectPhotos/${siteId}/${Date.now()}-${fileName}`;
     const file = bucket.file(filePath);
 
-    // Extraer el tipo de contenido y los datos base64
+    // Correctly extract the base64 data from the data URI
     const matches = fileBase64.match(/^data:(.+);base64,(.+)$/);
     if (!matches || matches.length !== 3) {
       throw new HttpsError("invalid-argument", "El formato del archivo base64 es inválido.");
     }
     const contentType = matches[1];
-    const buffer = Buffer.from(matches[2], 'base64');
+    const base64Data = matches[2]; // This is the pure base64 data
+    const buffer = Buffer.from(base64Data, 'base64');
 
-    // Subir el archivo
+    // Upload the file
     await file.save(buffer, {
       metadata: { contentType },
-      public: true, // Hacer el archivo públicamente legible
+      public: true, // Make the file publicly readable
     });
 
-    // Obtener la URL pública
+    // Get the public URL
     const publicUrl = file.publicUrl();
 
-    // Guardar la referencia en Firestore
+    // Save the reference to Firestore
     await admin.firestore().collection("projectPhotos").add({
       siteId,
       fileUrl: publicUrl,
@@ -163,5 +167,3 @@ export const uploadProjectPhoto = onCall({ region: "us-central1", cors: true }, 
     throw new HttpsError("internal", "No se pudo subir la foto al servidor.", error.message);
   }
 });
-
-    

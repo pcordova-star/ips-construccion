@@ -73,7 +73,6 @@ const fileToBase64 = (file: File): Promise<string> => {
 function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: string, siteName: string, onUploadComplete: () => void }) {
     const [isOpen, setIsOpen] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
-    const [uploadProgress, setUploadProgress] = React.useState(0); // Simulado
     const [photoDate, setPhotoDate] = React.useState<Date | undefined>(new Date());
     const [file, setFile] = React.useState<File | null>(null);
     const [description, setDescription] = React.useState("");
@@ -97,7 +96,6 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
         }
 
         setIsUploading(true);
-        setUploadProgress(50); // Simulate progress for better UX
         
         try {
             const fileBase64 = await fileToBase64(file);
@@ -113,10 +111,8 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
                 photoDateISO: photoDate.toISOString(),
             });
 
-            setUploadProgress(100);
             toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
             
-            // Reset form and close dialog
             setTimeout(() => {
                 setIsOpen(false);
                 onUploadComplete();
@@ -130,7 +126,6 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
             toast({ title: "Error de Subida", description: error.details?.message || error.message || `No se pudo subir la foto.`, variant: "destructive"});
         } finally {
             setIsUploading(false);
-            setUploadProgress(0);
         }
     };
 
@@ -157,7 +152,7 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
                         </div>
                         {isUploading && (
                             <div className="space-y-2">
-                                <Progress value={uploadProgress} />
+                                <Progress value={100} className="h-2 animate-pulse" />
                                 <p className="text-sm text-muted-foreground text-center">Subiendo...</p>
                             </div>
                         )}
@@ -216,15 +211,12 @@ export default function ProgramacionPage() {
   const fetchPhotos = React.useCallback(async () => {
       if (!selectedSiteId) return;
 
-      const photosQuery = query(collection(db, "projectPhotos"), where("siteId", "==", selectedSiteId));
-      const snapshot = await getDocs(photosQuery);
-      const photosList = snapshot.docs.map(d => ({id: d.id, ...d.data()} as ProjectPhoto));
-      photosList.sort((a, b) => {
-          if (!b.photoDate) return -1;
-          if (!a.photoDate) return 1;
-          return b.photoDate.toMillis() - a.photoDate.toMillis();
+      const photosQuery = query(collection(db, "projectPhotos"), where("siteId", "==", selectedSiteId), orderBy("photoDate", "desc"));
+      const unsubscribe = onSnapshot(photosQuery, (snapshot) => {
+        const photosList = snapshot.docs.map(d => ({id: d.id, ...d.data()} as ProjectPhoto));
+        setPhotos(photosList);
       });
-      setPhotos(photosList);
+      return unsubscribe;
   }, [selectedSiteId]);
 
 
@@ -233,8 +225,11 @@ export default function ProgramacionPage() {
   }, [fetchSites]);
 
   React.useEffect(() => {
-    fetchPhotos();
-  }, [selectedSiteId, fetchPhotos]);
+    const unsubscribe = fetchPhotos();
+    return () => {
+        unsubscribe?.then(unsub => unsub());
+    }
+  }, [fetchPhotos]);
 
   const selectedSite = React.useMemo(() => {
     return sites.find(o => o.id === selectedSiteId) || null;
@@ -294,7 +289,7 @@ export default function ProgramacionPage() {
                 {photos.map(photo => (
                     <a key={photo.id} href={photo.fileUrl} target="_blank" rel="noopener noreferrer" className="group space-y-2">
                         <div className="aspect-square relative rounded-lg overflow-hidden border">
-                            <Image src={photo.fileUrl} alt={photo.description || 'Foto de la obra'} fill objectFit="cover" className="group-hover:scale-105 transition-transform" />
+                            <Image src={photo.fileUrl} alt={photo.description || 'Foto de la obra'} fill style={{objectFit:"cover"}} className="group-hover:scale-105 transition-transform" />
                             <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
                             <FileDown className="absolute top-2 right-2 h-5 w-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
                         </div>
@@ -309,5 +304,3 @@ export default function ProgramacionPage() {
     </div>
   );
 }
-
-    
