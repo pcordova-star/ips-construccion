@@ -24,9 +24,10 @@ service firebase.storage {
     }
 
     // === FOTOS DE AVANCE ===
-    // Ruta en Storage: projectPhotos/{siteId}/{fileName}
+    // Permitir lectura pública de las fotos, pero la escritura (subida) está controlada por Cloud Functions
     match /projectPhotos/{siteId}/{fileName} {
-      allow read, write: if canAccessSite(siteId);
+      allow read: if true;
+      allow write: if false; // La escritura ahora solo se hace desde el backend (Cloud Function)
     }
     
     // === DOCUMENTOS DE ESTADOS DE PAGO ===

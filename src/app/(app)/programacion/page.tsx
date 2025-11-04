@@ -7,8 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs, where, onSnapshot } from "firebase/firestore";
-import { db, auth, storage } from "@/lib/firebase";
-import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+import { db, auth } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { FileText, Camera, Loader2, FileDown } from "lucide-react";
 import Link from "next/link";
@@ -24,6 +23,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import Image from "next/image";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { getFunctions, httpsCallable } from "firebase/functions";
 
 export type Site = {
   id: string;
@@ -59,72 +59,86 @@ type ProjectPhoto = {
     createdAt: Timestamp;
 }
 
+const functions = getFunctions(undefined, 'us-central1');
+const uploadFile = httpsCallable(functions, 'uploadFile');
 
-function UploadPhotoDialog({ siteId, siteName }: { siteId: string, siteName: string }) {
+
+function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: string, siteName: string, onUploadComplete: () => void }) {
     const [isOpen, setIsOpen] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
-    const [uploadProgress, setUploadProgress] = React.useState(0);
+    const [uploadProgress, setUploadProgress] = React.useState(0); // Simulación
     const [photoDate, setPhotoDate] = React.useState<Date | undefined>(new Date());
+    const [file, setFile] = React.useState<File | null>(null);
+    const [description, setDescription] = React.useState("");
     const { toast } = useToast();
 
     const handlePhotoUpload = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        const form = event.currentTarget;
-        const fileInput = form.elements.namedItem("photoFile") as HTMLInputElement;
-        const description = (form.elements.namedItem("description") as HTMLTextAreaElement).value;
 
         if (!auth.currentUser) {
             toast({ title: "Error", description: "Debes estar autenticado para subir fotos.", variant: "destructive" });
             return;
         }
-
-        if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+        if (!file) {
             toast({ title: "Error", description: "Por favor, selecciona una foto.", variant: "destructive" });
             return;
         }
-        
         if (!photoDate) {
             toast({ title: "Error", description: "Por favor, selecciona la fecha de la foto.", variant: "destructive" });
             return;
         }
 
-        const file = fileInput.files[0];
         setIsUploading(true);
-        setUploadProgress(0);
+        setUploadProgress(0); // Iniciar progreso simulado
 
-        const storageRef = ref(storage, `projectPhotos/${siteId}/${Date.now()}_${file.name}`);
-        const uploadTask = uploadBytesResumable(storageRef, file);
+        try {
+            // Convertir archivo a Data URL (base64)
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            reader.onload = async () => {
+                const fileDataUrl = reader.result as string;
 
-        uploadTask.on(
-            "state_changed",
-            (snapshot) => {
-                const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-                setUploadProgress(progress);
-            },
-            (error) => {
-                console.error("Upload error:", error);
-                toast({ title: "Error de Subida", description: `No se pudo subir la foto: ${error.message}`, variant: "destructive" });
-                setIsUploading(false);
-            },
-            async () => {
-                const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-                
-                await addDoc(collection(db, "projectPhotos"), {
-                    siteId: siteId,
+                // Simular progreso de subida
+                let progress = 0;
+                const interval = setInterval(() => {
+                    progress += 10;
+                    setUploadProgress(Math.min(progress, 90));
+                    if (progress >= 90) clearInterval(interval);
+                }, 200);
+
+                // Llamar a la Cloud Function
+                await uploadFile({
+                    fileDataUrl,
                     fileName: file.name,
-                    fileUrl: downloadURL,
-                    description: description,
-                    photoDate: Timestamp.fromDate(photoDate),
-                    createdAt: serverTimestamp(),
-                    uploader: auth.currentUser?.email
+                    siteId: siteId,
+                    description,
+                    photoDateStr: photoDate.toISOString(),
                 });
+
+                clearInterval(interval);
+                setUploadProgress(100);
 
                 toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
                 setIsOpen(false);
-                setIsUploading(false);
+                onUploadComplete(); // Llama al callback para refrescar
+                
+                // Reset form
+                setFile(null);
+                setDescription("");
                 setPhotoDate(new Date());
+
+            };
+            reader.onerror = (error) => {
+                throw new Error("No se pudo leer el archivo.");
             }
-        );
+
+        } catch (error: any) {
+            console.error("Error subiendo foto:", error);
+            toast({ title: "Error de Subida", description: error.message || "No se pudo subir la foto.", variant: "destructive" });
+        } finally {
+            setIsUploading(false);
+            setUploadProgress(0);
+        }
     };
 
     return (
@@ -146,7 +160,7 @@ function UploadPhotoDialog({ siteId, siteName }: { siteId: string, siteName: str
                     <div className="py-4 space-y-4">
                         <div className="space-y-2">
                             <Label htmlFor="photoFile">Archivo de Foto</Label>
-                            <Input id="photoFile" name="photoFile" type="file" required accept="image/*" disabled={isUploading}/>
+                            <Input id="photoFile" name="photoFile" type="file" required accept="image/*" disabled={isUploading} onChange={(e) => setFile(e.target.files ? e.target.files[0] : null)}/>
                         </div>
                         {isUploading && (
                             <div className="space-y-2">
@@ -160,14 +174,14 @@ function UploadPhotoDialog({ siteId, siteName }: { siteId: string, siteName: str
                         </div>
                         <div className="space-y-2">
                              <Label htmlFor="description">Descripción (Opcional)</Label>
-                             <Textarea id="description" name="description" placeholder="Ej: Avance de la instalación de moldajes en Losa 2." disabled={isUploading}/>
+                             <Textarea id="description" name="description" value={description} onChange={e => setDescription(e.target.value)} placeholder="Ej: Avance de la instalación de moldajes en Losa 2." disabled={isUploading}/>
                         </div>
                     </div>
                     <DialogFooter>
                         <Button variant="outline" type="button" onClick={() => setIsOpen(false)} disabled={isUploading}>
                             Cancelar
                         </Button>
-                        <Button type="submit" disabled={isUploading}>
+                        <Button type="submit" disabled={isUploading || !file}>
                             {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Camera className="mr-2 h-4 w-4"/>}
                             Subir Foto
                         </Button>
@@ -186,47 +200,48 @@ export default function ProgramacionPage() {
   const [selectedSiteId, setSelectedSiteId] = React.useState<string | null>(null);
   const searchParams = useSearchParams();
 
-  React.useEffect(() => {
+  const fetchSites = React.useCallback(async () => {
+    const sitesCol = collection(db, "obras");
+    const q = query(sitesCol, orderBy("name"));
+    const querySnapshot = await getDocs(q);
+    const sitesList = querySnapshot.docs.map(
+        (doc: DocumentData) => ({
+            id: doc.id,
+            ...doc.data(),
+        })
+    ) as Site[];
+    setSites(sitesList);
+
     const siteIdFromUrl = searchParams.get("siteId");
-
-    const fetchSites = async () => {
-        const sitesCol = collection(db, "obras");
-        const q = query(sitesCol, orderBy("name"));
-        const querySnapshot = await getDocs(q);
-        const sitesList = querySnapshot.docs.map(
-            (doc: QueryDocumentSnapshot<DocumentData>) => ({
-                id: doc.id,
-                ...doc.data(),
-            })
-        ) as Site[];
-        setSites(sitesList);
-
-        if (siteIdFromUrl) {
-            setSelectedSiteId(siteIdFromUrl);
-        } else if (sitesList.length > 0 && !selectedSiteId) {
-            setSelectedSiteId(sitesList[0].id);
-        }
-    };
-    fetchSites();
+    if (siteIdFromUrl) {
+        setSelectedSiteId(siteIdFromUrl);
+    } else if (sitesList.length > 0 && !selectedSiteId) {
+        setSelectedSiteId(sitesList[0].id);
+    }
   }, [searchParams, selectedSiteId]);
 
-    React.useEffect(() => {
-        if (!selectedSiteId) return;
+  const fetchPhotos = React.useCallback(async () => {
+      if (!selectedSiteId) return;
 
-        const photosQuery = query(collection(db, "projectPhotos"), where("siteId", "==", selectedSiteId));
-        const unsubscribePhotos = onSnapshot(photosQuery, (snapshot) => {
-            const photosList = snapshot.docs.map(d => ({id: d.id, ...d.data()} as ProjectPhoto));
-            photosList.sort((a, b) => {
-                if (!b.photoDate) return -1;
-                if (!a.photoDate) return 1;
-                return b.photoDate.toMillis() - a.photoDate.toMillis();
-            });
-            setPhotos(photosList);
-        });
+      const photosQuery = query(collection(db, "projectPhotos"), where("siteId", "==", selectedSiteId));
+      const snapshot = await getDocs(photosQuery);
+      const photosList = snapshot.docs.map(d => ({id: d.id, ...d.data()} as ProjectPhoto));
+      photosList.sort((a, b) => {
+          if (!b.photoDate) return -1;
+          if (!a.photoDate) return 1;
+          return b.photoDate.toMillis() - a.photoDate.toMillis();
+      });
+      setPhotos(photosList);
+  }, [selectedSiteId]);
 
-        return () => unsubscribePhotos();
 
-    }, [selectedSiteId]);
+  React.useEffect(() => {
+    fetchSites();
+  }, []);
+
+  React.useEffect(() => {
+    fetchPhotos();
+  }, [selectedSiteId, fetchPhotos]);
 
   const selectedSite = React.useMemo(() => {
     return sites.find(o => o.id === selectedSiteId) || null;
@@ -245,7 +260,7 @@ export default function ProgramacionPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-            {selectedSite && <UploadPhotoDialog siteId={selectedSite.id} siteName={selectedSite.name} />}
+            {selectedSite && <UploadPhotoDialog siteId={selectedSite.id} siteName={selectedSite.name} onUploadComplete={fetchPhotos} />}
            <Button variant="outline" asChild>
                 <Link href="/programacion/estado-pago">
                     <FileText className="mr-2 h-4 w-4" />
