@@ -68,6 +68,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Combobox } from "@/components/shared/combobox";
 import { formatCurrency, parseCurrency } from "@/lib/utils";
 import { DatePicker } from "@/components/shared/date-picker";
+import { useAuth } from "@/hooks/use-auth";
 
 
 const IVA_RATE = 0.19;
@@ -141,6 +142,7 @@ export default function NuevoPresupuestoPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pdfRef = React.useRef<HTMLDivElement>(null);
+  const { userProfile, loading: authLoading } = useAuth();
 
 
   const editId = searchParams.get('id');
@@ -149,104 +151,122 @@ export default function NuevoPresupuestoPage() {
   const [masterPrices, setMasterPrices] = React.useState<MasterPriceItem[]>([]);
 
   React.useEffect(() => {
-    const fetchMasterPrices = async () => {
-        const budgetItemsQuery = query(collectionGroup(db, 'items'), orderBy('name'));
-        const budgetItemsSnapshot = await getDocs(budgetItemsQuery);
-        
-        const prices = new Map<string, { unit: string, unitPrice: number, date: Timestamp }>();
+    if (authLoading || !userProfile?.orgIds?.[0]) {
+      // Si no hay perfil de usuario o no está cargado, no hacemos nada.
+      // El layout se encargará de redirigir si no hay sesión.
+      setLoading(!authLoading); // Si ya no está cargando el auth, podemos dejar de cargar la pág.
+      return;
+    }
+    
+    const orgId = userProfile.orgIds[0];
 
-        for (const itemDoc of budgetItemsSnapshot.docs) {
-             const item = itemDoc.data() as {name: string, unit: string, unitPrice: number, quantity: number};
-             const budgetDocRef = itemDoc.ref.parent.parent;
-             if (budgetDocRef) {
-                 const budgetDocSnap = await getDoc(budgetDocRef);
-                 const budgetData = budgetDocSnap.data();
-
-                 if (item.name && item.unitPrice > 0 && budgetData && budgetData.createdAt) {
-                     const key = `${item.name.toLowerCase()}#${item.unit.toLowerCase()}`;
-                     const existing = prices.get(key);
-                     if (!existing || budgetData.createdAt.toMillis() > existing.date.toMillis()) {
-                         prices.set(key, { 
-                             unit: item.unit, 
-                             unitPrice: item.unitPrice, 
-                             date: budgetData.createdAt 
-                         });
-                     }
-                 }
-             }
-        }
-        
-        const masterPriceList = Array.from(prices.entries()).map(([key, value]) => {
-            const [name] = key.split('#');
-            return {
-                value: name,
-                label: name.charAt(0).toUpperCase() + name.slice(1),
-                unit: value.unit,
-                unitPrice: value.unitPrice
-            };
-        });
-
-        setMasterPrices(masterPriceList);
-    };
-    fetchMasterPrices();
-  }, []);
-
-  React.useEffect(() => {
     const fetchInitialData = async () => {
         setLoading(true);
-        const obrasCol = collection(db, "obras");
-        const q = query(obrasCol, orderBy("name"));
-        const obrasSnapshot = await getDocs(q);
-        const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Obra[];
-        setObras(obrasList);
+        try {
+            // Cargar obras de la organización del usuario
+            const obrasCol = collection(db, "obras");
+            const qObras = query(obrasCol, where("orgId", "==", orgId), orderBy("name"));
+            const obrasSnapshot = await getDocs(qObras);
+            const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Obra[];
+            setObras(obrasList);
 
-        const obraIdFromUrl = searchParams.get('obraId');
-        const editIdFromUrl = searchParams.get('id');
+            // Cargar maestro de precios de la organización
+            const itemsQuery = query(collectionGroup(db, 'presupuestos'), where("orgId", "==", orgId));
+            const budgetItemsSnapshot = await getDocs(itemsQuery);
+            const prices = new Map<string, { unit: string, unitPrice: number, date: Timestamp }>();
+            
+            for (const budgetDoc of budgetItemsSnapshot.docs) {
+                const itemsColRef = collection(budgetDoc.ref, "items");
+                const itemsSnap = await getDocs(itemsColRef);
+                const budgetData = budgetDoc.data();
 
-        if (editIdFromUrl) {
-            const docRef = doc(db, "presupuestos", editIdFromUrl);
-            const docSnap = await getDoc(docRef);
-            if (docSnap.exists()) {
-                const data = docSnap.data();
-                setSelectedObraId(data.obraId);
-                setName(data.name);
-                setCorrelative(data.correlative);
-                setStatus(data.status);
-                setVersion(data.version || 1);
-                setAttn(data.attn || "MARCO LEIVA");
-                setOferta(data.oferta || "MOVIMIENTO DE TIERRA / ASFALTO");
-                setDireccion(data.direccion || "");
-                setPlazo(data.plazo || "15 Días, a coordinar...");
-                setCondicion(data.condicion || "POR ACORDAR");
-                setNotas(data.notas || "");
-                setBudgetDate(data.budgetDate ? data.budgetDate.toDate() : new Date());
+                itemsSnap.forEach(itemDoc => {
+                     const item = itemDoc.data() as {name: string, unit: string, unitPrice: number};
+                     if (item.name && item.unitPrice > 0 && budgetData && budgetData.createdAt) {
+                         const key = `${item.name.toLowerCase()}#${item.unit.toLowerCase()}`;
+                         const existing = prices.get(key);
+                         if (!existing || budgetData.createdAt.toMillis() > existing.date.toMillis()) {
+                             prices.set(key, { 
+                                 unit: item.unit, 
+                                 unitPrice: item.unitPrice, 
+                                 date: budgetData.createdAt 
+                             });
+                         }
+                     }
+                });
+            }
 
-                const itemsQuery = query(collection(db, "presupuestos", editIdFromUrl, "items"));
-                const itemsSnapshot = await getDocs(itemsQuery);
-                const itemsList = itemsSnapshot.docs.map(
-                    d => ({ id: d.id, ...d.data()}) as BudgetItem
-                );
-                setItems(itemsList.sort(naturalSort));
+            const masterPriceList = Array.from(prices.entries()).map(([key, value]) => {
+                const [name] = key.split('#');
+                return {
+                    value: name,
+                    label: name.charAt(0).toUpperCase() + name.slice(1),
+                    unit: value.unit,
+                    unitPrice: value.unitPrice
+                };
+            });
+            setMasterPrices(masterPriceList);
+            
 
+            // Lógica para pre-cargar datos
+            const obraIdFromUrl = searchParams.get('obraId');
+            const editIdFromUrl = searchParams.get('id');
+            
+            if (editIdFromUrl) {
+                const docRef = doc(db, "presupuestos", editIdFromUrl);
+                const docSnap = await getDoc(docRef);
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    if(data.orgId !== orgId) {
+                        toast({title: "Acceso denegado", description: "No tienes permiso para ver este presupuesto.", variant: "destructive"});
+                        router.push('/presupuestos');
+                        return;
+                    }
+                    setSelectedObraId(data.obraId);
+                    setName(data.name);
+                    setCorrelative(data.correlative);
+                    setStatus(data.status);
+                    setVersion(data.version || 1);
+                    setAttn(data.attn || "MARCO LEIVA");
+                    setOferta(data.oferta || "MOVIMIENTO DE TIERRA / ASFALTO");
+                    setDireccion(data.direccion || "");
+                    setPlazo(data.plazo || "15 Días, a coordinar...");
+                    setCondicion(data.condicion || "POR ACORDAR");
+                    setNotas(data.notas || "");
+                    setBudgetDate(data.budgetDate ? data.budgetDate.toDate() : new Date());
+
+                    const itemsQuery = query(collection(db, "presupuestos", editIdFromUrl, "items"));
+                    const itemsSnapshot = await getDocs(itemsQuery);
+                    const itemsList = itemsSnapshot.docs.map(
+                        d => ({ id: d.id, ...d.data()}) as BudgetItem
+                    );
+                    setItems(itemsList.sort(naturalSort));
+
+                } else {
+                    toast({ title: "Error", description: "No se encontró el presupuesto a editar.", variant: "destructive"});
+                }
+            } else if (obraIdFromUrl) {
+                const obra = obrasList.find(o => o.id === obraIdFromUrl);
+                if (obra) {
+                    setSelectedObraId(obraIdFromUrl);
+                    setDireccion(obra.name);
+                    setName(`Presupuesto para ${obra.name}`);
+                }
+                if (items.length === 0) handleAddItem(true);
             } else {
-                toast({ title: "Error", description: "No se encontró el presupuesto a editar.", variant: "destructive"});
+                if (items.length === 0) handleAddItem(true);
             }
-        } else if (obraIdFromUrl) {
-            setSelectedObraId(obraIdFromUrl);
-            const obra = obrasList.find(o => o.id === obraIdFromUrl);
-            if (obra) {
-                 setDireccion(obra.name);
-                 setName(`Presupuesto para ${obra.name}`);
-            }
-            if (items.length === 0) handleAddItem(true);
-        } else {
-            if (items.length === 0) handleAddItem(true);
+        } catch (error) {
+            console.error("Error fetching data:", error);
+            toast({ title: "Error", description: "No se pudieron cargar los datos iniciales.", variant: "destructive" });
+        } finally {
+            setLoading(false);
         }
-        setLoading(false);
     };
+    
     fetchInitialData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams, toast]);
+  }, [userProfile, authLoading, searchParams, toast, router]);
   
   const handleAddItem = (isParent = false, parentId: string | null = null) => {
     let newItemNumber = '1';
@@ -347,6 +367,7 @@ export default function NuevoPresupuestoPage() {
         notas,
         budgetDate: budgetDate ? Timestamp.fromDate(budgetDate) : serverTimestamp(),
         updatedAt: serverTimestamp(),
+        orgId: userProfile?.orgIds?.[0]
     };
 
     try {
