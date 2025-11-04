@@ -86,18 +86,16 @@ export function ProgressChart({ plannedStart, plannedEnd, tasks, totalProgress }
                 />
                 <Tooltip
                     labelFormatter={(label) => format(new Date(label), "PPP", { locale: es })}
-                    formatter={(value: number | null, name: string) => {
-                        if (value === null || value === undefined) return null;
-                        const formattedValue = `${value.toFixed(2)}%`;
+                    formatter={(value: number, name: string) => {
                         const label = name === "projected" ? "Programado" : "Real";
-                        return [formattedValue, label];
+                        return [`${value.toFixed(2)}%`, label];
                     }}
                 />
-                <Legend />
+                <Legend formatter={(value) => value === 'projected' ? 'Programado' : 'Real'} />
                 <Line
                     type="monotone"
                     dataKey="projected"
-                    name="Programado"
+                    name="projected"
                     stroke="#8884d8"
                     dot={false}
                     strokeWidth={2}
@@ -105,7 +103,7 @@ export function ProgressChart({ plannedStart, plannedEnd, tasks, totalProgress }
                 <Line
                     type="monotone"
                     dataKey="real"
-                    name="Real"
+                    name="real"
                     stroke="#ff7300"
                     dot={false}
                     strokeWidth={2}
