@@ -254,4 +254,253 @@ export const createSite = onCall({ region: "us-central1" }, async (req) => {
     }
     
     const userDocSnap = await admin.firestore().collection('users').doc(req.auth.uid).get();
-    if (!userDocSnap.exists || !userDocSnap.data()?.orgIds?.[0]
+    if (!userDocSnap.exists || !userDocSnap.data()?.orgIds?.[0]) {
+        throw new HttpsError("failed-precondition", "El usuario no tiene una organización asignada.");
+    }
+    const orgId = userDocSnap.data()!.orgIds[0];
+    
+    const { name, description, clientName, clientEmail, address, city, amount, status, solicitaAnticipo, anticipoPorcentaje, latitude, longitude, tipo } = req.data ?? {};
+
+    if (!isNonEmptyString(name) || !["obra", "planta", "faena"].includes(tipo as any)) {
+      throw new HttpsError("invalid-argument", "El nombre y el tipo de sitio son obligatorios.");
+    }
+
+    const payload = stripUndefined({
+      orgId,
+      name: name.trim(),
+      description: (description || '').trim(),
+      clientName: (clientName || '').trim(),
+      clientEmail: (clientEmail || '').trim(),
+      address: (address || "").trim(),
+      city: (city || "").trim(),
+      amount: Number(amount) || 0,
+      status: status || "En Estudio",
+      solicitaAnticipo: !!solicitaAnticipo,
+      anticipoPorcentaje: Number(anticipoPorcentaje) || 0,
+      latitude, longitude, tipo,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdBy: req.auth.uid,
+    });
+    
+    const ref = await admin.firestore().collection("obras").add(payload);
+    return { id: ref.id };
+
+  } catch (e: any) {
+    console.error("Error en createSite:", { message: e?.message, code: e?.code });
+    if (e instanceof HttpsError) throw e;
+    throw new HttpsError("unknown", "Ocurrió un error inesperado al crear el sitio.");
+  }
+});
+
+
+export const uploadFile = onCall({ region: "us-central1" }, async (req) => {
+    try {
+      console.log(
+        "uploadFile data recibido:",
+        JSON.stringify(req.data).substring(0, 200) + "..."
+      );
+
+      const {
+        siteId,
+        fileBase64,
+        fileName,
+        contentType,
+        description,
+        photoDate,
+      } = req.data || {};
+
+      if (
+        !siteId ||
+        !fileBase64 ||
+        typeof fileBase64 !== "string" ||
+        !fileName ||
+        !contentType
+      ) {
+        console.error("Datos inválidos:", {
+          siteId,
+          fileBase64Len: (fileBase64 as string | undefined)?.length,
+          fileName,
+          contentType,
+        });
+
+        throw new HttpsError(
+          "invalid-argument",
+          "Faltan siteId, fileBase64, fileName o contentType"
+        );
+      }
+
+      const base64Clean = fileBase64.includes(",")
+        ? fileBase64.split(",")[1]
+        : fileBase64;
+
+      const buffer = Buffer.from(base64Clean, "base64");
+
+      const bucket = admin.storage().bucket();
+      const path = `projectPhotos/${siteId}/${Date.now()}-${fileName}`;
+      const file = bucket.file(path);
+
+      await file.save(buffer, {
+        contentType,
+        resumable: false,
+      });
+
+      await file.makePublic();
+      const url = file.publicUrl();
+
+      let photoDateValue:
+        | FirebaseFirestore.Timestamp
+        | FirebaseFirestore.FieldValue;
+
+      if (photoDate) {
+        const d = new Date(photoDate);
+        if (isNaN(d.getTime())) {
+          console.warn("photoDate inválida, se usará serverTimestamp:", photoDate);
+          photoDateValue = admin.firestore.FieldValue.serverTimestamp();
+        } else {
+          photoDateValue = admin.firestore.Timestamp.fromDate(d);
+        }
+      } else {
+        photoDateValue = admin.firestore.FieldValue.serverTimestamp();
+      }
+
+      await admin.firestore().collection("projectPhotos").add({
+        siteId,
+        fileUrl: url,
+        storagePath: path,
+        fileName,
+        description: description || "",
+        photoDate: photoDateValue,
+        createdBy: req.auth?.uid || null,
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+
+      console.log("Foto subida OK:", { path, url });
+
+      return { success: true, url, path };
+    } catch (err: any) {
+      console.error("Error en uploadFile:", {
+        message: err?.message,
+        stack: err?.stack,
+        code: err?.code,
+      });
+
+      if (err instanceof HttpsError) {
+        throw err;
+      }
+
+      throw new HttpsError(
+        "internal",
+        err?.message || "Error interno en uploadFile"
+      );
+    }
+  });
+  
+export const deletePhoto = onCall({ region: "us-central1" }, async (req) => {
+    if (!req.auth?.uid) {
+        throw new HttpsError("unauthenticated", "El usuario no está autenticado.");
+    }
+
+    const { photoId } = req.data;
+    if (!photoId) {
+        throw new HttpsError("invalid-argument", "Se requiere el ID de la foto (photoId).");
+    }
+
+    const photoRef = db.collection("projectPhotos").doc(photoId);
+
+    try {
+        const photoDoc = await photoRef.get();
+        if (!photoDoc.exists) {
+            throw new HttpsError("not-found", "El registro de la foto no existe en la base de datos.");
+        }
+        
+        const { storagePath } = photoDoc.data() as { storagePath?: string };
+
+        if (storagePath) {
+            try {
+                await storage.bucket().file(storagePath).delete();
+            } catch (storageError: any) {
+                // Log the storage error but don't block deleting the Firestore entry if the file is already gone.
+                if (storageError.code !== 404) { // 404 means Not Found
+                    console.error(`Error al eliminar el archivo de Storage (${storagePath}), pero se procederá a eliminar el registro de Firestore.`, storageError);
+                }
+            }
+        }
+        
+        await photoRef.delete();
+
+        return { success: true, message: "Foto eliminada correctamente." };
+
+    } catch (error: any) {
+        console.error("Error eliminando la foto:", error);
+        if (error instanceof HttpsError) {
+            throw error;
+        }
+        throw new HttpsError("internal", "Ocurrió un error inesperado al eliminar la foto.");
+    }
+});
+
+
+
+// --- Scheduled Functions (V2) ---
+
+export const planDailyTalks = onSchedule({
+    schedule: '0 6 * * *',
+    timeZone: 'America/Santiago',
+    region: 'us-central1'
+  }, async () => {
+    const sites = await db.collection('obras').get();
+    const today = new Date();
+    const iso = today.toISOString().slice(0,10);
+
+    for (const s of sites.docs) {
+      const site = s.data() as any;
+      const orgId = site.orgId as string;
+      const peligros: string[] = site.peligrosCriticos ?? [];
+
+      const snaps = await Promise.all([
+        db.collection('talkTemplates').where('orgId','==',orgId).where('activo','==',true).get(),
+        db.collection('talkTemplates').where('orgId','==','global').where('activo','==',true).get()
+      ]);
+      const templates = [...snaps[0].docs, ...snaps[1].docs]
+        .map(d=> ({ id:d.id, ...d.data() as any }))
+        .filter(t => !t.peligro || peligros.includes(t.peligro));
+
+      if (!templates.length) {
+        const glob = await db.collection('talkTemplates').where('orgId','==','global').where('activo','==',true).get();
+        if (!glob.empty) templates.push({ id: glob.docs[0].id, ...glob.docs[0].data() as any });
+      }
+      
+      if (!templates.length) continue;
+
+      const idx = pickDeterministicIndex(templates.length, `${s.id}-${iso}`);
+      const chosen = templates[idx];
+
+      await db.collection('sessions').add({
+        orgId,
+        siteId: s.id,
+        tipo: 'charla_diaria',
+        fecha: Timestamp.fromDate(new Date(today.getFullYear(), today.getMonth(), today.getDate(), 8, 0, 0)),
+        courseId: null,
+        tema: chosen ? chosen.titulo : `Charla general ${iso}`,
+        peligros: chosen?.peligro ? [chosen.peligro] : (peligros.slice(0,1) ?? ['general']),
+        plannedBy: 'system',
+        tplId: chosen?.id ?? null
+      });
+    }
+});
+
+export const recertCheck = onSchedule({
+    schedule: "every day 03:30",
+    region: "us-central1"
+}, async () => {
+  const now = admin.firestore.Timestamp.now();
+  const snap = await db.collection('enrollments')
+    .where('estado','==','aprobado')
+    .where('venceAt','<=', now)
+    .get();
+  for (const d of snap.docs) {
+    await d.ref.update({ estado:'vencido', updatedAt: now });
+  }
+});
+
+    
