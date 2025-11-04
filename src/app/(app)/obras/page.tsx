@@ -146,14 +146,12 @@ export default function ObrasPage() {
 
  const fetchSites = React.useCallback(async (user: UserProfile) => {
     if (!user.orgIds || user.orgIds.length === 0) {
-      setSites([]); // Clear sites if user has no orgs
+      setSites([]);
       return;
     }
     
     try {
         const sitesCol = collection(db, "obras");
-        // FIX: Replaced 'in' operator with '==' as Firestore doesn't allow 'in' with 'orderBy' on different fields.
-        // This assumes a user primarily operates within one organization at a time.
         const q = query(sitesCol, where("orgId", "==", user.orgIds[0]), orderBy("name"));
         
         const siteSnapshot = await getDocs(q);
@@ -177,7 +175,7 @@ export default function ObrasPage() {
 }, [toast]);
 
   React.useEffect(() => {
-    if (userProfile && !authLoading && userProfile.orgIds) {
+    if (userProfile && !authLoading) {
       fetchSites(userProfile);
     }
   }, [userProfile, authLoading, fetchSites]);
@@ -185,8 +183,8 @@ export default function ObrasPage() {
   const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     
-    if (authLoading || !userProfile) {
-        toast({ title: "Error de Autenticación", description: "El perfil de usuario no está cargado. Por favor, recarga la página.", variant: "destructive" });
+    if (authLoading || !userProfile || !userProfile.orgIds?.[0]) {
+        toast({ title: "Error de Autenticación", description: "El perfil de usuario o la organización no están cargados. Por favor, recarga la página.", variant: "destructive" });
         return;
     }
     
@@ -197,7 +195,7 @@ export default function ObrasPage() {
     const clientEmail = (form.elements.namedItem("clientEmail") as HTMLInputElement).value;
     const address = (form.elements.namedItem("address") as HTMLInputElement).value;
     const city = (form.elements.namedItem("city") as HTMLInputElement).value;
-    const amount = parseCurrency((form.elements.namedItem("amount") as HTMLInputElement).value);
+    const amount = parseCurrency(montoBruto);
     const status = (form.elements.namedItem("status") as HTMLSelectElement).value as SiteStatus;
     const reason = (form.elements.namedItem("reason") as HTMLTextAreaElement)?.value || "";
     const latitude = parseFloat((form.elements.namedItem("latitude") as HTMLInputElement).value) || undefined;
@@ -205,7 +203,6 @@ export default function ObrasPage() {
     const tipo = (form.elements.namedItem("tipo") as HTMLSelectElement).value as Site['tipo'];
     
     const solicitaAnticipoValue = solicitaAnticipo;
-    
     const anticipoPorcentaje = Number((form.elements.namedItem("anticipoPorcentaje") as HTMLInputElement)?.value || "0");
     
 
@@ -220,7 +217,7 @@ export default function ObrasPage() {
     }
 
     try {
-        if (selectedSite) {
+        if (selectedSite) { // Editing existing site
             const siteData: any = {
                 name, description, clientName, clientEmail, address, city, amount, status,
                 solicitaAnticipo: solicitaAnticipoValue,
@@ -256,20 +253,8 @@ export default function ObrasPage() {
             await batch.commit();
             toast({ title: "Éxito", description: "La obra ha sido actualizada."});
 
-        } else {
-          // 🔹 Crear la obra directamente en Firestore, sin Cloud Function
-          const orgIds = userProfile.orgIds || [];
-
-          if (orgIds.length === 0) {
-            toast({
-              title: "Error de Perfil",
-              description: "Tu usuario no tiene ninguna organización asignada.",
-              variant: "destructive",
-            });
-            return;
-          }
-
-          const orgId = orgIds[0]; // si más adelante quiero, elegiré la org
+        } else { // Creating new site
+          const orgId = userProfile.orgIds[0];
 
           const siteData: any = {
             orgId,
@@ -290,19 +275,12 @@ export default function ObrasPage() {
             createdBy: userProfile.uid,
           };
 
-          if (startDate) {
-            siteData.startDate = Timestamp.fromDate(startDate);
-          }
-          if (endDate) {
-            siteData.endDate = Timestamp.fromDate(endDate);
-          }
+          if (startDate) siteData.startDate = Timestamp.fromDate(startDate);
+          if (endDate) siteData.endDate = Timestamp.fromDate(endDate);
 
           await addDoc(collection(db, "obras"), siteData);
 
-          toast({
-            title: "Éxito",
-            description: "La obra ha sido creada.",
-          });
+          toast({ title: "Éxito", description: "La obra ha sido creada." });
       }
       await fetchSites(userProfile);
       setIsFormDialogOpen(false);
@@ -331,7 +309,7 @@ export default function ObrasPage() {
     setStartDate(site?.startDate?.toDate());
     setEndDate(site?.endDate?.toDate());
     setSolicitaAnticipo(site?.solicitaAnticipo || false);
-    setMontoBruto(site ? formatCurrency(site.amount.toString()) : "");
+    setMontoBruto(site ? formatCurrency(site.amount) : "");
     setIsFormDialogOpen(true);
   }
 
