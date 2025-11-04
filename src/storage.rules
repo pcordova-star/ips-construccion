@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service firebase.storage {
@@ -22,12 +23,9 @@ service firebase.storage {
         && exists(/databases/(default)/documents/obras/$(siteId))
         && get(/databases/(default)/documents/obras/$(siteId)).data.orgId in userOrgIds();
     }
-
-    // === FOTOS DE AVANCE ===
-    // Permitir lectura pública de las fotos, pero la escritura (subida) está controlada por Cloud Functions
-    match /projectPhotos/{siteId}/{fileName} {
-      allow read: if true;
-      allow write: if false; // La escritura ahora solo se hace desde el backend (Cloud Function)
+    
+    match /projectPhotos/{siteId}/{allPaths=**} {
+      allow read, write: if canAccessSite(siteId);
     }
     
     // === DOCUMENTOS DE ESTADOS DE PAGO ===
@@ -50,7 +48,7 @@ service firebase.storage {
       allow read, write: if isSignedIn();
     }
 
-    // Todo lo demás bloqueado
+    // Fallback más seguro
     match /{path=**} {
       allow read, write: if false;
     }
