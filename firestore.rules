@@ -20,7 +20,7 @@ service cloud.firestore {
     // REGLA TEMPORAL ABIERTA PARA DESARROLLO
     // Permite a cualquier usuario autenticado leer y escribir en todas las demás colecciones
     // que no sean 'users'.
-    match /{path=**} {
+    match /{path=**}/documents/{document} {
       allow read, write: if isAuthed() && path[0] != 'users';
     }
   }
