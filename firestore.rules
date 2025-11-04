@@ -10,9 +10,10 @@ service cloud.firestore {
     }
 
     function isOrgMember(orgId) {
+      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
       return isSignedIn() 
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds.hasAny([orgId]);
+        && orgId in userDoc.data.orgIds;
     }
 
     // --- USERS ---
