@@ -341,7 +341,7 @@ export default function ObrasPage() {
   const handleViewBudget = async (siteId: string) => {
       setIsNavigating(siteId);
       try {
-          const budgetsCol = collection(db, "budgets");
+          const budgetsCol = collection(db, "presupuestos");
           const q = query(
               budgetsCol,
               where("obraId", "==", siteId),

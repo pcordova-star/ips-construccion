@@ -201,9 +201,10 @@ export default function NuevoPresupuestoPage() {
         setObras(obrasList);
 
         const obraIdFromUrl = searchParams.get('obraId');
+        const editIdFromUrl = searchParams.get('id');
 
-        if (editId) {
-            const docRef = doc(db, "budgets", editId);
+        if (editIdFromUrl) {
+            const docRef = doc(db, "presupuestos", editIdFromUrl);
             const docSnap = await getDoc(docRef);
             if (docSnap.exists()) {
                 const data = docSnap.data();
@@ -220,7 +221,7 @@ export default function NuevoPresupuestoPage() {
                 setNotas(data.notas || "");
                 setBudgetDate(data.budgetDate ? data.budgetDate.toDate() : new Date());
 
-                const itemsQuery = query(collection(db, "budgets", editId, "items"));
+                const itemsQuery = query(collection(db, "presupuestos", editIdFromUrl, "items"));
                 const itemsSnapshot = await getDocs(itemsQuery);
                 const itemsList = itemsSnapshot.docs.map(
                     d => ({ id: d.id, ...d.data()}) as BudgetItem
@@ -235,15 +236,17 @@ export default function NuevoPresupuestoPage() {
             const obra = obrasList.find(o => o.id === obraIdFromUrl);
             if (obra) {
                  setDireccion(obra.name);
+                 setName(`Presupuesto para ${obra.name}`);
             }
-            handleAddItem(true); // Add initial parent item
+            if (items.length === 0) handleAddItem(true);
         } else {
-             handleAddItem(true); // Add initial parent item
+            if (items.length === 0) handleAddItem(true);
         }
         setLoading(false);
     };
     fetchInitialData();
-  }, [editId, toast, searchParams]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, toast]);
   
   const handleAddItem = (isParent = false, parentId: string | null = null) => {
     let newItemNumber = '1';
@@ -349,20 +352,20 @@ export default function NuevoPresupuestoPage() {
     try {
         if (editId && !asNewVersion) { // Simple edit, update in place
             const batch = writeBatch(db);
-            const budgetRef = doc(db, "budgets", editId);
+            const budgetRef = doc(db, "presupuestos", editId);
             batch.update(budgetRef, budgetData);
 
-            const itemsCollectionRef = collection(db, "budgets", editId, "items");
+            const itemsCollectionRef = collection(db, "presupuestos", editId, "items");
             const existingItemsSnapshot = await getDocs(itemsCollectionRef);
             const existingItemsMap = new Map(existingItemsSnapshot.docs.map(d => [d.id, d]));
 
             for(const item of items) {
                 const { id, ...itemData } = item;
                 if (id.startsWith('new-')) {
-                    const newItemRef = doc(collection(db, "budgets", editId, "items"));
+                    const newItemRef = doc(collection(db, "presupuestos", editId, "items"));
                     batch.set(newItemRef, itemData);
                 } else {
-                    const itemRef = doc(db, "budgets", editId, "items", id);
+                    const itemRef = doc(db, "presupuestos", editId, "items", id);
                     batch.update(itemRef, itemData);
                     existingItemsMap.delete(id);
                 }
@@ -380,13 +383,13 @@ export default function NuevoPresupuestoPage() {
 
                 let newCorrelative = correlative;
                 if (!editId || asNewVersion) {
-                    const budgetsCol = collection(db, "budgets");
+                    const budgetsCol = collection(db, "presupuestos");
                     const q = query(budgetsCol, where("obraId", "==", selectedObraId));
                     const snapshot = await getDocs(q);
                     newCorrelative = snapshot.size + 1;
                 }
 
-                const newBudgetRef = doc(collection(db, "budgets"));
+                const newBudgetRef = doc(collection(db, "presupuestos"));
                 transaction.set(newBudgetRef, { 
                     ...budgetData, 
                     correlative: newCorrelative,
@@ -865,4 +868,3 @@ export default function NuevoPresupuestoPage() {
     </div>
   );
 }
-
