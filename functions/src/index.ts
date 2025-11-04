@@ -9,7 +9,9 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { Timestamp } from 'firebase-admin/firestore';
 import type { Curricula, UserDoc, Site, Course, Enrollment } from './types/capacitacion';
+import * as cors from 'cors';
 
+const corsMiddleware = cors({ origin: true });
 
 // Initialize Firebase Admin SDK
 if (!admin.apps.length) {
@@ -168,7 +170,7 @@ export const assignCourses = onCall({ region: "us-central1" }, async (req) => {
     return { ok:true, assigned, updated };
 });
 
-export const markAttendance = onCall({ region:'us-central1' }, async (req) => {
+export const markAttendance = onCall({ region:'us-central1', cors: true }, async (req) => {
   try {
     if (!req.auth?.token) throw new HttpsError('unauthenticated','No autenticado');
     const claims = req.auth.token as any;
@@ -227,7 +229,7 @@ export const markAttendance = onCall({ region:'us-central1' }, async (req) => {
   }
 });
 
-export const sendWelcomeEmail = onCall({ region: "us-central1" }, async (req) => {
+export const sendWelcomeEmail = onCall({ region: "us-central1", cors: true }, async (req) => {
     if (!req.data.email || !req.data.displayName) {
         throw new HttpsError('invalid-argument', 'El email y el nombre son requeridos.');
     }
@@ -247,7 +249,7 @@ export const sendWelcomeEmail = onCall({ region: "us-central1" }, async (req) =>
     }
 });
 
-export const createSite = onCall({ region: "us-central1" }, async (req) => {
+export const createSite = onCall({ region: "us-central1", cors: true }, async (req) => {
   try {
     if (!req.auth?.uid) {
       throw new HttpsError("unauthenticated", "El usuario no está autenticado.");
@@ -293,7 +295,7 @@ export const createSite = onCall({ region: "us-central1" }, async (req) => {
 });
 
 
-export const uploadFile = onCall({ region: "us-central1" }, async (req) => {
+export const uploadFile = onCall({ region: "us-central1", cors: true }, async (req) => {
     try {
       console.log(
         "uploadFile data recibido:",
@@ -395,6 +397,49 @@ export const uploadFile = onCall({ region: "us-central1" }, async (req) => {
     }
   });
 
+export const deletePhoto = onCall({ region: "us-central1", cors: true }, async (req) => {
+    if (!req.auth?.uid) {
+        throw new HttpsError("unauthenticated", "El usuario no está autenticado.");
+    }
+
+    const { photoId } = req.data;
+    if (!photoId || typeof photoId !== 'string') {
+        throw new HttpsError("invalid-argument", "Se requiere el ID de la foto (photoId).");
+    }
+
+    const photoRef = db.collection("projectPhotos").doc(photoId);
+
+    try {
+        const photoDoc = await photoRef.get();
+        if (!photoDoc.exists) {
+            throw new HttpsError("not-found", "El registro de la foto no existe en la base de datos.");
+        }
+        
+        const { storagePath } = photoDoc.data() as { storagePath?: string };
+
+        if (storagePath) {
+            try {
+                await storage.bucket().file(storagePath).delete();
+            } catch (storageError: any) {
+                if (storageError.code !== 404) { // 404 means Not Found
+                    console.error(`Error al eliminar el archivo de Storage (${storagePath}), pero se procederá a eliminar el registro de Firestore.`, storageError);
+                }
+            }
+        }
+        
+        await photoRef.delete();
+
+        return { success: true, message: "Foto eliminada correctamente." };
+
+    } catch (error: any) {
+        console.error("Error eliminando la foto:", error);
+        if (error instanceof HttpsError) {
+            throw error;
+        }
+        throw new HttpsError("internal", "Ocurrió un error inesperado al eliminar la foto.");
+    }
+});
+
 
 // --- Scheduled Functions (V2) ---
 
@@ -453,7 +498,16 @@ export const recertCheck = onSchedule({
     .where('estado','==','aprobado')
     .where('venceAt','<=', now)
     .get();
-  for (const d of snap.docs) {
-    await d.ref.update({ estado:'vencido', updatedAt: now });
+
+  if (snap.empty) {
+    return; // No work to do
   }
+
+  const batch = db.batch();
+  snap.docs.forEach(doc => {
+    batch.update(doc.ref, { estado: 'vencido', updatedAt: now });
+  });
+  
+  await batch.commit();
 });
+

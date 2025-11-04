@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -7,7 +6,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs, where, onSnapshot, doc } from "firebase/firestore";
-import { db, auth, functions } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { FileText, Camera, Loader2, Upload, FileDown, Trash2 } from "lucide-react";
 import Link from "next/link";
@@ -29,6 +28,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
 import { httpsCallable } from 'firebase/functions';
+import { deletePhoto as deletePhotoFunction } from "@/lib/firebase";
 
 
 export type Site = {
@@ -240,14 +240,9 @@ export default function ProgramacionPage() {
   const handleDeletePhoto = async () => {
     if (!deletingPhoto) return;
     try {
-      const deletePhotoCallable = httpsCallable(functions, "deletePhoto");
-      await deletePhotoCallable({
-        photoId: deletingPhoto.id,
-        storagePath: deletingPhoto.storagePath,
-      });
+      await deletePhotoFunction({ photoId: deletingPhoto.id });
       toast({ title: "Éxito", description: "La foto ha sido eliminada." });
       setDeletingPhoto(null);
-      fetchPhotos(); // Re-fetch photos
     } catch (error: any) {
       console.error("Error deleting photo:", error);
       toast({
