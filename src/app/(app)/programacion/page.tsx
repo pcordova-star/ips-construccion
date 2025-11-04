@@ -6,8 +6,8 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs, where, onSnapshot, doc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { getFunctions, httpsCallable } from "firebase/functions";
+import { getStorage, ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+import { db, auth } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { FileText, Camera, Loader2, Upload } from "lucide-react";
 import Link from "next/link";
@@ -54,25 +54,16 @@ type ProjectPhoto = {
     siteId: string;
     fileName: string;
     fileUrl: string;
+    storagePath: string;
     description: string;
     photoDate: Timestamp;
     createdAt: Timestamp;
 }
 
-
-const fileToBase64 = (file: File): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.readAsDataURL(file);
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = (error) => reject(error);
-  });
-};
-
-
 function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: string, siteName: string, onUploadComplete: () => void }) {
     const [isOpen, setIsOpen] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
+    const [uploadProgress, setUploadProgress] = React.useState(0);
     const [photoDate, setPhotoDate] = React.useState<Date | undefined>(new Date());
     const [file, setFile] = React.useState<File | null>(null);
     const [description, setDescription] = React.useState("");
@@ -96,19 +87,38 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
         }
 
         setIsUploading(true);
+        setUploadProgress(0);
         
         try {
-            const fileBase64 = await fileToBase64(file);
-            
-            const functions = getFunctions();
-            const uploadFunction = httpsCallable(functions, 'uploadProjectPhoto');
-            
-            await uploadFunction({
+            const storage = getStorage();
+            const filePath = `projectPhotos/${siteId}/${Date.now()}-${file.name}`;
+            const storageRef = ref(storage, filePath);
+            const uploadTask = uploadBytesResumable(storageRef, file, { contentType: file.type });
+
+            const downloadURL = await new Promise<string>((resolve, reject) => {
+                uploadTask.on(
+                    "state_changed",
+                    (snapshot) => {
+                        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                        setUploadProgress(progress);
+                    },
+                    (error) => reject(error),
+                    async () => {
+                        const url = await getDownloadURL(uploadTask.snapshot.ref);
+                        resolve(url);
+                    }
+                );
+            });
+
+            await addDoc(collection(db, "projectPhotos"), {
                 siteId: siteId,
-                fileBase64: fileBase64,
+                fileUrl: downloadURL,
+                storagePath: filePath,
                 fileName: file.name,
                 description: description,
-                photoDateISO: photoDate.toISOString(),
+                photoDate: Timestamp.fromDate(photoDate),
+                createdBy: user.uid,
+                createdAt: serverTimestamp(),
             });
 
             toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
@@ -123,7 +133,7 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
 
         } catch (error: any) {
             console.error("Upload error:", error);
-            toast({ title: "Error de Subida", description: error.details?.message || error.message || `No se pudo subir la foto.`, variant: "destructive"});
+            toast({ title: "Error de Subida", description: error.message || `No se pudo subir la foto.`, variant: "destructive"});
         } finally {
             setIsUploading(false);
         }
@@ -152,8 +162,8 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
                         </div>
                         {isUploading && (
                             <div className="space-y-2">
-                                <Progress value={100} className="h-2 animate-pulse" />
-                                <p className="text-sm text-muted-foreground text-center">Subiendo...</p>
+                                <Progress value={uploadProgress} className="h-2" />
+                                <p className="text-sm text-muted-foreground text-center">Subiendo... {Math.round(uploadProgress)}%</p>
                             </div>
                         )}
                         <div className="space-y-2">
@@ -208,13 +218,18 @@ export default function ProgramacionPage() {
     }
   }, [searchParams, selectedSiteId]);
 
-  const fetchPhotos = React.useCallback(async () => {
-      if (!selectedSiteId) return;
+  const fetchPhotos = React.useCallback(() => {
+      if (!selectedSiteId) {
+          setPhotos([]);
+          return () => {};
+      }
 
       const photosQuery = query(collection(db, "projectPhotos"), where("siteId", "==", selectedSiteId), orderBy("photoDate", "desc"));
       const unsubscribe = onSnapshot(photosQuery, (snapshot) => {
         const photosList = snapshot.docs.map(d => ({id: d.id, ...d.data()} as ProjectPhoto));
         setPhotos(photosList);
+      }, (error) => {
+          console.error("Error fetching photos in real-time: ", error);
       });
       return unsubscribe;
   }, [selectedSiteId]);
@@ -227,7 +242,9 @@ export default function ProgramacionPage() {
   React.useEffect(() => {
     const unsubscribe = fetchPhotos();
     return () => {
-        unsubscribe?.then(unsub => unsub());
+        if (unsubscribe) {
+            unsubscribe();
+        }
     }
   }, [fetchPhotos]);
 

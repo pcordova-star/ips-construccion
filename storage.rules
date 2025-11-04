@@ -27,7 +27,8 @@ service firebase.storage {
     // === FOTOS DE AVANCE ===
     // Ruta en Storage: projectPhotos/{siteId}/{fileName}
     match /projectPhotos/{siteId}/{allPaths=**} {
-      allow read, write: if canAccessSite(siteId);
+      allow read: if true; // Permitir lectura pública para que las imágenes se puedan mostrar fácilmente
+      allow write: if isSignedIn() && canAccessSite(siteId);
     }
     
     // === DOCUMENTOS DE ESTADOS DE PAGO ===

@@ -108,5 +108,3 @@ export const createSite = onCall({ region: "us-central1", cors: true }, async (r
     throw new HttpsError("unknown", "Ocurrió un error inesperado al crear el sitio. Revisa los logs de 'createSite' en Firebase para más detalles.");
   }
 });
-
-    

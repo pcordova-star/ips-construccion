@@ -133,6 +133,14 @@
         { "fieldPath": "orgId", "order": "ASCENDING" },
         { "fieldPath": "name", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "projectPhotos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "siteId", "order": "ASCENDING" },
+        { "fieldPath": "photoDate", "order": "DESCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []
