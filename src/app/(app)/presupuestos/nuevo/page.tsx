@@ -136,35 +136,44 @@ export default function NuevoPresupuestoPage() {
   const { toast } = useToast();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const pdfRef = React.useRef<HTMLDivElement>(null);
   const { userProfile, loading: authLoading } = useAuth();
 
 
   const editId = searchParams.get('id');
+  const obraIdFromUrl = searchParams.get('obraId');
   const isSimpleEditMode = searchParams.get('edit') === 'true';
 
   const [masterPrices, setMasterPrices] = React.useState<MasterPriceItem[]>([]);
 
   React.useEffect(() => {
-    if (authLoading) return;
+    // This effect will run only when the user profile is loaded or the editId changes.
+    // It prevents the infinite loop.
+    if (authLoading) {
+      setLoading(true);
+      return;
+    }
+
     if (!userProfile?.orgIds?.[0]) {
       setLoading(false);
-      toast({title: "Error", description: "No se pudo identificar tu organización.", variant: "destructive"});
+      if (!authLoading) { // Avoid showing toast while auth is still loading
+          toast({title: "Error", description: "No se pudo identificar tu organización.", variant: "destructive"});
+      }
       return;
     }
     
     const orgId = userProfile.orgIds[0];
 
-    const fetchInitialData = async () => {
+    async function fetchInitialData() {
         setLoading(true);
         try {
+            // 1. Fetch Obras (essential for the dropdown)
             const obrasCol = collection(db, "obras");
             const qObras = query(obrasCol, where("orgId", "==", orgId), orderBy("name"));
             const obrasSnapshot = await getDocs(qObras);
             const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as Obra);
             setObras(obrasList);
 
-            // Fetch master prices
+            // 2. Fetch Master Prices
             const prices = new Map<string, { unit: string, unitPrice: number, date: Timestamp }>();
             const presupuestosQuery = query(collection(db, "presupuestos"), where("orgId", "==", orgId));
             const presupuestosSnapshot = await getDocs(presupuestosQuery);
@@ -191,9 +200,7 @@ export default function NuevoPresupuestoPage() {
             });
             setMasterPrices(masterPriceList);
 
-
-            const obraIdFromUrl = searchParams.get('obraId');
-            
+            // 3. Handle edit mode or pre-selection from URL
             if (editId) {
                 const docRef = doc(db, "presupuestos", editId);
                 const docSnap = await getDoc(docRef);
@@ -224,7 +231,7 @@ export default function NuevoPresupuestoPage() {
                 const obra = obrasList.find(o => o.id === obraIdFromUrl);
                 if (obra) {
                     setSelectedObraId(obraIdFromUrl);
-                    setDireccion(obra.name); // Asumimos que la dirección es el nombre de la obra para el PDF
+                    setDireccion(obra.name);
                     setName(`Presupuesto para ${obra.name}`);
                 }
                 if (items.length === 0) handleAddItem(true);
@@ -232,16 +239,16 @@ export default function NuevoPresupuestoPage() {
                 if (items.length === 0) handleAddItem(true);
             }
         } catch (error) {
-            console.error("Error fetching data:", error);
+            console.error("Error fetching initial data:", error);
             toast({ title: "Error", description: "No se pudieron cargar los datos iniciales.", variant: "destructive" });
         } finally {
             setLoading(false);
         }
-    };
+    }
     
     fetchInitialData();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userProfile, authLoading, editId]);
+  // We only want to run this effect when auth state is resolved or if we are editing a different budget.
+  }, [authLoading, userProfile, editId, obraIdFromUrl, toast]);
   
   const handleAddItem = (isParent = false, parentId: string | null = null) => {
     let newItemNumber = '1';
