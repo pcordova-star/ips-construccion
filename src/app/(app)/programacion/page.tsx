@@ -6,7 +6,6 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs, where, onSnapshot, doc } from "firebase/firestore";
-import { getFunctions, httpsCallable } from "firebase/functions";
 import { db, auth } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { FileText, Camera, Loader2, Upload } from "lucide-react";
@@ -66,53 +65,75 @@ type ProjectPhoto = {
 function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: string, siteName: string, onUploadComplete: () => void }) {
     const [isOpen, setIsOpen] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
-    const [uploadProgress, setUploadProgress] = React.useState(0);
-    const [photoDate, setPhotoDate] = React.useState<Date | undefined>(new Date());
     const [file, setFile] = React.useState<File | null>(null);
     const [description, setDescription] = React.useState("");
-    const { user } = useAuth();
+    const [photoDate, setPhotoDate] = React.useState<Date | undefined>(new Date());
     const { toast } = useToast();
 
     const handlePhotoUpload = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
 
-        if (!user || !file || !photoDate) {
-            toast({ title: "Error", description: "Faltan datos para subir la foto (usuario, archivo o fecha).", variant: "destructive" });
+        if (!file || !photoDate) {
+            toast({ title: "Error", description: "Faltan datos para subir la foto.", variant: "destructive" });
             return;
         }
 
         setIsUploading(true);
-        
+
         try {
+            const user = auth.currentUser;
+            if (!user) {
+              throw new Error("Usuario no autenticado.");
+            }
+
+            const idToken = await user.getIdToken();
+            
             const reader = new FileReader();
             reader.readAsDataURL(file);
+
             reader.onload = async () => {
-                const fileBase64 = (reader.result as string).split(',')[1];
+                const base64Data = (reader.result as string).split(',')[1];
                 
-                const functions = getFunctions();
-                const uploadFile = httpsCallable(functions, 'uploadFile');
+                const functionUrl = "https://us-central1-constructo-ips.cloudfunctions.net/uploadFile";
                 
-                await uploadFile({
-                    siteId,
-                    fileName: file.name,
-                    fileBase64,
-                    contentType: file.type,
-                    description,
-                    photoDate: photoDate.toISOString(),
+                const response = await fetch(functionUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${idToken}`,
+                    },
+                    body: JSON.stringify({
+                        data: {
+                            siteId,
+                            fileName: file.name,
+                            fileBase64: base64Data,
+                            contentType: file.type,
+                            description,
+                            photoDate: photoDate.toISOString(),
+                        }
+                    })
                 });
 
-                toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
-                onUploadComplete();
-                setIsOpen(false);
-                // Reset form state
-                setFile(null);
-                setDescription("");
-                setPhotoDate(new Date());
-            };
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || 'Error en la respuesta del servidor.');
+                }
+                
+                const result = await response.json();
 
-            reader.onerror = (error) => {
-                throw new Error("No se pudo leer el archivo.");
+                if (result.data.success) {
+                    toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
+                    onUploadComplete();
+                    setIsOpen(false);
+                    setFile(null);
+                    setDescription("");
+                    setPhotoDate(new Date());
+                } else {
+                    throw new Error("La función de subida reportó un error.");
+                }
             };
+            
+            reader.onerror = () => { throw new Error("No se pudo leer el archivo."); };
 
         } catch (error: any) {
             console.error("Upload error:", error);
@@ -121,6 +142,7 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
             setIsUploading(false);
         }
     };
+
 
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -143,12 +165,6 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
                             <Label htmlFor="photoFile">Archivo de Foto</Label>
                             <Input id="photoFile" name="photoFile" type="file" required accept="image/*" disabled={isUploading} onChange={(e) => setFile(e.target.files ? e.target.files[0] : null)}/>
                         </div>
-                        {isUploading && (
-                            <div className="space-y-2">
-                                <Progress value={uploadProgress} />
-                                <p className="text-sm text-muted-foreground text-center">Subiendo... {Math.round(uploadProgress)}%</p>
-                            </div>
-                        )}
                         <div className="space-y-2">
                             <Label htmlFor="photoDate">Fecha de la Foto</Label>
                             <DatePicker name="photoDate" selected={photoDate} onSelect={setPhotoDate} />
