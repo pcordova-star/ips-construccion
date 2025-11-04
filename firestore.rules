@@ -10,10 +10,9 @@ service cloud.firestore {
     }
 
     function isOrgMember(orgId) {
-      // Corrección: Se accede a los datos del documento de usuario usando get(...).data
       return isSignedIn() 
-        && exists(path("/users/" + request.auth.uid))
-        && get(path("/users/" + request.auth.uid)).data.orgIds.hasAny([orgId]);
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgIds.hasAny([orgId]);
     }
 
     // --- Reglas para Colecciones ---
