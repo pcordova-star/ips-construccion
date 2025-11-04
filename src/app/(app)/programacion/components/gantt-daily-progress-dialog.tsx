@@ -57,6 +57,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { assertId, safeDoc } from "@/lib/firestore-utils";
+import { deleteDocumentNonBlocking } from "@/firebase";
 
 
 interface GanttDailyProgressDialogProps {
@@ -161,7 +162,6 @@ export function GanttDailyProgressDialog({
             const progressColRef = collection(taskRef, "dailyProgress");
             const progressQuery = query(progressColRef, orderBy("date", "asc"));
             
-            // This read MUST be inside the transaction to get the latest state
             const progressSnapshot = await getDocs(progressQuery);
             const currentProgressEntries = progressSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DailyProgress));
             
@@ -201,7 +201,6 @@ export function GanttDailyProgressDialog({
                 return { ...entry, progress: accumulatedProgress };
             });
 
-            // Perform writes for subcollection
             finalEntriesToSave.forEach(entry => {
                 const { id, ...dataToSave } = entry;
                 let docRef;
@@ -213,7 +212,6 @@ export function GanttDailyProgressDialog({
                 transaction.set(docRef, dataToSave);
             });
             
-            // Delete removed entries if any
             const newIds = new Set(finalEntriesToSave.map(e => e.id).filter(id => !id.startsWith('new-')));
             currentProgressEntries.forEach(oldEntry => {
                 if (!newIds.has(oldEntry.id)) {
@@ -222,7 +220,6 @@ export function GanttDailyProgressDialog({
                 }
             });
 
-            // CRITICAL: Update the main task document with the latest accumulated progress
             const latestProgress = finalEntriesToSave.length > 0 ? finalEntriesToSave[finalEntriesToSave.length - 1].progress : 0;
             transaction.update(taskRef, { progress: latestProgress });
         });
@@ -241,16 +238,11 @@ export function GanttDailyProgressDialog({
   
    const confirmDeleteProgress = async () => {
     if (!deletingProgressId || !task) return;
-    try {
-        await deleteDoc(doc(db, "tasks", task.id, "dailyProgress", deletingProgressId));
-        toast({ title: "Éxito", description: "El registro de avance ha sido eliminado."});
-        // The onSnapshot listener will handle the UI update automatically.
-    } catch (error) {
-        console.error("Error deleting progress entry:", error);
-        toast({ title: "Error", description: "No se pudo eliminar el registro de avance.", variant: "destructive" });
-    } finally {
-        setDeletingProgressId(null);
-    }
+    
+    deleteDocumentNonBlocking(doc(db, "tasks", task.id, "dailyProgress", deletingProgressId));
+    toast({ title: "Éxito", description: "El registro de avance ha sido eliminado."});
+    
+    setDeletingProgressId(null);
   };
   
   const handleEditClick = (progress: DailyProgress) => {

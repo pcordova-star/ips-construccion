@@ -59,7 +59,7 @@ import {
   limit,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { useCollection, useMemoFirebase } from "@/firebase";
+import { useCollection, useMemoFirebase, addDocumentNonBlocking, updateDocumentNonBlocking, deleteDocumentNonBlocking } from "@/firebase";
 
 import { Task, getTaskStatus, statusConfig, DailyProgress } from "../lib/types";
 import { GanttBudgetCards } from "./gantt-budget-cards";
@@ -271,27 +271,23 @@ export function GanttChart({ obra, tasks, photos, setTasks }: GanttChartProps) {
         isAdditional
     };
 
-    try {
-      if (editingTask) {
+    if (editingTask) {
         const taskRef = doc(db, "tasks", editingTask.id);
-        await updateDoc(taskRef, taskData);
-         toast({ title: "Éxito", description: "Tarea actualizada correctamente." });
-      } else {
+        updateDocumentNonBlocking(taskRef, taskData);
+        toast({ title: "Éxito", description: "Tarea actualizada correctamente." });
+    } else {
         const newTaskData = {
           siteId: obra.id,
           ...taskData,
           progress: 0,
         };
-        await addDoc(collection(db, "tasks"), newTaskData);
+        addDocumentNonBlocking(collection(db, "tasks"), newTaskData);
         toast({ title: "Éxito", description: "Nueva tarea creada correctamente." });
-      }
-      
-      setIsTaskDialogOpen(false);
-      setEditingTask(null);
-    } catch (error) {
-      console.error("Error saving task:", error);
-      toast({ title: "Error", description: "Hubo un error al guardar la tarea. Inténtalo de nuevo.", variant: "destructive" });
     }
+    
+    setIsTaskDialogOpen(false);
+    setEditingTask(null);
+
   }, [editingTask, obra, startDate, endDate, toast]);
   
   const handleImportFromBudget = async () => {
@@ -340,28 +336,25 @@ export function GanttChart({ obra, tasks, photos, setTasks }: GanttChartProps) {
     }
 
     try {
-        // 1. Get all items from the latest budget
-        const itemsQuery = query(collection(db, "budgets", latestBudget.id, "items"));
+        const itemsQuery = query(collection(db, "db", "presupuestos", latestBudget.id, "items"));
         const itemsSnapshot = await getDocs(itemsQuery);
         const budgetItems = itemsSnapshot.docs.map(d => d.data() as BudgetItem).filter(item => !item.isParent);
         
         const batch = writeBatch(db);
 
-        // 2. Delete all existing tasks for this project
         tasksState.forEach(task => {
             const taskRef = doc(db, "tasks", task.id);
             batch.delete(taskRef);
         });
         
-        // 3. Create new tasks from the budget items
         budgetItems.forEach(item => {
             const taskRef = doc(collection(db, "tasks"));
             batch.set(taskRef, {
                 siteId: obra.id,
                 name: item.name,
                 itemNumber: item.itemNumber,
-                start: obra.startDate || Timestamp.now(), // Fallback to now
-                end: obra.endDate || Timestamp.now(), // Fallback to now
+                start: obra.startDate || Timestamp.now(), 
+                end: obra.endDate || Timestamp.now(), 
                 progress: 0,
                 cost: item.total,
                 quantity: item.quantity,
@@ -382,16 +375,10 @@ export function GanttChart({ obra, tasks, photos, setTasks }: GanttChartProps) {
 
   const handleDeleteTask = async () => {
     if (!deletingTaskId || !obra?.id) return;
-    try {
-      await deleteDoc(doc(db, "tasks", deletingTaskId));
-      toast({ title: "Éxito", description: "La tarea ha sido eliminada." });
-    } catch (error) {
-       console.error("Error deleting task:", error);
-       toast({ title: "Error", description: "No se pudo eliminar la tarea.", variant: "destructive" });
-    } finally {
-        setIsDeleteDialogOpen(false);
-        setDeletingTaskId(null);
-    }
+    deleteDocumentNonBlocking(doc(db, "tasks", deletingTaskId));
+    toast({ title: "Éxito", description: "La tarea ha sido eliminada." });
+    setIsDeleteDialogOpen(false);
+    setDeletingTaskId(null);
   }
 
   const handlePrint = async () => {
@@ -400,13 +387,11 @@ export function GanttChart({ obra, tasks, photos, setTasks }: GanttChartProps) {
         return;
     }
     
-    const doc = new jsPDF('l', 'mm', 'a4'); // 'l' for landscape
+    const doc = new jsPDF('l', 'mm', 'a4');
     const pageWidth = doc.internal.pageSize.getWidth();
     const margin = 15;
-
-    // ... Rest of the PDF generation logic from the original file ...
-    // Using autoTable to create the report
-     autoTable(doc, {
+    
+    autoTable(doc, {
         head: [['Item', 'Partida', 'Avance', 'Inicio', 'Fin', 'Estado']],
         body: tasksState.map(task => [
             task.itemNumber || '',
@@ -416,7 +401,7 @@ export function GanttChart({ obra, tasks, photos, setTasks }: GanttChartProps) {
             task.end ? (task.end.toDate().toLocaleDateString('es-CL')) : 'N/A',
             statusConfig[task.status].label,
         ]),
-        startY: 50, // Adjust as needed
+        startY: 50,
     });
     
     doc.save(`Informe_Avance_${obra.name.replace(/ /g, '_')}.pdf`);
@@ -427,7 +412,6 @@ export function GanttChart({ obra, tasks, photos, setTasks }: GanttChartProps) {
 
   return (
     <div className="space-y-4">
-        {/* Div para la impresión, oculto en la vista normal */}
         <div className="absolute top-0 left-0 -z-50 opacity-0">
              <PrintableReport ref={printRef} obra={obra} tasks={tasksState} photos={photos} totalProgress={totalProgress}/>
         </div>
@@ -641,7 +625,6 @@ export function GanttChart({ obra, tasks, photos, setTasks }: GanttChartProps) {
             onOpenChange={setIsProgressDialogOpen}
             taskId={editingTaskId}
             onSave={() => {
-                // No need to fetch all data again, onSnapshot will do the work
                 setIsProgressDialogOpen(false);
                 setEditingTaskId(null);
             }}
