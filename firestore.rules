@@ -35,13 +35,13 @@ service cloud.firestore {
     // --- OBRAS ---
     match /obras/{obraId} {
       // Cualquier lectura (get / list / query) solo si la obra es de una org del usuario
-      allow read: if isSignedIn() && isOrgMember(resource.data.orgId);
+      allow read: if isOrgMember(resource.data.orgId);
 
       // Crear: el orgId del nuevo documento debe pertenecer al usuario
-      allow create: if isSignedIn() && isOrgMember(request.resource.data.orgId);
+      allow create: if isOrgMember(request.resource.data.orgId);
 
       // Actualizar: que siga perteneciendo a una org del usuario
-      allow update: if isSignedIn() && isOrgMember(resource.data.orgId)
+      allow update: if isOrgMember(resource.data.orgId)
                     && isOrgMember(request.resource.data.orgId);
 
       // Borrado solo desde backend
@@ -50,7 +50,7 @@ service cloud.firestore {
 
     // Subcolecciones de obras (historial, etc.)
     match /obras/{obraId}/{subcollection}/{docId} {
-      allow read, write: if isSignedIn() &&
+      allow read, write: if
         get(/databases/$(database)/documents/obras/$(obraId)).data.orgId
           in userOrgIds();
     }
@@ -62,7 +62,7 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/obras/$(resource.data.obraId))
             .data.orgId in userOrgIds();
 
-      // Crear / actualizar presupuesto
+      // Crear o actualizar un presupuesto
       allow create, update: if isSignedIn()
         && get(/databases/$(database)/documents/obras/$(request.resource.data.obraId))
             .data.orgId in userOrgIds();
@@ -70,7 +70,7 @@ service cloud.firestore {
       // Borrado solo por backend
       allow delete: if false;
     }
-    
+
     // Items de presupuestos
     match /presupuestos/{budgetId}/items/{itemId} {
        allow read, write: if isSignedIn()
@@ -101,7 +101,7 @@ service cloud.firestore {
 
     // --- EQUIPOS ---
     match /equipos/{docId} {
-      allow read, write: if isSignedIn() && isOrgMember(resource.data.orgId);
+      allow read, write: if isOrgMember(resource.data.orgId);
     }
 
     // --- Otras colecciones ---
@@ -114,10 +114,5 @@ service cloud.firestore {
       allow create: if true;
       allow read, update, delete: if false;
     }
-    
-    // Regla general para el resto, si es necesario.
-    // match /{path=**}/documents/{document} {
-    //   allow read, write: if isSignedIn();
-    // }
   }
 }

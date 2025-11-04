@@ -146,37 +146,21 @@ export default function NuevoPresupuestoPage() {
 
   const [masterPrices, setMasterPrices] = React.useState<MasterPriceItem[]>([]);
 
-  React.useEffect(() => {
-    if (authLoading) return;
-
-    setLoading(true);
-
-    if (!userProfile?.orgIds?.[0]) {
-      if (!authLoading) {
-        toast({
-          title: "Error de Organización",
-          description: "No se pudo identificar tu organización para cargar los datos. Revisa tu perfil.",
-          variant: "destructive",
-        });
-      }
-      setLoading(false);
-      return;
-    }
-
-    const fetchInitialData = async () => {
+  const fetchObrasYPrecios = React.useCallback(async (orgIds: string[]) => {
       try {
-        const orgId = userProfile.orgIds![0];
+        const obrasRef = collection(db, "obras");
+        const qObras = query(obrasRef, where("orgId", "in", orgIds), orderBy("name"));
         
-        // Fetch Obras
-        const obrasCol = collection(db, "obras");
-        const qObras = query(obrasCol, where("orgId", "==", orgId), orderBy("name"));
-        const obrasSnapshot = await getDocs(qObras);
-        const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as Obra);
-        setObras(obrasList);
-        
-        // Fetch Master Prices (simplified)
         const budgetItemsQuery = query(collectionGroup(db, 'items'));
-        const budgetItemsSnapshot = await getDocs(budgetItemsQuery);
+
+        const [obrasSnap, budgetItemsSnapshot] = await Promise.all([
+          getDocs(qObras),
+          getDocs(budgetItemsQuery)
+        ]);
+
+        const obrasList = obrasSnap.docs.map((d) => ({ id: d.id, ...d.data() } as Obra));
+        setObras(obrasList);
+
         const prices = new Map<string, { unit: string; unitPrice: number; }>();
         budgetItemsSnapshot.forEach(itemDoc => {
             const item = itemDoc.data() as BudgetItem;
@@ -190,8 +174,49 @@ export default function NuevoPresupuestoPage() {
             return { value: name, label: name.charAt(0).toUpperCase() + name.slice(1), unit: value.unit, unitPrice: value.unitPrice };
         });
         setMasterPrices(masterPriceList);
+
+        return { obrasList };
+
+      } catch (error: any) {
+        console.error("Error fetching data:", error);
+        toast({
+          title: "Error al cargar datos iniciales",
+          description: error.message ?? "No se pudieron cargar obras y precios.",
+          variant: "destructive",
+        });
+        return { obrasList: [] };
+      }
+    },
+    [toast]
+  );
+  
+  React.useEffect(() => {
+    if (authLoading) return;
+
+    if (!userProfile) {
+      toast({
+        title: "Sesión requerida",
+        description: "Vuelve a iniciar sesión para crear un presupuesto.",
+        variant: "destructive",
+      });
+      setLoading(false);
+      return;
+    }
+
+    if (!userProfile.orgIds || userProfile.orgIds.length === 0) {
+      toast({
+        title: "Error de organización",
+        description: "Tu usuario no tiene ninguna organización asignada en la base de datos. Pídele al administrador que te asigne una.",
+        variant: "destructive",
+      });
+      setLoading(false);
+      return;
+    }
+
+    const loadData = async () => {
+        setLoading(true);
+        const { obrasList } = await fetchObrasYPrecios(userProfile.orgIds!);
         
-        // Handle edit or pre-selection logic
         if (editId) {
             const docRef = doc(db, "presupuestos", editId);
             const docSnap = await getDoc(docRef);
@@ -211,17 +236,12 @@ export default function NuevoPresupuestoPage() {
         } else {
             if (items.length === 0) handleAddItem(true);
         }
-
-      } catch (error: any) {
-        console.error("Error fetching initial data:", error);
-        toast({ title: "Error al cargar datos", description: error.message, variant: "destructive" });
-      } finally {
         setLoading(false);
-      }
-    };
-    
-    fetchInitialData();
-  }, [authLoading, userProfile, editId, obraIdFromUrl, toast]);
+    }
+
+    loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, userProfile, fetchObrasYPrecios]);
   
   const handleAddItem = (isParent = false, parentId: string | null = null) => {
     let newItemNumber = '1';
