@@ -1,7 +1,7 @@
 
 import * as admin from 'firebase-admin';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
-import type { Curricula, UserDoc, Site, Course, Enrollment } from '../../src/types/capacitacion';
+import type { Curricula, UserDoc, Site, Course, Enrollment } from '../../types/capacitacion';
 
 if (!admin.apps.length) admin.initializeApp();
 const db = admin.firestore();
@@ -23,7 +23,7 @@ export const assignCourses = onCall(
 
     const [userDoc, siteDoc] = await Promise.all([
       db.collection('users').doc(userId).get(),
-      db.collection('obras').doc(siteId).get() // <-- CHANGED
+      db.collection('obras').doc(siteId).get()
     ]);
 
     if (!userDoc.exists) throw new HttpsError("not-found","Usuario no existe");

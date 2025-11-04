@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -189,7 +190,7 @@ export default function ProgramacionPage() {
     const siteIdFromUrl = searchParams.get("siteId");
 
     const fetchSites = async () => {
-        const sitesCol = collection(db, "sites");
+        const sitesCol = collection(db, "obras");
         const q = query(sitesCol, orderBy("name"));
         const querySnapshot = await getDocs(q);
         const sitesList = querySnapshot.docs.map(
