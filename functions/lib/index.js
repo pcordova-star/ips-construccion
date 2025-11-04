@@ -1,7 +1,7 @@
 
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.createSite = exports.sendWelcomeEmail = exports.sendEmail = exports.markAttendance = exports.planDailyTalks = exports.getDailyTalk = exports.recertCheck = exports.assignCourses = exports.setUserOrgRole = void 0;
+exports.createSite = exports.sendWelcomeEmail = exports.sendEmail = exports.markAttendance = exports.planDailyTalks = exports.getDailyTalk = exports.recertCheck = exports.assignCourses = void 0;
 /**
  * @fileOverview Main Cloud Functions file.
  * This file exports all the Cloud Functions for the project.
@@ -12,8 +12,6 @@ if (!admin.apps.length) {
     admin.initializeApp();
 }
 // Export functions from their specific files
-var claims_1 = require("./claims");
-Object.defineProperty(exports, "setUserOrgRole", { enumerable: true, get: function () { return claims_1.setUserOrgRole; } });
 var courses_1 = require("./courses");
 Object.defineProperty(exports, "assignCourses", { enumerable: true, get: function () { return courses_1.assignCourses; } });
 var scheduler_1 = require("./scheduler");
