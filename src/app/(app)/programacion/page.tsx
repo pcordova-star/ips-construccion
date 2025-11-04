@@ -5,9 +5,9 @@ import * as React from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs, where, onSnapshot } from "firebase/firestore";
-import { db, auth } from "@/lib/firebase";
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs, where, onSnapshot, doc } from "firebase/firestore";
+import { db, storage } from "@/lib/firebase";
+import { getStorage, ref, uploadBytesResumable, getDownloadURL, UploadTask } from "firebase/storage";
 import { Button } from "@/components/ui/button";
 import { FileText, Camera, Loader2, Upload } from "lucide-react";
 import Link from "next/link";
@@ -23,6 +23,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import Image from "next/image";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { useAuth } from "@/hooks/use-auth";
 
 export type Site = {
   id: string;
@@ -58,29 +59,61 @@ type ProjectPhoto = {
     createdAt: Timestamp;
 }
 
-// Helper to convert file to base64
-const fileToBase64 = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = error => reject(error);
-    });
-};
+
+async function uploadProgressPhoto(
+  siteId: string,
+  file: File,
+  date: Date,
+  description: string,
+  onProgress: (pct: number) => void
+): Promise<string> {
+  const safeName = file.name.replace(/\s+/g, "_");
+  const storageRef = ref(storage, `projectPhotos/${siteId}/${Date.now()}-${safeName}`);
+
+  const uploadTask = uploadBytesResumable(storageRef, file);
+
+  const downloadUrl = await new Promise<string>((resolve, reject) => {
+    uploadTask.on(
+      "state_changed",
+      (snapshot) => {
+        const pct = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+        onProgress(pct);
+      },
+      (error) => reject(error),
+      async () => {
+        const url = await getDownloadURL(uploadTask.snapshot.ref);
+        resolve(url);
+      }
+    );
+  });
+
+  await addDoc(collection(db, "projectPhotos"), {
+    siteId,
+    fileName: file.name,
+    fileUrl: downloadUrl,
+    description: description,
+    photoDate: Timestamp.fromDate(date),
+    createdAt: serverTimestamp(),
+  });
+
+  return downloadUrl;
+}
 
 
 function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: string, siteName: string, onUploadComplete: () => void }) {
     const [isOpen, setIsOpen] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
+    const [uploadProgress, setUploadProgress] = React.useState(0);
     const [photoDate, setPhotoDate] = React.useState<Date | undefined>(new Date());
     const [file, setFile] = React.useState<File | null>(null);
     const [description, setDescription] = React.useState("");
+    const { user } = useAuth();
     const { toast } = useToast();
 
     const handlePhotoUpload = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
 
-        if (!auth.currentUser) {
+        if (!user) {
             toast({ title: "Error", description: "Debes estar autenticado para subir fotos.", variant: "destructive" });
             return;
         }
@@ -94,38 +127,22 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
         }
 
         setIsUploading(true);
+        setUploadProgress(0);
         
         try {
-            const base64String = await fileToBase64(file);
-            const functions = getFunctions(undefined, "us-central1");
-            const uploadFileFromClient = httpsCallable(functions, 'uploadFileFromClient');
-            
-            const result: any = await uploadFileFromClient({
-                base64: base64String,
-                fileName: file.name,
-                siteId: siteId,
-            });
-
-            if (!result.data.success) {
-                throw new Error(result.data.error || 'Error en la función de subida.');
-            }
-
-            const downloadURL = result.data.fileUrl;
-            
-            await addDoc(collection(db, "projectPhotos"), {
-                siteId,
-                fileName: file.name,
-                fileUrl: downloadURL,
-                description: description || "",
-                photoDate: Timestamp.fromDate(photoDate),
-                createdAt: serverTimestamp(),
-                uploader: auth.currentUser?.email || auth.currentUser?.uid,
-            });
+            await uploadProgressPhoto(
+              siteId,
+              file,
+              photoDate,
+              description,
+              (pct) => setUploadProgress(pct)
+            );
 
             toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
             setIsOpen(false);
             onUploadComplete();
             
+            // Reset form state
             setFile(null);
             setDescription("");
             setPhotoDate(new Date());
@@ -161,8 +178,8 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
                         </div>
                         {isUploading && (
                             <div className="space-y-2">
-                                <Progress value={undefined} />
-                                <p className="text-sm text-muted-foreground text-center">Subiendo...</p>
+                                <Progress value={uploadProgress} />
+                                <p className="text-sm text-muted-foreground text-center">Subiendo... {Math.round(uploadProgress)}%</p>
                             </div>
                         )}
                         <div className="space-y-2">
@@ -234,7 +251,7 @@ export default function ProgramacionPage() {
 
   React.useEffect(() => {
     fetchSites();
-  }, []);
+  }, [fetchSites]);
 
   React.useEffect(() => {
     fetchPhotos();
