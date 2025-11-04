@@ -6,7 +6,8 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs, where, onSnapshot } from "firebase/firestore";
-import { db, auth } from "@/lib/firebase";
+import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+import { db, auth, storage } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { FileText, Camera, Loader2, FileDown, Upload } from "lucide-react";
 import Link from "next/link";
@@ -22,7 +23,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import Image from "next/image";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { getFunctions, httpsCallable } from "firebase/functions";
 
 export type Site = {
   id: string;
@@ -58,10 +58,6 @@ type ProjectPhoto = {
     createdAt: Timestamp;
 }
 
-const functions = getFunctions(undefined, 'us-central1');
-const uploadFile = httpsCallable(functions, 'uploadFile');
-
-
 function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: string, siteName: string, onUploadComplete: () => void }) {
     const [isOpen, setIsOpen] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
@@ -89,30 +85,36 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
 
         setIsUploading(true);
         setUploadProgress(0);
+        
+        const storageRef = ref(storage, `projectPhotos/${siteId}/${Date.now()}_${file.name}`);
+        const uploadTask = uploadBytesResumable(storageRef, file, { contentType: file.type });
 
-        try {
-            const reader = new FileReader();
-            reader.readAsDataURL(file);
-            reader.onload = async () => {
-                const fileDataUrl = reader.result as string;
-
-                // Simulación de progreso, ya que la llamada a la función es atómica
-                const progressInterval = setInterval(() => {
-                    setUploadProgress((prev) => Math.min(prev + 10, 90));
-                }, 200);
-
-                await uploadFile({
-                    fileDataUrl,
+        uploadTask.on(
+            "state_changed",
+            (snapshot) => {
+                const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                setUploadProgress(progress);
+            },
+            (error) => {
+                console.error("Upload error:", error);
+                toast({ title: "Error de Subida", description: `No se pudo subir la foto: ${error.message}`, variant: "destructive"});
+                setIsUploading(false);
+            },
+            async () => {
+                const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+                
+                await addDoc(collection(db, "projectPhotos"), {
+                    siteId,
                     fileName: file.name,
-                    siteId: siteId,
-                    description,
-                    photoDateStr: photoDate.toISOString(),
+                    fileUrl: downloadURL,
+                    description: description || "",
+                    photoDate: Timestamp.fromDate(photoDate),
+                    createdAt: serverTimestamp(),
+                    uploader: auth.currentUser?.email || auth.currentUser?.uid,
                 });
 
-                clearInterval(progressInterval);
-                setUploadProgress(100);
-
                 toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
+                setIsUploading(false);
                 setIsOpen(false);
                 onUploadComplete();
                 
@@ -120,18 +122,8 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
                 setFile(null);
                 setDescription("");
                 setPhotoDate(new Date());
-            };
-            reader.onerror = (error) => {
-                throw new Error("No se pudo leer el archivo para convertirlo a base64.");
-            };
-
-        } catch (error: any) {
-            console.error("Error subiendo foto:", error);
-            toast({ title: "Error de Subida", description: error.message || "No se pudo subir la foto.", variant: "destructive" });
-        } finally {
-            setIsUploading(false);
-            setUploadProgress(0);
-        }
+            }
+        );
     };
 
     return (
@@ -309,5 +301,3 @@ export default function ProgramacionPage() {
     </div>
   );
 }
-
-    

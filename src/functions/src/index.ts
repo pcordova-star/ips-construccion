@@ -34,7 +34,6 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
   return out;
 }
 
-
 export const uploadFile = onCall({ region: "us-central1", memory: "1GiB" }, async (req) => {
     if (!req.auth?.token) {
         throw new HttpsError("unauthenticated", "El usuario no está autenticado.");
@@ -84,5 +83,3 @@ export const uploadFile = onCall({ region: "us-central1", memory: "1GiB" }, asyn
         throw new HttpsError("internal", "No se pudo subir el archivo.", error.message);
     }
 });
-
-    
