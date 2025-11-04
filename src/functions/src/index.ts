@@ -5,7 +5,7 @@
  * This file exports all the Cloud Functions for the project.
  */
 import * as admin from 'firebase-admin';
-import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import { getStorage } from 'firebase-admin/storage';
 
 
@@ -35,11 +35,11 @@ function stripUndefined<T extends Record<string, any>>(obj: T): T {
   return out;
 }
 
-export const uploadProjectPhoto = onCall({ cors: true, region: 'us-central1' }, async (req) => {
+export const uploadProjectPhoto = onCall({ region: 'us-central1' }, async (req) => {
     if (!req.auth?.uid) {
         throw new HttpsError("unauthenticated", "El usuario no está autenticado.");
     }
-    const { siteId, fileName, fileBase64, description, photoDate } = req.data;
+    const { siteId, fileName, fileBase64 } = req.data;
     if (!siteId || !fileName || !fileBase64) {
         throw new HttpsError("invalid-argument", "Faltan datos para subir la foto (siteId, fileName, fileBase64).");
     }
@@ -63,9 +63,7 @@ export const uploadProjectPhoto = onCall({ cors: true, region: 'us-central1' }, 
             },
         });
         
-        // Make the file public to get a simple URL
         await file.makePublic();
-
         const fileUrl = file.publicUrl();
 
         await admin.firestore().collection("projectPhotos").add({
@@ -73,8 +71,8 @@ export const uploadProjectPhoto = onCall({ cors: true, region: 'us-central1' }, 
             fileUrl,
             storagePath: filePath,
             fileName,
-            description: description || "",
-            photoDate: admin.firestore.Timestamp.fromDate(new Date(photoDate)),
+            description: req.data.description || "",
+            photoDate: admin.firestore.Timestamp.fromDate(new Date(req.data.photoDate)),
             createdBy: req.auth.uid,
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
         });
