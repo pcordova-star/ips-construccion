@@ -10,7 +10,7 @@ import {
   SetOptions,
 } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
-import {FirestorePermissionError} from '@/firebase/errors';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 /**
  * Initiates a setDoc operation for a document reference.
@@ -23,9 +23,9 @@ export function setDocumentNonBlocking(docRef: DocumentReference, data: any, opt
       'permission-error',
       new FirestorePermissionError({
         path: docRef.path,
-        operation,
+        operation: operation,
         requestResourceData: data,
-      })
+      } satisfies SecurityRuleContext)
     )
   })
 }
@@ -45,7 +45,7 @@ export function addDocumentNonBlocking(colRef: CollectionReference, data: any) {
           path: colRef.path,
           operation: 'create',
           requestResourceData: data,
-        })
+        } satisfies SecurityRuleContext)
       )
     });
   return promise;
@@ -65,7 +65,7 @@ export function updateDocumentNonBlocking(docRef: DocumentReference, data: any) 
           path: docRef.path,
           operation: 'update',
           requestResourceData: data,
-        })
+        } satisfies SecurityRuleContext)
       )
     });
 }
@@ -83,7 +83,7 @@ export function deleteDocumentNonBlocking(docRef: DocumentReference) {
         new FirestorePermissionError({
           path: docRef.path,
           operation: 'delete',
-        })
+        } satisfies SecurityRuleContext)
       )
     });
 }
