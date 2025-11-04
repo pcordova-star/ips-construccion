@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs, where, onSnapshot, doc } from "firebase/firestore";
 import { db, auth, functions } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
-import { FileText, Camera, Loader2, Upload } from "lucide-react";
+import { FileText, Camera, Loader2, Upload, FileDown } from "lucide-react";
 import Link from "next/link";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";

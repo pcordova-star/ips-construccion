@@ -35,6 +35,10 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.recertCheck = exports.planDailyTalks = exports.uploadFile = exports.createSite = exports.sendWelcomeEmail = exports.markAttendance = exports.assignCourses = void 0;
+/**
+ * @fileOverview Main Cloud Functions file for the project.
+ * All Cloud Functions are defined and exported from this file.
+ */
 const admin = __importStar(require("firebase-admin"));
 const https_1 = require("firebase-functions/v2/https");
 const scheduler_1 = require("firebase-functions/v2/scheduler");
