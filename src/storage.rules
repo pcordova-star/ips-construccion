@@ -1,0 +1,61 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // --- Utilidades ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // orgIds del usuario desde Firestore
+    function userOrgIds() {
+      return isSignedIn()
+        && exists(/databases/(default)/documents/users/$(request.auth.uid))
+        ? get(/databases/(default)/documents/users/$(request.auth.uid)).data.orgIds
+        : [];
+    }
+
+    // Verifica que el usuario pertenezca a la organización de la obra
+    function canAccessObra(obraId) {
+      return isSignedIn()
+        && exists(/databases/(default)/documents/obras/$(obraId))
+        && get(/databases/(default)/documents/obras/$(obraId)).data.orgId in userOrgIds();
+    }
+
+    // === FOTOS DE AVANCE DEL PROYECTO ===
+    match /projectPhotos/{obraId}/{fileName} {
+      allow read, write: if canAccessObra(obraId);
+    }
+    
+    // === DOCUMENTOS LEGALES (Contratos, etc) ===
+    match /legalDocuments/{fileName} {
+        // Cualquiera autenticado puede subir, la seguridad se maneja en el documento de Firestore
+        allow write: if isSignedIn();
+        // La lectura puede ser más restrictiva si es necesario
+        allow read: if isSignedIn();
+    }
+    
+    // === DOCUMENTOS EPP ===
+     match /eppDocuments/{fileName} {
+        allow write: if isSignedIn();
+        allow read: if isSignedIn();
+    }
+    
+    // === FIRMAS ===
+    match /signatures/{fileName} {
+        allow write: if isSignedIn();
+        allow read: if isSignedIn();
+    }
+    
+    // === EVIDENCIA DE CHARLAS ===
+    match /evidence/{orgId}/{sessionId}/{file=**} {
+      allow read, write: if isOrgMember(orgId);
+    }
+
+    // Bloquea todo lo demás por defecto para evitar subidas no autorizadas.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
