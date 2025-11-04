@@ -615,8 +615,12 @@ export default function ObrasPage() {
                               <DropdownMenuSeparator />
                                <DropdownMenuItem onSelect={() => handleViewBudget(site.id)}>
                                     <Banknote className="mr-2 h-4 w-4" />
-                                    Ver Presupuesto
+                                    Ver Presupuesto Reciente
                                </DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => router.push(`/presupuestos/nuevo?obraId=${site.id}`)}>
+                                    <PlusCircle className="mr-2 h-4 w-4" />
+                                    Crear Presupuesto Nuevo
+                                </DropdownMenuItem>
                                <DropdownMenuItem asChild>
                                 <Link href={`/programacion?siteId=${site.id}`}>
                                   <GanttChartSquare className="mr-2 h-4 w-4" />
