@@ -24,6 +24,9 @@ import Image from "next/image";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { useAuth } from "@/hooks/use-auth";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
+
 
 export type Site = {
   id: string;
@@ -60,15 +63,6 @@ type ProjectPhoto = {
     createdAt: Timestamp;
 }
 
-function fileToBase64(file: File): Promise<string> {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = error => reject(error);
-    });
-}
-
 function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: string, siteName: string, onUploadComplete: () => void }) {
     const [isOpen, setIsOpen] = React.useState(false);
     const [isUploading, setIsUploading] = React.useState(false);
@@ -97,33 +91,40 @@ function UploadPhotoDialog({ siteId, siteName, onUploadComplete }: { siteId: str
         setIsUploading(true);
         
         try {
-            const fileBase64 = await fileToBase64(file);
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            reader.onload = async () => {
+                const fileBase64 = reader.result as string;
 
-            const functions = getFunctions();
-            const uploadProjectPhoto = httpsCallable(functions, 'uploadProjectPhoto');
-            
-            await uploadProjectPhoto({
-                siteId: siteId,
-                fileName: file.name,
-                fileBase64: fileBase64,
-                description: description,
-                photoDate: photoDate.toISOString(),
-            });
+                const functions = getFunctions();
+                const uploadProjectPhoto = httpsCallable(functions, 'uploadProjectPhoto');
+                
+                await uploadProjectPhoto({
+                    siteId: siteId,
+                    fileName: file.name,
+                    fileBase64: fileBase64,
+                    description: description,
+                    photoDate: photoDate.toISOString(),
+                });
 
-            toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
-            
-            setTimeout(() => {
-                setIsOpen(false);
-                onUploadComplete();
-                setFile(null);
-                setDescription("");
-                setPhotoDate(new Date());
-            }, 500);
+                toast({ title: "Éxito", description: "Foto de avance subida correctamente." });
+                
+                setTimeout(() => {
+                    setIsOpen(false);
+                    onUploadComplete();
+                    setFile(null);
+                    setDescription("");
+                    setPhotoDate(new Date());
+                    setIsUploading(false);
+                }, 500);
+            };
+            reader.onerror = (error) => {
+                throw new Error("Error convirtiendo el archivo a base64.");
+            };
 
         } catch (error: any) {
             console.error("Upload error:", error);
             toast({ title: "Error de Subida", description: error.message || `No se pudo subir la foto.`, variant: "destructive"});
-        } finally {
             setIsUploading(false);
         }
     };
@@ -214,11 +215,16 @@ export default function ProgramacionPage() {
       }
 
       const photosQuery = query(collection(db, "projectPhotos"), where("siteId", "==", selectedSiteId), orderBy("photoDate", "desc"));
+      
       const unsubscribe = onSnapshot(photosQuery, (snapshot) => {
         const photosList = snapshot.docs.map(d => ({id: d.id, ...d.data()} as ProjectPhoto));
         setPhotos(photosList);
       }, (error) => {
-          console.error("Error fetching photos in real-time: ", error);
+          const permissionError = new FirestorePermissionError({
+            path: `projectPhotos`, 
+            operation: 'list',
+          });
+          errorEmitter.emit('permission-error', permissionError);
       });
       return unsubscribe;
   }, [selectedSiteId]);
