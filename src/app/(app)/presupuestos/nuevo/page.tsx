@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -50,8 +49,7 @@ import {
   serverTimestamp,
   addDoc,
   updateDoc,
-  runTransaction,
-  collectionGroup
+  runTransaction
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Label } from "@/components/ui/label";
@@ -152,14 +150,14 @@ export default function NuevoPresupuestoPage() {
 
   React.useEffect(() => {
     if (authLoading || !userProfile?.orgIds?.[0]) {
-      setLoading(!authLoading);
+      // Don't do anything until the user profile and orgId are loaded
+      if (!authLoading) setLoading(false);
       return;
     }
     
     const orgId = userProfile.orgIds[0];
 
     const fetchInitialData = async () => {
-        setLoading(true);
         try {
             // Cargar obras de la organización del usuario
             const obrasCol = collection(db, "obras");
@@ -264,7 +262,8 @@ export default function NuevoPresupuestoPage() {
     };
     
     fetchInitialData();
-  }, [userProfile, authLoading, searchParams, toast, router]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userProfile, authLoading]);
   
   const handleAddItem = (isParent = false, parentId: string | null = null) => {
     let newItemNumber = '1';
@@ -888,3 +887,4 @@ export default function NuevoPresupuestoPage() {
   );
 }
 
+    
