@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -135,12 +136,12 @@ export default function ChecklistExcavacionesZanjasPage() {
   React.useEffect(() => {
     const fetchSitesAndUsers = async () => {
         try {
-            const sitesCol = collection(db, "sites");
+            const sitesCol = collection(db, "obras");
             const usersCol = collection(db, "users");
 
             const [siteSnapshot, usersSnapshot] = await Promise.all([
                 getDocs(query(sitesCol, orderBy("name"))),
-                getDocs(query(usersCol, orderBy("name")))
+                getDocs(query(usersCol, orderBy("displayName")))
             ]);
             
             const sitesList = siteSnapshot.docs.map(
@@ -149,7 +150,7 @@ export default function ChecklistExcavacionesZanjasPage() {
             setSites(sitesList);
 
             const usersList = usersSnapshot.docs.map(
-                (doc: QueryDocumentSnapshot<DocumentData>) => ({ id: doc.id, ...doc.data() })
+                (doc: QueryDocumentSnapshot<DocumentData>) => ({ id: doc.id, name: doc.data().displayName, ...doc.data() })
             ) as User[];
             setUsers(usersList);
 

@@ -154,7 +154,7 @@ export default function NuevoPresupuestoPage() {
 
     if (!userProfile?.orgIds?.[0]) {
       setLoading(false);
-      if (!authLoading) {
+      if (!authLoading) { // Prevent toast on initial load
         toast({ title: "Error", description: "No se pudo identificar tu organización para cargar los datos.", variant: "destructive" });
       }
       return;

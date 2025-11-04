@@ -62,7 +62,7 @@ export const assignCourses = onCall(
     const cursoIds = Array.from(cursosSet);
     if (!cursoIds.length) return { ok:true, assigned: [], updated: [], reason:'no_rules_match' };
     
-    // Firestore 'in' query has a limit of 10 elements. We will handle batches if needed, but for now let's keep it simple.
+    // Firestore 'in' query has a limit of 30 elements. We will handle batches if needed.
     const coursePromises = cursoIds.map(id => db.collection('courses').doc(id).get());
     const courseSnapshots = await Promise.all(coursePromises);
     const allCourses = courseSnapshots
@@ -80,8 +80,8 @@ export const assignCourses = onCall(
     // Handle 'in' query limit by chunking
     const existingEnrollmentsMap = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
     const idChunks: string[][] = [];
-    for (let i = 0; i < finalIds.length; i += 10) {
-        idChunks.push(finalIds.slice(i, i + 10));
+    for (let i = 0; i < finalIds.length; i += 30) {
+        idChunks.push(finalIds.slice(i, i + 30));
     }
     
     for (const chunk of idChunks) {

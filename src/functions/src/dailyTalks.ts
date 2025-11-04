@@ -14,7 +14,7 @@ function pickDeterministicIndex(total: number, seed: string): number {
 export const planDailyTalks = onSchedule(
   {
     schedule: '0 6 * * *',             // 06:00 todos los días
-    timeZone: 'America/Santiago',      // 👈 IMPORTANTE para Chile
+    timeZone: 'America/Santiago',      // ? IMPORTANTE para Chile
     region: 'us-central1'
   },
   async () => {
