@@ -111,7 +111,7 @@ export const createSite = onCall({ region: "us-central1" }, async (req) => {
 });
 
 
-export const uploadFileFromClient = onCall({ region: "us-central1" }, async (req) => {
+export const uploadFileFromClient = onCall({ region: "us-central1", cors: true }, async (req) => {
     if (!req.auth?.uid) {
         throw new HttpsError("unauthenticated", "Usuario no autenticado.");
     }
