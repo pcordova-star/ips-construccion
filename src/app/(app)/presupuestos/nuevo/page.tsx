@@ -53,6 +53,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Label } from "@/components/ui/label";
+import { DatePicker } from "@/components/shared/date-picker";
 import { useToast } from "@/hooks/use-toast";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Loader2, PlusCircle, Trash2, Save, FileDown, Plus, Upload } from "lucide-react";
@@ -65,7 +66,6 @@ import autoTable from "jspdf-autotable";
 import { Textarea } from "@/components/ui/textarea";
 import { Combobox } from "@/components/shared/combobox";
 import { formatCurrency, parseCurrency } from "@/lib/utils";
-import { DatePicker } from "@/components/shared/date-picker";
 import { useAuth } from "@/hooks/use-auth";
 
 
@@ -75,9 +75,6 @@ type Obra = {
   id: string;
   name: string;
   clientName: string;
-  // It's better to add the address to the Obra model, but for now we'll keep it separate
-  // to avoid more migrations/changes in other files.
-  // address: string; 
 };
 
 type BudgetItem = {
@@ -150,7 +147,6 @@ export default function NuevoPresupuestoPage() {
 
   React.useEffect(() => {
     if (authLoading || !userProfile?.orgIds?.[0]) {
-      // Don't do anything until the user profile and orgId are loaded
       if (!authLoading) setLoading(false);
       return;
     }
@@ -158,15 +154,15 @@ export default function NuevoPresupuestoPage() {
     const orgId = userProfile.orgIds[0];
 
     const fetchInitialData = async () => {
+        setLoading(true);
         try {
-            // Cargar obras de la organización del usuario
+            // Siempre cargar obras y precios maestros
             const obrasCol = collection(db, "obras");
             const qObras = query(obrasCol, where("orgId", "==", orgId), orderBy("name"));
             const obrasSnapshot = await getDocs(qObras);
-            const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Obra[];
+            const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as Obra);
             setObras(obrasList);
 
-            // Cargar maestro de precios
             const presupuestosQuery = query(collection(db, "presupuestos"), where("orgId", "==", orgId));
             const presupuestosSnapshot = await getDocs(presupuestosQuery);
 
@@ -183,11 +179,7 @@ export default function NuevoPresupuestoPage() {
                         const key = `${item.name.toLowerCase()}#${item.unit.toLowerCase()}`;
                         const existing = prices.get(key);
                         if (!existing || budgetData.createdAt.toMillis() > existing.date.toMillis()) {
-                            prices.set(key, { 
-                                unit: item.unit, 
-                                unitPrice: item.unitPrice, 
-                                date: budgetData.createdAt 
-                            });
+                            prices.set(key, { unit: item.unit, unitPrice: item.unitPrice, date: budgetData.createdAt });
                         }
                     }
                 });
@@ -195,30 +187,18 @@ export default function NuevoPresupuestoPage() {
 
             const masterPriceList = Array.from(prices.entries()).map(([key, value]) => {
                 const [name] = key.split('#');
-                return {
-                    value: name,
-                    label: name.charAt(0).toUpperCase() + name.slice(1),
-                    unit: value.unit,
-                    unitPrice: value.unitPrice
-                };
+                return { value: name, label: name.charAt(0).toUpperCase() + name.slice(1), unit: value.unit, unitPrice: value.unitPrice };
             });
             setMasterPrices(masterPriceList);
             
 
-            // Lógica para pre-cargar datos
             const obraIdFromUrl = searchParams.get('obraId');
-            const editIdFromUrl = searchParams.get('id');
             
-            if (editIdFromUrl) {
-                const docRef = doc(db, "presupuestos", editIdFromUrl);
+            if (editId) {
+                const docRef = doc(db, "presupuestos", editId);
                 const docSnap = await getDoc(docRef);
-                if (docSnap.exists()) {
+                if (docSnap.exists() && docSnap.data().orgId === orgId) {
                     const data = docSnap.data();
-                    if(data.orgId !== orgId) {
-                        toast({title: "Acceso denegado", description: "No tienes permiso para ver este presupuesto.", variant: "destructive"});
-                        router.push('/presupuestos');
-                        return;
-                    }
                     setSelectedObraId(data.obraId);
                     setName(data.name);
                     setCorrelative(data.correlative);
@@ -232,21 +212,19 @@ export default function NuevoPresupuestoPage() {
                     setNotas(data.notas || "");
                     setBudgetDate(data.budgetDate ? data.budgetDate.toDate() : new Date());
 
-                    const itemsQuery = query(collection(db, "presupuestos", editIdFromUrl, "items"));
+                    const itemsQuery = query(collection(db, "presupuestos", editId, "items"));
                     const itemsSnapshot = await getDocs(itemsQuery);
-                    const itemsList = itemsSnapshot.docs.map(
-                        d => ({ id: d.id, ...d.data()}) as BudgetItem
-                    );
+                    const itemsList = itemsSnapshot.docs.map(d => ({ id: d.id, ...d.data()}) as BudgetItem);
                     setItems(itemsList.sort(naturalSort));
-
                 } else {
-                    toast({ title: "Error", description: "No se encontró el presupuesto a editar.", variant: "destructive"});
+                    toast({title: "Error", description: "Presupuesto no encontrado o no tienes permiso.", variant: "destructive"});
+                    if (items.length === 0) handleAddItem(true);
                 }
             } else if (obraIdFromUrl) {
                 const obra = obrasList.find(o => o.id === obraIdFromUrl);
                 if (obra) {
                     setSelectedObraId(obraIdFromUrl);
-                    setDireccion(obra.name);
+                    setDireccion(obra.name); // Asumimos que la dirección es el nombre de la obra para el PDF
                     setName(`Presupuesto para ${obra.name}`);
                 }
                 if (items.length === 0) handleAddItem(true);
@@ -263,7 +241,7 @@ export default function NuevoPresupuestoPage() {
     
     fetchInitialData();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userProfile, authLoading]);
+  }, [userProfile, authLoading, editId]);
   
   const handleAddItem = (isParent = false, parentId: string | null = null) => {
     let newItemNumber = '1';
@@ -886,5 +864,3 @@ export default function NuevoPresupuestoPage() {
     </div>
   );
 }
-
-    
