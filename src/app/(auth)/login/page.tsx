@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -43,40 +42,26 @@ function getFirebaseErrorMessage(errorCode: string): string {
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const { user, loading } = useAuth();
-  
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [isProcessing, setIsProcessing] = React.useState(false);
-
-  React.useEffect(() => {
-    // Si el usuario ya está logueado y la carga ha terminado, redirigir.
-    if (!loading && user) {
-        if (user.email?.includes('client')) { // Lógica simple para diferenciar clientes
-             router.replace("/portal");
-        } else {
-             router.replace("/dashboard");
-        }
-    }
-  }, [user, loading, router]);
-
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsProcessing(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      // La redirección ahora es manejada por el useEffect de arriba
-      // que espera a que el estado del 'user' se propague.
+      // Redirigir a la página raíz, que se encargará de enrutar al usuario
+      router.replace("/");
     } catch (error: any) {
       toast({
         title: "Error al iniciar sesión",
         description: getFirebaseErrorMessage(error.code),
         variant: "destructive",
       });
-    } finally {
-        setIsProcessing(false);
+      setIsProcessing(false);
     }
+    // No es necesario setIsProcessing(false) aquí si la redirección es exitosa
   };
 
   const handlePasswordReset = async () => {
@@ -102,15 +87,6 @@ export default function LoginPage() {
       });
     }
   };
-  
-  if (loading || (!loading && user)) {
-     return (
-      <div className="flex h-screen w-full items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin" />
-        <p className="ml-2">Iniciando sesión...</p>
-      </div>
-    );
-  }
 
   return (
     <Card className="w-full max-w-md">
