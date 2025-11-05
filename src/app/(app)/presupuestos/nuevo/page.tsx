@@ -57,14 +57,15 @@ import { db } from "@/lib/firebase";
 import { Label } from "@/components/ui/label";
 import { DatePicker } from "@/components/shared/date-picker";
 import { useToast } from "@/hooks/use-toast";
-import { useSearchParams, useRouter } from "next/navigation";
-import { Loader2, PlusCircle, Trash2, Save, FileDown, Plus, Upload } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import type { Task } from "../../programacion/lib/types";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 import { Icons } from "@/components/icons";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
+import { useSearchParams, useRouter } from "next/navigation";
+import { Loader2, PlusCircle, Trash2, Save, FileDown, Plus, Upload } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { formatCurrency, parseCurrency } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
@@ -314,24 +315,17 @@ export default function NuevoPresupuestoPage() {
     if (field === 'quantity' || field === 'unitPrice') {
         currentItem.total = currentItem.quantity * currentItem.unitPrice;
     }
+    
+    if (field === 'name') {
+        const selectedMasterItem = masterPrices.find(mp => mp.label.toLowerCase() === (value as string).toLowerCase());
+        if (selectedMasterItem) {
+            currentItem.unit = selectedMasterItem.unit;
+            currentItem.unitPrice = selectedMasterItem.unitPrice;
+            currentItem.total = currentItem.quantity * currentItem.unitPrice;
+        }
+    }
 
     setItems(newItems);
-  };
-  
-  const handleItemSelect = (index: number, value: string) => {
-      const newItems = [...items];
-      const currentItem = newItems[index];
-      
-      const selectedMasterItem = masterPrices.find(mp => mp.label.toLowerCase() === value.toLowerCase());
-
-      currentItem.name = value;
-      if (selectedMasterItem) {
-          currentItem.unit = selectedMasterItem.unit;
-          currentItem.unitPrice = selectedMasterItem.unitPrice;
-          currentItem.total = currentItem.quantity * currentItem.unitPrice;
-      }
-
-      setItems(newItems);
   };
 
   const handleRemoveItem = (id: string) => {
@@ -773,6 +767,11 @@ export default function NuevoPresupuestoPage() {
             </div>
 
             <div className="mt-6">
+                 <datalist id="master-prices-list">
+                    {masterPrices.map(option => (
+                        <option key={option.value} value={option.label} />
+                    ))}
+                </datalist>
                 <Table>
                   <TableHeader>
                       <TableRow>
@@ -790,40 +789,13 @@ export default function NuevoPresupuestoPage() {
                         <TableRow key={item.id}>
                             <TableCell className="font-bold p-1">{item.itemNumber}</TableCell>
                             <TableCell className={`p-0 ${item.isParent ? 'font-bold bg-muted/50' : ''}`}>
-                                {item.isParent ? (
-                                    <Input className="h-full w-full bg-transparent p-1 font-bold" value={item.name} onChange={e => handleItemChange(index, 'name', e.target.value)} placeholder="Título de la Actividad..."/>
-                                ) : (
-                                    <div className="flex items-center">
-                                      <Select
-                                          onValueChange={(value) => {
-                                              if (value === '__otra__') {
-                                                  handleItemChange(index, 'name', '');
-                                              } else {
-                                                  handleItemSelect(index, value);
-                                              }
-                                          }}
-                                          value={masterPrices.some(mp => mp.label.toLowerCase() === item.name.toLowerCase()) ? item.name : '__otra__'}
-                                      >
-                                          <SelectTrigger className="rounded-none border-0 h-full">
-                                              <SelectValue placeholder="Selecciona o crea una actividad..." />
-                                          </SelectTrigger>
-                                          <SelectContent>
-                                              <SelectItem value="__otra__">Otra Actividad...</SelectItem>
-                                              {masterPrices.map(option => (
-                                                  <SelectItem key={option.value} value={option.label}>{option.label}</SelectItem>
-                                              ))}
-                                          </SelectContent>
-                                      </Select>
-                                      {(!masterPrices.some(mp => mp.label.toLowerCase() === item.name.toLowerCase()) || item.name === '') && (
-                                          <Input 
-                                              value={item.name} 
-                                              onChange={e => handleItemChange(index, 'name', e.target.value)} 
-                                              className="rounded-none border-0 h-full"
-                                              placeholder="Escribe la nueva actividad"
-                                          />
-                                      )}
-                                    </div>
-                                )}
+                                <Input
+                                    className="h-full w-full bg-transparent p-1 font-bold"
+                                    value={item.name}
+                                    onChange={e => handleItemChange(index, 'name', e.target.value)}
+                                    placeholder={item.isParent ? "Título de la Actividad..." : "Escribe o pega una actividad..."}
+                                    list={!item.isParent ? "master-prices-list" : undefined}
+                                />
                             </TableCell>
                             <TableCell className="p-0">
                                 <Input disabled={item.isParent} className="h-full w-full bg-transparent p-1 text-center" value={item.unit} onChange={e => handleItemChange(index, 'unit', e.target.value)}/>
