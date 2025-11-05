@@ -50,10 +50,13 @@ export default function LoginPage() {
   const [isProcessing, setIsProcessing] = React.useState(false);
 
   React.useEffect(() => {
-    // Si el usuario ya está logueado y la carga ha terminado, redirigir al dashboard.
-    // El middleware se encargará de enviar a los clientes al portal si es necesario.
+    // Si el usuario ya está logueado y la carga ha terminado, redirigir.
     if (!loading && user) {
-      router.replace("/dashboard");
+        if (user.email?.includes('client')) { // Lógica simple para diferenciar clientes
+             router.replace("/portal");
+        } else {
+             router.replace("/dashboard");
+        }
     }
   }, [user, loading, router]);
 
@@ -63,17 +66,16 @@ export default function LoginPage() {
     setIsProcessing(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      // Tras un login exitoso, siempre redirigir al dashboard.
-      // El middleware se encargará de gestionar el acceso.
-      router.replace('/dashboard');
-
+      // La redirección ahora es manejada por el useEffect de arriba
+      // que espera a que el estado del 'user' se propague.
     } catch (error: any) {
       toast({
         title: "Error al iniciar sesión",
         description: getFirebaseErrorMessage(error.code),
         variant: "destructive",
       });
-      setIsProcessing(false);
+    } finally {
+        setIsProcessing(false);
     }
   };
 
@@ -100,6 +102,15 @@ export default function LoginPage() {
       });
     }
   };
+  
+  if (loading || (!loading && user)) {
+     return (
+      <div className="flex h-screen w-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+        <p className="ml-2">Iniciando sesión...</p>
+      </div>
+    );
+  }
 
   return (
     <Card className="w-full max-w-md">
