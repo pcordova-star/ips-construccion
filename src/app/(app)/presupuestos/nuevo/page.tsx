@@ -164,17 +164,21 @@ export default function NuevoPresupuestoPage() {
         setObras(obrasList);
 
         const prices = new Map<string, { unit: string; unitPrice: number; }>();
-        budgetItemsSnapshot.forEach(itemDoc => {
+        for (const itemDoc of budgetItemsSnapshot.docs) {
             const item = itemDoc.data() as BudgetItem;
-            if (item.name && item.unitPrice > 0) {
+            if (item.name && item.unitPrice > 0 && !item.isParent) {
+                // Use a combination of name and unit to get the latest price for a specific item
                 const key = `${item.name.toLowerCase()}#${item.unit.toLowerCase()}`;
                 prices.set(key, { unit: item.unit, unitPrice: item.unitPrice });
             }
-        });
+        }
+        
         const masterPriceList = Array.from(prices.entries()).map(([key, value]) => {
             const [name] = key.split('#');
-            return { value: name, label: name.charAt(0).toUpperCase() + name.slice(1), unit: value.unit, unitPrice: value.unitPrice };
+            const capitalizedName = name.charAt(0).toUpperCase() + name.slice(1);
+            return { value: capitalizedName, label: capitalizedName, unit: value.unit, unitPrice: value.unitPrice };
         });
+
         setMasterPrices(masterPriceList);
 
         return { obrasList };
