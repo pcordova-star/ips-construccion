@@ -137,13 +137,27 @@ export default function PersonalPage() {
 
   const { toast } = useToast();
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  const [loading, setLoading] = React.useState(true);
+
 
   const fetchAllData = React.useCallback(async () => {
+    if (!user?.orgIds?.[0]) {
+        if (!authLoading) {
+            toast({
+                title: "Error de Organización",
+                description: "No se pudo identificar una organización para tu usuario.",
+                variant: "destructive"
+            });
+        }
+        setLoading(false);
+        return;
+    }
+    setLoading(true);
     try {
         const [personnelSnapshot, obrasSnapshot] = await Promise.all([
-            getDocs(query(collection(db, "personnel"), orderBy("name"))),
-            getDocs(query(collection(db, "obras"), orderBy("name")))
+            getDocs(query(collection(db, "personnel"), where("orgId", "==", user.orgIds[0]), orderBy("name"))),
+            getDocs(query(collection(db, "obras"), where("orgId", "==", user.orgIds[0]), orderBy("name")))
         ]);
 
         const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Obra[];
@@ -161,12 +175,16 @@ export default function PersonalPage() {
     } catch (error) {
       console.error("Error fetching data:", error);
       toast({ title: "Error", description: "No se pudo cargar la lista de personal.", variant: "destructive" });
+    } finally {
+        setLoading(false);
     }
-  }, [toast]);
+  }, [toast, user, authLoading]);
 
   React.useEffect(() => {
-    fetchAllData();
-  }, [fetchAllData]);
+    if (!authLoading) {
+      fetchAllData();
+    }
+  }, [authLoading, fetchAllData]);
 
   const handleRowSelection = (id: string, isSelected: boolean) => {
     setSelectedRows(prev => {
@@ -463,8 +481,8 @@ export default function PersonalPage() {
                     <Filter className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input placeholder="Filtrar por nombre, RUT o empresa..." className="pl-8 w-full md:w-64"/>
                 </div>
-                <Button onClick={() => openFormDialog(null)}>
-                    <PlusCircle className="mr-2 h-4 w-4" />
+                <Button onClick={() => openFormDialog(null)} disabled={authLoading || loading}>
+                    {authLoading || loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
                     Agregar Personal
                 </Button>
             </div>
