@@ -313,7 +313,7 @@ export default function NuevoPresupuestoPage() {
     }
     
     if (field === 'quantity' || field === 'unitPrice') {
-        currentItem.total = currentItem.quantity * currentItem.unitPrice;
+        currentItem.total = Math.ceil(currentItem.quantity * currentItem.unitPrice);
     }
     
     if (field === 'name') {
@@ -321,7 +321,7 @@ export default function NuevoPresupuestoPage() {
         if (selectedMasterItem) {
             currentItem.unit = selectedMasterItem.unit;
             currentItem.unitPrice = selectedMasterItem.unitPrice;
-            currentItem.total = currentItem.quantity * currentItem.unitPrice;
+            currentItem.total = Math.ceil(currentItem.quantity * currentItem.unitPrice);
         }
     }
 
@@ -587,7 +587,7 @@ export default function NuevoPresupuestoPage() {
                     unit: unit || '',
                     quantity: isNaN(parsedQuantity) ? 0 : parsedQuantity,
                     unitPrice: isNaN(parsedUnitPrice) ? 0 : parsedUnitPrice,
-                    total: (isNaN(parsedQuantity) || isNaN(parsedUnitPrice)) ? 0 : parsedQuantity * parsedUnitPrice,
+                    total: (isNaN(parsedQuantity) || isNaN(parsedUnitPrice)) ? 0 : Math.ceil(parsedQuantity * parsedUnitPrice),
                     isParent: false,
                     parentId: null,
                     itemNumber: `1.${newItemNumber}`
@@ -769,7 +769,7 @@ export default function NuevoPresupuestoPage() {
             <div className="mt-6">
                  <datalist id="master-prices-list">
                     {masterPrices.map(option => (
-                        <option key={option.value} value={option.label} />
+                        <option key={option.label} value={option.label} />
                     ))}
                 </datalist>
                 <Table>
