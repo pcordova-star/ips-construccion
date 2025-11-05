@@ -88,6 +88,7 @@ export type Site = {
   clientEmail: string;
   address?: string;
   city?: string;
+  comuna?: string;
   amount: number;
   startDate?: Timestamp;
   endDate?: Timestamp;
@@ -205,11 +206,10 @@ export default function ObrasPage() {
     const clientEmail = (form.elements.namedItem("clientEmail") as HTMLInputElement).value;
     const address = (form.elements.namedItem("address") as HTMLInputElement).value;
     const city = (form.elements.namedItem("city") as HTMLInputElement).value;
+    const comuna = (form.elements.namedItem("comuna") as HTMLInputElement).value;
     const amount = parseCurrency(montoBruto);
     const status = (form.elements.namedItem("status") as HTMLSelectElement).value as SiteStatus;
     const reason = (form.elements.namedItem("reason") as HTMLTextAreaElement)?.value || "";
-    const latitude = parseFloat((form.elements.namedItem("latitude") as HTMLInputElement).value) || undefined;
-    const longitude = parseFloat((form.elements.namedItem("longitude") as HTMLInputElement).value) || undefined;
     const tipo = (form.elements.namedItem("tipo") as HTMLSelectElement).value as Site['tipo'];
     
     const solicitaAnticipoValue = solicitaAnticipo;
@@ -231,10 +231,10 @@ export default function ObrasPage() {
         
         if (selectedSite) { // Editing existing site
             const siteData: any = {
-                orgId, name, description, clientName, clientEmail, address, city, amount, status,
+                orgId, name, description, clientName, clientEmail, address, city, comuna, amount, status,
                 solicitaAnticipo: solicitaAnticipoValue,
                 anticipoPorcentaje: solicitaAnticipoValue ? anticipoPorcentaje : 0,
-                latitude, longitude, tipo,
+                tipo,
             };
             if (startDate) siteData.startDate = Timestamp.fromDate(startDate);
             if (endDate) siteData.endDate = Timestamp.fromDate(endDate);
@@ -274,12 +274,11 @@ export default function ObrasPage() {
             clientEmail,
             address,
             city,
+            comuna,
             amount,
             status,
             solicitaAnticipo: solicitaAnticipoValue,
             anticipoPorcentaje: solicitaAnticipoValue ? anticipoPorcentaje : 0,
-            latitude: latitude ?? null,
-            longitude: longitude ?? null,
             tipo,
             createdAt: serverTimestamp(),
             createdBy: userProfile.uid,
@@ -480,14 +479,18 @@ export default function ObrasPage() {
                     </div>
                  </div>
 
-                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="space-y-2">
                         <Label htmlFor="address">Dirección</Label>
                         <Input id="address" name="address" placeholder="Ej: Av. Apoquindo 5000" defaultValue={selectedSite?.address}/>
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="city">Ciudad</Label>
-                        <Input id="city" name="city" placeholder="Ej: Las Condes" defaultValue={selectedSite?.city}/>
+                        <Input id="city" name="city" placeholder="Ej: Santiago" defaultValue={selectedSite?.city}/>
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="comuna">Comuna</Label>
+                        <Input id="comuna" name="comuna" placeholder="Ej: Las Condes" defaultValue={selectedSite?.comuna}/>
                     </div>
                  </div>
 
@@ -528,21 +531,6 @@ export default function ObrasPage() {
                         />
                     </div>
                  </div>
-
-                <div className="border-t pt-4 mt-4 space-y-4">
-                    <Label className="font-semibold">Datos para el Mapa de Logística</Label>
-                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                         <div className="space-y-2">
-                            <Label htmlFor="latitude">Latitud (Opcional)</Label>
-                            <Input id="latitude" name="latitude" type="number" step="any" placeholder="-33.45694" defaultValue={selectedSite?.latitude} />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="longitude">Longitud (Opcional)</Label>
-                            <Input id="longitude" name="longitude" type="number" step="any" placeholder="-70.64827" defaultValue={selectedSite?.longitude} />
-                        </div>
-                     </div>
-                </div>
-
 
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center border-t pt-4">
                     <div className="flex items-center space-x-2">
