@@ -13,6 +13,8 @@ export default function RootPage() {
   useEffect(() => {
     if (!loading) {
       if (user) {
+        // Redirección por defecto al dashboard para usuarios internos.
+        // El portal de cliente tendrá su propia ruta de acceso directo.
         router.replace("/dashboard");
       } else {
         router.replace("/login");

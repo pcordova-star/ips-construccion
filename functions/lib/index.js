@@ -43,8 +43,6 @@ const admin = __importStar(require("firebase-admin"));
 const https_1 = require("firebase-functions/v2/https");
 const scheduler_1 = require("firebase-functions/v2/scheduler");
 const firestore_1 = require("firebase-admin/firestore");
-const cors = __importStar(require("cors"));
-const corsMiddleware = cors({ origin: true });
 // Initialize Firebase Admin SDK
 if (!admin.apps.length) {
     admin.initializeApp();
@@ -72,7 +70,7 @@ function pickDeterministicIndex(total, seed) {
     return Math.abs(h) % total;
 }
 // --- Callable Functions (V2) ---
-exports.assignCourses = (0, https_1.onCall)({ region: "us-central1" }, async (req) => {
+exports.assignCourses = (0, https_1.onCall)({ region: "us-central1", cors: true }, async (req) => {
     var _a, _b, _c, _d, _e, _f;
     const caller = (_a = req.auth) === null || _a === void 0 ? void 0 : _a.token;
     if (!caller)
