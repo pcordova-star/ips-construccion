@@ -11,8 +11,8 @@ import {
   CommandEmpty,
   CommandGroup,
   CommandInput,
-  CommandItem,
   CommandList,
+  CommandItem,
 } from "@/components/ui/command"
 import {
   Popover,
@@ -20,13 +20,13 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 
-type ComboboxOption = {
+export type Option = {
   value: string;
   label: string;
 };
 
 interface ComboboxProps {
-    options: ComboboxOption[];
+    options: Option[];
     value: string;
     onChange: (value: string) => void;
     placeholder?: string;
@@ -40,8 +40,6 @@ export function Combobox({ options, value, onChange, placeholder, className, cre
   const [inputValue, setInputValue] = React.useState("");
   
   const handleSelect = (currentValue: string) => {
-    // The previous logic was `onChange(currentValue === value ? "" : currentValue);`
-    // This was incorrect. It should simply set the new value.
     onChange(currentValue);
     setOpen(false);
   }
@@ -57,6 +55,12 @@ export function Combobox({ options, value, onChange, placeholder, className, cre
   const filteredOptions = options.filter(option => 
     option.label.toLowerCase().includes(inputValue.toLowerCase())
   );
+  
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") {
+      setOpen(false);
+    }
+  };
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -74,7 +78,7 @@ export function Combobox({ options, value, onChange, placeholder, className, cre
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[400px] p-0">
-        <Command>
+        <Command onKeyDown={handleKeyDown}>
           <CommandInput 
             placeholder="Buscar o crear..." 
             value={inputValue}
