@@ -33,14 +33,7 @@ export function useAuth(): AuthState {
         return;
       }
 
-      // If user is already set and it's the same user, do nothing.
-      // This prevents re-fetches on token refreshes.
-      if (user && user.uid === currentUser.uid) {
-        setLoading(false);
-        return;
-      }
-
-      // User has logged in. Listen for changes in their profile document.
+      // User is logged in. Listen for changes in their profile document.
       try {
         const userDocRef = doc(db, "users", currentUser.uid);
         
@@ -61,7 +54,7 @@ export function useAuth(): AuthState {
           // If the userDoc doesn't exist, we still set the user object.
           // This is crucial for client users who might only exist in Auth.
           setUser(userProfile);
-          setLoading(false);
+          setLoading(false); // Set loading to false after profile is processed
         }, (error) => {
             // Handle snapshot errors (e.g., permissions) gracefully.
             console.error("Error subscribing to user profile, setting auth user as fallback:", error);
