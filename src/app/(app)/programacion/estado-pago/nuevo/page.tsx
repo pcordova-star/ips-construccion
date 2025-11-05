@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -129,7 +128,7 @@ export default function NuevoEstadoDePagoPage() {
   React.useEffect(() => {
     const fetchInitialData = async () => {
         setLoading(true);
-        const sitesCol = collection(db, "sites");
+        const sitesCol = collection(db, "obras");
         const q = query(sitesCol, orderBy("name"));
         const sitesSnapshot = await getDocs(q);
         const sitesList = sitesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Site[];
@@ -561,3 +560,5 @@ export default function NuevoEstadoDePagoPage() {
     </div>
   );
 }
+
+    
