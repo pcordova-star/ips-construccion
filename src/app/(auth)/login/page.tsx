@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -47,14 +48,13 @@ export default function LoginPage() {
   const [password, setPassword] = React.useState('');
   const [isProcessing, setIsProcessing] = React.useState(false);
 
-  const handleLogin = async (e: React.FormEvent, userType: 'user' | 'client') => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsProcessing(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      
-      // Explicit redirection based on the tab used for login
-      // The root page will handle the final redirection based on roles.
+      // On success, always redirect to the root page.
+      // The root page or middleware will handle routing to the correct dashboard.
       router.replace('/');
 
     } catch (error: any) {
@@ -63,8 +63,7 @@ export default function LoginPage() {
         description: getFirebaseErrorMessage(error.code),
         variant: "destructive",
       });
-    } finally {
-        setIsProcessing(false);
+      setIsProcessing(false);
     }
   };
 
@@ -110,7 +109,7 @@ export default function LoginPage() {
             <TabsTrigger value="client">Acceso Clientes</TabsTrigger>
           </TabsList>
           <TabsContent value="user">
-            <form onSubmit={(e) => handleLogin(e, 'user')} className="space-y-4 pt-4">
+            <form onSubmit={handleLogin} className="space-y-4 pt-4">
               <div className="space-y-2">
                 <Label htmlFor="login-email">Correo Electrónico</Label>
                 <Input
@@ -138,7 +137,7 @@ export default function LoginPage() {
             </form>
           </TabsContent>
           <TabsContent value="client">
-            <form onSubmit={(e) => handleLogin(e, 'client')} className="space-y-4 pt-4">
+            <form onSubmit={handleLogin} className="space-y-4 pt-4">
               <div className="space-y-2">
                 <Label htmlFor="client-email">Correo de Cliente</Label>
                 <Input
