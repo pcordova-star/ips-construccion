@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -53,8 +52,8 @@ export default function LoginPage() {
     setIsProcessing(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      // On success, always redirect to the root page.
-      // The root page or middleware will handle routing to the correct dashboard.
+      // On success, redirect to the root page.
+      // The root page will then handle routing to the correct dashboard.
       router.replace('/');
 
     } catch (error: any) {
