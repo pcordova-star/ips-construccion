@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Loader2 } from "lucide-react";
@@ -11,25 +10,26 @@ export default function RootPage() {
   const router = useRouter();
 
   useEffect(() => {
+    // Solo toma una decisión cuando la carga de autenticación ha terminado.
     if (!loading) {
       if (user) {
-        // Check if the user has roles assigned. This is a simple way
-        // to distinguish internal users from clients.
-        // Assumes internal users have a `rolesPorOrg` map and clients do not.
+        // Asume que un usuario interno tiene roles. Los clientes no.
         const isInternalUser = user.rolesPorOrg && Object.keys(user.rolesPorOrg).length > 0;
         
         if (isInternalUser) {
           router.replace("/dashboard");
         } else {
-          // Default to client portal for users without specific roles
+          // Si es un usuario sin roles (un cliente), se dirige al portal.
           router.replace("/portal");
         }
       } else {
+        // Si no hay usuario, se va a la página de login.
         router.replace("/login");
       }
     }
-  }, [user, loading, router]);
+  }, [loading, user, router]);
 
+  // Muestra un indicador de carga mientras se procesa la autenticación.
   return (
     <div className="flex h-screen w-full items-center justify-center">
       <Loader2 className="h-8 w-8 animate-spin" />
