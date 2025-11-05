@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -52,9 +51,9 @@ export default function LoginPage() {
     setIsProcessing(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      // On success, redirect to the dashboard page.
-      // The middleware will handle routing to the correct dashboard (internal vs client).
-      router.replace('/dashboard');
+      // Tras un login exitoso, redirigir a la página raíz.
+      // La página raíz se encargará de enrutar al usuario al dashboard correcto.
+      router.replace('/');
 
     } catch (error: any) {
       toast({

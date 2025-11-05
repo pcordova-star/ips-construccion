@@ -1,5 +1,3 @@
-
-
 "use client";
 
 import * as React from 'react';
@@ -11,25 +9,18 @@ import { Icons } from '@/components/icons';
 import { LogOut, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
-
+import { useAuth } from '@/hooks/use-auth';
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
     const router = useRouter();
     const { toast } = useToast();
-    const [user, setUser] = React.useState<User | null>(null);
-    const [loading, setLoading] = React.useState(true);
+    const { user, loading } = useAuth();
 
     React.useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-            if (!currentUser) {
-                router.replace('/login');
-            } else {
-                setUser(currentUser);
-                setLoading(false);
-            }
-        });
-        return () => unsubscribe();
-    }, [router]);
+        if (!loading && !user) {
+            router.replace('/login');
+        }
+    }, [user, loading, router]);
 
     const handleLogout = async () => {
         try {
@@ -48,10 +39,11 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         }
     };
 
-    if (loading) {
+    if (loading || !user) {
         return (
             <div className="flex h-screen w-full items-center justify-center">
                 <Loader2 className="h-8 w-8 animate-spin" />
+                <p className="ml-2">Verificando sesión de cliente...</p>
             </div>
         );
     }
@@ -62,7 +54,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 <div className="container flex h-14 items-center">
                     <div className="mr-4 flex">
                         <a href="https://www.ipsconstruccion.cl" target="_blank" rel="noopener noreferrer" className="mr-6 flex items-center space-x-2">
-                            <Icons.logo width={96} height={96} />
+                            <Icons.logo width={96} height={96}/>
                             <span className="font-bold sm:inline-block">
                                 IPS Constructora
                             </span>
