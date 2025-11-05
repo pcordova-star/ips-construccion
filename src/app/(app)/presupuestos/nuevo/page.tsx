@@ -790,7 +790,7 @@ export default function NuevoPresupuestoPage() {
                             <TableCell className="font-bold p-1">{item.itemNumber}</TableCell>
                             <TableCell className={`p-0 ${item.isParent ? 'font-bold bg-muted/50' : ''}`}>
                                 <Input
-                                    className="h-full w-full bg-transparent p-1 font-bold"
+                                    className="h-full w-full bg-transparent p-1"
                                     value={item.name}
                                     onChange={e => handleItemChange(index, 'name', e.target.value)}
                                     placeholder={item.isParent ? "Título de la Actividad..." : "Escribe o pega una actividad..."}
