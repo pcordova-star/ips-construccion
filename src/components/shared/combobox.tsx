@@ -10,6 +10,7 @@ import {
   Command,
   CommandEmpty,
   CommandGroup,
+  CommandInput,
   CommandItem,
   CommandList,
 } from "@/components/ui/command"
@@ -35,6 +36,7 @@ interface ComboboxProps {
 
 
 export function Combobox({ options, value, onChange, placeholder, className, createLabel = "partida" }: ComboboxProps) {
+  const inputRef = React.useRef<HTMLInputElement>(null);
   const [open, setOpen] = React.useState(false)
   const [inputValue, setInputValue] = React.useState("");
   
@@ -75,6 +77,7 @@ export function Combobox({ options, value, onChange, placeholder, className, cre
       <PopoverContent className="w-[400px] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
         <Command>
           <CommandInput 
+            ref={inputRef}
             placeholder="Buscar o crear..." 
             value={inputValue}
             onValueChange={setInputValue}
