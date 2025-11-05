@@ -27,6 +27,7 @@ import {
   orderBy,
   collectionGroup,
   where,
+  getDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { format } from "date-fns";
@@ -95,10 +96,11 @@ export default function MaestroPreciosPage() {
           const budgetDocRef = itemDoc.ref.parent.parent;
 
           if (item.unitPrice > 0 && item.unit && budgetDocRef) {
-            const budgetDoc = await getDocs(query(collection(db, "budgets"), where('__name__', '==', budgetDocRef.id)));
+            // Corrected collection name
+            const budgetDoc = await getDoc(budgetDocRef);
             
-            if(!budgetDoc.empty){
-                const budgetData = budgetDoc.docs[0].data();
+            if(budgetDoc.exists()){
+                const budgetData = budgetDoc.data();
                 const key = `${item.name}#${item.unit}`;
                 const historyEntry: PriceHistory = {
                     obraName: obrasMap.get(budgetData.obraId) || "Obra Desconocida",

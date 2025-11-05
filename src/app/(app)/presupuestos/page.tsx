@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from "react";
@@ -109,7 +108,7 @@ export default function PresupuestosPage() {
         const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Obra[];
         setObras(obrasList);
 
-        const budgetsCol = collection(db, "budgets");
+        const budgetsCol = collection(db, "presupuestos");
         const budgetsQuery = query(budgetsCol, orderBy("createdAt", "desc"));
         const budgetsSnapshot = await getDocs(budgetsQuery);
         const budgetsList = budgetsSnapshot.docs.map((doc: QueryDocumentSnapshot<DocumentData>) => {
@@ -156,7 +155,7 @@ export default function PresupuestosPage() {
   const handleDeleteBudget = async () => {
     if (!deletingBudget) return;
     try {
-        await deleteDoc(doc(db, "budgets", deletingBudget.id));
+        await deleteDoc(doc(db, "presupuestos", deletingBudget.id));
         toast({ title: "Éxito", description: `El presupuesto N°${deletingBudget.correlative} ha sido eliminado.`});
         await fetchAllData();
     } catch (error) {
