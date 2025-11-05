@@ -66,7 +66,6 @@ import { es } from "date-fns/locale";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { Textarea } from "@/components/ui/textarea";
-import { Combobox } from "@/components/shared/combobox";
 import { formatCurrency, parseCurrency } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -173,7 +172,6 @@ export default function NuevoPresupuestoPage() {
                     const budgetData = budgetDoc.data();
                     const key = `${item.name.toLowerCase().trim()}#${item.unit.toLowerCase().trim()}`;
                     const existing = prices.get(key);
-                    // Only store the most recent price for each unique item
                     if (!existing || budgetData.createdAt.toMillis() > existing.date.toMillis()) {
                         prices.set(key, { 
                             unit: item.unit, 
@@ -258,7 +256,7 @@ export default function NuevoPresupuestoPage() {
             }
         } else if (obraIdFromUrl) {
             setSelectedObraId(obraIdFromUrl);
-             const obra = obrasList.find(o => o.id === obraIdFromUrl);
+            const obra = obrasList.find(o => o.id === obraIdFromUrl);
             if (obra) {
                 setAttn(obra.clientName);
                 setOferta(obra.name);
@@ -795,29 +793,40 @@ export default function NuevoPresupuestoPage() {
                                 {item.isParent ? (
                                     <Input className="h-full w-full bg-transparent p-1 font-bold" value={item.name} onChange={e => handleItemChange(index, 'name', e.target.value)} placeholder="Título de la Actividad..."/>
                                 ) : (
-                                    <Combobox
-                                        options={masterPrices}
-                                        value={item.name}
-                                        onChange={(value) => handleItemSelect(index, value)}
-                                        placeholder="Selecciona o crea una actividad..."
-                                        className="bg-transparent h-full"
-                                        createLabel="partida"
-                                    />
+                                    <div className="flex items-center">
+                                      <Select
+                                          onValueChange={(value) => {
+                                              if (value === '__otra__') {
+                                                  handleItemChange(index, 'name', '');
+                                              } else {
+                                                  handleItemSelect(index, value);
+                                              }
+                                          }}
+                                          value={masterPrices.some(mp => mp.label.toLowerCase() === item.name.toLowerCase()) ? item.name : '__otra__'}
+                                      >
+                                          <SelectTrigger className="rounded-none border-0 h-full">
+                                              <SelectValue placeholder="Selecciona o crea una actividad..." />
+                                          </SelectTrigger>
+                                          <SelectContent>
+                                              <SelectItem value="__otra__">Otra Actividad...</SelectItem>
+                                              {masterPrices.map(option => (
+                                                  <SelectItem key={option.value} value={option.label}>{option.label}</SelectItem>
+                                              ))}
+                                          </SelectContent>
+                                      </Select>
+                                      {(!masterPrices.some(mp => mp.label.toLowerCase() === item.name.toLowerCase()) || item.name === '') && (
+                                          <Input 
+                                              value={item.name} 
+                                              onChange={e => handleItemChange(index, 'name', e.target.value)} 
+                                              className="rounded-none border-0 h-full"
+                                              placeholder="Escribe la nueva actividad"
+                                          />
+                                      )}
+                                    </div>
                                 )}
                             </TableCell>
                             <TableCell className="p-0">
-                                {item.isParent ? (
-                                    <Input disabled className="h-full w-full bg-transparent p-1 text-center"/>
-                                ) : (
-                                     <Combobox
-                                        options={masterUnits}
-                                        value={item.unit}
-                                        onChange={(value) => handleItemChange(index, 'unit', value)}
-                                        placeholder="Unidad"
-                                        className="bg-transparent h-full text-center"
-                                        createLabel="unidad"
-                                    />
-                                )}
+                                <Input disabled={item.isParent} className="h-full w-full bg-transparent p-1 text-center" value={item.unit} onChange={e => handleItemChange(index, 'unit', e.target.value)}/>
                             </TableCell>
                             <TableCell className="p-0">
                                 <Input disabled={item.isParent} type="number" step="any" className="h-full w-full bg-transparent p-1 text-right" value={item.quantity} onChange={e => handleItemChange(index, 'quantity', Number(e.target.value))}/>
