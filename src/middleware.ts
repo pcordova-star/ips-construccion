@@ -19,10 +19,18 @@ export function middleware(request: NextRequest) {
     return protectedPaths.some(route => path.startsWith(route));
   }
   
+  const isAuthRoute = ['/login'].some(route => pathname.startsWith(route));
+
   // If no session cookie and trying to access a protected route, redirect to login
   if (!sessionCookie && isProtectedRoute(pathname)) {
     const absoluteURL = new URL('/login', request.nextUrl.origin);
     return NextResponse.redirect(absoluteURL.toString());
+  }
+  
+  // If there is a session and the user tries to access an auth route, redirect to root
+  // The root page will then decide where to send the user.
+  if (sessionCookie && isAuthRoute) {
+    return NextResponse.redirect(new URL('/', request.nextUrl.origin));
   }
   
   return NextResponse.next();

@@ -21,7 +21,6 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 import { Label } from "@/components/ui/label";
-import Link from "next/link";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Icons } from "@/components/icons";
 
@@ -48,21 +47,24 @@ export default function LoginPage() {
   const [password, setPassword] = React.useState('');
   const [isProcessing, setIsProcessing] = React.useState(false);
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent, userType: 'user' | 'client') => {
     e.preventDefault();
     setIsProcessing(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      // On success, always redirect to the root page.
-      // The root page will then decide where to send the user.
-      router.replace('/'); 
+      
+      // Explicit redirection based on the tab used for login
+      // The root page will handle the final redirection based on roles.
+      router.replace('/');
+
     } catch (error: any) {
       toast({
         title: "Error al iniciar sesión",
         description: getFirebaseErrorMessage(error.code),
         variant: "destructive",
       });
-      setIsProcessing(false);
+    } finally {
+        setIsProcessing(false);
     }
   };
 
@@ -108,7 +110,7 @@ export default function LoginPage() {
             <TabsTrigger value="client">Acceso Clientes</TabsTrigger>
           </TabsList>
           <TabsContent value="user">
-            <form onSubmit={handleLogin} className="space-y-4 pt-4">
+            <form onSubmit={(e) => handleLogin(e, 'user')} className="space-y-4 pt-4">
               <div className="space-y-2">
                 <Label htmlFor="login-email">Correo Electrónico</Label>
                 <Input
@@ -136,7 +138,7 @@ export default function LoginPage() {
             </form>
           </TabsContent>
           <TabsContent value="client">
-            <form onSubmit={handleLogin} className="space-y-4 pt-4">
+            <form onSubmit={(e) => handleLogin(e, 'client')} className="space-y-4 pt-4">
               <div className="space-y-2">
                 <Label htmlFor="client-email">Correo de Cliente</Label>
                 <Input
