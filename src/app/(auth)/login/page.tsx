@@ -49,6 +49,8 @@ export default function LoginPage() {
   const [isProcessing, setIsProcessing] = React.useState(false);
 
   React.useEffect(() => {
+    // If the user is already logged in, redirect them away from the login page.
+    // The root page will handle routing to the correct dashboard.
     if (!loading && user) {
       router.replace("/");
     }
@@ -60,8 +62,8 @@ export default function LoginPage() {
     setIsProcessing(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      // After successful login, redirect to the root page.
-      // The root page will decide where to send the user (dashboard vs. portal).
+      // On successful login, always redirect to the root page.
+      // The root page will then decide where to send the user.
       router.replace('/');
 
     } catch (error: any) {
@@ -70,7 +72,6 @@ export default function LoginPage() {
         description: getFirebaseErrorMessage(error.code),
         variant: "destructive",
       });
-    } finally {
       setIsProcessing(false);
     }
   };
