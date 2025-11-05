@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -168,10 +169,27 @@ export default function ObrasPage() {
 
         const sitesListPromises = siteSnapshot.docs.map(async (doc) => {
             const siteData = { id: doc.id, ...doc.data() } as Site;
+            
+            // Fetch history for the site
             const historyQuery = query(collection(db, "obras", doc.id, 'dateHistory'), orderBy("changeDate", "desc"));
             const historySnapshot = await getDocs(historyQuery);
             const history = historySnapshot.docs.map(d => ({ id: d.id, ...d.data() }) as DateHistoryItem);
             siteData.dateHistory = history;
+            
+            // Fetch the latest approved/presented budget for the amount
+            const budgetsQuery = query(
+              collection(db, "presupuestos"),
+              where("obraId", "==", doc.id),
+              where("status", "in", ["Aprobado", "Presentado"]),
+              orderBy("createdAt", "desc"),
+              limit(1)
+            );
+            const budgetSnapshot = await getDocs(budgetsQuery);
+            if (!budgetSnapshot.empty) {
+                const latestBudget = budgetSnapshot.docs[0].data();
+                siteData.amount = latestBudget.totalAmount * (1 + IVA_RATE);
+            }
+
             return siteData;
         });
 
