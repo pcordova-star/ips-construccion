@@ -223,7 +223,7 @@ export default function ClientObraDashboardPage() {
                 setTasks(fetchedTasks);
                 
                 // Fetch Personnel
-                const personnelQuery = query(collection(db, "personnel"), where("status", "==", "Activo"));
+                const personnelQuery = query(collection(db, "personnel"), where("obraId", "==", obraId), where("status", "==", "Activo"));
                 const personnelSnap = await getDocs(personnelQuery);
                 const personnelList = personnelSnap.docs.map(p => ({ id: p.id, ...p.data() } as Person));
                 setPersonnel(personnelList.slice(0, 5 + Math.floor(Math.random() * 5)));
@@ -537,7 +537,7 @@ export default function ClientObraDashboardPage() {
                                 {photos.map(photo => (
                                     <a key={photo.id} href={photo.fileUrl} target="_blank" rel="noopener noreferrer" className="group space-y-2">
                                         <div className="aspect-square relative rounded-lg overflow-hidden border">
-                                            <Image src={photo.fileUrl} alt={photo.description || 'Foto de la obra'} fill objectFit="cover" className="group-hover:scale-105 transition-transform" />
+                                            <Image src={photo.fileUrl} alt={photo.description || 'Foto de la obra'} fill style={{objectFit:"cover"}} className="group-hover:scale-105 transition-transform" />
                                             <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
                                             <FileDown className="absolute top-2 right-2 h-5 w-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
                                         </div>

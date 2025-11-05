@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import * as React from 'react';
@@ -143,7 +142,7 @@ const NewRequestForm = ({ user, clientName }: { user: User, clientName: string }
             await addDoc(requestsCol, requestData);
 
             await addDoc(collection(db, "mail"), {
-                to: ['admin@example.com'], // Replace with actual admin emails
+                to: ['paulo@ipsconstruccion.cl'],
                 message: {
                   subject: `Nueva Solicitud de Cliente: ${requestType}`,
                   html: `
