@@ -67,6 +67,7 @@ import type { Site } from "../page";
 import { ProgressChart } from "@/components/shared/progress-chart";
 import { PrintableReport } from "./printable-report";
 import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 import html2canvas from 'html2canvas';
 import { GanttDailyProgressDialog } from "./gantt-daily-progress-dialog";
 
@@ -295,7 +296,7 @@ export function GanttChart({ obra, tasks, photos, setTasks }: GanttChartProps) {
     }
 
     try {
-        const itemsQuery = query(collection(db, "db", "presupuestos", latestBudget.id, "items"));
+        const itemsQuery = query(collection(db, "presupuestos", latestBudget.id, "items"));
         const itemsSnapshot = await getDocs(itemsQuery);
         const budgetItems = itemsSnapshot.docs.map(d => d.data() as BudgetItem).filter(item => !item.isParent);
         
