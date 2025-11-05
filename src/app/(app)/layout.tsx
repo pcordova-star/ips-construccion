@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -26,8 +27,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   if (!user) {
-    // Render nothing while redirecting
-    return null;
+    // El useEffect anterior se encargará de la redirección.
+    // Mientras tanto, mostramos un loader para evitar parpadeos.
+    return (
+      <div className="flex h-screen w-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+        <p className="ml-2">Redirigiendo...</p>
+      </div>
+    );
   }
 
   return <AppShell>{children}</AppShell>;

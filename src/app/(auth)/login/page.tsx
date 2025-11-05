@@ -53,13 +53,15 @@ export default function LoginPage() {
     setIsProcessing(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      // Redirección manejada por el layout principal
+      // La redirección será manejada por el layout principal al detectar el cambio de estado de `user`.
+      // No es necesario llamar a router.push aquí.
     } catch (error: any) {
       toast({
         title: "Error al iniciar sesión",
         description: getFirebaseErrorMessage(error.code),
         variant: "destructive",
       });
+    } finally {
        setIsProcessing(false);
     }
   };
