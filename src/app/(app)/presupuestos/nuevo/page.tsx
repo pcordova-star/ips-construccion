@@ -125,8 +125,8 @@ export default function NuevoPresupuestoPage() {
   const [attn, setAttn] = React.useState("");
   const [oferta, setOferta] = React.useState("");
   const [direccion, setDireccion] = React.useState("");
-  const [plazo, setPlazo] = React.useState("15 Días, a coordinar...");
-  const [condicion, setCondicion] = React.useState("POR ACORDAR");
+  const [plazo, setPlazo] = React.useState("");
+  const [condicion, setCondicion] = React.useState("");
   const [notas, setNotas] = React.useState("");
 
 
@@ -232,8 +232,8 @@ export default function NuevoPresupuestoPage() {
                 setAttn(data.attn || '');
                 setOferta(data.oferta || '');
                 setDireccion(data.direccion || '');
-                setPlazo(data.plazo || '15 Días, a coordinar...');
-                setCondicion(data.condicion || 'POR ACORDAR');
+                setPlazo(data.plazo || '');
+                setCondicion(data.condicion || '');
                 setNotas(data.notas || '');
                 setBudgetDate(data.budgetDate?.toDate());
                 setItems((await getDocs(query(collection(docRef, "items")))).docs.map(d => ({ id: d.id, ...d.data() } as BudgetItem)).sort(naturalSort));
@@ -747,11 +747,11 @@ export default function NuevoPresupuestoPage() {
                      </div>
                      <div className="space-y-2">
                         <Label>Plazo de Ejecución:</Label>
-                        <Input value={plazo} onChange={e => setPlazo(e.target.value)} />
+                        <Input value={plazo} onChange={e => setPlazo(e.target.value)} placeholder="Ej: 30 días hábiles" />
                      </div>
                       <div className="space-y-2 md:col-span-2">
                         <Label>Condición Comercial:</Label>
-                        <Input value={condicion} onChange={e => setCondicion(e.target.value)} />
+                        <Input value={condicion} onChange={e => setCondicion(e.target.value)} placeholder="Ej: 50% anticipo, 50% contra entrega" />
                      </div>
                  </div>
             </div>
