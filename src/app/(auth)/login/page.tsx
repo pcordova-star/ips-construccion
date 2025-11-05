@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -5,8 +6,10 @@ import { useRouter } from "next/navigation";
 import {
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
+  signOut,
 } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
+import { doc, getDoc } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -22,7 +25,6 @@ import { Loader2 } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Icons } from "@/components/icons";
-import { useAuth } from "@/hooks/use-auth";
 
 function getFirebaseErrorMessage(errorCode: string): string {
   switch (errorCode) {
@@ -46,13 +48,35 @@ export default function LoginPage() {
   const [password, setPassword] = React.useState('');
   const [isProcessing, setIsProcessing] = React.useState(false);
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleLogin = async (
+    e: React.FormEvent,
+    userType: "internal" | "client"
+  ) => {
     e.preventDefault();
     setIsProcessing(true);
     try {
-      await signInWithEmailAndPassword(auth, email, password);
-      // Redirigir a la página raíz, que se encargará de enrutar al usuario
-      router.replace("/");
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+
+      const userDocRef = doc(db, "users", user.uid);
+      const userDoc = await getDoc(userDocRef);
+
+      const isInternalUser = userDoc.exists() && userDoc.data().orgIds?.length > 0;
+
+      if (userType === "internal" && isInternalUser) {
+        router.replace("/dashboard");
+      } else if (userType === "client" && !isInternalUser) {
+        router.replace("/portal");
+      } else {
+        // Mismatch between form used and user type
+        await signOut(auth);
+        toast({
+          title: "Acceso Denegado",
+          description: "Por favor, utiliza el portal de acceso correcto para tu tipo de cuenta.",
+          variant: "destructive",
+        });
+        setIsProcessing(false);
+      }
     } catch (error: any) {
       toast({
         title: "Error al iniciar sesión",
@@ -61,8 +85,8 @@ export default function LoginPage() {
       });
       setIsProcessing(false);
     }
-    // No es necesario setIsProcessing(false) aquí si la redirección es exitosa
   };
+
 
   const handlePasswordReset = async () => {
     if (!email) {
@@ -106,7 +130,7 @@ export default function LoginPage() {
             <TabsTrigger value="client">Acceso Clientes</TabsTrigger>
           </TabsList>
           <TabsContent value="user">
-            <form onSubmit={handleLogin} className="space-y-4 pt-4">
+            <form onSubmit={(e) => handleLogin(e, "internal")} className="space-y-4 pt-4">
               <div className="space-y-2">
                 <Label htmlFor="login-email">Correo Electrónico</Label>
                 <Input
@@ -134,7 +158,7 @@ export default function LoginPage() {
             </form>
           </TabsContent>
           <TabsContent value="client">
-            <form onSubmit={handleLogin} className="space-y-4 pt-4">
+            <form onSubmit={(e) => handleLogin(e, "client")} className="space-y-4 pt-4">
               <div className="space-y-2">
                 <Label htmlFor="client-email">Correo de Cliente</Label>
                 <Input
