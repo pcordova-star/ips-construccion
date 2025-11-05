@@ -93,7 +93,7 @@ type BudgetItem = {
 };
 
 type MasterPriceItem = {
-    value: string; // name
+    value: string; // name + unit
     label: string; // name
     unit: string;
     unitPrice: number;
@@ -187,7 +187,7 @@ export default function NuevoPresupuestoPage() {
         const masterPriceList = Array.from(prices.entries()).map(([key, value]) => {
             const [name] = key.split('#');
             const capitalizedName = name.charAt(0).toUpperCase() + name.slice(1);
-            return { value: capitalizedName, label: capitalizedName, unit: value.unit, unitPrice: value.unitPrice };
+            return { value: `${capitalizedName}#${value.unit}`, label: capitalizedName, unit: value.unit, unitPrice: value.unitPrice };
         });
 
         setMasterPrices(masterPriceList);
@@ -554,6 +554,7 @@ export default function NuevoPresupuestoPage() {
         doc.text("Gerencia General", 15, finalY + 25);
         doc.text("www.ipsconstruccion.cl", 15, finalY + 30);
 
+
         doc.save(`Presupuesto_${name.replace(/ /g, "_")}_V${version}.pdf`);
     };
   };
@@ -615,7 +616,7 @@ export default function NuevoPresupuestoPage() {
 
   const totals = React.useMemo(() => {
     const subtotal = items.reduce((sum, item) => sum + (item.total || 0), 0);
-    const iva = subtotal * IVA_RATE;
+    const iva = Math.ceil(subtotal * IVA_RATE);
     const totalGeneral = subtotal + iva;
     return { subtotal, iva, totalGeneral };
   }, [items]);
@@ -767,7 +768,7 @@ export default function NuevoPresupuestoPage() {
             <div className="mt-6">
                  <datalist id="master-prices-list">
                     {masterPrices.map(option => (
-                        <option key={`${option.label}-${option.unit}`} value={option.label} />
+                        <option key={option.value} value={option.label} />
                     ))}
                 </datalist>
                 <Table>
