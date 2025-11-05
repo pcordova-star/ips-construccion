@@ -153,7 +153,7 @@ export default function NuevoPresupuestoPage() {
         const obrasRef = collection(db, "obras");
         const qObras = query(obrasRef, where("orgId", "in", orgIds), orderBy("name"));
         
-        const budgetItemsQuery = query(collectionGroup(db, 'items'));
+        const budgetItemsQuery = query(collectionGroup(db, 'items'), orderBy('name'));
 
         const [obrasSnap, budgetItemsSnapshot] = await Promise.all([
           getDocs(qObras),
@@ -552,7 +552,7 @@ export default function NuevoPresupuestoPage() {
         doc.setFontSize(10);
         doc.text("Saludos cordiales,", 15, finalY + 15);
         doc.text("Gerencia General", 15, finalY + 25);
-        doc.text("paulo@ipsconstruccion.cl", 15, finalY + 30);
+        doc.text("www.ipsconstruccion.cl", 15, finalY + 30);
 
         doc.save(`Presupuesto_${name.replace(/ /g, "_")}_V${version}.pdf`);
     };
