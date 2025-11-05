@@ -64,7 +64,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 <div className="container flex h-14 items-center">
                     <div className="mr-4 flex">
                         <a href="https://www.ipsconstruccion.cl" target="_blank" rel="noopener noreferrer" className="mr-6 flex items-center space-x-2">
-                            <Icons.logo width={96} height={96}/>
+                            <Icons.logo width={36} height={36}/>
                             <span className="font-bold sm:inline-block">
                                 IPS Constructora
                             </span>
