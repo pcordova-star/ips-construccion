@@ -36,13 +36,12 @@ interface ComboboxProps {
 
 
 export function Combobox({ options, value, onChange, placeholder, className, createLabel = "partida" }: ComboboxProps) {
-  const inputRef = React.useRef<HTMLInputElement>(null);
   const [open, setOpen] = React.useState(false)
   const [inputValue, setInputValue] = React.useState("");
   
   const handleSelect = (currentValue: string) => {
-    // If the selected value is already the current value, do nothing different, just set it.
-    // The previous logic was clearing it.
+    // The previous logic was `onChange(currentValue === value ? "" : currentValue);`
+    // This was incorrect. It should simply set the new value.
     onChange(currentValue);
     setOpen(false);
   }
@@ -74,10 +73,9 @@ export function Combobox({ options, value, onChange, placeholder, className, cre
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[400px] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
+      <PopoverContent className="w-[400px] p-0">
         <Command>
           <CommandInput 
-            ref={inputRef}
             placeholder="Buscar o crear..." 
             value={inputValue}
             onValueChange={setInputValue}
