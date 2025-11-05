@@ -30,7 +30,6 @@ import {
   doc,
   setDoc,
   serverTimestamp,
-  addDoc,
 } from "firebase/firestore";
 import { Label } from "@/components/ui/label";
 import { sendWelcomeEmail } from "@/lib/auth";
@@ -60,9 +59,9 @@ export default function LoginPage() {
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [name, setName] = React.useState('');
-  const [companyName, setCompanyName] = React.useState('');
   
   const [isProcessing, setIsProcessing] = React.useState(false);
+  const [activeTab, setActiveTab] = React.useState("login");
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,6 +81,10 @@ export default function LoginPage() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!name || !email || !password) {
+        toast({ title: "Campos incompletos", description: "Por favor, completa todos los campos.", variant: "destructive" });
+        return;
+    }
     setIsProcessing(true);
     try {
       const userCredential = await createUserWithEmailAndPassword(
@@ -91,35 +94,25 @@ export default function LoginPage() {
       );
       const user = userCredential.user;
 
-      const orgRef = doc(collection(db, "orgs"));
-
-      // Añadir rolesPorOrg con el rol de admin
+      // Crea un perfil de usuario simple para el cliente.
+      // No se asocia a ninguna organización en este punto.
       await setDoc(doc(db, "users", user.uid), {
         displayName: name,
         email: email,
-        companyName: companyName, // Campo añadido
-        orgIds: [orgRef.id], // Estandarizado a `orgIds`
-        rolesPorOrg: {
-          [orgRef.id]: 'admin'
-        },
         createdAt: serverTimestamp(),
       });
-
-      await setDoc(orgRef, {
-        name: companyName,
-        ownerId: user.uid,
-        createdAt: serverTimestamp(),
-      });
-
-      // Llama a la función para enviar el correo de bienvenida
-      await sendWelcomeEmail({ email, displayName: name, companyName });
-
 
       toast({
         title: "¡Registro Exitoso!",
-        description: "Tu cuenta ha sido creada. ¡Bienvenido!",
+        description: "Tu cuenta de cliente ha sido creada. Ahora puedes iniciar sesión.",
       });
-      router.replace("/dashboard");
+
+      // Limpia el formulario y cambia a la pestaña de login
+      setName('');
+      setEmail('');
+      setPassword('');
+      setActiveTab("login");
+      
     } catch (error: any) {
       console.error("Registration error:", error);
       toast({
@@ -127,13 +120,14 @@ export default function LoginPage() {
         description: getFirebaseErrorMessage(error.code),
         variant: "destructive",
       });
-      setIsProcessing(false);
+    } finally {
+        setIsProcessing(false);
     }
   };
 
   return (
     <Card className="w-full max-w-md">
-      <Tabs defaultValue="login">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="login">Acceder</TabsTrigger>
           <TabsTrigger value="register">Registrarse</TabsTrigger>
@@ -143,7 +137,7 @@ export default function LoginPage() {
           <CardHeader>
             <CardTitle className="text-2xl">Acceso a la Plataforma</CardTitle>
             <CardDescription>
-              Ingresa con tus credenciales para acceder al sistema de gestión.
+              Ingresa con tus credenciales para acceder al sistema.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -181,7 +175,7 @@ export default function LoginPage() {
           <CardHeader>
             <CardTitle className="text-2xl">Crear una Cuenta</CardTitle>
             <CardDescription>
-              Regístrate para obtener acceso a la plataforma.
+              Regístrate si eres un cliente y necesitas acceder a tu portal.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -189,10 +183,6 @@ export default function LoginPage() {
                 <div className="space-y-2">
                     <Label htmlFor="register-name">Nombre Completo</Label>
                     <Input id="register-name" value={name} onChange={e => setName(e.target.value)} required placeholder="Tu Nombre Apellido"/>
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="register-company">Nombre de tu Empresa</Label>
-                    <Input id="register-company" value={companyName} onChange={e => setCompanyName(e.target.value)} required placeholder="Mi Constructora SpA"/>
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="register-email">Correo Electrónico</Label>
