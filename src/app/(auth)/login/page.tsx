@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -49,8 +50,7 @@ export default function LoginPage() {
   const [isProcessing, setIsProcessing] = React.useState(false);
 
   React.useEffect(() => {
-    // If the user is already logged in, redirect them away from the login page.
-    // The root page will handle routing to the correct dashboard.
+    // Si el usuario ya está logueado y la carga ha terminado, redirigir a la raíz para que el despachador actúe.
     if (!loading && user) {
       router.replace("/");
     }
@@ -62,8 +62,8 @@ export default function LoginPage() {
     setIsProcessing(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      // On successful login, always redirect to the root page.
-      // The root page will then decide where to send the user.
+      // Tras un login exitoso, siempre redirigir a la raíz.
+      // La página raíz se encargará de enviar al usuario al dashboard o al portal correcto.
       router.replace('/');
 
     } catch (error: any) {
@@ -104,7 +104,7 @@ export default function LoginPage() {
     <Card className="w-full max-w-md">
       <CardHeader className="text-center">
         <div className="mx-auto mb-4">
-            <Icons.logo width={80} height={80}/>
+            <Icons.logo width={80} height={80} priority/>
         </div>
         <CardTitle className="text-2xl">Plataforma de Gestión</CardTitle>
         <CardDescription>

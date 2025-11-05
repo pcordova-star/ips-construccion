@@ -1,8 +1,9 @@
+
 "use client";
 
 import * as React from 'react';
 import { useRouter } from "next/navigation";
-import { signOut, onAuthStateChanged, User } from "firebase/auth";
+import { signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { Button } from '@/components/ui/button';
 import { Icons } from '@/components/icons';
@@ -39,11 +40,20 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         }
     };
 
-    if (loading || !user) {
+    if (loading) {
         return (
             <div className="flex h-screen w-full items-center justify-center">
                 <Loader2 className="h-8 w-8 animate-spin" />
                 <p className="ml-2">Verificando sesión de cliente...</p>
+            </div>
+        );
+    }
+    
+    if (!user) {
+        return (
+            <div className="flex h-screen w-full items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin" />
+                <p className="ml-2">Redirigiendo...</p>
             </div>
         );
     }

@@ -1,3 +1,4 @@
+
 "use client";
 
 import React from "react";
@@ -38,7 +39,7 @@ const benefits = [
   "Toma de decisiones basada en datos con IA y análisis históricos."
 ];
 
-export default function MarketingPage() {
+export default function HomePage() {
   const containerVariants = {
     hidden: { opacity: 0 },
     visible: {
