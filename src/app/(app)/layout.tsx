@@ -7,7 +7,11 @@ import { useAuth } from "@/hooks/use-auth";
 import { AppShell } from "@/components/app-shell";
 import { Loader2 } from "lucide-react";
 
-export default function ProtectedAppLayout({ children }: { children: React.ReactNode }) {
+export default function ProtectedAppLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const { user, loading } = useAuth();
   const router = useRouter();
 
@@ -27,8 +31,7 @@ export default function ProtectedAppLayout({ children }: { children: React.React
   }
 
   if (!user) {
-    // El useEffect anterior se encargará de la redirección.
-    // Mientras tanto, mostramos un loader para evitar parpadeos.
+    // El useEffect se encargará del redirect. Mostramos loader para que no parpadee.
     return (
       <div className="flex h-screen w-full items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin" />

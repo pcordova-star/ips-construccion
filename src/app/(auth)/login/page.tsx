@@ -50,9 +50,10 @@ export default function LoginPage() {
   const [isProcessing, setIsProcessing] = React.useState(false);
 
   React.useEffect(() => {
-    // Si el usuario ya está logueado y la carga ha terminado, redirigir a la raíz para que el despachador actúe.
+    // Si el usuario ya está logueado y la carga ha terminado, redirigir al dashboard.
+    // El middleware se encargará de enviar a los clientes al portal si es necesario.
     if (!loading && user) {
-      router.replace("/");
+      router.replace("/dashboard");
     }
   }, [user, loading, router]);
 
@@ -62,9 +63,9 @@ export default function LoginPage() {
     setIsProcessing(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      // Tras un login exitoso, siempre redirigir a la raíz.
-      // La página raíz se encargará de enviar al usuario al dashboard o al portal correcto.
-      router.replace('/');
+      // Tras un login exitoso, siempre redirigir al dashboard.
+      // El middleware se encargará de gestionar el acceso.
+      router.replace('/dashboard');
 
     } catch (error: any) {
       toast({
