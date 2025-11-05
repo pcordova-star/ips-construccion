@@ -53,7 +53,8 @@ export default function LoginPage() {
     setIsProcessing(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      // On success, redirect to the root which will handle routing.
+      // On success, always redirect to the root page.
+      // The root page will then decide where to send the user.
       router.replace('/'); 
     } catch (error: any) {
       toast({
