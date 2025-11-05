@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -33,6 +34,8 @@ import {
   FileText,
   Download,
   Trash2,
+  Users2,
+  X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -70,7 +73,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { collection, getDocs, query, addDoc, updateDoc, doc, DocumentData, QueryDocumentSnapshot, orderBy, where, deleteDoc } from "firebase/firestore";
+import { collection, getDocs, query, addDoc, updateDoc, doc, DocumentData, QueryDocumentSnapshot, orderBy, where, deleteDoc, writeBatch } from "firebase/firestore";
 import { db, storage } from "@/lib/firebase";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
@@ -85,6 +88,7 @@ import {
   deleteDocumentNonBlocking,
 } from "@/firebase/non-blocking-updates";
 import { useAuth } from "@/hooks/use-auth";
+import { Checkbox } from "@/components/ui/checkbox";
 
 
 type PersonStatus = "Activo" | "Inactivo";
@@ -129,6 +133,7 @@ export default function PersonalPage() {
   const [selectedPerson, setSelectedPerson] = React.useState<Person | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [deletingPerson, setDeletingPerson] = React.useState<Person | null>(null);
+  const [selectedRows, setSelectedRows] = React.useState<Set<string>>(new Set());
 
   const { toast } = useToast();
   const router = useRouter();
@@ -162,6 +167,26 @@ export default function PersonalPage() {
   React.useEffect(() => {
     fetchAllData();
   }, [fetchAllData]);
+
+  const handleRowSelection = (id: string, isSelected: boolean) => {
+    setSelectedRows(prev => {
+        const newSet = new Set(prev);
+        if (isSelected) {
+            newSet.add(id);
+        } else {
+            newSet.delete(id);
+        }
+        return newSet;
+    });
+  };
+
+  const handleSelectAll = (isSelected: boolean) => {
+    if (isSelected) {
+        setSelectedRows(new Set(personnel.map(p => p.id)));
+    } else {
+        setSelectedRows(new Set());
+    }
+  };
 
 
   const activePersonnelCount = React.useMemo(() => {
@@ -219,42 +244,59 @@ export default function PersonalPage() {
 
   const handleAssignObra = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!selectedPerson || !user) return;
     
     const formData = new FormData(event.currentTarget);
     const obraId = formData.get("obraId") as string;
     const finalObraId = obraId === 'bodega' ? '' : obraId;
     
+    const personnelToAssign = selectedPerson ? [selectedPerson] : Array.from(selectedRows).map(id => personnel.find(p => p.id === id)).filter(Boolean) as Person[];
+
+    if (personnelToAssign.length === 0) return;
+
     try {
-        const personRef = doc(db, "personnel", selectedPerson.id);
-        updateDocumentNonBlocking(personRef, {
-            obraId: finalObraId
+        const batch = writeBatch(db);
+        personnelToAssign.forEach(person => {
+            const personRef = doc(db, "personnel", person.id);
+            batch.update(personRef, { obraId: finalObraId });
         });
-        toast({ title: "Asignación Exitosa", description: `${selectedPerson.name} ha sido asignado. Aplicando malla curricular...`});
+        await batch.commit();
+        
+        toast({ title: "Asignación Exitosa", description: `${personnelToAssign.length} trabajador(es) han sido asignados. Aplicando mallas curriculares...`});
         
         if(finalObraId) {
-            const result = await assignCurriculum({ userId: selectedPerson.id, siteId: finalObraId });
-            toast({ 
-                title: "Malla Aplicada", 
-                description: `Se asignaron ${result.assigned.length} cursos nuevos y se actualizaron ${result.updated.length}.`
-            });
+            for (const person of personnelToAssign) {
+                await assignCurriculum({ userId: person.id, siteId: finalObraId });
+            }
+            toast({ title: "Mallas Aplicadas", description: "Se han procesado las asignaciones de cursos para el personal movido." });
         }
         
         await fetchAllData();
         setIsAssignDialogOpen(false);
         setSelectedPerson(null);
+        setSelectedRows(new Set());
     } catch (e: any) {
         console.error("Error assigning obra or curriculum:", e);
         toast({ title: "Error", description: `No se pudo completar la operación: ${e.message}`, variant: "destructive"});
     }
   };
 
-  const togglePersonStatus = async (person: Person) => {
-    const personRef = doc(db, "personnel", person.id);
-    const newStatus = person.status === "Activo" ? "Inactivo" : "Activo";
-    updateDocumentNonBlocking(personRef, { status: newStatus });
-    toast({ title: "Estado Actualizado", description: `El estado de ${person.name} ahora es ${newStatus}.`});
-    await fetchAllData();
+  const togglePersonStatus = async (personnelToToggle: Person[], newStatus: PersonStatus) => {
+    if (personnelToToggle.length === 0) return;
+    try {
+        const batch = writeBatch(db);
+        personnelToToggle.forEach(person => {
+            const personRef = doc(db, "personnel", person.id);
+            batch.update(personRef, { status: newStatus });
+        });
+        await batch.commit();
+
+        toast({ title: "Estado Actualizado", description: `El estado de ${personnelToToggle.length} trabajador(es) ahora es ${newStatus}.`});
+        await fetchAllData();
+        setSelectedRows(new Set());
+    } catch (error) {
+        console.error("Error toggling status:", error);
+        toast({ title: "Error", description: "No se pudo actualizar el estado.", variant: "destructive"});
+    }
   };
 
   const openDocsDialog = async (person: Person) => {
@@ -300,7 +342,7 @@ export default function PersonalPage() {
     }
   }
 
-  const openAssignDialog = (person: Person) => {
+  const openAssignDialog = (person: Person | null) => {
     setSelectedPerson(person);
     setIsAssignDialogOpen(true);
   };
@@ -310,18 +352,34 @@ export default function PersonalPage() {
     setIsFormDialogOpen(true);
   }
 
-  const openDeleteDialog = (person: Person) => {
+  const openDeleteDialog = (person: Person | null) => {
     setDeletingPerson(person);
     setIsDeleteDialogOpen(true);
   }
 
-  const handleDeletePerson = async () => {
-      if (!deletingPerson) return;
-      deleteDocumentNonBlocking(doc(db, "personnel", deletingPerson.id));
-      toast({ title: "Éxito", description: `${deletingPerson.name} ha sido eliminado.`});
-      await fetchAllData();
-      setIsDeleteDialogOpen(false);
-      setDeletingPerson(null);
+  const handleDelete = async () => {
+      const personnelToDelete = deletingPerson ? [deletingPerson] : Array.from(selectedRows);
+      if (personnelToDelete.length === 0) return;
+      
+      const batch = writeBatch(db);
+      personnelToDelete.forEach(p_id => {
+          const personId = typeof p_id === 'string' ? p_id : p_id.id;
+          const personRef = doc(db, "personnel", personId);
+          batch.delete(personRef);
+      });
+
+      try {
+        await batch.commit();
+        toast({ title: "Éxito", description: `${personnelToDelete.length} trabajador(es) han sido eliminados.`});
+        await fetchAllData();
+      } catch (error) {
+          console.error("Error deleting personnel:", error);
+          toast({ title: "Error", description: "No se pudieron eliminar los registros.", variant: "destructive" });
+      } finally {
+        setIsDeleteDialogOpen(false);
+        setDeletingPerson(null);
+        setSelectedRows(new Set());
+      }
   }
 
   const handleGenerateContract = (personId: string) => {
@@ -405,63 +463,40 @@ export default function PersonalPage() {
                     <Filter className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input placeholder="Filtrar por nombre, RUT o empresa..." className="pl-8 w-full md:w-64"/>
                 </div>
-                <Dialog open={isFormDialogOpen} onOpenChange={(isOpen) => {
-                  if (!isOpen) {
-                    setSelectedPerson(null);
-                  }
-                  setIsFormDialogOpen(isOpen);
-                }}>
-                    <DialogTrigger asChild>
-                        <Button onClick={() => openFormDialog(null)}>
-                            <PlusCircle className="mr-2 h-4 w-4" />
-                            Agregar Personal
-                        </Button>
-                    </DialogTrigger>
-                    <DialogContent className="sm:max-w-2xl">
-                        <DialogHeader>
-                            <DialogTitle>{selectedPerson ? "Editar" : "Agregar Nuevo"} Personal</DialogTitle>
-                            <DialogDescription>
-                                {selectedPerson ? "Modifica los detalles del trabajador." : "Completa los detalles para registrar a una nueva persona."}
-                            </DialogDescription>
-                        </DialogHeader>
-                        <ScrollArea className="max-h-[70vh] p-1">
-                        <form onSubmit={handleFormSubmit}>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
-                                <div className="space-y-2">
-                                    <Label htmlFor="name">Nombre Completo</Label>
-                                    <Input id="name" name="name" required defaultValue={selectedPerson?.name}/>
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="rut">RUT</Label>
-                                    <Input id="rut" name="rut" defaultValue={selectedPerson?.rut} />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="company">Empresa</Label>
-                                    <Input id="company" name="company" placeholder="Ej: Constructora IPS" defaultValue={selectedPerson?.company}/>
-                                </div>
-                                 <div className="space-y-2">
-                                    <Label htmlFor="position">Cargo</Label>
-                                    <Input id="position" name="position" placeholder="Ej: Carpintero, Eléctrico..." defaultValue={selectedPerson?.position}/>
-                                </div>
-                                 <div className="space-y-2">
-                                    <Label htmlFor="contact">Teléfono de Contacto</Label>
-                                    <Input id="contact" name="contact" type="tel" defaultValue={selectedPerson?.contact}/>
-                                </div>
-                            </div>
-                            <DialogFooter className="mt-4">
-                                <Button type="button" variant="outline" onClick={() => setIsFormDialogOpen(false)}>Cancelar</Button>
-                                <Button type="submit">Guardar</Button>
-                            </DialogFooter>
-                        </form>
-                        </ScrollArea>
-                    </DialogContent>
-                </Dialog>
+                <Button onClick={() => openFormDialog(null)}>
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Agregar Personal
+                </Button>
             </div>
         </CardHeader>
         <CardContent>
+        {selectedRows.size > 0 && (
+            <div className="flex items-center gap-4 bg-muted p-2 rounded-lg mb-4">
+                <p className="text-sm font-medium">{selectedRows.size} seleccionado(s)</p>
+                <Button variant="outline" size="sm" onClick={() => openAssignDialog(null)}>Asignar a Obra</Button>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm">Cambiar Estado</Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                        <DropdownMenuItem onSelect={() => togglePersonStatus(Array.from(selectedRows).map(id => personnel.find(p => p.id === id)!), 'Activo')}>Activo</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => togglePersonStatus(Array.from(selectedRows).map(id => personnel.find(p => p.id === id)!), 'Inactivo')}>Inactivo</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                <Button variant="destructive" size="sm" onClick={() => openDeleteDialog(null)}>Eliminar Seleccionados</Button>
+                <Button variant="ghost" size="icon" onClick={() => setSelectedRows(new Set())}><X className="h-4 w-4"/></Button>
+            </div>
+        )}
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-10">
+                    <Checkbox
+                        checked={selectedRows.size > 0 && selectedRows.size === personnel.length}
+                        onCheckedChange={(checked) => handleSelectAll(Boolean(checked))}
+                        aria-label="Seleccionar todo"
+                    />
+                </TableHead>
                 <TableHead>Nombre</TableHead>
                 <TableHead>RUT</TableHead>
                 <TableHead>Empresa</TableHead>
@@ -475,7 +510,14 @@ export default function PersonalPage() {
               {personnel.map((person) => {
                 const statusInfo = statusVariant[person.status];
                 return (
-                    <TableRow key={person.id}>
+                    <TableRow key={person.id} data-state={selectedRows.has(person.id) && "selected"}>
+                        <TableCell>
+                            <Checkbox
+                                checked={selectedRows.has(person.id)}
+                                onCheckedChange={(checked) => handleRowSelection(person.id, Boolean(checked))}
+                                aria-label="Seleccionar fila"
+                            />
+                        </TableCell>
                         <TableCell className="font-medium">{person.name}</TableCell>
                         <TableCell>{person.rut}</TableCell>
                         <TableCell>{person.company}</TableCell>
@@ -511,7 +553,7 @@ export default function PersonalPage() {
                                     <UserCog className="mr-2 h-4 w-4"/>
                                     Asignar a Obra
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => togglePersonStatus(person)}>Cambiar Estado</DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => togglePersonStatus([person], person.status === 'Activo' ? 'Inactivo' : 'Activo')}>Cambiar Estado</DropdownMenuItem>
                                 <DropdownMenuSeparator/>
                                 <DropdownMenuItem onClick={() => openDocsDialog(person)}>
                                   <FileText className="mr-2 h-4 w-4"/>
@@ -534,12 +576,12 @@ export default function PersonalPage() {
       </Card>
     </div>
       
-      <Dialog open={isAssignDialogOpen} onOpenChange={setIsAssignDialogOpen}>
+      <Dialog open={isAssignDialogOpen} onOpenChange={(isOpen) => { if (!isOpen) setSelectedPerson(null); setIsAssignDialogOpen(isOpen); }}>
           <DialogContent>
               <DialogHeader>
                 <DialogTitle>Asignar a Obra</DialogTitle>
                 <DialogDescription>
-                    Selecciona la obra a la que deseas asignar a <span className="font-bold">{selectedPerson?.name}</span>.
+                    Selecciona la obra a la que deseas asignar a <span className="font-bold">{selectedPerson?.name || `${selectedRows.size} trabajadores`}</span>.
                 </DialogDescription>
               </DialogHeader>
               <form onSubmit={handleAssignObra}>
@@ -619,14 +661,14 @@ export default function PersonalPage() {
     <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
             <AlertDialogHeader>
-                <AlertDialogTitle>¿Eliminar trabajador?</AlertDialogTitle>
+                <AlertDialogTitle>¿Eliminar trabajador(es)?</AlertDialogTitle>
                 <AlertDialogDescription>
-                    Esta acción no se puede deshacer. El registro de <span className="font-bold">{deletingPerson?.name}</span> será eliminado permanentemente.
+                  Esta acción no se puede deshacer. Se eliminarán permanentemente los registros de <span className="font-bold">{deletingPerson?.name || `${selectedRows.size} trabajadores`}</span>.
                 </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-                <AlertDialogCancel onClick={() => setDeletingPerson(null)}>Cancelar</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDeletePerson}>Eliminar</AlertDialogAction>
+                <AlertDialogCancel onClick={() => { setDeletingPerson(null); setSelectedRows(new Set()); setIsDeleteDialogOpen(false); }}>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDelete}>Eliminar</AlertDialogAction>
             </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
