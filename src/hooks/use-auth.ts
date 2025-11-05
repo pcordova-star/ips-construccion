@@ -25,21 +25,22 @@ export function useAuth(): AuthState {
     let userDocUnsubscribe: Unsubscribe | null = null;
 
     const authUnsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      // Si se desloguea, limpiar todo.
+      // If user logs out, clear everything.
       if (!currentUser) {
         if (userDocUnsubscribe) userDocUnsubscribe();
         setUser(null);
         setLoading(false);
         return;
       }
-      
-      // Si el usuario ya está seteado y es el mismo, no hacer nada.
-      if(user && user.uid === currentUser.uid) {
-          setLoading(false);
-          return;
+
+      // If user is already set and it's the same user, do nothing.
+      // This prevents re-fetches on token refreshes.
+      if (user && user.uid === currentUser.uid) {
+        setLoading(false);
+        return;
       }
 
-      // Usuario se ha logueado. Escuchar cambios en su documento de perfil.
+      // User has logged in. Listen for changes in their profile document.
       try {
         const userDocRef = doc(db, "users", currentUser.uid);
         
@@ -53,19 +54,24 @@ export function useAuth(): AuthState {
               ...data,
             };
             
-            // Fallback robusto para asegurar orgIds
             if (data.orgId && !data.orgIds) {
                 userProfile.orgIds = [data.orgId];
             }
           }
-          
+          // If the userDoc doesn't exist, we still set the user object.
+          // This is crucial for client users who might only exist in Auth.
           setUser(userProfile);
           setLoading(false);
+        }, (error) => {
+            // Handle snapshot errors (e.g., permissions) gracefully.
+            console.error("Error subscribing to user profile, setting auth user as fallback:", error);
+            setUser(currentUser); // Fallback to the basic auth user.
+            setLoading(false);
         });
 
       } catch (error) {
-        console.error("Error subscribing to user profile:", error);
-        setUser(currentUser); // Fallback al usuario de auth
+        console.error("Error setting up user profile subscription:", error);
+        setUser(currentUser); // Fallback to the basic auth user.
         setLoading(false);
       }
     });
@@ -76,7 +82,9 @@ export function useAuth(): AuthState {
         userDocUnsubscribe();
       }
     };
-  }, [user]);
+  // The user object is intentionally removed from deps to prevent re-running on every user profile update
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return { user, loading };
 }
