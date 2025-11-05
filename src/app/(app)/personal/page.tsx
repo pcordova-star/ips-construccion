@@ -140,47 +140,47 @@ export default function PersonalPage() {
   const { user, loading: authLoading } = useAuth();
 
 
-  const fetchAllData = React.useCallback(async () => {
-    if (!user?.orgIds?.[0]) {
-      if (!authLoading) {
-        toast({
-          title: "Error de Organización",
-          description: "No se pudo identificar una organización para tu usuario.",
-          variant: "destructive",
-        });
-      }
-      return;
-    }
-    
-    try {
-      const [personnelSnapshot, obrasSnapshot] = await Promise.all([
-        getDocs(query(collection(db, "personnel"), where("orgId", "==", user.orgIds[0]), orderBy("name"))),
-        getDocs(query(collection(db, "obras"), where("orgId", "==", user.orgIds[0]), orderBy("name"))),
-      ]);
-
-      const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Obra[];
-      setObras(obrasList);
-
-      const personnelList = personnelSnapshot.docs.map(
-        (doc: QueryDocumentSnapshot<DocumentData>) => {
-          const data = doc.data() as Omit<Person, 'obraName'>;
-          const obraName = obrasList.find(o => o.id === data.obraId)?.name;
-          return { ...data, id: doc.id, obraName: obraName };
-        }
-      ) as Person[];
-      setPersonnel(personnelList);
-
-    } catch (error) {
-      console.error("Error fetching data:", error);
-      toast({ title: "Error", description: "No se pudo cargar la lista de personal.", variant: "destructive" });
-    }
-  }, [toast, user, authLoading]);
-
   React.useEffect(() => {
+    const fetchAllData = async () => {
+      if (!user?.orgIds?.[0]) {
+        if (!authLoading) {
+          toast({
+            title: "Error de Organización",
+            description: "No se pudo identificar una organización para tu usuario.",
+            variant: "destructive",
+          });
+        }
+        return;
+      }
+      
+      try {
+        const [personnelSnapshot, obrasSnapshot] = await Promise.all([
+          getDocs(query(collection(db, "personnel"), where("orgId", "==", user.orgIds[0]), orderBy("name"))),
+          getDocs(query(collection(db, "obras"), where("orgId", "==", user.orgIds[0]), orderBy("name"))),
+        ]);
+
+        const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Obra[];
+        setObras(obrasList);
+
+        const personnelList = personnelSnapshot.docs.map(
+          (doc: QueryDocumentSnapshot<DocumentData>) => {
+            const data = doc.data() as Omit<Person, 'obraName'>;
+            const obraName = obrasList.find(o => o.id === data.obraId)?.name;
+            return { ...data, id: doc.id, obraName: obraName };
+          }
+        ) as Person[];
+        setPersonnel(personnelList);
+
+      } catch (error) {
+        console.error("Error fetching data:", error);
+        toast({ title: "Error", description: "No se pudo cargar la lista de personal.", variant: "destructive" });
+      }
+    };
+    
     if (!authLoading) {
       fetchAllData();
     }
-  }, [authLoading, fetchAllData]);
+  }, [authLoading, user, toast]);
 
   const handleRowSelection = (id: string, isSelected: boolean) => {
     setSelectedRows(prev => {
@@ -251,7 +251,28 @@ export default function PersonalPage() {
         toast({ title: "Éxito", description: `Se ha registrado a ${name} en el sistema.`});
     }
 
-    await fetchAllData();
+    // This won't reflect immediately due to non-blocking nature, but it's a good UX practice to update the UI optimistically or refetch.
+    // For simplicity, we can refetch after a short delay
+    setTimeout(() => {
+        if (!authLoading) {
+            const fetchAllData = async () => {
+                if (!user?.orgIds?.[0]) return;
+                const [personnelSnapshot, obrasSnapshot] = await Promise.all([
+                    getDocs(query(collection(db, "personnel"), where("orgId", "==", user.orgIds[0]), orderBy("name"))),
+                    getDocs(query(collection(db, "obras"), where("orgId", "==", user.orgIds[0]), orderBy("name"))),
+                ]);
+                const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Obra[];
+                const personnelList = personnelSnapshot.docs.map((d: QueryDocumentSnapshot<DocumentData>) => {
+                    const data = d.data() as Omit<Person, 'obraName'>;
+                    const obraName = obrasList.find(o => o.id === data.obraId)?.name;
+                    return { ...data, id: d.id, obraName };
+                }) as Person[];
+                setPersonnel(personnelList);
+            };
+            fetchAllData();
+        }
+    }, 500); // 500ms delay to allow non-blocking write to likely complete.
+
     setIsFormDialogOpen(false);
     setSelectedPerson(null);
   };
@@ -284,7 +305,23 @@ export default function PersonalPage() {
             toast({ title: "Mallas Aplicadas", description: "Se han procesado las asignaciones de cursos para el personal movido." });
         }
         
-        await fetchAllData();
+        if (!authLoading) {
+            const fetchAllData = async () => {
+                if (!user?.orgIds?.[0]) return;
+                const [personnelSnapshot, obrasSnapshot] = await Promise.all([
+                    getDocs(query(collection(db, "personnel"), where("orgId", "==", user.orgIds[0]), orderBy("name"))),
+                    getDocs(query(collection(db, "obras"), where("orgId", "==", user.orgIds[0]), orderBy("name"))),
+                ]);
+                const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Obra[];
+                const personnelList = personnelSnapshot.docs.map((d: QueryDocumentSnapshot<DocumentData>) => {
+                    const data = d.data() as Omit<Person, 'obraName'>;
+                    const obraName = obrasList.find(o => o.id === data.obraId)?.name;
+                    return { ...data, id: d.id, obraName };
+                }) as Person[];
+                setPersonnel(personnelList);
+            };
+            fetchAllData();
+        }
         setIsAssignDialogOpen(false);
         setSelectedPerson(null);
         setSelectedRows(new Set());
@@ -305,7 +342,23 @@ export default function PersonalPage() {
         await batch.commit();
 
         toast({ title: "Estado Actualizado", description: `El estado de ${personnelToToggle.length} trabajador(es) ahora es ${newStatus}.`});
-        await fetchAllData();
+        if (!authLoading) {
+            const fetchAllData = async () => {
+                if (!user?.orgIds?.[0]) return;
+                const [personnelSnapshot, obrasSnapshot] = await Promise.all([
+                    getDocs(query(collection(db, "personnel"), where("orgId", "==", user.orgIds[0]), orderBy("name"))),
+                    getDocs(query(collection(db, "obras"), where("orgId", "==", user.orgIds[0]), orderBy("name"))),
+                ]);
+                const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Obra[];
+                const personnelList = personnelSnapshot.docs.map((d: QueryDocumentSnapshot<DocumentData>) => {
+                    const data = d.data() as Omit<Person, 'obraName'>;
+                    const obraName = obrasList.find(o => o.id === data.obraId)?.name;
+                    return { ...data, id: d.id, obraName };
+                }) as Person[];
+                setPersonnel(personnelList);
+            };
+            fetchAllData();
+        }
         setSelectedRows(new Set());
     } catch (error) {
         console.error("Error toggling status:", error);
@@ -385,7 +438,23 @@ export default function PersonalPage() {
       try {
         await batch.commit();
         toast({ title: "Éxito", description: `${personnelToDelete.length} trabajador(es) han sido eliminados.`});
-        await fetchAllData();
+        if (!authLoading) {
+            const fetchAllData = async () => {
+                if (!user?.orgIds?.[0]) return;
+                const [personnelSnapshot, obrasSnapshot] = await Promise.all([
+                    getDocs(query(collection(db, "personnel"), where("orgId", "==", user.orgIds[0]), orderBy("name"))),
+                    getDocs(query(collection(db, "obras"), where("orgId", "==", user.orgIds[0]), orderBy("name"))),
+                ]);
+                const obrasList = obrasSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Obra[];
+                const personnelList = personnelSnapshot.docs.map((d: QueryDocumentSnapshot<DocumentData>) => {
+                    const data = d.data() as Omit<Person, 'obraName'>;
+                    const obraName = obrasList.find(o => o.id === data.obraId)?.name;
+                    return { ...data, id: d.id, obraName };
+                }) as Person[];
+                setPersonnel(personnelList);
+            };
+            fetchAllData();
+        }
       } catch (error) {
           console.error("Error deleting personnel:", error);
           toast({ title: "Error", description: "No se pudieron eliminar los registros.", variant: "destructive" });
@@ -689,5 +758,3 @@ export default function PersonalPage() {
     </>
   );
 }
-
-    
