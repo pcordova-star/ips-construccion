@@ -38,7 +38,7 @@ export function ProgressChart({ plannedStart, plannedEnd, tasks, totalProgress }
   const pEnd = atLocalMidnight(plannedEnd);
 
   const planned = React.useMemo(() => buildPlannedSeriesFromTasks(tasks, pStart, pEnd), [tasks, pStart, pEnd]);
-  const actual = React.useMemo(() => buildActualSeriesFromTasks(tasks, pStart, pEnd), [tasks, pStart, pEnd]);
+  const actual = React.useMemo(() => buildActualSeriesFromTasks(tasks, pStart), [tasks, pStart]);
 
   const windowCfg = React.useMemo(() => computeChartWindow({
     plannedStart: pStart,
@@ -107,6 +107,7 @@ export function ProgressChart({ plannedStart, plannedEnd, tasks, totalProgress }
                     stroke="#ff7300"
                     dot={false}
                     strokeWidth={2}
+                    connectNulls={true} // Esto une los puntos con datos, saltando los días sin datos.
                 />
                 {windowCfg.showToday && (
                    <ReferenceLine x={today.getTime()} stroke="red" label={{ value: "Hoy", position: 'insideTopRight' }} />

@@ -85,48 +85,57 @@ export function buildPlannedSeriesFromTasks(
 export function buildActualSeriesFromTasks(
   tasks: Task[],
   projectStart: Date,
-  projectEnd: Date
 ): ProjectActualPoint[] {
   if (!tasks || tasks.length === 0) return [];
   const totalProjectCost = tasks.reduce((sum, task) => sum + task.cost, 0);
   if (totalProjectCost === 0) return [];
-
-  const interval = eachDayOfInterval({
-    start: projectStart,
-    end: maxDate(projectEnd, new Date()), // Extend to today if project is ongoing
+  
+  // 1. Agrupar todos los avances por fecha
+  const progressByDate = new Map<number, { taskCosts: Map<string, number> }>();
+  tasks.forEach(task => {
+      task.dailyProgress?.forEach(dp => {
+          const dateKey = atLocalMidnight(dp.date.toDate()).getTime();
+          if (!progressByDate.has(dateKey)) {
+              progressByDate.set(dateKey, { taskCosts: new Map() });
+          }
+          // Para cada día, guardamos el avance de CADA tarea en ese día
+          progressByDate.get(dateKey)!.taskCosts.set(task.id, dp.progress);
+      });
   });
   
-  const out: ProjectActualPoint[] = [];
+  // 2. Ordenar las fechas con avances
+  const sortedDates = Array.from(progressByDate.keys()).sort((a, b) => a - b);
+  
+  const out: ProjectActualPoint[] = [{ date: projectStart, actual: 0 }];
+  
+  const lastKnownTaskProgress = new Map<string, number>();
 
-  for (const date of interval) {
-    let cumulativeRealValue = 0;
-    tasks.forEach((task) => {
-      let taskRealProgress = 0;
-      if (task.dailyProgress && task.dailyProgress.length > 0) {
-        const relevantProgressEntry = task.dailyProgress
-          .filter((p) => atLocalMidnight(p.date.toDate()) <= date)
-          .sort((a, b) => b.date.toMillis() - a.date.toMillis())[0];
-        if (relevantProgressEntry) {
-          taskRealProgress = relevantProgressEntry.progress;
-        }
-      }
-      cumulativeRealValue += task.cost * (taskRealProgress / 100);
-    });
+  // 3. Iterar sobre las fechas ordenadas para calcular el progreso acumulado del proyecto
+  for (const dateKey of sortedDates) {
+      const progressEntry = progressByDate.get(dateKey)!;
+      
+      // Actualizar el último progreso conocido para las tareas que cambiaron ese día
+      progressEntry.taskCosts.forEach((progress, taskId) => {
+          lastKnownTaskProgress.set(taskId, progress);
+      });
+      
+      let cumulativeRealValue = 0;
+      tasks.forEach(task => {
+          const taskProgress = lastKnownTaskProgress.get(task.id) || 0;
+          cumulativeRealValue += task.cost * (taskProgress / 100);
+      });
 
-    const realProgress = (cumulativeRealValue / totalProjectCost) * 100;
-    
-    out.push({
-      date,
-      actual: realProgress > 100 ? 100 : realProgress,
-    });
-    
-    // Stop generating points after completion
-    if (realProgress >= 99.99) {
-        break;
-    }
+      const realProgress = (cumulativeRealValue / totalProjectCost) * 100;
+      
+      out.push({
+          date: new Date(dateKey),
+          actual: realProgress > 100 ? 100 : realProgress,
+      });
   }
+
   return out;
 }
+
 
 // --- Chart Window and Merging ---
 
