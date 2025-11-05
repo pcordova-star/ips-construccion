@@ -550,11 +550,9 @@ export default function NuevoPresupuestoPage() {
 
         const finalY = (doc as any).lastAutoTable.finalY;
         doc.setFontSize(10);
-        doc.text("SALUDOS CORDIALES", 15, finalY + 15);
-        doc.text("Paulo Córdova", 15, finalY + 30);
-        doc.text("Gerente General", 15, finalY + 35);
-        doc.text("+56 9 41245316", 15, finalY + 40);
-        doc.text("paulo@ipsconstruccion.cl", 15, finalY + 45);
+        doc.text("Saludos cordiales,", 15, finalY + 15);
+        doc.text("Gerencia General", 15, finalY + 25);
+        doc.text("paulo@ipsconstruccion.cl", 15, finalY + 30);
 
         doc.save(`Presupuesto_${name.replace(/ /g, "_")}_V${version}.pdf`);
     };
