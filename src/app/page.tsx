@@ -10,27 +10,26 @@ export default function RootPage() {
   const router = useRouter();
 
   React.useEffect(() => {
-    // No tomar ninguna decisión hasta que el estado de autenticación esté completamente resuelto.
+    // Wait until the authentication state is fully loaded
     if (loading) {
       return; 
     }
 
     if (user) {
-      // Usuario autenticado. Ahora decidimos a dónde va.
-      // La presencia de `orgIds` nos indica que es un usuario interno.
+      // If the user object has orgIds, they are an internal user
       if (user.orgIds && user.orgIds.length > 0) {
-        router.replace('/dashboard');
+        router.replace("/dashboard");
       } else {
-        // Si no tiene orgIds, es un cliente.
-        router.replace('/portal');
+        // Otherwise, they are a client
+        router.replace("/portal");
       }
     } else {
-      // No hay usuario, redirigir a la página de inicio de marketing/login.
-      router.replace('/home');
+      // If there's no user, redirect to the public home/marketing page
+      router.replace("/home");
     }
   }, [user, loading, router]);
 
-  // Muestra un loader a pantalla completa mientras se determina el destino.
+  // Display a full-screen loader while determining the user's status and destination
   return (
     <div className="flex h-screen w-full items-center justify-center bg-background">
       <Loader2 className="h-8 w-8 animate-spin" />

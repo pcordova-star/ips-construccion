@@ -22,6 +22,7 @@ import { Loader2 } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Icons } from "@/components/icons";
+import { useAuth } from "@/hooks/use-auth";
 
 function getFirebaseErrorMessage(errorCode: string): string {
   switch (errorCode) {
@@ -41,18 +42,26 @@ function getFirebaseErrorMessage(errorCode: string): string {
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const { user, loading } = useAuth();
   
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [isProcessing, setIsProcessing] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!loading && user) {
+      router.replace("/");
+    }
+  }, [user, loading, router]);
+
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsProcessing(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      // Tras un login exitoso, redirigir a la página raíz.
-      // La página raíz se encargará de enrutar al usuario al dashboard correcto.
+      // After successful login, redirect to the root page.
+      // The root page will decide where to send the user (dashboard vs. portal).
       router.replace('/');
 
     } catch (error: any) {
@@ -61,6 +70,7 @@ export default function LoginPage() {
         description: getFirebaseErrorMessage(error.code),
         variant: "destructive",
       });
+    } finally {
       setIsProcessing(false);
     }
   };
