@@ -9,7 +9,7 @@ import { db } from "@/lib/firebase";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertTriangle, FileArchive, FileDown, ChevronLeft, Package } from "lucide-react";
+import { AlertTriangle, FileArchive, FileDown, ChevronLeft, Package, Trash2, Camera } from "lucide-react";
 import { CommunicationChannel } from "./components/communication-channel";
 import { useAuth } from "@/hooks/use-auth";
 import type { Site as SiteType } from "../page";
@@ -21,6 +21,10 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
+import { httpsCallable } from 'firebase/functions';
+import { functions } from "@/lib/firebase";
+import { useToast } from "@/hooks/use-toast";
+import Image from "next/image";
 
 type CompletedChecklist = {
   id: string;
@@ -46,6 +50,17 @@ type SiteInventoryItem = {
     unitCost: number;
 };
 
+type ProjectPhoto = {
+    id: string;
+    siteId: string;
+    fileName: string;
+    fileUrl: string;
+    storagePath: string;
+    description: string;
+    photoDate: Timestamp;
+    createdAt: Timestamp;
+};
+
 
 export default function ObraDashboardPage() {
   const params = useParams();
@@ -54,9 +69,11 @@ export default function ObraDashboardPage() {
   const [site, setSite] = React.useState<SiteType | null>(null);
   const [checklists, setChecklists] = React.useState<CompletedChecklist[]>([]);
   const [inventory, setInventory] = React.useState<SiteInventoryItem[]>([]);
+  const [photos, setPhotos] = React.useState<ProjectPhoto[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const { user } = useAuth();
+  const { toast } = useToast();
 
 
   React.useEffect(() => {
@@ -73,7 +90,8 @@ export default function ObraDashboardPage() {
         const siteSnap = await getDoc(siteRef);
 
         if (siteSnap.exists()) {
-          setSite({ id: siteSnap.id, ...siteSnap.data() } as SiteType);
+          const siteData = { id: siteSnap.id, ...siteSnap.data() } as SiteType;
+          setSite(siteData);
 
           const checklistsQuery = query(collection(db, "completedChecklists"), where("obraId", "==", siteId), orderBy("createdAt", "desc"));
           const checklistsSnap = await getDocs(checklistsQuery);
@@ -84,6 +102,12 @@ export default function ObraDashboardPage() {
           const inventorySnap = await getDocs(inventoryQuery);
           const inventoryList = inventorySnap.docs.map(doc => ({ id: doc.id, ...doc.data()}) as SiteInventoryItem);
           setInventory(inventoryList);
+          
+          const photosQuery = query(collection(db, "projectPhotos"), where("siteId", "==", siteId), orderBy("photoDate", "desc"));
+          const photosSnap = await getDocs(photosQuery);
+          const photosList = photosSnap.docs.map(p => ({id: p.id, ...p.data()} as ProjectPhoto));
+          setPhotos(photosList);
+
 
         } else {
           setError("No se encontró la obra especificada.");
@@ -154,6 +178,30 @@ export default function ObraDashboardPage() {
     
     doc.save(`Protocolo_${protocol.checklistType.replace(/ /g, '_')}_${site.name}.pdf`);
   };
+  
+    const handleDeletePhoto = async (photo: ProjectPhoto) => {
+        if (!window.confirm("¿Estás seguro de que quieres eliminar esta foto?")) return;
+
+        try {
+            const deletePhotoCallable = httpsCallable(functions, "deletePhoto");
+            await deletePhotoCallable({ photoId: photo.id });
+            
+            setPhotos(prev => prev.filter(p => p.id !== photo.id));
+            
+            toast({
+                title: "Foto Eliminada",
+                description: "La foto ha sido eliminada exitosamente.",
+            });
+        } catch (err: any) {
+            console.error("Error deleting photo:", err);
+            toast({
+                title: "Error al Eliminar",
+                description: err.message || "No se pudo eliminar la foto.",
+                variant: "destructive",
+            });
+        }
+  };
+
 
   if (loading) {
     return (
@@ -202,8 +250,9 @@ export default function ObraDashboardPage() {
             </div>
         </div>
         <Tabs defaultValue="comunicacion" className="mt-8">
-            <TabsList className="grid w-full grid-cols-3">
+            <TabsList className="grid w-full grid-cols-4">
                 <TabsTrigger value="comunicacion">Comunicación</TabsTrigger>
+                <TabsTrigger value="galeria">Galería de Avance</TabsTrigger>
                 <TabsTrigger value="documentos">Documentos</TabsTrigger>
                 <TabsTrigger value="inventario">Inventario en Obra</TabsTrigger>
             </TabsList>
@@ -219,6 +268,38 @@ export default function ObraDashboardPage() {
                             userType="internal" 
                             userName={user?.displayName || user?.email || "Usuario IPS"} 
                         />
+                    </CardContent>
+                </Card>
+            </TabsContent>
+            <TabsContent value="galeria">
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2"><Camera /> Galería de Avance</CardTitle>
+                        <CardDescription>Registro fotográfico del progreso de la obra.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                        {photos.map(photo => (
+                            <div key={photo.id} className="group space-y-2 relative">
+                                <a href={photo.fileUrl} target="_blank" rel="noopener noreferrer" >
+                                    <div className="aspect-square relative rounded-lg overflow-hidden border">
+                                        <Image src={photo.fileUrl} alt={photo.description || 'Foto de la obra'} fill style={{objectFit:"cover"}} className="group-hover:scale-105 transition-transform" />
+                                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
+                                        <FileDown className="absolute top-2 right-2 h-5 w-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                                    </div>
+                                </a>
+                                 <Button
+                                    variant="destructive"
+                                    size="icon"
+                                    className="absolute top-2 left-2 h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
+                                    onClick={() => handleDeletePhoto(photo)}
+                                >
+                                    <Trash2 className="h-4 w-4" />
+                                </Button>
+                                <p className="text-xs font-semibold">{photo.photoDate ? format(photo.photoDate.toDate(), 'PPP', {locale: es}) : 'Fecha no disponible'}</p>
+                                <p className="text-xs text-muted-foreground line-clamp-2" title={photo.description}>{photo.description}</p>
+                            </div>
+                        ))}
+                        {photos.length === 0 && <p className="col-span-full text-center text-muted-foreground p-8">Aún no hay fotos de avance para esta obra.</p>}
                     </CardContent>
                 </Card>
             </TabsContent>
