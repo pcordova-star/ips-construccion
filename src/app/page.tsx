@@ -21,8 +21,8 @@ function AuthRedirector() {
       }
     } else {
       // Si no hay usuario y no está cargando, es seguro que no está logueado.
-      // Lo mandamos a la página de marketing.
-      router.replace("/home");
+      // Lo mandamos a la página de marketing en la ruta raíz.
+      router.replace("/");
     }
   }, [user, loading, router]);
 
