@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import * as React from "react";
@@ -76,6 +77,7 @@ type Obra = {
   id: string;
   name: string;
   clientName: string;
+  address?: string;
 };
 
 type BudgetItem = {
@@ -120,8 +122,8 @@ export default function NuevoPresupuestoPage() {
   const [isSaving, setIsSaving] = React.useState(false);
   const [isMassUploadOpen, setIsMassUploadOpen] = React.useState(false);
   
-  const [attn, setAttn] = React.useState("MARCO LEIVA");
-  const [oferta, setOferta] = React.useState("MOVIMIENTO DE TIERRA / ASFALTO");
+  const [attn, setAttn] = React.useState("");
+  const [oferta, setOferta] = React.useState("");
   const [direccion, setDireccion] = React.useState("");
   const [plazo, setPlazo] = React.useState("15 Días, a coordinar...");
   const [condicion, setCondicion] = React.useState("POR ACORDAR");
@@ -227,12 +229,25 @@ export default function NuevoPresupuestoPage() {
                 setCorrelative(data.correlative);
                 setStatus(data.status);
                 setVersion(data.version || 1);
+                setAttn(data.attn || '');
+                setOferta(data.oferta || '');
+                setDireccion(data.direccion || '');
+                setPlazo(data.plazo || '15 Días, a coordinar...');
+                setCondicion(data.condicion || 'POR ACORDAR');
+                setNotas(data.notas || '');
+                setBudgetDate(data.budgetDate?.toDate());
                 setItems((await getDocs(query(collection(docRef, "items")))).docs.map(d => ({ id: d.id, ...d.data() } as BudgetItem)).sort(naturalSort));
             } else {
                 toast({ title: "Error", description: "Presupuesto no encontrado.", variant: "destructive" });
             }
         } else if (obraIdFromUrl) {
             setSelectedObraId(obraIdFromUrl);
+             const obra = obrasList.find(o => o.id === obraIdFromUrl);
+            if (obra) {
+                setAttn(obra.clientName);
+                setOferta(obra.name);
+                setDireccion(obra.address || '');
+            }
         } else {
             if (items.length === 0) handleAddItem(true);
         }
@@ -241,7 +256,7 @@ export default function NuevoPresupuestoPage() {
 
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, userProfile, fetchObrasYPrecios]);
+  }, [authLoading, userProfile, editId, obraIdFromUrl]);
   
   const handleAddItem = (isParent = false, parentId: string | null = null) => {
     let newItemNumber = '1';
@@ -678,8 +693,9 @@ export default function NuevoPresupuestoPage() {
                         setSelectedObraId(value);
                         const obra = obras.find(o => o.id === value);
                         if (obra) {
-                             setDireccion(obra.name);
                              setAttn(obra.clientName);
+                             setOferta(obra.name);
+                             setDireccion(obra.address || '');
                         }
                      }} value={selectedObraId} disabled={!!editId}>
                         <SelectTrigger>
