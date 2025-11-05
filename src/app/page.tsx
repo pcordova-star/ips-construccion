@@ -13,9 +13,17 @@ export default function RootPage() {
   useEffect(() => {
     if (!loading) {
       if (user) {
-        // Redirección por defecto al dashboard para usuarios internos.
-        // El portal de cliente tendrá su propia ruta de acceso directo.
-        router.replace("/dashboard");
+        // Check if the user has roles assigned. This is a simple way
+        // to distinguish internal users from clients.
+        // Assumes internal users have a `rolesPorOrg` map and clients do not.
+        const isInternalUser = user.rolesPorOrg && Object.keys(user.rolesPorOrg).length > 0;
+        
+        if (isInternalUser) {
+          router.replace("/dashboard");
+        } else {
+          // Default to client portal for users without specific roles
+          router.replace("/portal");
+        }
       } else {
         router.replace("/login");
       }

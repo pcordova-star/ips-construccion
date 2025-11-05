@@ -53,17 +53,16 @@ export default function LoginPage() {
     setIsProcessing(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      // Explicitly redirect on successful login
-      router.replace('/dashboard');
+      // On success, redirect to the root which will handle routing.
+      router.replace('/'); 
     } catch (error: any) {
       toast({
         title: "Error al iniciar sesión",
         description: getFirebaseErrorMessage(error.code),
         variant: "destructive",
       });
-      setIsProcessing(false); // Reset processing state only on error
+      setIsProcessing(false);
     }
-    // No need for finally block, as we want to keep `isProcessing` true during redirection
   };
 
   const handlePasswordReset = async () => {
