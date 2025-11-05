@@ -769,7 +769,7 @@ export default function NuevoPresupuestoPage() {
             <div className="mt-6">
                  <datalist id="master-prices-list">
                     {masterPrices.map(option => (
-                        <option key={option.label} value={option.label} />
+                        <option key={`${option.label}-${option.unit}`} value={option.label} />
                     ))}
                 </datalist>
                 <Table>
