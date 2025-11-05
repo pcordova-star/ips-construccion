@@ -1,10 +1,10 @@
+
 "use client";
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2 } from "lucide-react";
-import { FirebaseClientProvider } from "@/firebase/client-provider";
 
 function AuthRedirector() {
   const { user, loading } = useAuth();
@@ -35,9 +35,5 @@ function AuthRedirector() {
 }
 
 export default function RootPage() {
-    return (
-        <FirebaseClientProvider>
-            <AuthRedirector />
-        </FirebaseClientProvider>
-    )
+    return <AuthRedirector />;
 }
