@@ -16,6 +16,13 @@ interface GanttBudgetCardsProps {
 
 export function GanttBudgetCards({ tasks, obra }: GanttBudgetCardsProps) {
 
+    const totalBudget = React.useMemo(() => {
+        return tasks.reduce(
+            (sum, task) => sum + task.cost,
+            0
+        );
+    }, [tasks]);
+
     const spentBudget = React.useMemo(() => {
         return tasks.reduce(
             (sum, task) => sum + task.cost * (task.progress / 100),
@@ -37,10 +44,10 @@ export function GanttBudgetCards({ tasks, obra }: GanttBudgetCardsProps) {
                 </CardHeader>
                 <CardContent>
                     <div className="text-2xl font-bold">
-                        ${(obra?.amount || 0).toLocaleString("es-CL")}
+                        ${totalBudget > 0 ? totalBudget.toLocaleString("es-CL") : "No definido"}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                        Monto bruto total de la obra.
+                        Suma de costos de todas las partidas.
                     </p>
                 </CardContent>
             </Card>

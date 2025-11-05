@@ -259,7 +259,7 @@ export const createSite = onCall({ region: "us-central1" }, async (req) => {
     }
     const orgId = userDocSnap.data()!.orgIds[0];
     
-    const { name, description, clientName, clientEmail, address, city, amount, status, solicitaAnticipo, anticipoPorcentaje, latitude, longitude, tipo } = req.data ?? {};
+    const { name, description, clientName, clientEmail, address, city, status, solicitaAnticipo, anticipoPorcentaje, latitude, longitude, tipo } = req.data ?? {};
 
     if (!isNonEmptyString(name) || !["obra", "planta", "faena"].includes(tipo as any)) {
       throw new HttpsError("invalid-argument", "El nombre y el tipo de sitio son obligatorios.");
@@ -273,7 +273,7 @@ export const createSite = onCall({ region: "us-central1" }, async (req) => {
       clientEmail: (clientEmail || '').trim(),
       address: (address || "").trim(),
       city: (city || "").trim(),
-      amount: Number(amount) || 0,
+      amount: 0, // Amount is now managed by budgets
       status: status || "En Estudio",
       solicitaAnticipo: !!solicitaAnticipo,
       anticipoPorcentaje: Number(anticipoPorcentaje) || 0,
@@ -508,5 +508,3 @@ export const recertCheck = onSchedule({
   
   await batch.commit();
 });
-
-    

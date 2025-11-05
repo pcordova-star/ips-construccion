@@ -93,7 +93,6 @@ export default function DashboardPage() {
   const { user } = useAuth();
   const [programCompliance, setProgramCompliance] = React.useState<SiteCompliance[]>([]);
   const [openRisks, setOpenRisks] = React.useState(0);
-  const [totalBudget, setTotalBudget] = React.useState(0);
   const [stockStatus, setStockStatus] = React.useState({ percentage: 100, label: "Niveles normales" });
   const [recentDocs, setRecentDocs] = React.useState<SupportDocument[]>([]);
   
@@ -147,10 +146,6 @@ export default function DashboardPage() {
       );
       const risksSnapshot = await getDocs(risksQuery);
       setOpenRisks(risksSnapshot.size);
-      
-      // Total Budget from all sites
-      const totalBudgetFromSites = sitesSnapshot.docs.reduce((sum, doc) => sum + (doc.data().amount || 0), 0);
-      setTotalBudget(totalBudgetFromSites);
 
       // Stock Status
       const inventoryQuery = query(collection(db, "inventoryItems"), where("category", "in", ["Material", "EPP"]));

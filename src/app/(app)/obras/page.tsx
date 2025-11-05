@@ -123,8 +123,7 @@ export default function ObrasPage() {
   const [startDate, setStartDate] = React.useState<Date | undefined>();
   const [endDate, setEndDate] = React.useState<Date | undefined>();
   const [solicitaAnticipo, setSolicitaAnticipo] = React.useState(false);
-  const [montoBruto, setMontoBruto] = React.useState("");
-
+  
   const [isHistoryDialogOpen, setIsHistoryDialogOpen] = React.useState(false);
   const [currentSiteForHistory, setCurrentSiteForHistory] = React.useState<Site | null>(null);
   const [isEditHistoryDialogOpen, setIsEditHistoryDialogOpen] = React.useState(false);
@@ -207,7 +206,6 @@ export default function ObrasPage() {
     const address = (form.elements.namedItem("address") as HTMLInputElement).value;
     const city = (form.elements.namedItem("city") as HTMLInputElement).value;
     const comuna = (form.elements.namedItem("comuna") as HTMLInputElement).value;
-    const amount = parseCurrency(montoBruto);
     const status = (form.elements.namedItem("status") as HTMLSelectElement).value as SiteStatus;
     const reason = (form.elements.namedItem("reason") as HTMLTextAreaElement)?.value || "";
     const tipo = (form.elements.namedItem("tipo") as HTMLSelectElement).value as Site['tipo'];
@@ -216,7 +214,7 @@ export default function ObrasPage() {
     const anticipoPorcentaje = Number((form.elements.namedItem("anticipoPorcentaje") as HTMLInputElement)?.value || "0");
     
 
-    if (!name || !description || !clientName || !clientEmail || isNaN(amount) || !status ) {
+    if (!name || !description || !clientName || !clientEmail || !status ) {
         toast({ title: "Error", description: "Por favor complete todos los campos requeridos.", variant: "destructive" });
         return;
     };
@@ -231,7 +229,7 @@ export default function ObrasPage() {
         
         if (selectedSite) { // Editing existing site
             const siteData: any = {
-                orgId, name, description, clientName, clientEmail, address, city, comuna, amount, status,
+                orgId, name, description, clientName, clientEmail, address, city, comuna, status,
                 solicitaAnticipo: solicitaAnticipoValue,
                 anticipoPorcentaje: solicitaAnticipoValue ? anticipoPorcentaje : 0,
                 tipo,
@@ -275,7 +273,7 @@ export default function ObrasPage() {
             address,
             city,
             comuna,
-            amount,
+            amount: 0,
             status,
             solicitaAnticipo: solicitaAnticipoValue,
             anticipoPorcentaje: solicitaAnticipoValue ? anticipoPorcentaje : 0,
@@ -318,7 +316,6 @@ export default function ObrasPage() {
     setStartDate(site?.startDate?.toDate());
     setEndDate(site?.endDate?.toDate());
     setSolicitaAnticipo(site?.solicitaAnticipo || false);
-    setMontoBruto(site ? formatCurrency(site.amount) : "");
     setIsFormDialogOpen(true);
   }
 
@@ -517,20 +514,6 @@ export default function ObrasPage() {
                     <DatePicker name="endDate" className="w-full" onSelect={setEndDate} selected={endDate} defaultDate={selectedSite?.endDate?.toDate()} />
                   </div>
                 </div>
-                
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="space-y-2 md:col-span-3">
-                        <Label htmlFor="amount">Monto Bruto (CLP)</Label>
-                        <Input 
-                          id="amount" 
-                          name="amount"
-                          value={montoBruto}
-                          onChange={(e) => setMontoBruto(formatCurrency(e.target.value))}
-                          required 
-                          placeholder="250.000.000"
-                        />
-                    </div>
-                 </div>
 
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center border-t pt-4">
                     <div className="flex items-center space-x-2">
