@@ -10,6 +10,7 @@ export const Icons = {
       height={props.height || 64}
       style={{ width: 'auto', height: 'auto' }}
       unoptimized
+      priority
       {...props}
       // Si el logo es oscuro y no se ve bien sobre fondo oscuro,
       // se puede descomentar la siguiente línea en modo 'dark'
