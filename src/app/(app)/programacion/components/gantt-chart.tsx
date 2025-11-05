@@ -45,23 +45,19 @@ import {
   collection,
   query,
   Timestamp,
-  QueryDocumentSnapshot,
   addDoc,
   updateDoc,
   doc,
-  DocumentData,
   where,
   deleteDoc,
   writeBatch,
   orderBy,
-  onSnapshot,
   getDocs,
-  limit,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { useCollection, useMemoFirebase, addDocumentNonBlocking, updateDocumentNonBlocking, deleteDocumentNonBlocking } from "@/firebase";
+import { addDocumentNonBlocking, updateDocumentNonBlocking, deleteDocumentNonBlocking } from "@/firebase";
 
-import { Task, getTaskStatus, statusConfig, DailyProgress } from "../lib/types";
+import { Task, getTaskStatus, statusConfig } from "../lib/types";
 import { GanttBudgetCards } from "./gantt-budget-cards";
 import { GanttTaskDialog } from "./gantt-task-dialog";
 import { GanttTimeline } from "./gantt-timeline";
@@ -130,43 +126,6 @@ export function GanttChart({ obra, tasks, photos, setTasks }: GanttChartProps) {
   const timelineRef = React.useRef<HTMLDivElement>(null);
   const printRef = React.useRef<HTMLDivElement>(null);
 
-  const tasksQuery = useMemoFirebase(() => {
-    if (!obra?.id) return null;
-    return query(collection(db, "tasks"), where("siteId", "==", obra.id));
-  }, [obra?.id]);
-
-  const { data: tasksData, isLoading: tasksLoading, error: tasksError } = useCollection<Omit<Task, 'status' | 'progress'>>(tasksQuery);
-
-  const tasksState = React.useMemo(() => {
-    if (!tasksData) return [];
-    
-    const processedTasks = tasksData.map(taskData => {
-        const { status, progress } = getTaskStatus(taskData);
-        return {
-            ...taskData,
-            progress,
-            status,
-        } as Task;
-    });
-
-    return processedTasks.sort((a, b) => {
-        if (a.itemNumber && b.itemNumber) {
-            const aParts = a.itemNumber.split('.').map(Number);
-            const bParts = b.itemNumber.split('.').map(Number);
-            for (let i = 0; i < Math.max(aParts.length, bParts.length); i++) {
-                if ((aParts[i] || 0) !== (bParts[i] || 0)) {
-                    return (aParts[i] || 0) - (bParts[i] || 0);
-                }
-            }
-        }
-        return a.start.toMillis() - b.start.toMillis();
-    });
-  }, [tasksData]);
-
-  React.useEffect(() => {
-    setTasks(tasksState);
-  }, [tasksState, setTasks]);
-
   React.useEffect(() => {
     if (obra?.id) {
         const budgetsQuery = query(
@@ -186,10 +145,10 @@ export function GanttChart({ obra, tasks, photos, setTasks }: GanttChartProps) {
 
   const filteredTasks = React.useMemo(() => {
     if (filter === "additional") {
-      return tasksState.filter(task => task.isAdditional);
+      return tasks.filter(task => task.isAdditional);
     }
-    return tasksState;
-  }, [tasksState, filter]);
+    return tasks;
+  }, [tasks, filter]);
   
   const totalProgress = React.useMemo(() => {
     if (tasks.length === 0) return 0;
@@ -208,11 +167,11 @@ export function GanttChart({ obra, tasks, photos, setTasks }: GanttChartProps) {
   }, [tasks]);
 
   const additionalWorksSummary = React.useMemo(() => {
-    const additionalTasks = tasksState.filter(task => task.isAdditional);
+    const additionalTasks = tasks.filter(task => task.isAdditional);
     const totalCost = additionalTasks.reduce((sum, task) => sum + task.cost, 0);
     const count = additionalTasks.length;
     return { totalCost, count };
-  }, [tasksState]);
+  }, [tasks]);
 
 
   const openTaskDialog = (task: Task | null = null) => {
@@ -342,7 +301,7 @@ export function GanttChart({ obra, tasks, photos, setTasks }: GanttChartProps) {
         
         const batch = writeBatch(db);
 
-        tasksState.forEach(task => {
+        tasks.forEach(task => {
             const taskRef = doc(db, "tasks", task.id);
             batch.delete(taskRef);
         });
@@ -393,7 +352,7 @@ export function GanttChart({ obra, tasks, photos, setTasks }: GanttChartProps) {
     
     autoTable(doc, {
         head: [['Item', 'Partida', 'Avance', 'Inicio', 'Fin', 'Estado']],
-        body: tasksState.map(task => [
+        body: tasks.map(task => [
             task.itemNumber || '',
             task.name,
             `${task.progress}%`,
@@ -407,13 +366,13 @@ export function GanttChart({ obra, tasks, photos, setTasks }: GanttChartProps) {
     doc.save(`Informe_Avance_${obra.name.replace(/ /g, '_')}.pdf`);
   };
 
-  const hasTasks = tasksState.length > 0;
+  const hasTasks = tasks.length > 0;
   const latestBudget = approvedBudgets.sort((a,b) => b.version - a.version)[0];
 
   return (
     <div className="space-y-4">
         <div className="absolute top-0 left-0 -z-50 opacity-0">
-             <PrintableReport ref={printRef} obra={obra} tasks={tasksState} photos={photos} totalProgress={totalProgress}/>
+             <PrintableReport ref={printRef} obra={obra} tasks={tasks} photos={photos} totalProgress={totalProgress}/>
         </div>
         
         {obra ? (
@@ -449,7 +408,7 @@ export function GanttChart({ obra, tasks, photos, setTasks }: GanttChartProps) {
                     </Card>
                  </div>
             ) : (
-                <GanttBudgetCards tasks={tasksState} obra={obra} />
+                <GanttBudgetCards tasks={tasks} obra={obra} />
             )
         ) : (
           <div className="flex flex-col items-center justify-center text-center text-muted-foreground h-96 rounded-lg border border-dashed">

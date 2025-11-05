@@ -5,20 +5,18 @@ import * as React from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { GanttChart } from "./components/gantt-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, addDoc, serverTimestamp, getDocs, where, onSnapshot, doc } from "firebase/firestore";
-import { db, auth } from "@/lib/firebase";
+import { collection, query, orderBy, DocumentData, QueryDocumentSnapshot, Timestamp, getDocs, where, onSnapshot, doc } from "firebase/firestore";
+import { db, functions } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { FileText, Camera, Loader2, Upload, FileDown, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Progress } from "@/components/ui/progress";
-import { DailyProgress } from './lib/types';
+import { getTaskStatus } from './lib/types';
 import { DatePicker } from "@/components/shared/date-picker";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import Image from "next/image";
@@ -54,6 +52,15 @@ export type Task = {
   isAdditional?: boolean;
   dailyProgress?: DailyProgress[];
 };
+
+type DailyProgress = {
+  id: string;
+  date: Timestamp;
+  progress: number;
+  partialProgress?: number;
+  notes?: string;
+};
+
 
 type ProjectPhoto = {
     id: string;
@@ -198,6 +205,10 @@ export default function ProgramacionPage() {
     }
   }, [searchParams, selectedSiteId]);
 
+  React.useEffect(() => {
+    fetchSites();
+  }, [fetchSites]);
+
   const fetchPhotos = React.useCallback(() => {
       if (!selectedSiteId) {
           setPhotos([]);
@@ -219,16 +230,50 @@ export default function ProgramacionPage() {
       return unsubscribe;
   }, [selectedSiteId]);
 
+  React.useEffect(() => {
+    if (!selectedSiteId) {
+      setTasks([]);
+      return;
+    }
+  
+    const tasksQuery = query(
+      collection(db, "tasks"),
+      where("siteId", "==", selectedSiteId)
+    );
+  
+    const unsubscribe = onSnapshot(tasksQuery, async (snapshot) => {
+      const tasksListPromises = snapshot.docs.map(async (taskDoc) => {
+        const data = taskDoc.data();
+        
+        const progressHistoryQuery = query(
+          collection(taskDoc.ref, "dailyProgress"),
+          orderBy("date", "asc")
+        );
+        
+        const progressSnap = await getDocs(progressHistoryQuery);
+        const dailyProgress = progressSnap.docs.map(
+          (p) => ({ id: p.id, ...p.data() } as DailyProgress)
+        );
+        
+        const taskData = { ...data, id: taskDoc.id, dailyProgress } as Omit<Task, 'status' | 'progress'>;
+        const { status, progress } = getTaskStatus(taskData);
+        
+        return { ...taskData, status, progress };
+      });
+  
+      const resolvedTasks = await Promise.all(tasksListPromises);
+      setTasks(resolvedTasks);
+    });
+  
+    return () => unsubscribe();
+  }, [selectedSiteId]);
+
 
   React.useEffect(() => {
-    fetchSites();
-  }, [fetchSites]);
-
-  React.useEffect(() => {
-    const unsubscribe = fetchPhotos();
+    const unsubscribePhotos = fetchPhotos();
     return () => {
-        if (unsubscribe) {
-            unsubscribe();
+        if (unsubscribePhotos) {
+            unsubscribePhotos();
         }
     }
   }, [fetchPhotos]);
