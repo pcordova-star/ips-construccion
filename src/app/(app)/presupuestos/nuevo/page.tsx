@@ -163,13 +163,25 @@ export default function NuevoPresupuestoPage() {
         const obrasList = obrasSnap.docs.map((d) => ({ id: d.id, ...d.data() } as Obra));
         setObras(obrasList);
 
-        const prices = new Map<string, { unit: string; unitPrice: number; }>();
+        const prices = new Map<string, { unit: string; unitPrice: number; date: Timestamp }>();
         for (const itemDoc of budgetItemsSnapshot.docs) {
             const item = itemDoc.data() as BudgetItem;
-            if (item.name && item.unitPrice > 0 && !item.isParent) {
-                // Use a combination of name and unit to get the latest price for a specific item
-                const key = `${item.name.toLowerCase()}#${item.unit.toLowerCase()}`;
-                prices.set(key, { unit: item.unit, unitPrice: item.unitPrice });
+            const budgetDocRef = itemDoc.ref.parent.parent;
+            if (budgetDocRef && item.name && item.unitPrice > 0 && !item.isParent) {
+                const budgetDoc = await getDoc(budgetDocRef);
+                if (budgetDoc.exists()) {
+                    const budgetData = budgetDoc.data();
+                    const key = `${item.name.toLowerCase().trim()}#${item.unit.toLowerCase().trim()}`;
+                    const existing = prices.get(key);
+                    // Only store the most recent price for each unique item
+                    if (!existing || budgetData.createdAt.toMillis() > existing.date.toMillis()) {
+                        prices.set(key, { 
+                            unit: item.unit, 
+                            unitPrice: item.unitPrice, 
+                            date: budgetData.createdAt 
+                        });
+                    }
+                }
             }
         }
         
@@ -252,6 +264,8 @@ export default function NuevoPresupuestoPage() {
                 setOferta(obra.name);
                 setDireccion(obra.address || '');
             }
+            setPlazo("");
+            setCondicion("");
         } else {
             if (items.length === 0) handleAddItem(true);
         }
