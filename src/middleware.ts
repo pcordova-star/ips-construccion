@@ -6,7 +6,6 @@ export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const sessionCookie = request.cookies.get('__session') || request.cookies.get('session');
 
-  // Define rutas protegidas para la aplicación principal y el portal de clientes
   const isAppRoute = (path: string) => {
     const appPaths = [
       '/dashboard', '/obras', '/presupuestos', '/programacion', '/calidad', 
@@ -15,34 +14,38 @@ export function middleware(request: NextRequest) {
     ];
     return appPaths.some(route => path.startsWith(route));
   }
-
+  
   const isClientPortalRoute = pathname.startsWith('/portal');
   const isAuthRoute = pathname.startsWith('/login');
   const isHomePage = pathname === '/home';
+  const isRootPage = pathname === '/';
 
-  // Si el usuario no está logueado...
+  // If the user is not logged in...
   if (!sessionCookie) {
-    // ...y trata de acceder a una ruta protegida (app o portal), redirigir a login.
+    // ...and is trying to access any protected route (app or portal), redirect to login.
     if (isAppRoute(pathname) || isClientPortalRoute) {
       return NextResponse.redirect(new URL('/login', request.url));
     }
+    // Allow access to login and home page for unauthenticated users.
+    return NextResponse.next();
   }
 
-  // Si el usuario ya está logueado...
+  // If the user is logged in...
   if (sessionCookie) {
-    // ...y trata de acceder a la página de login o a la de marketing, redirigir a la raíz para que el despachador decida.
+    // ...and tries to access login or marketing home, redirect them to the root dispatcher.
     if (isAuthRoute || isHomePage) {
        return NextResponse.redirect(new URL('/', request.url));
     }
   }
 
-  // Permitir todas las demás solicitudes
+  // Allow all other requests to proceed.
+  // The logic in `src/app/page.tsx` will handle the final redirection.
   return NextResponse.next();
 }
 
 export const config = {
   matcher: [
-    // Aplicar el middleware a todas las rutas excepto las estáticas y de API
+    // Apply middleware to all routes except for static files and API calls.
     '/((?!api|_next/static|_next/image|favicon.ico|.*\\.png$|.*\\.svg$).*)',
   ],
 };

@@ -52,9 +52,9 @@ export default function LoginPage() {
     setIsProcessing(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      // On success, redirect to the root page.
-      // The root page will then handle routing to the correct dashboard.
-      router.replace('/');
+      // On success, redirect to the dashboard page.
+      // The middleware will handle routing to the correct dashboard (internal vs client).
+      router.replace('/dashboard');
 
     } catch (error: any) {
       toast({
