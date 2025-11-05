@@ -10,7 +10,6 @@ import {
   Command,
   CommandEmpty,
   CommandGroup,
-  CommandInput,
   CommandItem,
   CommandList,
 } from "@/components/ui/command"
@@ -40,8 +39,10 @@ export function Combobox({ options, value, onChange, placeholder, className, cre
   const [inputValue, setInputValue] = React.useState("");
   
   const handleSelect = (currentValue: string) => {
-    onChange(currentValue === value ? "" : currentValue)
-    setOpen(false)
+    // If the selected value is already the current value, do nothing different, just set it.
+    // The previous logic was clearing it.
+    onChange(currentValue);
+    setOpen(false);
   }
 
   const handleAddNew = () => {
@@ -79,7 +80,7 @@ export function Combobox({ options, value, onChange, placeholder, className, cre
             onValueChange={setInputValue}
           />
           <CommandList>
-            {filteredOptions.length === 0 && (
+            {filteredOptions.length === 0 && inputValue && (
                  <CommandEmpty>
                     <div className="p-2">
                         <p className="text-sm text-center text-muted-foreground mb-2">No se encontró la {createLabel}.</p>
